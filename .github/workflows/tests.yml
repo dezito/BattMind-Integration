@@ -9,6 +9,19 @@ permissions:
   contents: read
 
 jobs:
+  ruff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install Ruff
+        run: python -m pip install ruff==0.17.6
+      # errors only (pyflakes and syntax); py313 is the Python of the oldest supported Home Assistant
+      - name: Check for errors
+        run: python -m ruff check --select F,E9 --target-version py313 .
+
   pytest:
     runs-on: ubuntu-latest
     steps:

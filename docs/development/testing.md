@@ -54,6 +54,10 @@ python -m pip install -r requirements_test.txt
 `.github/workflows/tests.yml` runs the whole suite on every push and pull request on a Linux runner with
 Python 3.14: it installs `requirements_test.txt` and runs `python -m pytest -q -n auto`, so it uses the same pinned
 dependencies and `pytest.ini` as a local run. The README's *Tests* badge shows the result for `main`.
+A second job in the same workflow, `ruff`, checks for errors only (`F` and `E9`, a pinned Ruff version, with
+`--target-version py313`: the Python of the oldest supported Home Assistant), so it also shows on the *Tests* badge.
+Run the command from the workflow locally with that version. Fix findings by hand: an import that looks unused
+can be one the package passes on.
 `.github/workflows/validate.yml` (hassfest and HACS validation) is separate and has its own *Validate* badge.
 If a test passes locally but fails there, first compare the Python and Home Assistant versions in
 `requirements_test.txt` with the ones the workflow installs.

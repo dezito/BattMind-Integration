@@ -14,7 +14,7 @@ from ..const import ENTITY_OPTION_KEYS, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
 from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIGNING_UNUSED_PREFIXES, detect_price_scale, has_stromligning_sell_prices, price_currency_errors, price_sensor_errors, DEFAULT_COUNTRY, default_providers, provider_errors, providers_for_country, unconfirmed_providers, provider_sections
 from ..utils.cjp import cjp_charger_power_entities
-from ..utils.solcast import SOLCAST_PLATFORM, solcast_endings_for_days
+from ..utils.solcast import solcast_endings_for_days
 from ..utils.solar_sources import CONFIRMED_SOLAR_SOURCES, NO_SOLAR_SOURCE, SOLAR_SOURCES
 from .detection import Detection, async_detect, evidence_placeholders, verdict_values
 from .schema import BOOLEAN, ENERGIDATASERVICE_URL, PRICE_PROVIDER_NAMES, PRICE_PROVIDERS, SELECTORS, REQUIRED_KEYS, SPOT_PRICE_PROVIDERS, UNCONFIRMED_SUFFIX, ProviderSelector, build_schema, forecast_selector, normalize_input, provider_of, validate_step

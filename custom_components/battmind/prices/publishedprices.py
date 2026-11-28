@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 
-from ..utils.helpers import days_between, reset_time_to_hour
+from ..utils.helpers import days_between
 from .base import BasePriceProvider, GetState, price_timestamp
 from .energypriceforecast import EnergyPriceForecastPriceProvider
 from .published_rows import OCTOPUS_MAX_PLAUSIBLE, Row, epex_rows, gespot_raw_is_spot, gespot_rows, octopus_rows

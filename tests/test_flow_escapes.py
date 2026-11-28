@@ -5,7 +5,6 @@ import pytest
 import voluptuous as vol
 
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.battmind.utils.solcast import SOLCAST_UNIQUE_IDS, solcast_endings_for_days

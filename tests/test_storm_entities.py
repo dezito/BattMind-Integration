@@ -11,8 +11,6 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.battmind.const import (
-    CONF_ENTITY_PREFIX,
-    DOMAIN,
     FLOW_STEPS,
     OPTIONS_MENU,
     STORM_NUMBER,
@@ -25,7 +23,7 @@ from custom_components.battmind.management.dashboard_build import render_dashboa
 from custom_components.battmind.const import build_config
 from custom_components.battmind.flow.schema import SELECTORS, normalize_input, validate_step
 
-from .conftest import MOCK_OPTIONS, PREFIX, async_unload_and_join, form_defaults, set_source_states
+from .conftest import PREFIX, async_unload_and_join, form_defaults, set_source_states
 from .test_engine import OPTIONS
 
 ENTITY = "binary_sensor.meteoalarm"
