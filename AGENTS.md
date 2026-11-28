@@ -900,9 +900,9 @@ simulator data live: `docs/development/testing.md`.
 The GitHub validation workflow runs Home Assistant `hassfest` and the HACS
 integration validation action. Run the relevant checks when available for
 changes to integration metadata, translations, or HACS structure. Do not claim
-a check passed unless it was actually run. No repository Ruff configuration
-or Ruff CI check is defined; follow the existing style rather than introducing
-an unconfigured formatter or automatic rewrite.
+a check passed unless it was actually run. Ruff runs in CI for errors only
+(`F` and `E9`, pinned version). Don't introduce a formatter, more rules or
+automatic rewrites; follow the existing style.
 
 ## Before finishing a change
 

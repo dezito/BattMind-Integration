@@ -210,7 +210,6 @@ async def test_imported_max_age_is_kept_inside_the_limits_of_the_entity(hass: Ho
     """The first value of a new entry (e.g. imported from the PyScript version) is raised to the minimum of 12 h too."""
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-    from custom_components.battmind.const import default_options
     from .conftest import MOCK_OPTIONS, set_source_states
 
     entry = MockConfigEntry(
