@@ -604,6 +604,67 @@ def test_offline_prices_use_the_same_weekday() -> None:
         assert prices[timestamp] == pytest.approx(round(2.0 + timestamp.weekday() / 10 + days / 30, 2))
 
 
+# --- the refund: the price history is stored without it, everything else in BattMind uses prices with it in ---------------
+
+
+def _price_history_net_of(refund: float) -> dict:
+    """_price_history() as BattMind stores it with a refund: the buy prices less the refund, the sell prices as they are."""
+    database = _price_history()
+    database["history"] = {
+        hour: {dow: [price - refund for price in prices] for dow, prices in days.items()} for hour, days in database["history"].items()
+    }
+    return database
+
+
+def _planned_with_history(refund: float, published_today: bool) -> tuple[BattMindEngine, object]:
+    now = datetime.datetime.combine(DAY, datetime.time(12, 0))
+    snap = snapshot(now, 50)
+    if published_today:
+        snap.price_data["attributes"]["sensor.price"].update(raw_tomorrow=[], tomorrow_valid=False, forecast=[])
+    else:
+        snap.price_data = {"attributes": {}, "values": {}}
+    engine = BattMindEngine(build_config({**OPTIONS, "days_to_predict": 3, "refund": refund}), "test", TEXTS)
+    databases = {"power_values": _power_values_db(), "kwh_avg_prices": _price_history_net_of(refund)}
+    assert engine.run_job(snap, engine.startup, databases).error is None
+    result = engine.run_job(snap, engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    return engine, result
+
+
+@pytest.mark.parametrize("published_today", [True, False], ids=["later days from the history", "offline"])
+def test_a_refund_never_makes_the_hours_from_the_price_history_cheaper(published_today: bool) -> None:
+    """Nothing else in BattMind has the refund taken off: the same real prices must give the same prices and the same plan."""
+    without, _result = _planned_with_history(0.0, published_today)
+    with_refund, _result = _planned_with_history(1.5, published_today)
+    assert without.grid_price_cache["sources"].keys() == with_refund.grid_price_cache["sources"].keys()
+    assert set(without.grid_price_cache["sources"].values()) & {"database", "offline"}
+    assert with_refund.grid_price_cache["prices"] == pytest.approx(without.grid_price_cache["prices"], abs=0.011)
+    assert with_refund.sell_price_cache["prices"] == pytest.approx(without.sell_price_cache["prices"], abs=0.011)
+    plans = [[(row["action"], row["buy"], row["sell"]) for row in engine.optimizer_shadow["hours"]] for engine in (without, with_refund)]
+    assert plans[0] and [row[0] for row in plans[1]] == [row[0] for row in plans[0]]
+    assert [row[1:] for row in plans[1]] == [pytest.approx(row[1:], abs=0.011) for row in plans[0]]
+
+
+def test_the_battery_price_has_the_refund_in_the_prices_from_the_history(monkeypatch) -> None:
+    """The battery price mixes the provider's prices of today with the history of yesterday: both must have the refund in."""
+    now = datetime.datetime.combine(DAY, datetime.time(12, 0))
+    charging = {"powerwall_charging_consumption": 200.0, "power_consumption_without_all_exclusion": 500.0, "solar_production": 0.0}
+    found = {}
+    for refund in (0.0, 1.5):
+        engine = BattMindEngine(build_config({**OPTIONS, "refund": refund}), "test", TEXTS)
+        databases = {"power_values": _power_values_db(), "kwh_avg_prices": _price_history_net_of(refund)}
+        assert engine.run_job(snapshot(now, 100), engine.startup, databases).error is None
+        monkeypatch.setattr(engine, "power_values", lambda start, end: charging)
+        result = engine.run_job(snapshot(now, 100), engine.get_powerwall_kwh_price)
+        assert result.error is None, result.error
+        hours = engine.powerwall_price_details["kwh_price_list"]
+        assert len(hours) == 24  # today's published hours and yesterday's from the history
+        found[refund] = hours
+    assert found[1.5] == pytest.approx(found[0.0], abs=0.002)
+    yesterday = DAY - datetime.timedelta(days=1)
+    assert found[1.5][-1] == pytest.approx(2.0 + yesterday.weekday() / 10, abs=0.002)  # the real price, refund and all
+
+
 def test_price_history_stores_only_the_providers_prices() -> None:
     """Estimated hours are never stored as history, and sell prices are stored without solar panels too."""
     now = datetime.datetime.combine(DAY, datetime.time(12, 0))

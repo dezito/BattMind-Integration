@@ -15,6 +15,13 @@ from ..prices.intervals import interval_slots, price_grid_minutes
 _LOGGER = logging.getLogger(__name__)
 
 
+def history_refund(engine) -> float:
+    """What the stored buy prices of the price history are without (append_kwh_prices). Every buy price read from them gets
+    it added back: the plan, the booking and the battery price use buy prices with it in. 0 without a price provider."""
+    provider = getattr(engine, "price_provider", None)
+    return 0.0 if provider is None else provider.refund
+
+
 class Pricing:
     """Buy and sell prices and the price of the energy in the battery."""
 
@@ -130,6 +137,7 @@ class Pricing:
 
         The forecast of the same hour and weekday, plus the same small daily adder as the
         provider forecasts (a sale is worth less, see sell_adder_sign). Hours without any history are left out.
+        A buy price has the refund in it again, like the provider's prices it stands next to.
         """
         if not self.kwh_avg_prices_db:
             self.load_kwh_prices(None)
@@ -137,6 +145,7 @@ class Pricing:
         current_hour = reset_time_to_hour(self.now())
         end = start_of_day(self.now()) + datetime.timedelta(days=days)
         priced_hours = {reset_time_to_hour(timestamp) for timestamp in prices}
+        refund = history_refund(self) if history_key == "history" else 0.0
         missing = {}
         timestamp = current_hour
         while timestamp < end:
@@ -145,7 +154,7 @@ class Pricing:
                 adder = days_between(current_hour, timestamp) / PRICE_ADDER_DAY_BETWEEN_DIVIDER * price_scale(self.config)
                 if history_key == "history_sell":
                     adder *= sell_adder_sign(self.config)
-                missing[timestamp] = round(self.get_price_forecast_value(values) + adder, price_decimals(self.config))
+                missing[timestamp] = round(self.get_price_forecast_value(values) + adder + refund, price_decimals(self.config))
             timestamp += datetime.timedelta(hours=1)
         return missing
 
@@ -256,6 +265,7 @@ class Pricing:
                         grid_price = history["history"][hour][dow][days_ago]
                     except (KeyError, IndexError):
                         grid_price = self.get_price_forecast_value(history["history"][hour][dow])
+                    grid_price += history_refund(self)  # stored without it, prices[loop_timestamp] has it
                 if loop_timestamp in sell_prices:
                     sell_price = sell_prices[loop_timestamp]
                 else:

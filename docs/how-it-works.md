@@ -106,7 +106,7 @@ In an hour with solar surplus the sun covers the house, so the battery isn't pla
 ### Prices
 
 Buy and sell prices per hour (or per 15 minutes) from Energi Data Service, Strømligning, Energy Price
-Forecast and/or a spot forecast integration, incl. tariffs, refund and sell fee. Energy Price Forecast has no tariffs in its prices: the sell price is
+Forecast and/or a spot forecast integration, incl. tariffs and sell fee. Energy Price Forecast has no tariffs in its prices: the sell price is
 the price of its sell sensor (the wholesale price, required: the retail price is higher than what a sale pays) less the sell fee.
 
 **Spot forecast integrations** (Spot Forecast, Elprisprognos, Wattcast) give a wholesale price: the buy price is the spot price ×
