@@ -258,7 +258,12 @@ asks for no VAT and surcharge; those are only for the wholesale prices of the sp
   Entities** (*Show disabled entities*). The price forecasts also need *Include price forecasts for the next week?* in
   the Strømligning options. If a sensor BattMind uses is disabled later, or Strømligning stops providing it, a
   **repair** names it. Until it is fixed a missing tariff counts as 0, which makes the sell price too high.
-- **Refund** is subtracted from the buy price. Selling costs the **sell fee** (what the buyer of your electricity charges for buying it) plus Energinet's net
+- **Refund:** the price history keeps buy prices without it, and BattMind adds it back when it reads them. It does
+  not change the plan, the charging history or the savings: they use the buy price as the price integration gives it.
+  Keep the value unchanged: the kept prices are without the *Refund* of the day they were stored, and the one set
+  now is added back. After a change, prices read from the history are off by the difference until newer days have
+  replaced the kept ones (as many weeks as the price history is kept for).
+  Selling costs the **sell fee** (what the buyer of your electricity charges for buying it) plus Energinet's net
   and system tariff:
   sell price = price − the tariffs and taxes in it − (sell fee + net tariff + system tariff).
   The price charts on the dashboard show the same sell price.
