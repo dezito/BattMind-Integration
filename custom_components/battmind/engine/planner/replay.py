@@ -81,6 +81,9 @@ class ReplayInputs:
         # the replay knows the actual consumption of every hour
         return False
 
+    def uncovered_energy_price(self, booked: frozenset, kwh: float) -> None:
+        """The replay has no measurements of the past: its charging history prices all the energy, as it was simulated."""
+
     def full_charge_status(self) -> dict:
         # The full charge is off in the replay: the settings copy full_charge_recommended, but the replay engine has no
         # analysis database (no last full charge, so it would be due in every window) and must never read the live one.
@@ -95,7 +98,7 @@ class ReplayInputs:
         # the rules control the battery: the optimal plan isn't used, so it isn't calculated
         return simulate(hours, start_level, cfg, ["discharge_allowed"] * len(hours), end_value), [None] * len(hours)
 
-    def _calculate_power_values(self, from_timestamp, to_timestamp) -> dict:
+    def _calculate_power_values(self, from_timestamp, to_timestamp, short_only: bool = False) -> dict:
         # no measured hours before the plan: the consumption forecast is not corrected
         return dict.fromkeys(POWER_VALUE_KEYS, 0.0)
 

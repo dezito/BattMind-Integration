@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...utils.formatting import emoji_parse, get_list_values
+from ...prices.intervals import hourly_price_averages
 from ...utils.helpers import (
     average,
     calculate_ema,
@@ -85,6 +86,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         # read-only below
         grid_prices = {timestamp: self.buy_value(price) for timestamp, price in self.get_grid_prices().items()}  # what a kWh costs
         grid_sell_prices = self.get_sell_prices()
+        # the use of the house is known per hour: a kWh of it costs the average of the hour's price intervals
+        grid_hour_prices = hourly_price_averages(grid_prices)
         battery_expenses = self.battery_expenses
         sorted_by_cheapest_price = sorted(grid_prices.items(), key=lambda kv: (kv[1], kv[0]))
         battery_expenses_keys = sorted(key for key in battery_expenses if isinstance(key, datetime.datetime))
@@ -161,7 +164,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 ema = calculate_ema(values) / 1000 * correction_factor
                 trend = calculate_trend(values) / 1000 * correction_factor if values else 0.0
                 avg = average(values) / 1000 * correction_factor
-                price = grid_prices.get(dt)  # None: no price at all; the consumption is real, the cost unknown (never 0)
+                price = grid_hour_prices.get(dt)  # None: no price at all; the consumption is real, the cost unknown (never 0)
                 for key, value in (("ema", ema), ("trend", trend), ("average", avg)):
                     charging_plan[day]["hour_cost_prediction"][key][hour] = {
                         "percentage": kwh_to_percentage(value),

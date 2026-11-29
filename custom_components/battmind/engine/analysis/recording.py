@@ -69,6 +69,9 @@ class AnalysisRecording:
         row["sell"] = _r(self.real_hour_price(start, sell_prices=True))
         if own := self._analysis_own_kwh(start, end):
             row["own"] = own
+        # with differing prices in the hour the score needs what happened in every price interval (the day figures keep the hour)
+        if row["buy"] is not None and row["sell"] is not None and (slots := self._analysis_slots(start)):
+            row["slots"] = slots
         if self._analysis_gap(start, end):
             row["gap"] = True  # the hour is a measurement of 0 W where a sensor was lost: a day with it is not scored
         today = self._plan_today()
@@ -118,13 +121,30 @@ class AnalysisRecording:
                 day["no_score"] = reason  # why, published as the days without a score
         self.analysis_db["days"][key] = day
 
-    def _analysis_own_kwh(self, start: datetime.datetime, end: datetime.datetime) -> float:
+    def _analysis_slots(self, start: datetime.datetime) -> list[dict] | None:
+        """The hour's price intervals {"h": length in hours, the kWh of _analysis_row, "own", "buy", "sell" as published}.
+        None for an hour with one price, an interval without a reading or a price, or an hour that has not ended."""
+        found = self.price_slots(start, self.get_grid_prices(), self.get_sell_prices())
+        if not found or abs(sum(slot[2] for slot in found) - 1.0) > 1e-6:
+            return None
+        slots = []
+        for slot_start, slot_end, hours, bought, sold in found:
+            if bought is None or sold is None:
+                return None
+            values = self._analysis_row(self.interval_power_values(slot_start, slot_end))
+            slot = {key: round(kwh * hours, 4) for key, kwh in values.items()}
+            if own := self._analysis_own_kwh(slot_start, slot_end, short_only=True):
+                slot["own"] = round(own * hours, 4)
+            slots.append({"h": hours, **slot, "buy": _r(bought), "sell": _r(sold)})
+        return slots
+
+    def _analysis_own_kwh(self, start: datetime.datetime, end: datetime.datetime, short_only: bool = False) -> float:
         """kWh a charger on its own meter (a CJP car with charger_in_house_meter off) took in the hour: it is not in the house
         consumption, but the battery or the sun may have fed it, which the score leaves out like an ignored consumer."""
         home = self.config["home"]
         ignored = set(unique_entity_ids(home["entity_ids"]["ignore_consumption_from_entity_ids"]))
         own = [entity_id for entity_id in unique_entity_ids(home.get("own_meter_charger_entity_ids") or []) if entity_id not in ignored]
-        return round(sum(abs(self._ignored_watt(entity_id, start, end)) for entity_id in own) / 1000, 3)
+        return round(sum(abs(self._ignored_watt(entity_id, start, end, short_only)) for entity_id in own) / 1000, 3)
 
     def _analysis_gap(self, start: datetime.datetime, end: datetime.datetime) -> bool:
         """The house consumption or the battery power gave no number for too much of the hour (a lost sensor is 0 W in the energy)."""
@@ -168,15 +188,17 @@ class AnalysisRecording:
         # the hours store the published prices: a sale is worth sell_value() of it, a purchase buy_value()
         hours = [
             {
-                "use": max(_num(row["home"]) - _num(row.get("ignored")), 0.0),
-                "solar": _num(row["solar"]),
-                "ignored": _num(row.get("ignored")) + _num(row.get("own")),
-                "charge": _num(row["charge"]),
-                "discharge": _num(row["discharge"]),
-                "buy": self.buy_value(row["buy"]),
-                "sell": self.sell_value(row["sell"]),
+                "use": max(_num(part["home"]) - _num(part.get("ignored")), 0.0),
+                "solar": _num(part["solar"]),
+                "ignored": _num(part.get("ignored")) + _num(part.get("own")),
+                "charge": _num(part["charge"]),
+                "discharge": _num(part["discharge"]),
+                "buy": self.buy_value(part["buy"]),
+                "sell": self.sell_value(part["sell"]),
+                "hours": part.get("h", 1.0),
             }
             for row in rows
+            for part in row.get("slots") or [row]  # an hour with differing prices interval by interval
         ]
         levels = [self.percentage_to_kwh(level) for level in (day["soc_start"], day["soc_end"], *(row["soc"] for row in rows if _is_num(row.get("soc"))))]
         return day_score(

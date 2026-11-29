@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...const import WEATHER_CONDITION_DICT, price_decimals
+from ...prices.intervals import hourly_price_averages
 from ...utils.solar_sources import CONFIRMED_SOLAR_SOURCES, solar_days
 from ...utils.helpers import (
     average,
@@ -103,7 +104,7 @@ class EnergyForecast:
         """
         if not self.config["solar"]["entity_ids"]["forecast_entity_id"]:
             return {}
-        sell_prices = self.get_sell_prices()
+        sell_prices = hourly_price_averages(self.get_sell_prices())  # the solar forecast is per hour
         forecast = {}
         for entity_id, rows in (self._snap.solcast if self._snap else {}).items():
             try:

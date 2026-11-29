@@ -34,7 +34,7 @@ class FutureDischargeRules:
             timestamp = ctx.charging_plan[day]["start_of_day"] + datetime.timedelta(hours=hour)
             if timestamp not in ctx.charging_plan[day]["discharge_timestamps"]:
                 continue
-            price = ctx.grid_prices.get(timestamp)
+            price = ctx.grid_hour_prices.get(timestamp)
             if price is None:
                 continue
             raw, loss_cost, battery_kwh_cost = self._get_predicted_battery_cost(ctx, day, hour)
@@ -182,7 +182,7 @@ class FutureDischargeRules:
                 if loop_hour in data["discharge_timestamps"]:
                     state["delivered"] += house  # fresh energy is used by the normal rules: it is no business of this one
                 continue
-            price = ctx.grid_prices.get(loop_hour, old_price)
+            price = ctx.grid_hour_prices.get(loop_hour, old_price)
             usage_prices.append(price)
             data["blocked_discharge_timestamps"].pop(loop_hour, None)
             state["delivered"] += house
@@ -371,7 +371,7 @@ class FutureDischargeRules:
         for hour in window:
             timestamp = start.replace(hour=hour)
             prediction = data["hour_cost_prediction"][ctx.forecast_type].get(hour)
-            price = ctx.grid_prices.get(timestamp)
+            price = ctx.grid_hour_prices.get(timestamp)
             if (
                 timestamp not in data["discharge_timestamps"]
                 and prediction

@@ -201,6 +201,7 @@ class Analysis(AnalysisRecording, AnalysisPublishing, PlanCheck):
                         fields += ["ignored", "use"] if key in ignored_hours else []
                         for field in fields:
                             known[field] = row[field]
+                        known.pop("slots", None)  # made from the old readings: the hour is scored as one now
                         if key not in ignored_hours:
                             known["use"] = max(_num(known["home"]) - _num(known.get("ignored")), 0.0)  # of the new home
                         known["flows"] = FLOWS_VERSION

@@ -25,7 +25,8 @@ def _charging(hours: list[datetime.datetime], solar: bool = False):
 
     def power_values(_start, end) -> dict:
         charged = 1000.0 if end in ends else 0.0
-        return {"powerwall_charging_consumption": charged, "power_consumption_without_all_exclusion": 0.0, "solar_production": 5000.0 if solar else 0.0}
+        return {"powerwall_charging_consumption": charged, "power_consumption": 0.0, "power_consumption_without_all_exclusion": 0.0,
+                "solar_production": 5000.0 if solar else 0.0}
 
     return power_values
 
@@ -82,6 +83,81 @@ def test_an_hour_without_a_price_still_counts_as_energy_in_the_battery(monkeypat
     monkeypatch.setattr(engine, "get_battery_level", lambda *args, **kwargs: minimum + engine.kwh_to_percentage(1.5))
     _run(engine, engine.battery_unit_price)
     assert engine.powerwall_price_details["kwh_price_list"] == [2.0]
+
+
+def _intervals(hour: datetime.datetime, prices: dict[int, float]) -> dict:
+    """{minute the price interval starts at: price} of one hour."""
+    return {hour + datetime.timedelta(minutes=minute): price for minute, price in prices.items()}
+
+
+# every hour averages 2.0. The price providers are merged on one interval, so the slots of an hour have one length
+INTERVALS = {
+    "5 minutes": {0: 1.0, **{minute: 23.0 / 11 for minute in range(5, 60, 5)}},
+    "15 minutes": {0: 1.0, 15: 2.0, 30: 2.0, 45: 3.0},
+    "30 minutes": {0: 1.0, 30: 3.0},
+    # the primary integration has hourly prices and another one 15 minutes: the hour's price on all four slots
+    "an hourly price on 15 minute slots": {0: 2.0, 15: 2.0, 30: 2.0, 45: 2.0},
+}
+
+
+@pytest.mark.parametrize("solar", [False, True], ids=["bought", "from the sun"])
+@pytest.mark.parametrize("prices", INTERVALS.values(), ids=INTERVALS.keys())
+def test_an_hour_of_shorter_price_intervals_is_their_average_over_time_not_the_first_one(monkeypatch, prices: dict, solar: bool) -> None:
+    prices = _intervals(NOW - datetime.timedelta(hours=1), prices)
+    engine = _engine(monkeypatch, [NOW - datetime.timedelta(hours=1)], solar=solar, prices=prices)
+    monkeypatch.setattr(engine, "get_sell_prices", lambda update_prices=False: prices)
+    _run(engine, engine.battery_unit_price)
+    assert engine.powerwall_price_details["kwh_price_list"] == [2.0]
+
+
+@pytest.mark.parametrize("prices", INTERVALS.values(), ids=INTERVALS.keys())
+def test_the_price_history_keeps_the_average_of_every_hour_not_one_of_its_intervals(monkeypatch, prices: dict) -> None:
+    """Hour h averages 2.0 + h / 10, bought and sold. The buy lists are kept without the refund of 0.5."""
+    today = {
+        timestamp: price + hour / 10
+        for hour in range(24)
+        for timestamp, price in _intervals(NOW.replace(hour=hour), prices).items()
+    }
+    engine = _engine(monkeypatch, [], options={"refund": 0.5})
+    engine.kwh_avg_prices_db = {}  # a new installation: no price history yet
+    monkeypatch.setattr(engine.price_provider, "get_buy_real_prices", lambda: today)
+    monkeypatch.setattr(engine.price_provider, "get_sell_real_prices", lambda: today)
+    _run(engine, engine.append_kwh_prices)
+    history, dow = engine.kwh_avg_prices_db, day_of_week(NOW)
+    assert [history["history"][hour][dow][0] for hour in range(24)] == pytest.approx([1.5 + hour / 10 for hour in range(24)])
+    assert [history["history_sell"][hour][dow][0] for hour in range(24)] == pytest.approx([2.0 + hour / 10 for hour in range(24)], abs=0.001)
+    assert (history["min"][0], history["mean"][0], history["max"][0]) == pytest.approx((1.5, 2.65, 3.8), abs=0.001)
+
+
+def test_energy_charged_more_than_a_day_ago_that_the_battery_still_holds_gives_the_price(monkeypatch) -> None:
+    """User decision: the charging data is used until it holds what the battery holds. Charged 30 hours ago at 3.0, nothing
+    since: that is the price, not the cheapest hours of the last day (the buffers hold 50 hours)."""
+    charged = NOW - datetime.timedelta(hours=30)
+    history = _empty_history()
+    history["history"][charged.hour][day_of_week(charged)] = [3.0]
+    engine = _engine(monkeypatch, [charged], prices={NOW: 1.0}, history=history)
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(3.0)
+
+
+def test_the_battery_price_reads_each_hour_from_its_start_not_from_the_hour_before(monkeypatch) -> None:
+    """A window starting at HH-1:59:59 would read the statistics of the hour before."""
+    engine = _engine(monkeypatch, [NOW], prices={NOW: 2.0})
+    asked: list = []
+    charging = _charging([NOW])
+    monkeypatch.setattr(engine, "power_values", lambda start, end: asked.append((start, end)) or charging(start, end))
+    _run(engine, engine.battery_unit_price)
+    assert all(start == end.replace(minute=0, second=0) for start, end in asked)
+
+
+def test_the_cheapest_hours_are_picked_by_their_average_price(monkeypatch) -> None:
+    """Nothing charged. The hour that starts cheapest (0.5, then 3.5) costs 2.75 on average; the other one 2.0."""
+    prices = {
+        **_intervals(NOW - datetime.timedelta(hours=1), {0: 0.5, 15: 3.5, 30: 3.5, 45: 3.5}),
+        **_intervals(NOW - datetime.timedelta(hours=2), {0: 2.0, 30: 2.0}),
+    }
+    options = {"powerwall_battery_size": 5.0, "powerwall_charging_power_limit": 10000}  # a full charge takes 1 hour
+    engine = _engine(monkeypatch, [], prices=prices, options=options)
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(2.0)
 
 
 def test_an_hour_charged_from_the_sun_alone_needs_no_buy_price(monkeypatch) -> None:
@@ -169,6 +245,126 @@ def test_wear_in_the_charging_history_is_per_kwh_not_per_charge(monkeypatch) -> 
     assert expenses["cost_wear"] == pytest.approx(0.325)
     assert expenses["cost_with_loss_and_wear"] == pytest.approx(expenses["cost"] + expenses["cost_loss"] + expenses["cost_wear"], abs=0.002)
     assert expenses["unit_with_loss_and_wear"] == pytest.approx(2.322, abs=0.001)  # 2.0 + 0.222 loss + 0.10 wear
+
+
+def _hours_ago(hours: int) -> datetime.datetime:
+    return NOW - datetime.timedelta(hours=hours)
+
+
+def _partly_covered(monkeypatch, measured: dict, solar: bool = False, prices: dict | None = None, level_kwh: float | None = 6.0,
+                    engine_class: type | None = None):
+    """6 kWh in a battery of 10 kWh, a charging history of one hour: 2 kWh bought at 0.5 an hour ago.
+    measured: {hours ago: buy price} of the hours the sensors measured 1 kWh of charging in."""
+    price_list = {**{_hours_ago(ago): price for ago, price in measured.items()}, **(prices or {})}
+    options = {"powerwall_battery_size": 10.0, "powerwall_charging_power_limit": 20000}  # a full charge takes 1 hour
+    engine = _engine(monkeypatch, [_hours_ago(ago) for ago in measured], solar=solar, prices=price_list, options=options)
+    if solar:
+        monkeypatch.setattr(engine, "get_sell_prices", lambda update_prices=False: price_list)
+    if engine_class:
+        engine.__class__ = type("PartlyCovered", (engine_class, type(engine)), {})
+    engine.charging_history_db = {_hours_ago(1): {"charged": {"kWh": 2.0, "kWh_from_local_energy": 0.0, "cost": 1.0, "price": 0.5}}}
+    level = None if level_kwh is None else engine.kwh_to_percentage(level_kwh)
+    monkeypatch.setattr(engine, "get_battery_level_or_none", lambda *args, **kwargs: level)
+    return engine
+
+
+# 4 hours of 1 kWh at 2.0 before the history begins. Never part of them: the hour the history has a row of, and one
+# further back than what is left needs
+OLDER = {3: 2.0, 4: 2.0, 5: 2.0, 6: 2.0}
+NOT_TO_COUNT = {1: 9.0, 7: 9.0}
+
+
+@pytest.mark.parametrize("solar", [False, True], ids=["bought", "from the sun"])
+def test_what_the_charging_history_does_not_cover_gets_the_price_of_the_older_measured_charges(monkeypatch, solar: bool) -> None:
+    """User decision: the history first, the other 4 kWh at what was measured before it: (2 x 0.5 + 4 x 2.0) / 6 = 1.5."""
+    engine = _partly_covered(monkeypatch, {**OLDER, **NOT_TO_COUNT}, solar=solar)
+    expenses = _run(engine, engine.current_battery_level_expenses)
+    assert (expenses["kwh"], expenses["percentage"]) == (pytest.approx(6.0), pytest.approx(60.0))
+    assert expenses["unit"] == pytest.approx(1.5, abs=0.001)
+    assert expenses["cost_wear"] == pytest.approx(0.6)
+    assert expenses["unit_with_loss_and_wear"] == pytest.approx(1.7667, abs=0.001)  # 1.5 + 0.1667 loss + 0.10 wear
+    assert expenses["solar_percentage"] == pytest.approx(40.0 if solar else 0.0, abs=0.1)
+    # the estimate is no charge with a time: the max. age rules see only the rows of the history
+    assert [key for key in expenses if isinstance(key, datetime.datetime)] == [_hours_ago(1)]
+
+
+def test_the_hour_that_is_not_booked_yet_is_the_newest_of_the_rest_and_counts_only_up_to_now(monkeypatch) -> None:
+    """12:06: 5 kW at 0.4 since 12:00 is 0.5 kWh, not 5. With the 4 kWh before the history at 2.0 the rest costs
+    (0.5 x 0.4 + 4 x 2.0) / 4.5 a kWh, and the battery (2 x 0.5 + 4 x that) / 6."""
+    engine = _partly_covered(monkeypatch, OLDER, prices={NOW: 0.4})
+    older, asked = _charging([_hours_ago(ago) for ago in OLDER]), []
+
+    def power_values(start, end) -> dict:
+        if start != NOW:
+            return older(start, end)
+        asked.append(end)
+        return {**older(start, end), "powerwall_charging_consumption": 5000.0}  # the average up to the end asked for
+
+    monkeypatch.setattr(engine, "power_values", power_values)
+    now = NOW.replace(minute=6)
+    result = engine.run_job(snapshot(now, 100.0), engine.current_battery_level_expenses)
+    assert result.error is None, result.error
+    assert asked == [now]
+    assert result.value["unit"] == pytest.approx((1.0 + 4 * 8.2 / 4.5) / 6, abs=0.001)
+
+
+def test_a_few_watts_of_standby_do_not_price_the_rest(monkeypatch) -> None:
+    """0.01 kWh an hour is no charge: the rest gets the cheapest hour (1.0), not the price of the standby hours (0.1)."""
+    engine = _partly_covered(monkeypatch, {3: 0.1, 4: 0.1}, prices={_hours_ago(2): 1.0})
+    standby = _charging([_hours_ago(3), _hours_ago(4)])
+    monkeypatch.setattr(engine, "power_values", lambda start, end: {
+        **(values := standby(start, end)), "powerwall_charging_consumption": values["powerwall_charging_consumption"] / 100})
+    monkeypatch.setattr(engine, "get_grid_prices", lambda update_prices=False: {
+        _hours_ago(2): 1.0, _hours_ago(3): 3.0, _hours_ago(4): 3.0})
+    assert _run(engine, engine.current_battery_level_expenses)["unit"] == pytest.approx(5.0 / 6, abs=0.001)
+
+
+@pytest.mark.parametrize("price", [0.0, -0.6], ids=["0", "below 0"])
+def test_a_rest_that_really_cost_0_or_less_is_priced_so(monkeypatch, price: float) -> None:
+    engine = _partly_covered(monkeypatch, {}, prices={_hours_ago(2): price})
+    assert _run(engine, engine.current_battery_level_expenses)["unit"] == pytest.approx((1.0 + 4 * price) / 6, abs=0.001)
+
+
+def test_an_error_while_the_rest_is_priced_leaves_the_price_of_the_history(monkeypatch) -> None:
+    engine = _partly_covered(monkeypatch, OLDER)
+
+    def broken(_start, _end):
+        raise RuntimeError("no readings")
+
+    monkeypatch.setattr(engine, "power_values", broken)
+    expenses = _run(engine, engine.current_battery_level_expenses)
+    assert (expenses["kwh"], expenses["unit"]) == (pytest.approx(2.0), pytest.approx(0.5))
+
+
+def test_the_older_charges_that_were_measured_price_all_of_the_rest_even_when_they_hold_less(monkeypatch) -> None:
+    """Only 1 of the 4 kWh was measured: (2 x 0.5 + 4 x 3.0) / 6."""
+    engine = _partly_covered(monkeypatch, {3: 3.0})
+    assert _run(engine, engine.current_battery_level_expenses)["unit"] == pytest.approx(13.0 / 6, abs=0.001)
+
+
+def test_without_older_measured_charges_the_rest_gets_the_cheapest_hours_of_the_last_day(monkeypatch) -> None:
+    """(2 x 0.5 + 4 x 1.0) / 6: a full charge takes one hour, the cheapest one costs 1.0."""
+    engine = _partly_covered(monkeypatch, {}, prices={_hours_ago(2): 1.0, _hours_ago(3): 4.0})
+    expenses = _run(engine, engine.current_battery_level_expenses)
+    assert (expenses["kwh"], expenses["unit"]) == (pytest.approx(6.0), pytest.approx(5.0 / 6, abs=0.001))
+
+
+@pytest.mark.parametrize(
+    ("measured", "level_kwh"), [({}, 6.0), ({3: 2.0}, None)], ids=["no price at all", "the battery level is not known"]
+)
+def test_a_rest_that_cannot_be_priced_leaves_the_price_of_the_history_never_a_rest_for_free(monkeypatch, measured, level_kwh) -> None:
+    engine = _partly_covered(monkeypatch, measured, level_kwh=level_kwh)
+    expenses = _run(engine, engine.current_battery_level_expenses)
+    assert (expenses["kwh"], expenses["unit"]) == (pytest.approx(2.0), pytest.approx(0.5))
+
+
+def test_a_what_if_replay_has_no_measurements_and_keeps_the_price_of_its_history(monkeypatch) -> None:
+    from custom_components.battmind.engine.planner.replay import ReplayInputs
+
+    engine = _partly_covered(monkeypatch, {}, prices={NOW: 3.0}, engine_class=ReplayInputs)
+    monkeypatch.setattr(engine, "get_grid_prices", lambda update_prices=False: {NOW: 3.0})
+    expenses = _run(engine, engine.current_battery_level_expenses)
+    assert (expenses["kwh"], expenses["unit"]) == (pytest.approx(2.0), pytest.approx(0.5))
 
 
 def _plan_short_of_prices(settings: dict, refund: float, wear: float = WEAR) -> BattMindEngine:

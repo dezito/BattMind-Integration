@@ -145,6 +145,16 @@ Read the relevant documentation before changing behavior. In particular:
   would each be given the whole charge power); Cable Juice Planner gives them
   every slot of the grid because it takes capacity from the price intervals.
   Do not sync the two.
+- Readers of the combined prices (user decision): the providers have already put every price on the one common
+  interval (an hourly price on a 15-minute grid is the same price on four slots), whatever its length. The buy list and
+  the sell list are each merged on their own interval, which can differ: read each on its own. Money for energy over
+  time is computed per interval of
+  that grid: the energy used, charged, discharged or sold in the interval times the price of that interval. Never use
+  the price of one interval (the first or the last) for a whole hour. Where only an hourly figure exists (the price
+  history and its readers), the hour's price is the average over time of its intervals (`hourly_price_averages()`).
+  An hour filled from the price history is one :00 entry: its price is the whole hour's.
+  An hour in which an interval lacks a house or battery reading, or whose interval prices are gone (yesterday's hours
+  measured again), is booked as a whole at the hour average.
 - Keep network and blocking work out of the event loop. Follow the existing
   coordinator/executor lifecycle and ensure workers and resources are cleaned
   up on unload.
@@ -280,13 +290,22 @@ private agent memory). Update or remove a note when it stops being true.
   standby use and model error are not blamed on the plan. Ignored consumers and CJP chargers, also those on their own
   meter (`own_meter_charger_entity_ids`), are not part of the score: they take the solar surplus first, then the
   battery, and that energy is taken out of the day's solar and discharge and out of what the best plan must net.
+  The score is calculated per price interval (user decision): an hour with differing prices is also recorded interval
+  by interval (`slots` of the analysis hour). An hour with one price, without a reading or a price for every interval,
+  or corrected from the statistics (which drops its `slots`) is scored as one hour. Power limits follow the length of a
+  row, and `min_total_profit` and `min_sell_kwh` are split over the rows of an hour. A day of whole hours keeps one plan
+  per battery level step and must give the cost it always gave (pinned by a test). A day with shorter rows also gets
+  exact full power moves and keeps two plans per step: the cheapest, and the cheapest when the energy above the step
+  counts at what it costs to charge (`SCORE_CARRY_PRICE_SHARE`). No single value of that energy both passed the 100 %
+  tests and stayed accurate: don't go back to one plan.
   Only measured data is scored: the hourly price is the mean of its price slots and only when every slot is a real
   price (`real_hour_price()`, source `:real`); the battery level comes only from the live state
   (`get_battery_level_or_none(stale_ok=False)`, never the 100 % fail-safe); recorded hours carry `sv`
   (`SCORE_VERSION`) and `gap`. A day with a missing hour, a lost sensor, a price that is not real, an unmeasured level,
   energy that does not add up, the 25-hour day or hours of an older version gets `no_score` with a reason, published
-  as `score_missing`. Raise `SCORE_VERSION` whenever the model changes (older scores are then hidden; the hours are
-  kept only a day, so they cannot be calculated again). `optimal` is capped at `actual`, so tests of the model use
+  as `score_missing`. Raise `SCORE_VERSION` whenever the model changes. A score of an older version is then still shown,
+  marked as old (🔄), and is not part of the 30 day figure (user decision); it cannot be calculated again, because the
+  hours are kept only a day. `optimal` is capped at `actual`, so tests of the model use
   `optimal_raw`: `tests/test_hindsight_score.py` requires that a best possible plan scores 100 % when the day ends
   higher, ends lower, loses energy in standby, feeds an ignored consumer, or has loads and surpluses smaller than a
   level step. Keep a new case of that kind with any model change.
@@ -625,10 +644,31 @@ raised for it.
 ### Battery price and hours without a price
 
 `battery_unit_price()` is the raw price of the energy in the battery; `get_powerwall_kwh_price()` adds loss and wear
-once, and the rules and the optimiser start from the raw one. Without a priced charge in the last 24 hours it is the
-average of the cheapest buy prices of those hours, as many as a full charge takes (user decision). Wear is per kWh,
-never per history row. A plan hour without any price has price and cost `None` in `hour_cost_prediction`, is ranked
-last and is never a reason to charge. Never read a price with `.get(…, 0.0)`.
+once, and the rules and the optimiser start from the raw one. It walks the measured hours newest first, as far back as
+the buffers go (`HISTORY_BUFFER_HOURS - 2`, about two days), until the charges hold more than the energy above the
+minimum level (at least the energy of that level). Only without a priced charge there is it the average of the cheapest
+buy prices of the last 24 hours, as many as a full charge takes (user decision). The charging history is used the same
+way: newest first until it holds the battery level (user decision). Wear is per kWh, never per history row. A plan hour
+without any price has price and cost `None` in `hour_cost_prediction`, is ranked last and is never a reason to charge.
+Never read a price with `.get(…, 0.0)`.
+
+When the charging history only covers a part of what the battery holds, the rest gets its own price (user decision,
+`uncovered_energy_price()`): the charges measured in the hours the history has no row of, newest first, the running hour
+only up to now, an hour under `UNCOVERED_MIN_CHARGE_KWH` not counted; without a priced one the cheapest hours of the
+last 24. Without any price for the rest, or without a measured battery level (never the 100 % fail-safe), the price of
+the history holds for all of it: the rest is never free for lack of data. The what-if replay has no measurements and
+only uses its history. The rest has no age (it is in the sums of `battery_expenses`, without a time). Accepted (user
+decision): once the measured hours are older than the buffers, the rest goes over to the cheapest hours, also when that
+lowers the price; don't report it as a bug.
+
+Money of the battery (user decisions): the house takes the sun first, the whole house, also a car and other consumers
+the forecast ignores. Only what is left goes into the battery; the rest of a charge is bought. The booking, the battery
+price and the solar kWh sensor split a charge with `charge_shares()` (`utils/power.py`); `split_flows()` of the analysis
+and the what-if surplus follow the same order. Charged grid energy costs the buy price, sun what it could have been sold
+for. Every kWh out of the battery costs what the energy in it cost; what covers the house saves the buy price, what goes
+beyond the house earns the sell price (`hour_flows()` in `engine/history/queries.py`). The sun the house itself uses
+saves the buy price too, but it is not the battery's money: the charging history does not book it (the score has it in
+its grid cost).
 
 ### Sell price (`calculate_sell_price()` in `prices/base.py`)
 

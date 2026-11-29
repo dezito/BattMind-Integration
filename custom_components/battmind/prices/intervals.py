@@ -40,6 +40,26 @@ def price_intervals(prices: dict[datetime.datetime, float]) -> list[tuple[dateti
     return intervals
 
 
+def hourly_price_averages(prices: dict[datetime.datetime, float], full_hours_only: bool = False) -> dict[datetime.datetime, float]:
+    """Aggregate interval prices into duration-weighted averages for covered hours.
+
+    full_hours_only: leave out an hour whose intervals do not cover all of it.
+    """
+    totals: dict[datetime.datetime, float] = {}
+    durations: dict[datetime.datetime, float] = {}
+    for start, end, price in price_intervals(prices):
+        cursor = start
+        while cursor < end:
+            hour = cursor.replace(minute=0, second=0, microsecond=0)
+            hour_end = hour + datetime.timedelta(hours=1)
+            covered_until = min(end, hour_end)
+            duration = (covered_until - cursor).total_seconds()
+            totals[hour] = totals.get(hour, 0.0) + price * duration
+            durations[hour] = durations.get(hour, 0.0) + duration
+            cursor = covered_until
+    return {hour: totals[hour] / durations[hour] for hour in totals if not full_hours_only or durations[hour] >= 3600.0 - 1e-6}
+
+
 def provider_intervals(prices: dict[datetime.datetime, float]) -> list[tuple[datetime.datetime, datetime.datetime, float]]:
     """price_intervals of ONE provider's prices, but no price covers more than the provider's own interval that day.
 

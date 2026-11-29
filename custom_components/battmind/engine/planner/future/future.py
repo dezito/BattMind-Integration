@@ -5,6 +5,7 @@ import logging
 from functools import partial
 
 from ....utils.helpers import days_between
+from ....prices.intervals import hourly_price_averages
 from .charge_rules import FutureChargeRules
 from .context import FutureContext
 from .discharge_rules import FutureDischargeRules
@@ -36,6 +37,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
             get_battery_level=get_battery_level,
             get_min_profit_per_kwh=get_min_profit_per_kwh,
             grid_prices=grid_prices,
+            grid_hour_prices=hourly_price_averages(grid_prices),
             grid_sell_prices=grid_sell_prices,
             kwh_to_percentage=kwh_to_percentage,
             max_kwh_charging=max_kwh_charging,

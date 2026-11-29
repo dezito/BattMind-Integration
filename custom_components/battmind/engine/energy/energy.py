@@ -89,7 +89,14 @@ class Energy(EnergyForecast, EnergySolar, EnergyPrice):
             self._power_cache[key] = self._calculate_power_values(from_timestamp, to_timestamp)
         return self._power_cache[key]
 
-    def _ignored_watt(self, entity_id, from_timestamp, to_timestamp) -> float:
+    def interval_power_values(self, from_timestamp, to_timestamp) -> dict:
+        """power_values() of a part of an hour (a price interval), from the raw states alone. Memoised."""
+        key = (from_timestamp, to_timestamp, "interval")  # the end second, like power_values: the pruning reads it
+        if key not in self._power_cache:
+            self._power_cache[key] = self._calculate_power_values(from_timestamp, to_timestamp, short_only=True)
+        return self._power_cache[key]
+
+    def _ignored_watt(self, entity_id, from_timestamp, to_timestamp, short_only: bool = False) -> float:
         """The average power (W) of an ignored consumer in the window.
 
         A CHARGER (of Cable Juice Planner) that has not been *reported* for STALE_REPORT_AFTER (a hung integration, the state is
@@ -102,7 +109,7 @@ class Energy(EnergyForecast, EnergySolar, EnergyPrice):
         the unchanged 0 again is not stuck). Windows that ended before it got stuck and a sensor without a last_reported are
         read as before.
         """
-        value = float(self._wc.average(entity_id, from_timestamp, to_timestamp))
+        value = float(self._wc.average(entity_id, from_timestamp, to_timestamp, short_only=short_only))
         if self._snap is None or entity_id not in (self.config["home"].get("charger_entity_ids") or []):
             return value  # only a charger is checked: a sensor that reports only when it changes can be steady for hours
         reported = (self._snap.reported or {}).get(entity_id)
@@ -128,14 +135,17 @@ class Energy(EnergyForecast, EnergySolar, EnergyPrice):
             )
         return 0.0
 
-    def _calculate_power_values(self, from_timestamp, to_timestamp) -> dict:
+    def _calculate_power_values(self, from_timestamp, to_timestamp, short_only: bool = False) -> dict:
         home = self.config["home"]
-        average_w = self._wc.average
+
+        def average_w(entity_id, start, end):
+            return self._wc.average(entity_id, start, end, short_only=short_only)
+
         result = dict.fromkeys(POWER_VALUE_KEYS, 0.0)
         try:
             consumption = abs(round(float(average_w(home["entity_ids"]["power_consumption_entity_id"], from_timestamp, to_timestamp)), 2))
             ignored = abs(round(sum(
-                self._ignored_watt(entity_id, from_timestamp, to_timestamp)
+                self._ignored_watt(entity_id, from_timestamp, to_timestamp, short_only)
                 for entity_id in unique_entity_ids(home["entity_ids"]["ignore_consumption_from_entity_ids"])
             ), 2))
             powerwall_values = self.get_powerwall_values(from_timestamp, to_timestamp)

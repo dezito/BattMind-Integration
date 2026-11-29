@@ -31,9 +31,10 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
   its own day. No price forecast or offline prices are used. Every bought kWh is valued less the *Refund* set now.
 - **Consumption and solar:** the actual consumption (without ignored consumers) and the actual solar
   surplus of each hour are the forecast, so the plan is not disturbed by a bad forecast. The forecast
-  type and the price forecast correction therefore have no effect in the simulator. The solar surplus
-  is the solar production minus that consumption, so solar that ignored consumers used (for example an
-  electric car) counts as surplus: the simulation exports it or uses it to charge the battery.
+  type and the price forecast correction therefore have no effect in the simulator. The house always
+  takes the sun first, so the solar surplus is the solar production minus the whole house: solar that
+  ignored consumers used (for example an electric car) is not surplus, and the simulation neither
+  exports it nor charges the battery with it.
 - **Storm warning:** the [storm warning](rules/storm.md) is not simulated either.
 - **Full charge:** the [periodic full charge](rules/charging.md#-full-charge) is not simulated; it is off in the simulator.
 - **Controller:** with **optimizer_control** on, the hours are executed with the whole period
@@ -295,9 +296,11 @@ profit is the same either way.
 This is a hindsight calculation, not a forecast or guarantee: the planner knows the actual consumption
 and solar production of the planned hours, so treat the result as an optimistic historical benchmark
 rather than expected savings or battery payback. It uses Home Assistant Recorder's
-long-term statistics first and fills missing hourly values only from fully covered, time-weighted raw
-Recorder state history for the same configured entities. Unknown/unavailable state periods are never
-filled or assumed. Hours without data for every required entity are skipped, so a gap does not discard
+long-term statistics, and the fully covered, time-weighted hour average of the raw Recorder states of the same
+entities where the statistics have no hour or only the state at its end. A price sensor without an hourly mean
+(for example Energi Data Service or Strømligning) is only averaged over its price slots for the days the Recorder
+still keeps its states (10 days by default); older hours have the price of the hour's last slot, the only one stored.
+Unknown/unavailable state periods are never filled or assumed. Hours without data for every required entity are skipped, so a gap does not discard
 older valid history. The calculation treats each continuous section separated by a gap independently:
 the first section uses the selected starting level and later sections restart at the battery's minimum
 level rather than carrying an unknown state of charge across missing data. If several price providers are configured, each hour uses the price history of the first one

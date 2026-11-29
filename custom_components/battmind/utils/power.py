@@ -33,6 +33,21 @@ _POWER_FACTORS_TO_W = {
 }
 
 
+def charge_shares(data: dict) -> tuple[float, float]:
+    """(grid share, solar share) of what the battery charged, from the average power (W) of power_values(): the house
+    always takes first (user decision: all of it, also a car and other consumers the forecast ignores), what is left of the
+    sun goes into the battery, and the rest of the charge comes from the grid. (0, 0) without a charge. The one rule for
+    the booking, the battery price and the kWh charged from the sun.
+    """
+    charged = data["powerwall_charging_consumption"]
+    if charged <= 0.0:
+        return 0.0, 0.0
+    # the house never below 0: a reading that lags behind the charge must not count grid power as sun
+    left_of_the_sun = max(data["solar_production"] - max(data["power_consumption"], 0.0), 0.0)
+    solar_share = min(left_of_the_sun, charged) / charged
+    return 1.0 - solar_share, solar_share
+
+
 def unique_entity_ids(entity_ids: Iterable[str | None] | None) -> list[str]:
     """The entity ids in order, without empty values and repeats (a sensor listed twice is counted once)."""
     return list(dict.fromkeys(entity_id for entity_id in entity_ids or [] if entity_id))
@@ -181,11 +196,15 @@ class WindowCalculator:
         factor = unit_factor_to_w(self.units.get(entity_id))
         return [v * factor for v in _interp(points, start_ts, end_ts)]
 
-    def average(self, entity_id: str, start: datetime.datetime, end: datetime.datetime, error_state=0.0):
-        """Equivalent of history.get_average_value(convert_to='W')."""
+    def average(self, entity_id: str, start: datetime.datetime, end: datetime.datetime, error_state=0.0, short_only: bool = False):
+        """Equivalent of history.get_average_value(convert_to='W').
+
+        short_only: the raw states alone, for a part of an hour: the hourly statistics would pull it towards the mean of the
+        whole hour.
+        """
         if not entity_id:
             return error_state
-        values = self.short_values(entity_id, start, end) + self.long_values(entity_id, start, end)
+        values = self.short_values(entity_id, start, end) + ([] if short_only else self.long_values(entity_id, start, end))
         if not values:
             return error_state
         return sum(values) / len(values)

@@ -235,6 +235,7 @@ class History(HistoryStorage, HistoryQueries):
                 total[key]["total"] += value
 
             c_local_pct = c_pct * (c_local / c_kwh) if c_kwh > 0 else 0.0
+            c_kwh_exact, d_kwh_exact = c_kwh, d_kwh  # the prices per kWh are not made from the rounded kWh shown
             c_kwh = round(c_kwh, 1)
             c_local = round(c_local, 1)
             c_local_pct = round(c_local_pct, 0)
@@ -298,16 +299,20 @@ class History(HistoryStorage, HistoryQueries):
                     kwh_lines.append(_discharge_color(f"-{_fmt(d_kwh, 1, '0.0')}"))
                 kwh_str = "<br>".join(kwh_lines)
 
-                buy_price = used_prices.get("buy_price")
-                charge_price_unit = (c_cost / c_kwh) if c_kwh > 0 else None
+                charge_price_unit = (c_cost / c_kwh_exact) if c_kwh > 0 else None
                 charge_price_lines = []
-                if combined_block_counter < CHARGING_HISTORY_COMBINE_AFTER and d_kwh > 0.0 and buy_price is not None:
-                    charge_price_lines.append(_buy_color(f"🔌{_fmt(buy_price * d_kwh, 2, '0.00')}<br>({_fmt(buy_price, 2, '')})"))
+                if combined_block_counter < CHARGING_HISTORY_COMBINE_AFTER and d_kwh > 0.0:
+                    # what the delivered kWh would have cost without the battery, as the savings were booked: every price
+                    # interval at its own price (not the hour's average price)
+                    without_battery = savings_num + d_cost
+                    charge_price_lines.append(
+                        _buy_color(f"🔌{_fmt(without_battery, 2, '0.00')}<br>({_fmt(without_battery / d_kwh_exact, 2, '')})")
+                    )
                 if c_kwh > 0.0:
                     charge_price_lines.append(f"{_fmt(c_cost, 2, '0.00')}<br>({_fmt(charge_price_unit, 2, '')})")
                 charge_price_str = "<br>".join(charge_price_lines)
 
-                discharge_price_unit = (d_cost / d_kwh) if d_kwh > 0 else None
+                discharge_price_unit = (d_cost / d_kwh_exact) if d_kwh > 0 else None
                 discharge_price_str = (
                     f"{_fmt(d_cost, 2, '0.00')}<br>({_fmt(discharge_price_unit, 2, '')})" if d_kwh > 0.0 else ""
                 )
@@ -315,13 +320,8 @@ class History(HistoryStorage, HistoryQueries):
                 sav_lines = []
                 if savings_num != 0.0:
                     sav_lines.append(_fmt(savings_num, 2, "0.00"))
-                    if (
-                        combined_block_counter < CHARGING_HISTORY_COMBINE_AFTER
-                        and d_kwh > 0.0
-                        and buy_price is not None
-                        and discharge_price_unit is not None
-                    ):
-                        sav_lines.append(f"({_fmt(buy_price - discharge_price_unit, 2, '0.00')})")
+                    if combined_block_counter < CHARGING_HISTORY_COMBINE_AFTER and d_kwh > 0.0:
+                        sav_lines.append(f"({_fmt(savings_num / d_kwh_exact, 2, '0.00')})")
                 sav_str = "<br>".join(sav_lines) if round(savings_num, 2) != 0.0 else ""
 
                 if pct_str or kwh_str or charge_price_str or discharge_price_str:

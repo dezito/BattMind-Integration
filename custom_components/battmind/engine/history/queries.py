@@ -3,9 +3,52 @@ from __future__ import annotations
 
 import logging
 
+from ...prices.intervals import hourly_price_averages
 from ...utils.helpers import reset_time_to_hour
+from ...utils.power import charge_shares
 
 _LOGGER = logging.getLogger(__name__)
+
+
+# what the price intervals of an hour add up
+FLOW_SUMS = (
+    "home_consumption_kwh", "solar_production_kwh", "home_consumption_without_solar_kwh", "grid_consumption_kwh",
+    "charge_kwh", "solar_charge_kwh", "discharge_kwh", "charge_cost", "discharge_cost", "savings",
+)
+
+
+def hour_flows(data: dict, hours: float, buy_price: float, sell_price: float, battery_price: float) -> dict:
+    """The energy (kWh) and money of a window of `hours` hours from its average power (W), at one buy and sell price."""
+    home_consumption_kwh = data["power_consumption"] / 1000.0 * hours
+    charge_kwh = data["powerwall_charging_consumption"] / 1000.0 * hours
+    discharge_kwh = data["powerwall_discharging_consumption"] / 1000.0 * hours
+    solar_production_kwh = data["solar_production"] / 1000.0 * hours
+
+    home_consumption_without_solar_kwh = max(home_consumption_kwh - solar_production_kwh, 0.0)
+    grid_consumption_kwh = home_consumption_kwh - (discharge_kwh + solar_production_kwh)
+
+    charge_grid_share_pct, solar_charge_share_pct = charge_shares(data)
+    charge_price = buy_price * charge_grid_share_pct + sell_price * solar_charge_share_pct
+    # every kWh out of the battery costs what the energy in it cost (user decision: not a part of it at the sell price)
+    discharge_price = battery_price if discharge_kwh > 0.0 else 0.0
+    # without the battery: what it delivered to the house would have been bought, what went beyond the house was sold
+    used_in_house_kwh = min(discharge_kwh, home_consumption_without_solar_kwh)
+    home_consumption_cost = used_in_house_kwh * buy_price
+    sell_consumption_revenue = (discharge_kwh - used_in_house_kwh) * sell_price
+    return {
+        "home_consumption_kwh": home_consumption_kwh,
+        "solar_production_kwh": solar_production_kwh,
+        "home_consumption_without_solar_kwh": home_consumption_without_solar_kwh,
+        "grid_consumption_kwh": grid_consumption_kwh,
+        "charge_kwh": charge_kwh,
+        "solar_charge_kwh": charge_kwh * solar_charge_share_pct,
+        "discharge_kwh": discharge_kwh,
+        "charge_price": charge_price,
+        "discharge_price": discharge_price,
+        "charge_cost": charge_price * charge_kwh,
+        "discharge_cost": discharge_price * discharge_kwh,
+        "savings": (home_consumption_cost + sell_consumption_revenue) - (discharge_kwh * discharge_price),
+    }
 
 
 class HistoryQueries:
@@ -22,77 +65,46 @@ class HistoryQueries:
         end = start.replace(minute=59, second=59, microsecond=0)
         _LOGGER.debug("Calculating charging history for period: %s-%s", start, end.strftime("%H:%M:%S"))
 
-        data = self.power_values(start, end)
-        home_consumption_kwh = data["power_consumption"] / 1000.0
-        charge_kwh = data["powerwall_charging_consumption"] / 1000.0
-        discharge_kwh = data["powerwall_discharging_consumption"] / 1000.0
-        solar_production_kwh = data["solar_production"] / 1000.0
-
-        home_consumption_without_solar_kwh = max(home_consumption_kwh - solar_production_kwh, 0.0)
-        grid_consumption_kwh = home_consumption_kwh - (discharge_kwh + solar_production_kwh)
-
-        charge_grid_share_pct = max(grid_consumption_kwh / charge_kwh if charge_kwh > 0.0 else 0.0, 0.0)
-        solar_charge_share_pct = max(solar_production_kwh / charge_kwh if charge_kwh > 0.0 else 0.0, 0.0)
-        discharge_grid_share_pct = max(grid_consumption_kwh / discharge_kwh if discharge_kwh > 0.0 else 0.0, 0.0)
-        solar_discharge_share_pct = max(
-            solar_production_kwh / (discharge_kwh + home_consumption_kwh) if discharge_kwh > 0.0 else 0.0, 0.0
-        )
-        powerwall_discharge_share_pct = max(
-            discharge_kwh / home_consumption_without_solar_kwh if home_consumption_without_solar_kwh > 0.0 else 0.0, 0.0
-        )
-
-        charge_share_pct_sum = charge_grid_share_pct + solar_charge_share_pct
-        discharge_share_pct_sum = discharge_grid_share_pct + solar_discharge_share_pct + powerwall_discharge_share_pct
-        charge_normalization_factor = charge_share_pct_sum if charge_share_pct_sum > 0.0 else 1.0
-        charge_grid_share_pct /= charge_normalization_factor
-        solar_charge_share_pct /= charge_normalization_factor
-        discharge_normalization_factor = discharge_share_pct_sum if discharge_share_pct_sum > 0.0 else 1.0
-        discharge_grid_share_pct /= discharge_normalization_factor
-        solar_discharge_share_pct /= discharge_normalization_factor
-        powerwall_discharge_share_pct /= discharge_normalization_factor
-
         powerwall_kwh_price = battery_kwh_price if isinstance(battery_kwh_price, (int, float)) else self.battery_expenses.get("unit_with_loss_and_wear")
+        recorded = isinstance(recorded_prices, dict) and all(isinstance(recorded_prices.get(key), (int, float)) for key in ("buy_price", "sell_price"))
+        try:
+            buy_list, sell_list = self.get_grid_prices(), self.get_sell_prices()
+        except Exception:  # noqa: BLE001
+            if not recorded:
+                raise
+            buy_list, sell_list = {}, {}
+        slots = self.price_slots(start, buy_list, sell_list)
+        if recorded and slots and any(slot[3] is None or slot[4] is None for slot in slots):
+            slots = None  # the interval prices of the hour are gone: the recorded figures of the hour stand
 
-        if isinstance(recorded_prices, dict) and all(isinstance(recorded_prices.get(key), (int, float)) for key in ("buy_price", "sell_price")):
+        buy_price, sell_price = hourly_price_averages(buy_list).get(start), hourly_price_averages(sell_list).get(start)
+        if recorded and not slots:
             # the prices of the hour as recorded (the price lists only hold today and later); the recorded sell price is
             # already what a sold kWh is worth (sell_value), so it is not converted again
             buy_price, sell_price = recorded_prices["buy_price"], recorded_prices["sell_price"]
+        elif buy_price is None or sell_price is None:
+            raise ValueError(f"Buy or sell price not found for timestamp {start}. buy_price: {buy_price}, sell_price: {sell_price}")
         else:
-            buy_price = self.get_grid_prices().get(start)
-            if buy_price is not None:
-                buy_price = self.buy_value(buy_price)  # (recorded prices above already are what a bought kWh cost)
-            sell_price = self.get_sell_prices().get(start)
-            if buy_price is None or sell_price is None:
-                raise ValueError(f"Buy or sell price not found for timestamp {start}. buy_price: {buy_price}, sell_price: {sell_price}")
-            sell_price = self.sell_value(sell_price)
+            buy_price, sell_price = self.buy_value(buy_price), self.sell_value(sell_price)  # (the figures of the hour)
         if not isinstance(powerwall_kwh_price, (int, float)):
             powerwall_kwh_price = self.get_powerwall_kwh_price()
 
-        charge_price = buy_price * charge_grid_share_pct + sell_price * solar_charge_share_pct
-        discharge_price = (
-            sell_price * discharge_grid_share_pct
-            + sell_price * solar_discharge_share_pct
-            + powerwall_kwh_price * powerwall_discharge_share_pct
-        )
-        charge_cost = charge_price * charge_kwh
-        discharge_cost = discharge_price * discharge_kwh
-        home_consumption_cost = home_consumption_without_solar_kwh * buy_price if discharge_kwh > 0.0 else 0.0
-        sell_consumption_revenue = (discharge_kwh - home_consumption_without_solar_kwh) * sell_price if discharge_kwh > 0.0 else 0.0
-        savings = (home_consumption_cost + sell_consumption_revenue) - (discharge_kwh * discharge_price)
+        if slots:
+            # the prices differ within the hour: the energy of every interval at the price of that interval
+            flows = self._flows_by_interval(slots, powerwall_kwh_price)
+        else:
+            flows = hour_flows(self.power_values(start, end), 1.0, buy_price, sell_price, powerwall_kwh_price)
+        home_consumption_kwh = flows["home_consumption_kwh"]
+        solar_production_kwh = flows["solar_production_kwh"]
+        home_consumption_without_solar_kwh = flows["home_consumption_without_solar_kwh"]
+        grid_consumption_kwh = flows["grid_consumption_kwh"]
+        charge_kwh, discharge_kwh = flows["charge_kwh"], flows["discharge_kwh"]
+        charge_price, discharge_price = flows["charge_price"], flows["discharge_price"]
+        charge_cost, discharge_cost = flows["charge_cost"], flows["discharge_cost"]
+        savings = flows["savings"]
         kwh_savings = savings / discharge_kwh if discharge_kwh != 0 else None
 
-        kwh_from_local_energy = 0.0
-        if charge_kwh > 0.0:
-            try:
-                _, kwh_from_local_energy = self.calc_local_energy_kwh(start, end, charge_kwh)
-                kwh_from_local_energy = min(kwh_from_local_energy, charge_kwh)
-            except Exception as err:  # noqa: BLE001
-                _LOGGER.error("Error calculating local energy kWh: %s", err)
-                self.notify(
-                    f"Charging history failed to calculate local energy kWh or price: {err} {type(err)}",
-                    f"{self.title} failed",
-                    f"{self.name}_charging_history_calc_local_energy_kwh_failed",
-                )
+        kwh_from_local_energy = min(flows["solar_charge_kwh"], charge_kwh)  # the part of the charge that came from the sun
 
         def _r(value, decimals=3):
             return round(value, decimals) if isinstance(value, (int, float)) else None
@@ -154,6 +166,51 @@ class HistoryQueries:
             )
         return session_dict
 
+    def _flows_by_interval(self, slots: list[tuple], battery_price: float) -> dict:
+        """hour_flows() of an hour whose price intervals differ: every interval with its own readings and prices, added up.
+        The prices per kWh are the cost per kWh. An interval in which the battery did something needs both its prices."""
+        totals = dict.fromkeys(FLOW_SUMS, 0.0)
+        for start, end, hours, bought, sold in slots:
+            data = self.interval_power_values(start, end)
+            active = data["powerwall_charging_consumption"] > 0.0 or data["powerwall_discharging_consumption"] > 0.0
+            if active and (bought is None or sold is None):
+                raise ValueError(f"Buy or sell price not found for timestamp {start}. buy_price: {bought}, sell_price: {sold}")
+            flows = hour_flows(
+                data, hours,
+                0.0 if bought is None else self.buy_value(bought), 0.0 if sold is None else self.sell_value(sold), battery_price,
+            )
+            for key in FLOW_SUMS:
+                totals[key] += flows[key]
+        for kind in ("charge", "discharge"):
+            kwh = totals[f"{kind}_kwh"]
+            totals[f"{kind}_price"] = totals[f"{kind}_cost"] / kwh if kwh > 0.0 else 0.0
+        return totals
+
+    def _add_uncovered_energy(self, expenses: dict, level: float) -> None:
+        """What the battery holds beyond what the charging history covers (a new installation) at its own price, with loss
+        and wear like a charge (user decision). Only in the sums: without a time it is never energy of a known age. It stays
+        as it is without a measured battery level (never the 100 % fail-safe) or without any price for the rest."""
+        if round(expenses["percentage"]) >= round(level) or self.get_battery_level_or_none() is None:
+            return
+        kwh = self.percentage_to_kwh(level) - expenses["kwh"]
+        if kwh <= 0.0:
+            return
+        booked = frozenset(reset_time_to_hour(key) for key in self.charging_history_db)
+        found = self.uncovered_energy_price(booked, kwh)
+        if found is None:
+            return
+        price, solar_share = found
+        cost = price * kwh
+        cost_loss = self.calc_battery_loss_cost(cost)
+        cost_wear = abs(self.config["solar"]["powerwall_wear_cost_per_kwh"]) * kwh
+        expenses["kwh"] += kwh
+        expenses["percentage"] += self.kwh_to_percentage(kwh)
+        expenses["solar_percentage"] += self.kwh_to_percentage(kwh * solar_share)
+        expenses["cost"] += cost
+        expenses["cost_loss"] += cost_loss
+        expenses["cost_wear"] += cost_wear
+        expenses["cost_with_loss_and_wear"] += cost + cost_loss + cost_wear
+
     def current_battery_level_expenses(self) -> dict:
         cfg = self.config
         self.battery_expenses = expenses = {
@@ -207,6 +264,8 @@ class HistoryQueries:
                     expenses["cost_wear"] += abs(cfg["solar"]["powerwall_wear_cost_per_kwh"]) * kwh
                     expenses["cost_with_loss_and_wear"] += total_cost
 
+                if expenses["kwh"] > 0.0:  # a history without a priced charge has no price: the readers take battery_unit_price()
+                    self._add_uncovered_energy(expenses, current_battery_level)
                 expenses["kwh"] = round(expenses["kwh"], 3)
                 expenses["percentage"] = round(expenses["percentage"], 1)
                 expenses["solar_percentage"] = round(expenses["solar_percentage"], 1)

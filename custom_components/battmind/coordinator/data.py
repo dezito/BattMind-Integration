@@ -104,11 +104,18 @@ class CoordinatorData:
         stats: dict[str, list[dict]],
         recorder_hourly: dict[str, list[tuple[float, float]]],
     ) -> tuple[dict[str, list[tuple[float, float]]], dict[str, list[float]]]:
-        """Prefer long-term statistics and fill only missing hours from Recorder states."""
+        """Long-term statistics, with the time weighted hour means of the Recorder states where they are better.
+
+        An hour's mean in the statistics is used as it is. Without one the statistics only have the state at the END of the
+        hour (price sensors like Energi Data Service and Strømligning): with shorter price intervals that is the price of the
+        last one, so the hour mean of the states is used where the Recorder still has them. The Recorder also fills the
+        hours the statistics miss. Returns the rows and, per entity, the timestamps that came from the statistics.
+        """
         combined_stats = {}
         statistical_timestamps = {}
         for entity_id in entities:
-            statistical_rows = []
+            recorded = dict(recorder_hourly.get(entity_id, []))
+            combined = {}
             for row in stats.get(entity_id, []):
                 value = row.get("mean") if row.get("mean") is not None else row.get("state")
                 if isinstance(value, (int, float)) and math.isfinite(value):
@@ -117,15 +124,12 @@ class CoordinatorData:
                         if isinstance(row["start"], datetime.datetime)
                         else float(row["start"])
                     )
-                    statistical_rows.append((timestamp, value))
-            combined = {timestamp: value for timestamp, value in statistical_rows}
+                    if row.get("mean") is None and timestamp in recorded:
+                        continue  # filled from the states below
+                    combined[timestamp] = value
             statistical_timestamps[entity_id] = list(combined)
-            fallback_rows = [
-                (timestamp, value)
-                for timestamp, value in recorder_hourly.get(entity_id, [])
-                if timestamp not in combined
-            ]
-            combined.update(fallback_rows)
+            for timestamp, value in recorded.items():
+                combined.setdefault(timestamp, value)
             combined_stats[entity_id] = sorted(combined.items())
         return combined_stats, statistical_timestamps
 
@@ -474,7 +478,7 @@ class CoordinatorData:
         """The first time: the energy per hour of the last year from the long-term statistics (engine/analysis)."""
         if "recorder" not in self.hass.config.components:
             return
-        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder import get_instance, history
         from homeassistant.components.recorder.statistics import statistics_during_period
 
         # the buy price history of every price provider; the engine combines them (CombinedPriceProvider)
@@ -482,27 +486,40 @@ class CoordinatorData:
         home = self.config["home"]["entity_ids"]
         entities = {e for e in (*self.buffered_entities, *price_ids) if e}
         end = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        start = end - datetime.timedelta(days=ANALYSIS_DAYS)
+        recorder = get_instance(self.hass)
         try:
-            stats = await get_instance(self.hass).async_add_executor_job(
-                statistics_during_period, self.hass, end - datetime.timedelta(days=ANALYSIS_DAYS), end, entities, "hour", None, {"mean", "state"}
+            stats = await recorder.async_add_executor_job(
+                statistics_during_period, self.hass, start, end, entities, "hour", None, {"mean", "state"}
             )
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Analysis: could not read the long-term statistics: %s", err)
             return
-        data = {
-            "stats": {
-                # power and battery level: the mean of the hour; prices (state_class total, e.g.
-                # Energi Data Service and Strømligning) only have the state at the end of the hour
-                entity_id: [
-                    (
-                        row["start"].timestamp() if isinstance(row["start"], datetime.datetime) else float(row["start"]),
-                        row["mean"] if row.get("mean") is not None else row["state"],
+        # the hour means of the prices where the Recorder still has the states (see _combine_what_if_statistics)
+        states: dict = {}
+        if price_ids:
+            try:
+                states = await recorder.async_add_executor_job(
+                    partial(
+                        history.get_significant_states,
+                        self.hass,
+                        start,
+                        end,
+                        sorted(price_ids),
+                        None,
+                        include_start_time_state=True,
+                        significant_changes_only=False,
+                        minimal_response=False,
+                        no_attributes=True,
                     )
-                    for row in rows if row.get("mean") is not None or row.get("state") is not None
-                ]
-                for entity_id, rows in stats.items()
-            },
-        }
+                )
+            except Exception as err:  # noqa: BLE001 - the statistics alone are still worth the backfill
+                _LOGGER.warning("Analysis: could not read the recorder history of the prices: %s", err)
+        combined, _ = await self.hass.async_add_executor_job(
+            lambda: self._combine_what_if_statistics(set(entities), stats, self._recorder_hourly_means(states, start, end))
+        )
+        # power and battery level: the mean of the hour; prices: see above
+        data = {"stats": {entity_id: rows for entity_id, rows in combined.items() if rows}}
         # a price sensor that gives the price per MWh (Energy Price Forecast): its history is per kWh like the live prices; a sensor in the wrong unit has none
         for entity_id, divisor in (self.price_provider.price_unit_divisors(self.hass.states.get) if self.price_provider else {}).items():
             if entity_id in data["stats"]:

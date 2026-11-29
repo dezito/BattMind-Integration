@@ -38,6 +38,9 @@ class FutureContext:
     # the max. age rule from day to day: the (becomes old at, kWh) of the old energy, what the battery has delivered since
     # the plan starts (the oldest kWh leave first) and the price of the old energy
     old_energy: dict = field(default_factory=lambda: {"parcels": [], "delivered": 0.0, "price": 0.0})
+    # {hour: what a kWh of the house's use in that hour costs}: the average of the hour's price intervals. grid_prices is
+    # for what is charged in a chosen interval
+    grid_hour_prices: dict = field(default_factory=dict)
 
     def r(self, key: str, **fmt) -> str:
         """Planner explanation text (ui.reason.<key> of texts/<language>.json)."""

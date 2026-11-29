@@ -1991,6 +1991,25 @@ def _what_if_data(engine: BattMindEngine, days: int = 2) -> dict:
     }
 
 
+@pytest.mark.parametrize(("car", "from_sun"), [(0.0, True), (3000.0, False)], ids=["the house alone", "with an ignored car"])
+def test_what_if_gives_the_sun_to_the_whole_house_before_the_battery(car: float, from_sun: bool) -> None:
+    """The house always takes first: with 1000 W in the house 1500 W of the 2500 W midday sun is left for the battery, but
+    not when an ignored consumer of 3000 W is behind the meter too."""
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {}, solar=True)
+    data = _what_if_data(engine)
+    consumption = engine.config["home"]["entity_ids"]["power_consumption_entity_id"]
+    sell = [(ts, 0.1) for ts, _price in data["stats"]["sensor.historical_sell"]]  # not worth selling: the battery stores the sun
+    data["stats"]["sensor.historical_sell"] = sell
+    data["stats"]["sensor.historical_buy"] = [(ts, 2.5) for ts, _price in data["stats"]["sensor.historical_buy"]]
+    engine.config["home"]["entity_ids"]["ignore_consumption_from_entity_ids"] = ["sensor.car"]
+    data["stats"][consumption] = [(ts, 1000.0 + car) for ts, _watt in data["stats"][consumption]]
+    data["stats"]["sensor.car"] = [(ts, car) for ts, _watt in data["stats"][consumption]]
+    result = engine.run_job(realistic_snapshot(now, 40, {}), engine.what_if, data, {})
+    assert result.error is None, result.error
+    assert (result.value["scenario"]["charged_solar_kwh"] > 0.5) is from_sun, result.value["scenario"]["charged_solar_kwh"]
+
+
 @pytest.mark.parametrize("optimizer_control", [True, False])
 def test_what_if_zero_battery_is_no_storage(optimizer_control: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))
