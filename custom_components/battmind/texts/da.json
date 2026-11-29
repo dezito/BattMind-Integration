@@ -633,6 +633,7 @@
     "price_chart_title": "Elpriser pr. time ({valuta_kwh})",
     "now": "Nu",
     "incl_taxes": "Inkl. afgifter",
+    "incl_taxes_less_refund": "Inkl. afgifter, minus refusion",
     "sell_price": "Salgspris",
     "solar_forecast": "Solcelle prognose",
     "forecast": "Prognose",

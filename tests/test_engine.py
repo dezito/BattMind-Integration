@@ -604,7 +604,7 @@ def test_offline_prices_use_the_same_weekday() -> None:
         assert prices[timestamp] == pytest.approx(round(2.0 + timestamp.weekday() / 10 + days / 30, 2))
 
 
-# --- the refund: the price history is stored without it, everything else in BattMind uses prices with it in ---------------
+# --- the refund: every bought kWh gets it (tests/test_refund.py); the price history is stored without it -------------------
 
 
 def _price_history_net_of(refund: float) -> dict:
@@ -632,21 +632,23 @@ def _planned_with_history(refund: float, published_today: bool) -> tuple[BattMin
 
 
 @pytest.mark.parametrize("published_today", [True, False], ids=["later days from the history", "offline"])
-def test_a_refund_never_makes_the_hours_from_the_price_history_cheaper(published_today: bool) -> None:
-    """Nothing else in BattMind has the refund taken off: the same real prices must give the same prices and the same plan."""
+def test_the_plan_takes_the_refund_off_every_hour_once_also_the_hours_from_the_price_history(published_today: bool) -> None:
+    """The same real prices give the same price lists, also the hours the history fills, and the plan buys every hour at that
+    price less the refund: never twice for a history hour, which is stored without it."""
     without, _result = _planned_with_history(0.0, published_today)
     with_refund, _result = _planned_with_history(1.5, published_today)
     assert without.grid_price_cache["sources"].keys() == with_refund.grid_price_cache["sources"].keys()
     assert set(without.grid_price_cache["sources"].values()) & {"database", "offline"}
     assert with_refund.grid_price_cache["prices"] == pytest.approx(without.grid_price_cache["prices"], abs=0.011)
     assert with_refund.sell_price_cache["prices"] == pytest.approx(without.sell_price_cache["prices"], abs=0.011)
-    plans = [[(row["action"], row["buy"], row["sell"]) for row in engine.optimizer_shadow["hours"]] for engine in (without, with_refund)]
-    assert plans[0] and [row[0] for row in plans[1]] == [row[0] for row in plans[0]]
-    assert [row[1:] for row in plans[1]] == [pytest.approx(row[1:], abs=0.011) for row in plans[0]]
+    published = with_refund.grid_price_cache["prices"]
+    rows = with_refund.optimizer_shadow["hours"]
+    assert rows and [row["buy"] for row in rows] == pytest.approx([published[row["hour"]] - 1.5 for row in rows], abs=0.011)
+    assert [row["sell"] for row in rows] == pytest.approx([row["sell"] for row in without.optimizer_shadow["hours"]], abs=0.011)
 
 
-def test_the_battery_price_has_the_refund_in_the_prices_from_the_history(monkeypatch) -> None:
-    """The battery price mixes the provider's prices of today with the history of yesterday: both must have the refund in."""
+def test_the_battery_price_takes_the_refund_off_every_hour_once_also_the_hours_from_the_price_history(monkeypatch) -> None:
+    """The battery price mixes the provider's prices of today with the history of yesterday: both lose the refund once."""
     now = datetime.datetime.combine(DAY, datetime.time(12, 0))
     charging = {"powerwall_charging_consumption": 200.0, "power_consumption_without_all_exclusion": 500.0, "solar_production": 0.0}
     found = {}
@@ -660,9 +662,9 @@ def test_the_battery_price_has_the_refund_in_the_prices_from_the_history(monkeyp
         hours = engine.powerwall_price_details["kwh_price_list"]
         assert len(hours) == 24  # today's published hours and yesterday's from the history
         found[refund] = hours
-    assert found[1.5] == pytest.approx(found[0.0], abs=0.002)
+    assert found[1.5] == pytest.approx([price - 1.5 for price in found[0.0]], abs=0.002)
     yesterday = DAY - datetime.timedelta(days=1)
-    assert found[1.5][-1] == pytest.approx(2.0 + yesterday.weekday() / 10, abs=0.002)  # the real price, refund and all
+    assert found[1.5][-1] == pytest.approx(2.0 + yesterday.weekday() / 10 - 1.5, abs=0.002)  # the real price less the refund
 
 
 def test_price_history_stores_only_the_providers_prices() -> None:

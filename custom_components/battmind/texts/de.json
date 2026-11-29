@@ -633,6 +633,7 @@
     "price_chart_title": "Strompreise pro Stunde ({valuta_kwh})",
     "now": "Jetzt",
     "incl_taxes": "Inkl. Abgaben",
+    "incl_taxes_less_refund": "Inkl. Abgaben, abzgl. Erstattung",
     "sell_price": "Verkaufspreis",
     "solar_forecast": "Solarprognose",
     "forecast": "Prognose",

@@ -15,15 +15,26 @@ from ..prices.intervals import interval_slots, price_grid_minutes
 _LOGGER = logging.getLogger(__name__)
 
 
-def history_refund(engine) -> float:
-    """What the stored buy prices of the price history are without (append_kwh_prices). Every buy price read from them gets
-    it added back: the plan, the booking and the battery price use buy prices with it in. 0 without a price provider."""
+def buy_refund(engine) -> float:
+    """The refund every bought kWh gets (a sold kWh never does). 0 without a price provider: then a bought kWh is never
+    valued cheaper than its price, which is the safe side for buying to sell."""
     provider = getattr(engine, "price_provider", None)
     return 0.0 if provider is None else provider.refund
 
 
 class Pricing:
     """Buy and sell prices and the price of the energy in the battery."""
+
+    def buy_value(self, price: float) -> float:
+        """What a bought kWh costs at this buy price: less the refund (user decision), so negative under it.
+
+        The prices from the providers, get_grid_prices(), the cache and the analysis hours are as published; this is
+        applied once, where a buy price becomes money or is shown. The price history is stored without the refund and
+        gets it added back when read (_database_prices, get_powerwall_kwh_price), so it is a price like the others.
+        """
+        refund = buy_refund(self)
+        # (rounded: the plan's reasons print the price as it is; 4 decimals keep a refund in steps of 0.001)
+        return round(price - refund, 4) if refund else price
 
     def update_grid_prices(self, initial_run: bool = False) -> None:
         if self.price_provider is None:
@@ -145,7 +156,7 @@ class Pricing:
         current_hour = reset_time_to_hour(self.now())
         end = start_of_day(self.now()) + datetime.timedelta(days=days)
         priced_hours = {reset_time_to_hour(timestamp) for timestamp in prices}
-        refund = history_refund(self) if history_key == "history" else 0.0
+        refund = buy_refund(self) if history_key == "history" else 0.0
         missing = {}
         timestamp = current_hour
         while timestamp < end:
@@ -174,8 +185,9 @@ class Pricing:
                 _LOGGER.debug("No %s prices for the price chart: %s", "sell" if sell else "buy", err)
                 return {}
 
+        bought = {timestamp: self.buy_value(price) for timestamp, price in prices(False).items()}
         return price_chart_rows(
-            prices(False), prices(True), self.grid_price_cache.get("sources", {}), start_of_day(self.now()), 7, price_decimals(self.config)
+            bought, prices(True), self.grid_price_cache.get("sources", {}), start_of_day(self.now()), 7, price_decimals(self.config)
         )
 
     def get_price_forecast_value(self, data: list | None = None) -> float:
@@ -265,7 +277,7 @@ class Pricing:
                         grid_price = history["history"][hour][dow][days_ago]
                     except (KeyError, IndexError):
                         grid_price = self.get_price_forecast_value(history["history"][hour][dow])
-                    grid_price += history_refund(self)  # stored without it, prices[loop_timestamp] has it
+                    grid_price += buy_refund(self)  # stored without it, prices[loop_timestamp] has it
                 if loop_timestamp in sell_prices:
                     sell_price = sell_prices[loop_timestamp]
                 else:
@@ -274,7 +286,7 @@ class Pricing:
                     except (KeyError, IndexError):
                         sell_price = self.get_price_forecast_value(history["history_sell"][hour][dow])
 
-                kwh_price = grid_price * grid_share + self.sell_value(sell_price) * solar_share
+                kwh_price = self.buy_value(grid_price) * grid_share + self.sell_value(sell_price) * solar_share
                 kwh_prices.append(round(kwh_price, 3))
                 charged_kwh.append(round(charged, 3))
                 total_cost.append(round(charged * kwh_price, 3))

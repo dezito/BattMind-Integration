@@ -381,7 +381,7 @@
           "powerwall_wear_cost_per_kwh": "Wear cost"
         },
         "data_description": {
-          "refund": "Refund per kWh from state/grid company/supplier, subtracted from the buy price in the price history. 0 if none.",
+          "refund": "Refund per kWh from state/grid company/supplier. It comes off the price of every kWh bought, never off a kWh sold. 0 if none.",
           "sell_fee": "The fee per kWh that the buyer of your electricity takes for buying it. Subtracted from the sell price, with Energi Data Service and Strømligning together with Energinet's net and system tariff, which selling also costs.",
           "spot_vat": "The VAT in percent that is added to the wholesale price of the spot price providers. No default: it depends on your country and your contract.",
           "spot_surcharge": "What is added per kWh to the wholesale price with VAT: grid fee, taxes and your supplier’s margin (with VAT). No default: with 0 the buy price would be too low and the plan too optimistic. Take it from your bill. Give it in the currency of the price sensor.",
@@ -933,7 +933,7 @@
           "powerwall_wear_cost_per_kwh": "Wear cost"
         },
         "data_description": {
-          "refund": "Refund per kWh from state/grid company/supplier, subtracted from the buy price in the price history. 0 if none.",
+          "refund": "Refund per kWh from state/grid company/supplier. It comes off the price of every kWh bought, never off a kWh sold. 0 if none.",
           "sell_fee": "The fee per kWh that the buyer of your electricity takes for buying it. Subtracted from the sell price, with Energi Data Service and Strømligning together with Energinet's net and system tariff, which selling also costs.",
           "spot_vat": "The VAT in percent that is added to the wholesale price of the spot price providers. No default: it depends on your country and your contract.",
           "spot_surcharge": "What is added per kWh to the wholesale price with VAT: grid fee, taxes and your supplier’s margin (with VAT). No default: with 0 the buy price would be too low and the plan too optimistic. Take it from your bill. Give it in the currency of the price sensor.",

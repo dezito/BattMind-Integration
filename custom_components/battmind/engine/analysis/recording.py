@@ -52,6 +52,11 @@ class AnalysisRecording:
             "discharge": kwh("powerwall_discharging_consumption"),
         }
 
+    def _analysis_valued(self, rows: list[dict]) -> list[dict]:
+        """The recorded hours with buy as what a bought kWh cost (buy_value), for everything calculated from them. The kept
+        hours stay as published."""
+        return [{**row, "buy": self.buy_value(row["buy"])} if _is_num(row.get("buy")) else row for row in rows]
+
     def _analysis_record_hour(self, start: datetime.datetime) -> None:
         end = start.replace(minute=59, second=59)
         row = self._analysis_row(self.power_values(start, end))
@@ -96,7 +101,7 @@ class AnalysisRecording:
             return
         solar = self.config["solar"]
         previous = self.analysis_db["days"].get((date - datetime.timedelta(days=1)).isoformat(), {})
-        day = summarize_day(rows, previous.get("soc_end"), solar["powerwall_battery_level_min"])
+        day = summarize_day(self._analysis_valued(rows), previous.get("soc_end"), solar["powerwall_battery_level_min"])
         # the level at the end of the day is the level of its last hour: after a missed last hour the next day does not start from it
         day["soc_exact"] = bool(day["soc_exact"]) and keys[-1].endswith("T23")
         if all(row.get("flows") == FLOWS_VERSION for row in rows):
@@ -160,7 +165,7 @@ class AnalysisRecording:
         ):
             return None, "soc"
         solar = self.config["solar"]
-        # the hours store the raw sell price, a sale is worth sell_value() of it
+        # the hours store the published prices: a sale is worth sell_value() of it, a purchase buy_value()
         hours = [
             {
                 "use": max(_num(row["home"]) - _num(row.get("ignored")), 0.0),
@@ -168,7 +173,7 @@ class AnalysisRecording:
                 "ignored": _num(row.get("ignored")) + _num(row.get("own")),
                 "charge": _num(row["charge"]),
                 "discharge": _num(row["discharge"]),
-                "buy": row["buy"],
+                "buy": self.buy_value(row["buy"]),
                 "sell": self.sell_value(row["sell"]),
             }
             for row in rows

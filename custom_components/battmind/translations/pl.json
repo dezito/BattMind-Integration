@@ -321,7 +321,7 @@
       },
       "price_fees": {
         "data_description": {
-          "refund": "Kwota zwrotu od państwa/dostawcy",
+          "refund": "Zwrot za kWh od państwa, operatora sieci lub dostawcy. Odejmowany od ceny każdej kupionej kWh, nigdy od sprzedanej. 0, jeśli brak.",
           "sell_fee": "Opłata za kWh, którą kupujący Twoją energię pobiera za jej zakup. Odejmowana od ceny sprzedaży, w przypadku Energi Data Service i Strømligning razem z taryfą sieciową i systemową Energinet, które również kosztuje sprzedaż.",
           "spot_vat": "VAT w procentach doliczany do ceny giełdowej u dostawców cen giełdowych. Brak wartości domyślnej: zależy od kraju i umowy.",
           "spot_surcharge": "Co dolicza się za kWh do ceny giełdowej z VAT: opłata sieciowa, podatki i marża sprzedawcy (z VAT). Brak wartości domyślnej: przy 0 cena zakupu byłaby za niska, a plan zbyt optymistyczny. Weź to z rachunku. Podaj ją w walucie czujnika ceny.",
@@ -877,7 +877,7 @@
       },
       "price_fees": {
         "data_description": {
-          "refund": "Kwota zwrotu od państwa/dostawcy",
+          "refund": "Zwrot za kWh od państwa, operatora sieci lub dostawcy. Odejmowany od ceny każdej kupionej kWh, nigdy od sprzedanej. 0, jeśli brak.",
           "sell_fee": "Opłata za kWh, którą kupujący Twoją energię pobiera za jej zakup. Odejmowana od ceny sprzedaży, w przypadku Energi Data Service i Strømligning razem z taryfą sieciową i systemową Energinet, które również kosztuje sprzedaż.",
           "spot_vat": "VAT w procentach doliczany do ceny giełdowej u dostawców cen giełdowych. Brak wartości domyślnej: zależy od kraju i umowy.",
           "spot_surcharge": "Co dolicza się za kWh do ceny giełdowej z VAT: opłata sieciowa, podatki i marża sprzedawcy (z VAT). Brak wartości domyślnej: przy 0 cena zakupu byłaby za niska, a plan zbyt optymistyczny. Weź to z rachunku. Podaj ją w walucie czujnika ceny.",

@@ -59,6 +59,8 @@ class HistoryQueries:
             buy_price, sell_price = recorded_prices["buy_price"], recorded_prices["sell_price"]
         else:
             buy_price = self.get_grid_prices().get(start)
+            if buy_price is not None:
+                buy_price = self.buy_value(buy_price)  # (recorded prices above already are what a bought kWh cost)
             sell_price = self.get_sell_prices().get(start)
             if buy_price is None or sell_price is None:
                 raise ValueError(f"Buy or sell price not found for timestamp {start}. buy_price: {buy_price}, sell_price: {sell_price}")

@@ -258,12 +258,18 @@ asks for no VAT and surcharge; those are only for the wholesale prices of the sp
   Entities** (*Show disabled entities*). The price forecasts also need *Include price forecasts for the next week?* in
   the Strømligning options. If a sensor BattMind uses is disabled later, or Strømligning stops providing it, a
   **repair** names it. Until it is fixed a missing tariff counts as 0, which makes the sell price too high.
-- **Refund:** the price history keeps buy prices without it, and BattMind adds it back when it reads them. It does
-  not change the plan, the charging history or the savings: they use the buy price as the price integration gives it.
-  Keep the value unchanged: the kept prices are without the *Refund* of the day they were stored, and the one set
-  now is added back. After a change, prices read from the history are off by the difference until newer days have
+- **Refund:** an amount per kWh that comes back on every kWh you buy, never on a kWh you sell. BattMind takes it off
+  every buy price: in the plan, the price chart, the charging history and the savings, the analysis and the what-if.
+  A price under the *Refund* is then a negative buy price. Buying to sell still only happens when the sale pays for
+  the purchase after the loss and the wear and earns the profit you ask for.
+  With a *Refund* bigger than the difference between buying and selling, buying to sell pays in many hours: then only
+  the wear and your profit settings limit how much the battery is used, so set them realistically.
+  The price integrations' sensors and the recorded hours keep the published prices, and a charging history booked
+  before is not changed: right after an update or a new value the energy already in the battery keeps its old cost,
+  so until it is used its savings show too low and the profit rules may hold on to it. The price history keeps buy prices without the *Refund*; BattMind adds the one set now back
+  when it reads them. After you change the value, those prices are off by the difference until newer days have
   replaced the kept ones (as many weeks as the price history is kept for).
-  Selling costs the **sell fee** (what the buyer of your electricity charges for buying it) plus Energinet's net
+- Selling costs the **sell fee** (what the buyer of your electricity charges for buying it) plus Energinet's net
   and system tariff:
   sell price = price − the tariffs and taxes in it − (sell fee + net tariff + system tariff).
   The price charts on the dashboard show the same sell price.

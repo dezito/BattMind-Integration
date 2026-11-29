@@ -633,6 +633,7 @@
     "price_chart_title": "Ціни на електроенергію за годину ({valuta_kwh})",
     "now": "Зараз",
     "incl_taxes": "З податками",
+    "incl_taxes_less_refund": "З податками, мінус відшкодування",
     "sell_price": "Ціна продажу",
     "solar_forecast": "Сонячний прогноз",
     "forecast": "Прогноз",

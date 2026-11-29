@@ -206,7 +206,7 @@ class Analysis(AnalysisRecording, AnalysisPublishing, PlanCheck):
                         known["flows"] = FLOWS_VERSION
                         corrected += 1
             elif date not in days or days[date].get("statistics"):
-                days[date] = {**summarize_day([rows[key] for key in sorted(rows)], previous_soc, minimum), "final": True, "statistics": True}
+                days[date] = {**summarize_day(self._analysis_valued([rows[key] for key in sorted(rows)]), previous_soc, minimum), "final": True, "statistics": True}
             elif days[date].get("flows") != FLOWS_VERSION:
                 if self._analysis_correct_flows(date, days[date], rows, flow_hours & solar_hours & ignored_hours, previous_soc, minimum, tz):
                     corrected += 1
@@ -264,7 +264,7 @@ class Analysis(AnalysisRecording, AnalysisPublishing, PlanCheck):
         keys = self._hour_keys(date, tz)
         if not day.get("final") or not keys <= rows.keys() or not keys <= complete_hours:
             return False
-        fresh = summarize_day([rows[key] for key in sorted(rows)], previous_soc, minimum)
+        fresh = summarize_day(self._analysis_valued([rows[key] for key in sorted(rows)]), previous_soc, minimum)
         if any(abs(_num(fresh[key]) - _num(day.get(key))) > FLOWS_SCORE_TOLERANCE_KWH for key in ("charged", "discharged")):
             for key in DAY_SUMS:
                 day[key] = fresh[key]

@@ -633,6 +633,7 @@
     "price_chart_title": "Electricity prices per hour ({valuta_kwh})",
     "now": "Now",
     "incl_taxes": "Incl. taxes",
+    "incl_taxes_less_refund": "Incl. taxes, less refund",
     "sell_price": "Sell price",
     "solar_forecast": "Solar forecast",
     "forecast": "Forecast",

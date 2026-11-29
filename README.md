@@ -53,9 +53,33 @@ The full list is in [Features](docs/features.md).
 - **[Discharging rules](docs/rules/discharging.md):** profit only, prioritise by energy cost, before the sun and max. age of kWh
 - **[Selling rules](docs/rules/selling.md):** maximise profit, sell excess kWh, minimum profit and excluded hours
 - **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning
-- **[Solar](docs/rules/solar.md) (optional):** surplus charging, optimised solar charging and a forecast from Solcast, Forecast.Solar or Helios Forecast and/or own history
+- **[Solar](docs/rules/solar.md) (optional):** surplus charging, optimised solar charging and a solar forecast from one of these, and/or own history:
+  - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
+    only one drawn in the dashboard's price charts
+  - [Forecast.Solar](https://www.home-assistant.io/integrations/forecast_solar/): built into Home Assistant; adds up the
+    roof planes of a solar source in the Energy dashboard; the free plan covers today and tomorrow
+  - [Helios Forecast](https://github.com/ReikanYsora/Helios-Forecast): learns your roof from your production
+  - Own history: the weather forecast and your stored production per weather type, without a forecast integration and
+    for the hours a forecast does not cover
+  - So far only Solcast is [confirmed with real data](docs/tested-integrations.md)
 - **[Cost price of the battery's energy](docs/how-it-works.md#the-cost-of-a-kwh-from-the-battery)** including source, loss and wear
-- **Price providers:** [Energi Data Service](https://github.com/MTrab/energidataservice), [Strømligning](https://github.com/MTrab/stromligning), [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant), the spot forecast integrations (Spot Forecast, Elprisprognos, Wattcast) and your own published prices (EPEX Spot, GE-Spot, Octopus Energy, Nord Pool), with a [price database](docs/how-it-works.md#prices) as fail-safe
+- **Price providers** (one or more):
+  - **Current prices and forecast:**
+    - [Energi Data Service](https://github.com/MTrab/energidataservice): tariffs and sell price; the forecast comes
+      with *Carnot*
+    - [Strømligning](https://github.com/MTrab/stromligning): tariffs and sell price; the forecast when its price
+      forecasts are enabled
+    - [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant): most of Europe
+    - [Spot Forecast](https://github.com/cygnusb/ha-spot-forecast): wholesale prices with your VAT and surcharge
+    - [Elprisprognos](https://github.com/AlexAsplund/ha-elprognos): wholesale prices with your VAT and surcharge
+    - [Wattcast](https://github.com/SectorTll/wattcast-homeassistant): wholesale prices with your VAT and surcharge
+  - **Current prices only** (your own published prices, next to a provider with a forecast):
+    - [EPEX Spot](https://github.com/mampfes/ha_epex_spot)
+    - [GE-Spot](https://github.com/enoch85/ge-spot)
+    - [Octopus Energy](https://github.com/BottlecapDave/HomeAssistant-OctopusEnergy)
+    - [Nord Pool](https://github.com/custom-components/nordpool)
+  - **With all of them:** the sell fee and the *Refund*, forecast prices corrected with their measured bias, and a [price database](docs/how-it-works.md#prices) as fail-safe.
+    What each one needs for a sell price is under [Prices](docs/getting-started.md#prices)
 - **[Analysis](docs/dashboard-analysis.md#analysis)** and a **[what-if simulator](docs/what-if-simulator.md)**
 - **[Ready-made dashboard](docs/dashboard-analysis.md)**, several instances, five languages (Danish, English, German, Polish and Ukrainian)
 
