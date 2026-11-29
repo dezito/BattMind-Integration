@@ -161,13 +161,13 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 ema = calculate_ema(values) / 1000 * correction_factor
                 trend = calculate_trend(values) / 1000 * correction_factor if values else 0.0
                 avg = average(values) / 1000 * correction_factor
-                price = grid_prices.get(dt, 0.0)
+                price = grid_prices.get(dt)  # None: no price at all; the consumption is real, the cost unknown (never 0)
                 for key, value in (("ema", ema), ("trend", trend), ("average", avg)):
                     charging_plan[day]["hour_cost_prediction"][key][hour] = {
                         "percentage": kwh_to_percentage(value),
                         "kwh": value,
                         "price": price,
-                        "cost": price * value,
+                        "cost": None if price is None else price * value,
                     }
                 charging_plan[day]["discharge_timestamps"].append(start_of_day_datetime.replace(hour=hour))
                 charging_plan[day]["battery_level_flow"][hour] = []
@@ -176,16 +176,18 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             for kind in ("ema", "trend", "average"):
                 dict_sorted = sorted(
                     charging_plan[day]["hour_cost_prediction"][kind].items(),
-                    key=lambda kv: (kv[1]["cost"], kv[0]),
+                    key=lambda kv: (kv[1]["cost"] is not None, kv[1]["cost"] or 0.0, kv[0]),  # without a price: last
                     reverse=True,
                 )
                 charging_plan[day]["sorted_hour_cost_prediction"][kind] = [s[0] for s in dict_sorted]
 
                 grouped_dict: dict = {}
                 last_hour = -2
+                last_priced = True
                 dict_key = 0
                 for sorted_hour in charging_plan[day]["sorted_hour_cost_prediction"][kind]:
-                    if sorted_hour != last_hour + 1:
+                    priced = charging_plan[day]["hour_cost_prediction"][kind][sorted_hour]["price"] is not None
+                    if sorted_hour != last_hour + 1 or priced != last_priced:
                         dict_key = sorted_hour
                         grouped_dict[dict_key] = {"hours": [], "kwh": [], "price": [], "cost": [], "avg_price": 0.0, "total_cost": 0.0, "total_kwh": 0.0}
                     prediction = charging_plan[day]["hour_cost_prediction"][kind][sorted_hour]
@@ -194,13 +196,17 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                     grouped_dict[dict_key]["price"].append(prediction["price"])
                     grouped_dict[dict_key]["cost"].append(prediction["cost"])
                     last_hour = sorted_hour
+                    last_priced = priced
                 for group in grouped_dict.values():
-                    group["avg_price"] = average(group["price"])
-                    group["total_cost"] = sum(group["cost"])
+                    priced = group["price"][0] is not None  # a group is all priced or all without a price
+                    group["avg_price"] = average(group["price"]) if priced else None
+                    group["total_cost"] = sum(group["cost"]) if priced else None
                     group["total_kwh"] = sum(group["kwh"])
                 charging_plan[day]["grouped_hour_cost_prediction"][kind] = grouped_dict
                 charging_plan[day]["grouped_sorted_hour_cost_prediction"][kind] = [
-                    s[0] for s in sorted(grouped_dict.items(), key=lambda kv: (kv[1]["total_cost"], kv[0]), reverse=True)
+                    s[0] for s in sorted(
+                        grouped_dict.items(), key=lambda kv: (kv[1]["total_cost"] is not None, kv[1]["total_cost"] or 0.0, kv[0]), reverse=True
+                    )
                 ]
 
             if self.enabled("solar_charging"):

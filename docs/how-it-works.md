@@ -181,6 +181,10 @@ is used when prices are missing:
 - **The cost of the energy in the battery** for hours where the price integration has no price any more.
 - **The value of the solar surplus** in the solar forecast from the stored history.
 
+An hour with neither is no free hour: it has no price. Its consumption still counts in the battery level forecast of
+the rules, which rank it after the priced hours and never charge because of it; the optimiser leaves it out of its
+calculation.
+
 The hours with prices from the database are listed under *Using offline prices for some hours* in the
 overview. The database is part of the [backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data) and is
 imported from the PyScript version.
@@ -191,7 +195,8 @@ All decisions compare a price now with what a kWh from the battery costs. It is 
 
 1. **The energy itself.** A grid kWh costs the buy price it was charged at. A solar kWh costs what it
    would have been sold for – that is what you give up by storing it. BattMind keeps a running average
-   of what is in the battery.
+   of what is in the battery. Before the charging history has a price, it is estimated from what was
+   charged the last 24 hours; an hour whose price is not known is left out of that average.
 2. **Loss.** The configured (or measured) round trip loss. 1 kWh out of the battery costs
    `price ÷ (1 − loss)`. The loss is split evenly between charging and discharging: with 10 % loss,
    5 kWh from the grid become 4.74 kWh in the battery and 4.5 kWh back out.

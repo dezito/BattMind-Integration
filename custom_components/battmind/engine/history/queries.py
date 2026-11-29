@@ -186,7 +186,7 @@ class HistoryQueries:
                     percentage = self.kwh_to_percentage(kwh)
                     solar_percentage = self.kwh_to_percentage(charged["kWh_from_local_energy"])
                     cost_loss = self.calc_battery_loss_cost(cost)
-                    total_cost = (cost + cost_loss) + abs(cfg["solar"]["powerwall_wear_cost_per_kwh"])
+                    total_cost = (cost + cost_loss) + abs(cfg["solar"]["powerwall_wear_cost_per_kwh"]) * kwh  # wear is per kWh
 
                     new_battery_level = percentage + expenses["percentage"]
                     if new_battery_level > current_battery_level and percentage > 0.0:

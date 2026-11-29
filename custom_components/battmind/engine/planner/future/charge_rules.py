@@ -197,6 +197,8 @@ class FutureChargeRules:
             if sorted_timestamp <= ctx.current_hour:
                 continue
             sorted_price = ctx.charging_plan[day]["hour_cost_prediction"][ctx.forecast_type][sorted_hour]["price"]
+            if sorted_price is None:
+                continue  # without a price the hour is no reason to charge
             sorted_battery_level = (ctx.charging_plan[day]["battery_level_flow"].get(sorted_hour) or [0.0])[0]
             # only the part of the hour the battery (incl. solar) doesn't cover already
             sorted_kwh_needed = self.uncovered_kwh(ctx, day, sorted_hour)
