@@ -27,10 +27,21 @@ Run the suite with `../ha-dev/run_tests_windows.ps1 battmind
 in `%LOCALAPPDATA%\ha-dev-tests\venv`; the shims in `../ha-dev/windows`
 (fcntl, resource, a pytest plugin that disables the socket guard and linecache's
 file-staleness check) must be on `PYTHONPATH` when calling that venv directly.
-The runner executes the suite in parallel with pytest-xdist; pass `'-n' '0'`
-(quoted, otherwise PowerShell reads it as a script parameter) to debug in one
-process with `-x`, `-s` or `--pdb`. Tests must not depend on the run being slow:
-wait for real conditions or real time, not a fixed number of `sleep(0)` yields.
+The runner executes the suite in parallel with pytest-xdist and picks the number
+of workers from what it is asked for, since starting them costs seconds: single
+tests (`file::test`) run in one process, one file gets 4 workers, up to 5 files 8,
+everything else 16 (never more than the logical processors; `HA_TEST_WORKERS`
+overrides it). Pass `'-n' '0'` (quoted, otherwise PowerShell reads it as a script
+parameter) to debug in one process with `-x`, `-s` or `--pdb`; it is also the
+fastest for one small file, but much slower for a large one. The tests run from a
+copy on the local disk (`%LOCALAPPDATA%\ha-dev-tests\src`), which is faster than
+the network share: tracebacks show the copy's paths, edit the files here, and set
+`HA_TEST_IN_PLACE=1` to run them where they are (breakpoints). Tests must not
+depend on the run being slow: wait for real conditions or real time, not a fixed
+number of `sleep(0)` yields. Nor may they really wait: at a start with a missing
+or unavailable entity the integration waits 2 minutes, which the autouse fixture
+`no_startup_waits` in `tests/conftest.py` sets to 0 seconds (a test of the wait
+itself sets the real value back). `--durations=25` shows the slowest tests.
 The system Python 3.11 lacks
 HA/astral. Do not create the venv on a network drive; it installs extremely
 slowly. The Docker run `../ha-dev/dev.ps1 test battmind [pytest args]` is the

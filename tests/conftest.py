@@ -14,8 +14,11 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN, default_options
+from custom_components.battmind.coordinator import lifecycle
 
 PREFIX = "bmtest"
+# the real startup waits, for the test that is about them (the other tests don't wait, see no_startup_waits)
+MISSING_ENTITY_RETRY_SECONDS = lifecycle.MISSING_ENTITY_RETRY_SECONDS
 
 BATTERY_LEVEL = "sensor.home_battery_level"
 BATTERY_FLOW = "sensor.home_battery_power"
@@ -109,6 +112,14 @@ async def async_advance(hass: HomeAssistant, seconds: float) -> None:
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow custom_components/battmind to be loaded in every test."""
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_startup_waits(monkeypatch) -> None:
+    """A test that leaves a configured entity missing or unavailable would wait 2 real minutes at the start. The same code
+    runs, without the waiting."""
+    monkeypatch.setattr(lifecycle, "MISSING_ENTITY_RETRY_SECONDS", 0)
+    monkeypatch.setattr(lifecycle, "UNAVAILABLE_ENTITY_CHECK_SECONDS", 0)
 
 
 @pytest.fixture

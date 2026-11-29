@@ -30,6 +30,11 @@ from ..management.storage import DB_NAMES, load_legacy_databases
 
 _LOGGER = logging.getLogger(__name__)
 
+# the startup waits for configured entities (_async_validate_entities); the tests set the seconds to 0 (tests/conftest.py)
+MISSING_ENTITY_RETRY_SECONDS = 120
+UNAVAILABLE_ENTITY_CHECK_SECONDS = 10
+UNAVAILABLE_ENTITY_CHECKS = 12  # 2 minutes in all
+
 
 class CoordinatorLifecycle:
     """Setup, startup, restore of a backup, file log and unload."""
@@ -336,7 +341,7 @@ class CoordinatorLifecycle:
         if missing:
             _LOGGER.warning("Entities not found, retrying in 2 minutes: %s", ", ".join(missing))
             self.set_charging_rule(f"📟{t('ui.validation_procedure.entity_missing_try_again')}")
-            await asyncio.sleep(120)
+            await asyncio.sleep(MISSING_ENTITY_RETRY_SECONDS)
             missing = [e for e in entities if self.hass.states.get(e) is None]
             if missing:
                 persistent_notification.async_create(
@@ -358,8 +363,8 @@ class CoordinatorLifecycle:
         if unavailable:
             _LOGGER.warning("Entities unavailable, waiting up to 2 minutes: %s", ", ".join(unavailable))
             self.set_charging_rule(f"📟{t('ui.validation_procedure.entity_unavailable_try_again')}")
-            for _ in range(12):
-                await asyncio.sleep(10)
+            for _ in range(UNAVAILABLE_ENTITY_CHECKS):
+                await asyncio.sleep(UNAVAILABLE_ENTITY_CHECK_SECONDS)
                 unavailable = _unavailable()
                 if not unavailable:
                     break
