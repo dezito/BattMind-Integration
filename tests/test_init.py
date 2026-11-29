@@ -36,10 +36,11 @@ from custom_components.battmind.const import (
     WHAT_IF_SWITCHES,
     WHAT_IF_TEXTS,
 )
-from custom_components.battmind.coordinator import BattMindCoordinator
+from custom_components.battmind.coordinator import BattMindCoordinator, lifecycle
 from custom_components.battmind.engine import BattMindEngine, JobResult
 from custom_components.battmind.prices import create_price_provider
 
+from . import conftest
 from .conftest import CONSUMPTION, PREFIX, async_advance, async_join_workers, async_unload_and_join, set_source_states
 
 
@@ -859,8 +860,10 @@ async def test_entity_names_follow_the_language_of_the_entry(hass: HomeAssistant
     assert hass.states.get(entity_id).attributes["friendly_name"].endswith("Solar surplus charging")
 
 
-async def test_missing_entity_waits_and_notifies(hass: HomeAssistant, mock_entry) -> None:
+async def test_missing_entity_waits_and_notifies(hass: HomeAssistant, mock_entry, monkeypatch) -> None:
     """A configured entity that does not exist: retry after 2 minutes, then a persistent notification."""
+    assert conftest.MISSING_ENTITY_RETRY_SECONDS == 120
+    monkeypatch.setattr(lifecycle, "MISSING_ENTITY_RETRY_SECONDS", conftest.MISSING_ENTITY_RETRY_SECONDS)
     set_source_states(hass)
     hass.states.async_remove(CONSUMPTION)
     mock_entry.add_to_hass(hass)

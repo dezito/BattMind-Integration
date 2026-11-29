@@ -887,11 +887,38 @@ for timers. When calling the test venv's Python directly, put
 `../ha-dev/dev.ps1 import-legacy` before adding the integration.
 
 Keep test runs short (user decision). While fixing, run only the test files
-that cover the change (`'-n' '0'` for a single file); after a failure rerun
-only what failed (`--lf`, `-x` to stop at the first failure). Run the full
+that cover the change; the Windows runner picks the number of workers (`'-n' '0'`
+only for debugging or one small file). After a failure rerun only what failed,
+by test id (`file::test`; `--lf` works in the devcontainer, not in the Windows
+runner), `-x` to stop at the first failure. Run the full
 suite once, after the last change and before reporting the task done: not
 after every fix or review round, and in a multi-agent task only once, by the
 main agent, not by each subagent. `--durations=25` shows the slowest tests.
+
+**Writing tests (user decision): tests must be fast.**
+
+- **No real waiting.** A test never sits out a production wait (retry,
+  debounce, sample or settle interval, timeout): keep the wait a module
+  constant that is read when the code runs and shorten it in the test with
+  `monkeypatch`/`patch`, or advance the timers (`async_advance()`). Shorten
+  every wait on the tested path, not only the first, and never the production
+  value. Waiting for a real condition (a worker thread, a short polling loop)
+  is fine. At a start with a missing or unavailable entity the integration
+  waits 2 minutes; tests must not: `no_startup_waits` in `tests/conftest.py`
+  sets the waits to 0, and a test of the wait itself sets the real value back.
+- **Cheapest level** that proves the behavior: a pure function or one engine job
+  before a loaded config entry; load an entry only for what needs Home
+  Assistant.
+- **Only the work the assertions need:** no extra simulated hours, planner runs,
+  dashboard renders or entry reloads. Parametrize over languages or variants
+  only where each can fail on its own.
+- **Speed never costs coverage:** don't delete or weaken a test or an assertion
+  to save time, and don't mock away the code under test. Removing tests is the
+  user's decision.
+- **Measure** new or changed tests with `--durations=10`. A test over 5 seconds
+  needs a reason (it really computes that much); otherwise find what it waits
+  for or repeats. About the same round time on every run points to a wait or a
+  timeout.
 
 The devcontainer, the Windows venv and its shims, debugging in one process
 (`'-n' '0'`), the pinned test dependencies, and where the ha-dev seed and
