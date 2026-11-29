@@ -1,11 +1,11 @@
 """Local (solar) energy and the solar database."""
 from __future__ import annotations
 
-import datetime
 from copy import deepcopy
 
 from ...const import WEATHER_CONDITION_DICT
 from ...utils.helpers import get_closest_key
+from ...utils.power import charge_shares
 from .forecast import SOLAR_SCORES
 
 
@@ -31,27 +31,15 @@ class EnergySolar:
         surplus, solar_surplus, _, _ = self._local_energy(from_timestamp, to_timestamp, without_all_exclusion)
         return solar_surplus if solar_only else surplus
 
-    def calc_local_energy_kwh(self, from_timestamp, to_timestamp, kwh: float) -> tuple[float, float]:
-        """(kWh charged from local energy, of which solar) for kwh charged in the window."""
-        if not kwh:
-            return 0.0, 0.0
-        watt = kwh * 1000.0
-        from_local, _, solar, local = self._local_energy(from_timestamp, to_timestamp, without_all_exclusion=True)
-        solar_part = solar / local * from_local if from_local > 0.0 and local > 0.0 else 0.0
-        if from_local > watt:
-            solar_part *= from_local / watt
-            from_local = watt
-        return round(min(round(max(from_local, 0.0) / 1000, 3), kwh), 3), round(solar_part / 1000, 3)
-
     def kwh_charged_by_solar(self) -> None:
         """Add the solar energy charged into the battery the last hour to the kWh sensor."""
         if not self.is_solar_configured():
             return
-        now = self.now()
-        charging_watt = self._charging_watt(self.get_powerwall_values(now - datetime.timedelta(minutes=60), now))
-        solar_watt = self.local_energy_available(period=60, without_all_exclusion=True, solar_only=True)
+        data = self.power_values(period=60)
+        _, solar_share = charge_shares(data)
+        solar_watt = data["powerwall_charging_consumption"] * solar_share
         if solar_watt and self._out is not None:
-            self._out.solar_kwh_increment += round(min(round(max(solar_watt, 0.0), 3), charging_watt) / 1000, 3)
+            self._out.solar_kwh_increment += round(solar_watt / 1000, 3)
 
     def _power_consumption_available(self) -> bool:
         entity_id = self.config["home"]["entity_ids"]["power_consumption_entity_id"]

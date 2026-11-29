@@ -149,7 +149,9 @@ loss, and a plan that is the best possible one scores 100 % whatever level the d
 
 The best possible cost is calculated afterwards with the day's actual consumption, solar and prices, the same
 power limits, wear and profit requirements (*min. profit per kWh*, *min. total profit*, *min. kWh to sell*), and
-the efficiency at each hour's charge/discharge power (when the efficiency curves are used). A trade that would not
+the efficiency at each charge/discharge power (when the efficiency curves are used). An hour whose price changes
+within it is calculated **price interval by price interval**: what happened in each interval at its price, with
+the power limits of the interval and the hourly minimums split over its intervals. A trade that would not
 have met the requirements is not counted as a possible saving. Big moves are whole steps of about 0.05 kWh of
 battery level (up to 0.2 kWh for the biggest batteries); in every hour the best plan can also cover the whole house load or store the whole solar surplus
 exactly, so a small load or surplus is neither lost nor invented. Forecast errors still count against the score –
@@ -174,8 +176,8 @@ a real price (a forecast, an estimate from the price history or an offline price
 not measured (never the 100 % fail-safe), the day's energy does not add up (more than 30 % of the usable battery
 off, for example a jump of the level, or an ignored consumer took more battery energy than the battery has room
 to refill), the battery cannot be modelled, the hours were recorded by an older version, or it is the day the
-clocks go back (25 hours). The hourly price is the
-mean of its price periods, and only when every period has a real price. The battery level is read from the
+clocks go back (25 hours). An hour counts only when every one of its price periods has a real price. An hour
+without sensor readings for each period is calculated as one, at the mean of its prices. The battery level is read from the
 sensor itself, never held over from before it was lost. Days from the long-term statistics have no
 hourly prices and are not scored. Below the table the dashboard lists the days of the last 30 without a score and
 why.

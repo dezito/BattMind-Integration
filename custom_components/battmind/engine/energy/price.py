@@ -5,6 +5,7 @@ import datetime
 import logging
 from copy import deepcopy
 
+from ...prices.intervals import hourly_price_averages
 from ...utils.helpers import average, day_of_week
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,8 +39,9 @@ class EnergyPrice:
         refund = provider.refund if provider else 0.0
         # only the provider's real prices - never a forecast (a market without published prices stores nothing), and the
         # hours filled from the history must not be stored again
-        grid = {ts.hour: price for ts, price in (provider.get_buy_real_prices() if provider else {}).items() if ts.date() == today}
-        sell = {ts.hour: price for ts, price in (provider.get_sell_real_prices() if provider else {}).items() if ts.date() == today}
+        # one price per hour: the average over time of its price intervals, never the price of one of them
+        grid = {ts.hour: price for ts, price in hourly_price_averages(provider.get_buy_real_prices() if provider else {}).items() if ts.date() == today}
+        sell = {ts.hour: price for ts, price in hourly_price_averages(provider.get_sell_real_prices() if provider else {}).items() if ts.date() == today}
         if len(grid) < 23:
             _LOGGER.warning("Missing hours in today's prices (buy %s, sell %s), not saving the price history", len(grid), len(sell))
             return

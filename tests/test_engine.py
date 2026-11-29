@@ -648,9 +648,10 @@ def test_the_plan_takes_the_refund_off_every_hour_once_also_the_hours_from_the_p
 
 
 def test_the_battery_price_takes_the_refund_off_every_hour_once_also_the_hours_from_the_price_history(monkeypatch) -> None:
-    """The battery price mixes the provider's prices of today with the history of yesterday: both lose the refund once."""
+    """The battery price mixes the provider's prices of today with the history of the days before: both lose the refund once."""
     now = datetime.datetime.combine(DAY, datetime.time(12, 0))
-    charging = {"powerwall_charging_consumption": 200.0, "power_consumption_without_all_exclusion": 500.0, "solar_production": 0.0}
+    charging = {"powerwall_charging_consumption": 200.0, "power_consumption": 500.0, "power_consumption_without_all_exclusion": 500.0,
+                "solar_production": 0.0}
     found = {}
     for refund in (0.0, 1.5):
         engine = BattMindEngine(build_config({**OPTIONS, "refund": refund}), "test", TEXTS)
@@ -660,11 +661,11 @@ def test_the_battery_price_takes_the_refund_off_every_hour_once_also_the_hours_f
         result = engine.run_job(snapshot(now, 100), engine.get_powerwall_kwh_price)
         assert result.error is None, result.error
         hours = engine.powerwall_price_details["kwh_price_list"]
-        assert len(hours) == 24  # today's published hours and yesterday's from the history
+        assert len(hours) == 48  # today's published hours and, as far as the buffers measure, the days before from the history
         found[refund] = hours
     assert found[1.5] == pytest.approx([price - 1.5 for price in found[0.0]], abs=0.002)
-    yesterday = DAY - datetime.timedelta(days=1)
-    assert found[1.5][-1] == pytest.approx(2.0 + yesterday.weekday() / 10 - 1.5, abs=0.002)  # the real price less the refund
+    oldest = DAY - datetime.timedelta(days=2)
+    assert found[1.5][-1] == pytest.approx(2.0 + oldest.weekday() / 10 - 1.5, abs=0.002)  # the real price less the refund
 
 
 def test_price_history_stores_only_the_providers_prices() -> None:

@@ -669,7 +669,7 @@ class WhatIf:
                 buy_price,
                 sell_value,
                 max(net_use - produced, 0.0),
-                max(produced - net_use, 0.0),
+                max(produced - net_use - row["ignored"], 0.0),  # the house always takes first, also what the forecast ignores
                 can_sell=can_sell,
             ))
         if not hours:

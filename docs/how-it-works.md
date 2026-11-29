@@ -143,6 +143,12 @@ its price from the price history, and otherwise it has none. The plan is never m
 price before a missing slot is not repeated over it. The current price (what is shown and used right now) is still
 the latest price before the moment.
 
+**Money per slot.** Charging and selling are worth the price of the slot they happen in, never the price of one slot
+for a whole hour. When the prices differ within an hour, the booking of the hour adds up every slot: what was charged,
+used and sold in it times its price. (With the same price on every slot, an hourly price, the hour is booked as one.)
+Where only the hour is known, it costs the average of its slots: what using the battery saves in an hour of the plan,
+the value of the solar forecast, and the stored price history.
+
 **Forecast prices** (e.g. Carnot) get a small adder of 0.033 kr per day ahead, so the plan prefers known
 prices: a forecast buy price is raised and a forecast sell price is lowered, so buying and selling look a
 little worse than at a known price. (With a fixed solar sell price a sale is worth the fixed price minus the
@@ -195,8 +201,22 @@ All decisions compare a price now with what a kWh from the battery costs. It is 
 
 1. **The energy itself.** A grid kWh costs the buy price it was charged at. A solar kWh costs what it
    would have been sold for – that is what you give up by storing it. BattMind keeps a running average
-   of what is in the battery. Before the charging history has a price, it is estimated from what was
-   charged the last 24 hours; an hour whose price is not known is left out of that average.
+   of what is in the battery: the charges of the history, newest first, until they hold what the battery
+   holds. Before the charging history has a price, it is estimated the same way from what the sensors
+   measured as far back as BattMind keeps their readings (about two days); an hour whose price is not
+   known is left out of that average.
+
+   **When the history only covers a part** of what is in the battery (typically just after the installation),
+   the rest gets its own price: that of the charges the sensors measured in hours the history has nothing of
+   (also the hour that is running; an hour under 0.05 kWh counts as standby), else of the cheapest hours of the
+   last 24 hours. Example: 6 kWh in the battery and a history of 2 kWh at 0.50. The other
+   4 kWh were measured at 2.00, so the battery energy costs (2 × 0.50 + 4 × 2.00) / 6 = **1.50** before loss
+   and wear. Without any price for the rest, or without a reading of the battery level, the price of the history
+   is used for all of it. The
+   [what-if simulator](what-if-simulator.md) has no measurements and always uses the price of its history.
+
+   **Sun and grid:** the house always takes first – all of it, also a car and other consumers the forecast
+   ignores. Only what is left of the sun goes into the battery; the rest of a charge comes from the grid.
 2. **Loss.** The configured (or measured) round trip loss. 1 kWh out of the battery costs
    `price ÷ (1 − loss)`. The loss is split evenly between charging and discharging: with 10 % loss,
    5 kWh from the grid become 4.74 kWh in the battery and 4.5 kWh back out.
@@ -220,6 +240,11 @@ All decisions compare a price now with what a kWh from the battery costs. It is 
 
 So charging from the grid at 0.80 only pays when the energy is used in hours that cost more than 0.99 kr –
 plus the **min. profit per kWh** you have set.
+
+In the charging history every kWh out of the battery costs that price. What it covers of the house's use saves
+the buy price (what would have been bought), and what goes beyond the house is sold at the sell price. Example:
+the house uses 1.5 kWh and the battery gives 0.3 kWh of it, energy that cost 2.00, at a buy price of 3.00:
+0.3 × 3.00 − 0.3 × 2.00 = **0.30 saved**.
 
 The overview shows what the energy in the battery has cost right now, split into energy, charging loss and wear:
 

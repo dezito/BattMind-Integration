@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.battmind.const import build_config, default_options
 from custom_components.battmind.prices import CombinedPriceProvider
-from custom_components.battmind.prices.intervals import common_interval_minutes, price_grid_minutes
+from custom_components.battmind.prices.intervals import common_interval_minutes, hourly_price_averages, price_grid_minutes
 
 DAY = datetime.date(2026, 11, 22)
 NEXT_DAY = DAY + datetime.timedelta(days=1)
@@ -229,6 +229,14 @@ def test_a_real_provider_drops_a_price_that_is_no_number_and_it_is_missing_from_
     # through the combined prices (the ones the planner reads): 10:15 is not made up from 10:00
     combined = provider.get_buy_prices()
     assert _at(DAY, 10, 15) not in combined and len(combined) == 95
+
+
+def test_hourly_averages_can_leave_out_hours_that_are_not_covered() -> None:
+    """The first hour is covered by 30 and 30 minutes, the second only by its first quarter before a gap of hours."""
+    prices = {_at(DAY, 0): 2.0, _at(DAY, 0, 30): 3.0, _at(DAY, 1): 5.0, _at(DAY, 1, 15): 6.0, _at(DAY, 4): 7.0}
+    assert set(hourly_price_averages(prices)) == {_at(DAY, 0), _at(DAY, 1), _at(DAY, 4)}
+    assert hourly_price_averages(prices, full_hours_only=True)[_at(DAY, 0)] == pytest.approx(2.5)
+    assert _at(DAY, 1) not in hourly_price_averages(prices, full_hours_only=True)
 
 
 def test_interval_helpers() -> None:

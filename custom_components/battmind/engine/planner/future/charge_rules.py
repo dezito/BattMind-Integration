@@ -122,7 +122,7 @@ class FutureChargeRules:
                     profit_with_kwh = []
                     for hour in ctx.charging_plan[day]["hour_cost_prediction"][ctx.forecast_type]:
                         loop_timestamp = ctx.charging_plan[day]["start_of_day"].replace(hour=hour)
-                        loop_price = ctx.grid_prices.get(loop_timestamp)
+                        loop_price = ctx.grid_hour_prices.get(loop_timestamp)  # what using the kWh in that hour saves
                         if loop_price is None or loop_timestamp <= timestamp or self.solar_surplus_in_hour(ctx.charging_plan, ctx.current_hour, loop_timestamp) > 0.0:
                             continue
                         profit = self.charge_kwh_profit(ctx, price, loop_price)
@@ -287,7 +287,7 @@ class FutureChargeRules:
             if round(kwh_needed, 1) <= 0.0:
                 continue
             _LOGGER.debug("Needed before max level: day %s hour %02d needs %.2f kWh", day, hour, kwh_needed)
-            needed_price = ctx.grid_prices.get(needed_timestamp)
+            needed_price = ctx.grid_hour_prices.get(needed_timestamp)
             if needed_price is None:
                 continue
 

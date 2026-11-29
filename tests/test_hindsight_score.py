@@ -84,6 +84,118 @@ def test_the_baseline_is_the_battery_at_its_start_level() -> None:
     assert score["no_battery"] - score["actual"] < possible
 
 
+def _quarter_day() -> list[dict]:
+    """24 hours in quarters: the first quarter of every hour costs 1.0, the other three 3.0. A house of 0.125 kWh a quarter and
+    the best possible day: charge 0.375 kWh in every cheap quarter, use 0.125 kWh in each of the three dear ones."""
+    return [
+        {"use": 0.125, "solar": 0.0, "ignored": 0.0, "charge": 0.375 if quarter == 0 else 0.0, "discharge": 0.0 if quarter == 0 else 0.125,
+         "buy": 1.0 if quarter == 0 else 3.0, "sell": 0.5, "hours": 0.25}
+        for _hour in range(24) for quarter in range(4)
+    ]
+
+
+def test_the_best_possible_plan_within_the_hours_scores_100_percent() -> None:
+    """Scored per interval: an hour of the average price (2.5) could not see that charging in the cheap quarter pays."""
+    score, reason = _score(_quarter_day())
+    assert reason is None
+    assert score["optimal_raw"] <= score["actual"] + 0.01
+    assert _ratio(score) == pytest.approx(1.0, abs=0.02)
+    assert score["no_battery"] - score["actual"] == pytest.approx(24 * 3 * 0.125 * 2.0, abs=0.05)  # 9 kWh moved from 3.0 to 1.0
+
+
+@pytest.mark.parametrize("lowest", [0.0, -0.5], ids=["a price of 0", "a negative price"])
+def test_a_best_plan_scores_100_percent_on_a_day_with_a_price_of_0_or_below(lowest: float) -> None:
+    """One interval at or below 0 must not switch off what keeps the energy of small moves."""
+    hours = _quarter_day()
+    hours[-1] = {**hours[-1], "buy": lowest, "use": 0.0, "discharge": 0.0}
+    score, reason = _score(hours)
+    assert reason is None
+    assert score["optimal_raw"] <= score["actual"] + 0.02
+
+
+@pytest.mark.parametrize("quarters", [4, 12], ids=["15 minutes", "5 minutes"])
+def test_the_best_plan_can_charge_and_discharge_at_full_power_in_short_intervals(quarters: int) -> None:
+    """A lossy battery that charges at its full 5 kW in the 4 cheap hours' intervals and sells at 5 kW in 2 dear hours: the
+    best plan has to be able to do the same, not only whole level steps under the limit."""
+    lossy = lambda _power: 0.949  # noqa: E731
+    length = 1.0 / quarters
+    energy = 5.0 * length
+    rows = [{"load": 0.0, "buy": 1.0, "sell": 0.5, "hours": length} for _ in range(quarters)]
+    rows += [{"load": 0.0, "buy": 4.0, "sell": 3.5, "hours": length} for _ in range(quarters)]
+    stored = quarters * energy * 0.949
+    cost = hindsight_costs(rows, 1.0, [1.0], 1.0, 19.0, 5.0, 5.0, lossy, lossy, 0.0)[0]
+    best = quarters * energy * 1.0 - stored * 0.949 * 3.5  # 5 kWh bought at 1.0, what is left of it sold at 3.5
+    # the last, partial sale is whole level steps (0.09 kWh in this battery), so a part of a step can stay unsold
+    assert cost == pytest.approx(best, abs=0.12)
+
+
+def test_a_day_of_hourly_prices_scores_the_same_with_the_length_of_its_rows() -> None:
+    hours = _hours(charge=FILL, discharge=dict.fromkeys(range(3, 19), 0.5))
+    assert _score(hours) == _score([{**row, "hours": 1.0} for row in hours])
+
+
+def test_a_day_of_whole_hours_gives_the_cost_it_always_gave() -> None:
+    """What is added for short intervals must not move a day of whole hours (the figure is that of the hourly model)."""
+    lossy = lambda power: 0.949 - 0.01 * min(power, 5.0) / 5.0  # noqa: E731
+    rows = [{"load": -2.3 if 10 <= hour < 14 else 0.73, "buy": 0.6 if hour < 6 else 3.1 if 17 <= hour < 21 else 1.4,
+             "sell": 0.1 if hour < 6 else 2.2 if 17 <= hour < 21 else 0.7} for hour in range(24)]
+    cost = hindsight_costs(rows, 4.0, [4.0], 1.0, 9.0, 3.0, 3.0, lossy, lossy, 0.1, 0.1, 0.2, 0.5)[0]
+    assert cost == pytest.approx(3.352182210019963, abs=1e-9)
+
+
+def test_the_score_of_a_day_takes_every_interval_of_an_hour_with_differing_prices(monkeypatch) -> None:
+    """An hour stored with intervals is scored interval by interval, an hour without as one."""
+    engine = _engine()
+    flows = {"home": 0.5, "ignored": 0.0, "solar": 0.0, "charge": 0.0, "discharge": 0.0}
+    rows = [{**flows, "sv": SCORE_VERSION, "buy": 2.0, "sell": 1.0, "soc": 20.0} for _hour in range(24)]
+    rows[3]["slots"] = [{"h": 0.25, **flows, "home": 0.1 * quarter, "own": 0.05, "buy": float(quarter), "sell": 0.5}
+                        for quarter in range(1, 5)]
+    scored: list = []
+    monkeypatch.setattr("custom_components.battmind.engine.analysis.recording.day_score",
+                        lambda hours, *args, **kwargs: scored.extend(hours) or (None, "test"))
+    day, previous = {"soc_start": 20.0, "soc_end": 20.0}, {"soc_end": 20.0, "soc_exact": True}
+    present = engine._hour_keys(DAY.isoformat(), None)
+    assert engine._analysis_score(DAY, present, rows, day, previous) == (None, "test")
+    assert [hour["hours"] for hour in scored] == [1.0] * 3 + [0.25] * 4 + [1.0] * 20
+    assert [(hour["use"], hour["ignored"], hour["buy"]) for hour in scored[3:7]] == [
+        (pytest.approx(0.1 * quarter), 0.05, float(quarter)) for quarter in range(1, 5)]
+
+
+def test_the_efficiency_is_read_at_the_power_of_the_interval_not_at_its_energy() -> None:
+    """1.25 kWh of sun in a quarter is 5 kW."""
+    asked: list[float] = []
+
+    def efficiency(power: float) -> float:
+        asked.append(power)
+        return 1.0
+
+    rows = [{"load": -1.25, "buy": 3.0, "sell": 0.0, "hours": 0.25}]
+    assert hindsight_costs(rows, 1.0, [2.25], 1.0, 9.0, 5.0, 5.0, efficiency, ONE, 0.0) == [pytest.approx(0.0, abs=1e-6)]
+    # read at 5 kW for the surplus, and nowhere above the first battery level step over the 5 kW limit (the moves stop there)
+    assert pytest.approx(5.0) in asked and max(asked) <= 5.0 + 0.05 / 0.25 + 1e-6
+
+
+def test_the_least_sale_and_the_least_profit_are_split_over_the_intervals_of_an_hour() -> None:
+    """At least 1 kWh an hour: a quarter has to sell 0.25 kWh (its 3 kW give at most 0.75), as the planner's rules split it."""
+    rows = [{"load": 0.0, "buy": 3.0, "sell": 2.0, "hours": 0.25}]
+    cost = hindsight_costs(rows, 5.0, [1.0], 1.0, 9.0, 3.0, 3.0, ONE, ONE, 0.0, min_sell_kwh=1.0)[0]
+    assert cost == pytest.approx(-0.75 * 2.0, abs=0.01)
+
+
+def test_an_hour_measured_again_from_the_statistics_loses_its_old_intervals(monkeypatch) -> None:
+    """The intervals were made from the old readings: with the hour's energy replaced they no longer belong to it."""
+    now = datetime.datetime.combine(DAY, datetime.time(12, 59))
+    engine = started_engine(now, 50.0)
+    key = datetime.datetime.combine(DAY, datetime.time(3)).strftime("%Y-%m-%dT%H")
+    engine.analysis_db["hours"][key] = {"home": 0.5, "ignored": 0.0, "use": 0.5, "solar": 0.0, "charge": 3.0, "discharge": 0.0,
+                                        "buy": 2.0, "sell": 1.0, "slots": [{"h": 0.25}]}
+    stamp = datetime.datetime.combine(DAY, datetime.time(3), tzinfo=TZ).timestamp()
+    stats = {"sensor.consumption": [(stamp, 500.0)], "sensor.battery_power": [(stamp, 0.0)]}
+    result = engine.run_job(snapshot(now, 50.0), engine.analysis_update, {"stats": stats})
+    assert result.error is None, result.error
+    assert engine.analysis_db["hours"][key]["charge"] == 0.0 and "slots" not in engine.analysis_db["hours"][key]
+
+
 def test_ignored_consumers_are_not_part_of_the_score() -> None:
     # solar surplus that a car took: the same day as one where the sun never made it
     with_car, _ = _score(_hours(charge=FILL, discharge=dict.fromkeys(range(3, 19), 0.5), h12={"solar": 2.0, "ignored": 1.0}))

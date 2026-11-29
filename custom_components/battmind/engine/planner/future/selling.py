@@ -50,7 +50,7 @@ class FutureSelling:
                 below_reserve[loop_timestamp] = ctx.percentage_to_kwh(min(sum(flow) - minimum, 0.0)) * ctx.efficiency
                 full_before[loop_timestamp] = full_count
                 prediction = data["hour_cost_prediction"][ctx.forecast_type].get(loop_timestamp.hour)
-                grid_price = ctx.grid_prices.get(loop_timestamp)
+                grid_price = ctx.grid_hour_prices.get(loop_timestamp)
                 if (
                     prediction is not None and grid_price is not None
                     and loop_timestamp in data["discharge_timestamps"] and self.solar_surplus_in_hour(ctx.charging_plan, ctx.current_hour, loop_timestamp) <= 0.0
