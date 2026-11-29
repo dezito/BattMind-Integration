@@ -32,6 +32,8 @@ FALLBACK_ACTION = ("discharge_allowed", None)
 class _KnownPrices:
     """The price provider of a replay: only the real prices known at the planning time."""
 
+    refund = 0.0  # the replay's prices already have it off (what_if.py)
+
     def __init__(self) -> None:
         self.buy: dict = {}
 
@@ -62,6 +64,9 @@ class ReplayInputs:
 
     def get_grid_prices(self, update_prices: bool = False) -> dict:
         return self.replay_buy
+
+    def buy_value(self, price: float) -> float:
+        return price  # the replay's hours already have what a bought kWh costs: never the refund twice
 
     def get_sell_prices(self, update_prices: bool = False) -> dict:
         return self.replay_sell

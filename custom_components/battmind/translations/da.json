@@ -381,7 +381,7 @@
           "powerwall_wear_cost_per_kwh": "Slitageomkostning"
         },
         "data_description": {
-          "refund": "Refusion pr. kWh fra stat/netselskab/leverandør, trækkes fra købsprisen i prishistorikken. 0 hvis ingen.",
+          "refund": "Refusion pr. kWh fra stat/netselskab/leverandør. Trækkes fra prisen på al strøm, der købes, men aldrig fra strøm, der sælges. 0 hvis ingen.",
           "sell_fee": "Gebyret pr. kWh, som køberen af din strøm tager for at købe den. Trækkes fra salgsprisen, ved Energi Data Service og Strømligning sammen med Energinets nettarif og systemtarif, som også koster ved salg.",
           "spot_vat": "Momsen i procent, der lægges på børsprisen hos udbyderne af børspriser. Ingen standardværdi: den afhænger af dit land og din aftale.",
           "spot_surcharge": "Det, der lægges på børsprisen med moms pr. kWh: nettarif, afgifter og din leverandørs avance (med moms). Ingen standardværdi: med 0 bliver købsprisen for lav og planen for optimistisk. Tag det fra din regning. Angiv det i prissensorens valuta.",
@@ -933,7 +933,7 @@
           "powerwall_wear_cost_per_kwh": "Slitageomkostning"
         },
         "data_description": {
-          "refund": "Refusion pr. kWh fra stat/netselskab/leverandør, trækkes fra købsprisen i prishistorikken. 0 hvis ingen.",
+          "refund": "Refusion pr. kWh fra stat/netselskab/leverandør. Trækkes fra prisen på al strøm, der købes, men aldrig fra strøm, der sælges. 0 hvis ingen.",
           "sell_fee": "Gebyret pr. kWh, som køberen af din strøm tager for at købe den. Trækkes fra salgsprisen, ved Energi Data Service og Strømligning sammen med Energinets nettarif og systemtarif, som også koster ved salg.",
           "spot_vat": "Momsen i procent, der lægges på børsprisen hos udbyderne af børspriser. Ingen standardværdi: den afhænger af dit land og din aftale.",
           "spot_surcharge": "Det, der lægges på børsprisen med moms pr. kWh: nettarif, afgifter og din leverandørs avance (med moms). Ingen standardværdi: med 0 bliver købsprisen for lav og planen for optimistisk. Tag det fra din regning. Angiv det i prissensorens valuta.",

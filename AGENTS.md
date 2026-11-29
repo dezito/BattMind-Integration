@@ -611,6 +611,17 @@ Keep these invariants when touching any planner rule:
     hour of the day: hours without any value are 0.0 up to the last known hour, and `known_hours` /
     `solar_known_hours` counts the real ones. A complete day means `known_hours == 24`, never `len == 24` alone.
 
+### Refund (buy price)
+
+Refund (user decision): every bought kWh gets it, a sold kWh never does; buying to sell only when the sale pays after
+loss, wear and the wanted profit. `Pricing.buy_value()` takes it off (4 decimals, may be negative) once, where a buy
+price becomes money or is shown: the planner's price copy, the booking's live price (`recorded_prices` are already
+valued), the battery price, the price chart, the offline-hours table, the score, the day summaries and the what-if
+hours; the replay engine's `buy_value()` returns the price unchanged. Providers, `get_grid_prices()`, the cache and the
+recorded analysis hours stay as published; the buy lists of `kwh_avg_prices_db` are stored without the refund and every
+reader adds it back (`buy_refund()`). Without a price provider the refund is 0. `SCORE_VERSION` was deliberately not
+raised for it.
+
 ### Sell price (`calculate_sell_price()` in `prices/base.py`)
 
 Decided with the user: selling a kWh costs the **sell fee + Energinet's net

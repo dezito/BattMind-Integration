@@ -20,7 +20,7 @@ row (not in a table with a single row), also inside a group of hours.
 | Card | Shows |
 |---|---|
 | **Battery level forecast** | the forecast battery level for the plan, with the planned 🟢 charging, 🟡 discharging, 🔴 stop (solar only) and forced discharge |
-| **Electricity prices** | the buy price incl. taxes, the sell price, the price forecast and the solar forecast (drawn only for Solcast). The title shows 🔵 lowest, 🟢 average and 🟣 highest price. A warning with a restart button appears if the price integration is down |
+| **Electricity prices** | the buy price incl. taxes less the *Refund*, the sell price, the price forecast and the solar forecast (drawn only for Solcast). The title shows 🔵 lowest, 🟢 average and 🟣 highest price. A warning with a restart button appears if the price integration is down |
 | **Current rule and action** | `sensor.<prefix>_current_charging_rule` and the action, incl. the battery's power right now |
 | **Charging history** | each charge and discharge with its rule, kWh and price, and totals per month |
 | **Overview** | the key figures of the period, the plan per day (the hours of the day as squares, and a row per stretch of hours with its reason and the battery level; click a row to see the numbers), the full bill of the period (with the card_mod add-on installed, each day starts with a line) without/with the battery (with [Cable Juice Planner](cookbook.md#together-with-cable-juice-planner-ev) also the cars' planned charging and the bill incl. the cars), and the solar forecast per day, with a sentence about the sun for today and tomorrow (see [The sun in words](#the-sun-in-words)) |
@@ -105,11 +105,11 @@ From the charging history:
 | Column | Meaning |
 |---|---|
 | Charged (☀️) | kWh into the battery, in brackets the part from solar |
-| Charge price | what a kWh in the battery cost: grid at the buy price, solar at the sell price it would otherwise have earned |
+| Charge price | what a kWh in the battery cost: grid at the buy price less the *Refund*, solar at the sell price it would otherwise have earned |
 | Discharged | kWh out of the battery |
 | Value | what a discharged kWh was worth: the energy the house didn't buy, plus sales |
 | Margin/kWh | value minus charge price – the margin per kWh before loss and wear. The bigger, the better the battery moves energy from cheap to expensive hours |
-| Avg. price | the month's average buy price over all hours |
+| Avg. price | the month's average buy price less the *Refund*, over all hours |
 | Savings | what the battery saved, after loss and wear |
 
 <details markdown="1">

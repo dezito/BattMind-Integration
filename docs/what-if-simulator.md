@@ -28,7 +28,7 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
   then Energi Data Service, then Energy Price Forecast for the hours without history). The planner runs when the prices of
   the next day are published (13:00) and plans until the end of the next day; that plan is executed
   until the next publication. A history that starts before 13:00 is first planned with the prices of
-  its own day. No price forecast or offline prices are used.
+  its own day. No price forecast or offline prices are used. Every bought kWh is valued less the *Refund* set now.
 - **Consumption and solar:** the actual consumption (without ignored consumers) and the actual solar
   surplus of each hour are the forecast, so the plan is not disturbed by a bad forecast. The forecast
   type and the price forecast correction therefore have no effect in the simulator. The solar surplus

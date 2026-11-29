@@ -192,7 +192,7 @@ class Overview:
                 n_pairs = 4
                 overview.append(f"\n\n<details><summary><b>{t('ui.cheap_grid_charge_hours.offline_prices')}!!!</b></summary>\n")
                 by_day = defaultdict(list)
-                for ts, price in sorted(self.grid_price_cache["missing_hours"].items()):
+                for ts, price in sorted((ts, self.buy_value(price)) for ts, price in self.grid_price_cache["missing_hours"].items()):
                     by_day[ts.date()].append((ts.strftime("%H:%M"), f"{price:.2f}{valuta}"))
                 for day_date in sorted(by_day):
                     rows = by_day[day_date]

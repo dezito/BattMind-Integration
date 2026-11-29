@@ -83,7 +83,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         amount_of_days = int(config["days_to_predict"])
 
         # read-only below
-        grid_prices = self.get_grid_prices()
+        grid_prices = {timestamp: self.buy_value(price) for timestamp, price in self.get_grid_prices().items()}  # what a kWh costs
         grid_sell_prices = self.get_sell_prices()
         battery_expenses = self.battery_expenses
         sorted_by_cheapest_price = sorted(grid_prices.items(), key=lambda kv: (kv[1], kv[0]))

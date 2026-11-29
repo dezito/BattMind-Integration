@@ -321,7 +321,7 @@
       },
       "price_fees": {
         "data_description": {
-          "refund": "Erstattungsbetrag vom Staat/Anbieter",
+          "refund": "Erstattung pro kWh vom Staat, Netzbetreiber oder Anbieter. Wird vom Preis jeder gekauften kWh abgezogen, nie bei verkauften. 0, wenn es keine gibt.",
           "sell_fee": "Die Gebühr pro kWh, die der Käufer deines Stroms für den Kauf verlangt. Wird vom Verkaufspreis abgezogen, bei Energi Data Service und Strømligning zusammen mit Energinets Netz- und Systemtarif, die der Verkauf ebenfalls kostet.",
           "spot_vat": "Die MwSt. in Prozent, die auf den Börsenpreis der Anbieter von Börsenpreisen aufgeschlagen wird. Kein Standardwert: Er hängt von deinem Land und deinem Vertrag ab.",
           "spot_surcharge": "Was pro kWh auf den Börsenpreis mit MwSt. aufgeschlagen wird: Netzentgelt, Abgaben und die Marge deines Lieferanten (mit MwSt.). Kein Standardwert: Mit 0 wäre der Kaufpreis zu niedrig und der Plan zu optimistisch. Nimm ihn von deiner Rechnung. Gib ihn in der Währung des Preissensors an.",
@@ -877,7 +877,7 @@
       },
       "price_fees": {
         "data_description": {
-          "refund": "Erstattungsbetrag vom Staat/Anbieter",
+          "refund": "Erstattung pro kWh vom Staat, Netzbetreiber oder Anbieter. Wird vom Preis jeder gekauften kWh abgezogen, nie bei verkauften. 0, wenn es keine gibt.",
           "sell_fee": "Die Gebühr pro kWh, die der Käufer deines Stroms für den Kauf verlangt. Wird vom Verkaufspreis abgezogen, bei Energi Data Service und Strømligning zusammen mit Energinets Netz- und Systemtarif, die der Verkauf ebenfalls kostet.",
           "spot_vat": "Die MwSt. in Prozent, die auf den Börsenpreis der Anbieter von Börsenpreisen aufgeschlagen wird. Kein Standardwert: Er hängt von deinem Land und deinem Vertrag ab.",
           "spot_surcharge": "Was pro kWh auf den Börsenpreis mit MwSt. aufgeschlagen wird: Netzentgelt, Abgaben und die Marge deines Lieferanten (mit MwSt.). Kein Standardwert: Mit 0 wäre der Kaufpreis zu niedrig und der Plan zu optimistisch. Nimm ihn von deiner Rechnung. Gib ihn in der Währung des Preissensors an.",

@@ -637,6 +637,7 @@ class WhatIf:
             hour_provider = source["provider"]
             buy_price = source["buy"][ts]
             sell_price = source["sell"].get(ts, buy_price)
+            buy_price = self.buy_value(buy_price)  # after the sell price: a sale never gets the refund
             hour_sell_history = source["sell_price_history_available"]
             if hour_sell_history:
                 tariffs, tariff_exact = hour_tariff_values[ts]
