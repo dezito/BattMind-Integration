@@ -277,7 +277,7 @@ class FutureOptimizer:
         """kWh price incl. loss and wear of the energy in the battery at the end of hour index of the optimal plan."""
         unit = ctx.battery_expenses.get("unit")
         if not isinstance(unit, (int, float)):
-            unit = self.get_powerwall_kwh_price()
+            unit = self.battery_unit_price()
         minimum = ctx.config["solar"]["powerwall_battery_level_min"]
         start_kwh = ctx.percentage_to_kwh(max(ctx.get_battery_level() - minimum, 0.0)) / ctx.efficiency
         raw = _running_battery_price(start_kwh, unit, steps[: index + 1])

@@ -76,7 +76,7 @@ class FutureSupport:
         target = ctx.charging_plan[day]["start_of_day"].replace(hour=23 if hour is None else hour)
         unit = ctx.battery_expenses.get("unit")
         if not isinstance(unit, (int, float)):
-            unit = self.get_powerwall_kwh_price()
+            unit = self.battery_unit_price()
         # amounts as kWh charged (AC), like the charging history's unit price
         steps = []
         timestamp = ctx.current_hour

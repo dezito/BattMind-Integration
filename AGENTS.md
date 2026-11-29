@@ -622,6 +622,14 @@ recorded analysis hours stay as published; the buy lists of `kwh_avg_prices_db` 
 reader adds it back (`buy_refund()`). Without a price provider the refund is 0. `SCORE_VERSION` was deliberately not
 raised for it.
 
+### Battery price and hours without a price
+
+`battery_unit_price()` is the raw price of the energy in the battery; `get_powerwall_kwh_price()` adds loss and wear
+once, and the rules and the optimiser start from the raw one. Without a priced charge in the last 24 hours it is the
+average of the cheapest buy prices of those hours, as many as a full charge takes (user decision). Wear is per kWh,
+never per history row. A plan hour without any price has price and cost `None` in `hour_cost_prediction`, is ranked
+last and is never a reason to charge. Never read a price with `.get(…, 0.0)`.
+
 ### Sell price (`calculate_sell_price()` in `prices/base.py`)
 
 Decided with the user: selling a kWh costs the **sell fee + Energinet's net
