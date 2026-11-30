@@ -309,6 +309,21 @@ private agent memory). Update or remove a note when it stops being true.
   `optimal_raw`: `tests/test_hindsight_score.py` requires that a best possible plan scores 100 % when the day ends
   higher, ends lower, loses energy in standby, feeds an ignored consumer, or has loads and surpluses smaller than a
   level step. Keep a new case of that kind with any model change.
+- Hindsight score rules (user decisions): the best plan keeps to the configured minimum and maximum level; only where the
+  battery was measured outside them does that day's range reach what was measured, within 0..100 %, so the day is still
+  scored. It may charge and discharge any number of times a day. It never sells under `usage_reserve` as it is when the day
+  is scored, while the house may use that energy. Rows of a resting battery (`standby_flows()`) are left out of the day and
+  of what the best plan must net; the energy balance, and whether that net fits the range, are judged with them. Saved is
+  never more than possible, so no score is over 100 %. Keep the tests for two full cycles in a day and for standby at both
+  ends of the range.
+- The Reason column (`engine/analysis/reasons.py`, user decisions): it says what happened in the dearest hours, never a
+  guess. An hour needs `REASON_MIN_LOSS` (scaled by currency); at most two reasons, at most one from 90 %; "Optimal" only at
+  100 % before rounding. "Did not follow" only where the plan check judged the same hour `ok: False` for that action;
+  nothing the battery could not do is named (empty, full, unknown level, a solar surplus, unsupported grid charging).
+  One run of `hindsight_costs()` per hour of the day is too slow for one job: the work is stored (`analysis_db["why_work"]`,
+  with everything `day_score()` used, the efficiency curves included) and done a few runs per hour end the next day. Don't
+  replace it by a second, faster optimiser (it was tried: the losses near the limit were not reliable). The action seconds
+  are taken once per hour (`plan_check_take()`) at the start of `analysis_hour_end` and stored on the analysis hour.
 - Measured capacity (`utils/capacity.py`, `analysis_db["capacity"]`, published as `battery_capacity`) is always measured; the
   figures are two bounds that are never blended: charging (AC kWh per 100 % level) is an upper bound of the usable
   capacity, discharging a lower bound, because the efficiency is not known. Only `battery_size_used()` (`engine/battery.py`)
@@ -554,6 +569,9 @@ Keep these invariants when touching any planner rule:
 - Partial charge hours are real: the battery level is in `plan_inputs_hash`,
   so every cron interval replans from the new level. The optimiser models
   this with grid fractions 25/50/75/100 %.
+- `step_hour()` reads the efficiency curves at the power of the part of the hour
+  that is left (kWh ÷ `fraction`); every kWh in `OptimizerHour` for the current
+  hour is for the minutes left.
 - A fixed solar sell price (`production_price` != -1) is a settlement
   agreement: a sold kWh is worth fixed price − the hour's raw sell price and
   can be negative. Use `sell_value()` (`engine/pricing.py`) everywhere; keep

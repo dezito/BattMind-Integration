@@ -14,6 +14,7 @@ emoji always means the same rule.
 | The solar forecast (overview) | ☀️ the surplus per day, 🌅/🌇 sunrise and sunset, 🌤️ when the sun would fill the battery |
 | The charging history | the rules that were active in each hour, and the column headers (📈 charged, 📉 discharged, ⚖️ balance, 💰 savings, ☀️ solar share) |
 | The analysis → *Per rule* | charged and discharged kWh per rule |
+| The analysis → *Hindsight score* | what happened in the dearest hours ([The Reason column](dashboard-analysis.md#the-reason-column)): ✅ ⏸ 🔌 ⚠️ ▶️ 💰. These mark what happened, not a rule |
 | The emoji explanation (dashboard sidebar) | `sensor.<prefix>_emoji_description` – the list below in your language |
 
 <details markdown="1">

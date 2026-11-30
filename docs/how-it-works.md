@@ -226,7 +226,8 @@ All decisions compare a price now with what a kWh from the battery costs. It is 
    of the battery level (see [Battery efficiency](dashboard-analysis.md#battery-efficiency)); a curve
    entered in the setup takes precedence over the measured one. BattMind interpolates linearly between
    points and uses the nearest endpoint outside the range. The whole-period optimiser evaluates the
-   efficiency at its actual planned power; the rule planner and cost calculation use the efficiency at
+   efficiency at its actual planned power (in the hour that is going on: the average power over the
+   part of the hour that is left); the rule planner and cost calculation use the efficiency at
    the configured maximum power. Until a power step has enough measurements, the round-trip model above
    is used.
 3. **Wear** per kWh taken out.

@@ -1483,6 +1483,59 @@ def test_optimizer_interpolates_efficiency_at_the_actual_power() -> None:
     assert discharged[0] == pytest.approx(50.0 - 1.0 / 0.75 / 10.0 * 100.0)
 
 
+@pytest.mark.parametrize(
+    ("action", "level", "load", "solar", "limit", "power", "expected"),
+    [
+        # load, solar, limit and power are those of a whole hour (kWh = kW); the part of an hour gets its share of them
+        ("discharge_allowed", 30.0, 0.0, 4.0, None, 4.0, 0.80 + 2.0 / 3.0 * 0.16),  # the sun charges
+        ("grid_charging", 30.0, 0.0, 0.0, 4.0, 4.0, 0.80 + 2.0 / 3.0 * 0.16),
+        ("discharge_allowed", 80.0, 4.0, 0.0, None, 4.0, 0.75 + 2.0 / 3.0 * 0.20),  # the house
+        ("force_discharge", 80.0, 1.0, 0.0, 3.0, 4.0, 0.75 + 2.0 / 3.0 * 0.20),
+        # without a kWh limit: the full rate, the top of the curves
+        ("grid_charging", 30.0, 0.0, 0.0, None, 5.0, 0.96),
+        ("force_discharge", 80.0, 1.0, 0.0, None, 5.0, 0.95),
+    ],
+    ids=["solar_charge", "grid_charge", "house", "sale", "full_rate_charge", "full_rate_sale"],
+)
+def test_the_rest_of_an_hour_has_the_efficiency_of_its_power(action, level, load, solar, limit, power, expected) -> None:
+    """The kWh of the current hour are those of the minutes left: read as the power of a whole hour they looked like a low
+    power with a worse efficiency, and the plan held the battery in the hour it was in."""
+    cfg = OptimizerConfig(
+        **{
+            **CFG.__dict__,
+            "charge_efficiency_curve": ((2000.0, 0.80), (5000.0, 0.96)),
+            "discharge_efficiency_curve": ((2000.0, 0.75), (5000.0, 0.95)),
+        }
+    )
+    for fraction in (1.0, 0.25):
+        hour = OptimizerHour(0, 1.0, 1.0, load * fraction, solar * fraction, fraction=fraction)
+        new_level = step_hour(hour, level, action, cfg, None if limit is None else limit * fraction)[0]
+        battery_kwh = abs(new_level - level) / 100.0 * cfg.battery_size
+        ac_kwh = power * fraction
+        efficiency = battery_kwh / ac_kwh if new_level > level else ac_kwh / battery_kwh
+        assert efficiency == pytest.approx(expected), f"{fraction=}"
+
+
+def test_the_battery_is_not_held_in_a_dear_hour_because_part_of_it_has_passed() -> None:
+    """25 minutes into the dearest hour, with less in the battery than the evening takes: the rest of that hour is used. Read
+    as a whole hour's power, the 0.48 kWh left looked less efficient than the next, a little cheaper hour, so it was held.
+
+    A reproduction of that case with a small margin either way; test_the_rest_of_an_hour_has_the_efficiency_of_its_power
+    is what pins the behaviour."""
+    cfg = OptimizerConfig(
+        battery_size=10.0, level_min=5.0, level_max=100.0, max_charge=5.0, max_discharge=5.0, efficiency=0.92, wear=0.1,
+        discharge_efficiency_curve=((250.0, 0.73), (750.0, 0.81), (1250.0, 0.855), (1750.0, 0.874), (2250.0, 0.916)),
+        min_profit_per_kwh=0.2, min_total_profit=0.2, min_sell_kwh=0.2,
+    )
+    left = 35 / 60
+    hours = [OptimizerHour(17, 3.47, 1.54, 0.83 * left, 0.0, fraction=left)]
+    for hour, buy, load in ((18, 3.36, 1.02), (19, 3.18, 0.82), (20, 3.06, 0.75), (21, 2.23, 0.89), (22, 2.16, 0.90), (23, 1.94, 0.65)):
+        hours.append(OptimizerHour(hour, buy, 1.2, load, 0.0))
+    end_value = cfg.efficiency * (sum(hour.buy for hour in hours) / len(hours) - cfg.wear - cfg.min_profit_per_kwh)
+
+    assert optimize(hours, 20.0, cfg, end_value).actions[0] == "discharge_allowed"
+
+
 def test_min_total_profit_does_not_block_using_the_battery() -> None:
     """min_total_profit is for trades - an hour of house consumption earns less than 1.00 but must not be blocked."""
 

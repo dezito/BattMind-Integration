@@ -22,9 +22,15 @@ class AnalysisRecording:
     def analysis_hour_end(self, timestamp: datetime.datetime) -> None:
         """hour_end: record the hour, tomorrow's plan (at 23) and publish. Never fails the hour."""
         try:
-            self._analysis_record_hour(timestamp.replace(minute=0, second=0, microsecond=0))
+            start = timestamp.replace(minute=0, second=0, microsecond=0)
+            seconds: dict | None = None
             try:
-                self._plan_check_record_hour(timestamp.replace(minute=0, second=0, microsecond=0))
+                seconds = self.plan_check_take(start)  # before the hour is recorded: a day closed by it needs them
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("The actions of the hour %s could not be counted", timestamp)
+            self._analysis_record_hour(start, seconds)
+            try:
+                self._plan_check_record_hour(start, seconds or {})
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Plan check of the hour %s failed", timestamp)  # never fails the rest of the analysis
             self._analysis_record_prices()
@@ -33,6 +39,7 @@ class AnalysisRecording:
             self._analysis_record_efficiency()
             self._analysis_record_taper(timestamp.replace(minute=0, second=0, microsecond=0))
             self._analysis_record_capacity(timestamp.replace(minute=0, second=0, microsecond=0))
+            self.reasons_hour_end(timestamp)
             self._notice_hour_end(timestamp)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Analysis of the hour %s failed", timestamp)
@@ -57,10 +64,12 @@ class AnalysisRecording:
         hours stay as published."""
         return [{**row, "buy": self.buy_value(row["buy"])} if _is_num(row.get("buy")) else row for row in rows]
 
-    def _analysis_record_hour(self, start: datetime.datetime) -> None:
+    def _analysis_record_hour(self, start: datetime.datetime, seconds: dict | None = None) -> None:
         end = start.replace(minute=59, second=59)
         row = self._analysis_row(self.power_values(start, end))
         row["flows"] = FLOWS_VERSION
+        if seconds:
+            row["actions"] = {action: round(value) for action, value in seconds.items()}  # for the reasons of the score
         # the level of a real sample only (never the 100 % fail-safe), the hour's mean of the real prices of its slots only
         level = self.get_battery_level_or_none(stale_ok=False)  # the live state: a level held from before a lost sensor is not measured
         row["soc"] = None if level is None else round(level, 1)
@@ -111,7 +120,15 @@ class AnalysisRecording:
             day["flows"] = FLOWS_VERSION  # an hour recorded the old way is left for the backfill to check
         if final:
             day["final"] = True
-            score, reason = self._analysis_score(date, {hour for hour in self.analysis_db["hours"] if hour[:10] == key}, rows, day, previous)
+            details: dict = {}
+            score, reason = self._analysis_score(date, {hour for hour in self.analysis_db["hours"] if hour[:10] == key}, rows, day, previous, details)
+            if score is not None and details:
+                # the measured level each hour started at: the one the hour before ended at
+                started = [day.get("soc_start"), *(row.get("soc") for row in rows[:-1])]
+                self.reasons_start(
+                    key, score, details, {int(hour[-2:]): row["actions"] for hour, row in zip(keys, rows) if row.get("actions")},
+                    {int(hour[-2:]): level for hour, level in zip(keys, started)},
+                )
             known = self.analysis_db["days"].get(key, {}).get("score")
             if score is None and reason == "version" and isinstance(known, dict):
                 score = known  # hours of an older version can not be scored again: the old score is kept (shown marked)
@@ -162,7 +179,8 @@ class AnalysisRecording:
                 return True
         return False
 
-    def _analysis_score(self, date: datetime.date, present: set[str], rows: list[dict], day: dict, previous: dict) -> tuple[dict | None, str | None]:
+    def _analysis_score(self, date: datetime.date, present: set[str], rows: list[dict], day: dict, previous: dict,
+                        details: dict | None = None) -> tuple[dict | None, str | None]:
         """The day's grid cost: actual, without the battery and with the best possible battery use (helpers.day_score), or why
         there is no score. A day is only scored when every hour of the local day was recorded from sensors that gave
         numbers, with real prices, and the battery level at both ends is a real measurement."""
@@ -196,11 +214,14 @@ class AnalysisRecording:
                 "buy": self.buy_value(part["buy"]),
                 "sell": self.sell_value(part["sell"]),
                 "hours": part.get("h", 1.0),
+                "at": int(hour[-2:]),  # the hour of the day
             }
-            for row in rows
+            for hour, row in zip(sorted(present), rows)
             for part in row.get("slots") or [row]  # an hour with differing prices interval by interval
         ]
-        levels = [self.percentage_to_kwh(level) for level in (day["soc_start"], day["soc_end"], *(row["soc"] for row in rows if _is_num(row.get("soc"))))]
+        # (kept to 0..100 %: a sensor value outside that gives the best plan no room the battery doesn't have)
+        levels = [self.percentage_to_kwh(min(max(level, 0.0), 100.0))
+                  for level in (day["soc_start"], day["soc_end"], *(row["soc"] for row in rows if _is_num(row.get("soc"))))]
         return day_score(
             hours,
             self.percentage_to_kwh(day["soc_start"]),
@@ -217,6 +238,8 @@ class AnalysisRecording:
             min_profit_per_kwh=self.get_min_profit_per_kwh(),
             min_total_profit=self.get_min_total_profit(),
             min_sell_kwh=self.number("min_sell_kwh"),
+            reserve=self.percentage_to_kwh(self.number("usage_reserve")),  # as it is when the day is scored
+            details=details,
         )
 
     def _efficiency_measure(self, flow: list, levels: list, start: float, end: float) -> float:

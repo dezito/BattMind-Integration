@@ -26,6 +26,8 @@ charging history:
 - capacity: episodes of at least 40 points of battery level per direction with the AC kWh the battery power sensor saw (utils/capacity),
   shown as the bounds of the usable capacity; always measured hourly from the buffers. The plan counts on it only through
   battery_size_used() (engine/battery.py) with the switch learn_battery_capacity.
+- why_work: what the reasons of a day's score are calculated from, until they are done during the next day
+  (engine/analysis/reasons.py); at most two days.
 - full_charge: {"last": aware datetime} when the battery last reached its max. level (engine/full_charge.py).
 
 The first time the energy per hour of the last year is read from the recorder's long-term
@@ -43,18 +45,19 @@ from ...utils.capacity import clean_capacity
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 from .plan_check import PlanCheck
 from .publishing import AnalysisPublishing
+from .reasons import AnalysisReasons
 from .recording import AnalysisRecording
 from .helpers import ANALYSIS_DAYS, ANALYSIS_BACKFILL_VERSION, DAY_SUMS, FLOWS_SCORE_TOLERANCE_KWH, FLOWS_VERSION, FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_CORRECTION_MAX, _num, _is_num, _r, auto_forecast_choice, forecast_errors, summarize_day
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class Analysis(AnalysisRecording, AnalysisPublishing, PlanCheck):
+class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck):
     """The analysis database and sensor.<prefix>_analysis."""
 
     def load_analysis_db(self, database) -> None:
         db = database if isinstance(database, dict) else {}
-        for key in ("hours", "days", "plans", "rule_days", "price_hours", "price_days", "plan_check"):
+        for key in ("hours", "days", "plans", "rule_days", "price_hours", "price_days", "plan_check", "why_work"):
             if not isinstance(db.get(key), dict):
                 db[key] = {}
         # the last full charge (engine/full_charge.py): {"last": aware datetime}; an old backup has none, a malformed one

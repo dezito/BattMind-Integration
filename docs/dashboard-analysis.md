@@ -145,7 +145,16 @@ How much of the possible saving was reached each day:
   that the day's energy adds up).
 
 So energy left in the battery for tomorrow, or taken from what was charged yesterday, is neither a gain nor a
-loss, and a plan that is the best possible one scores 100 % whatever level the day ends at.
+loss, and a plan that is the best possible one scores 100 % whatever level the day ends at. A score is **never over
+100 %**: *Saved* is never more than *Possible*, also when a day did something the best possible plan may not do (for
+example a sale from the reserve for the house) and cost less than it.
+
+The best possible plan keeps to the battery's **minimum and maximum level** from the setup. When the battery was
+measured outside them (for example the sun filled it above BattMind's maximum), the best possible plan may that day
+reach as far as what was measured, within 0-100 %, so the day is still scored. It never sells from
+the **reserve for the house** (the house may use that energy, like in BattMind's own plan; the reserve counts as it
+is set when the day is calculated). Within that range it may charge and discharge as often as it pays, so it can
+move more than the range holds in a day.
 
 The best possible cost is calculated afterwards with the day's actual consumption, solar and prices, the same
 power limits, wear and profit requirements (*min. profit per kWh*, *min. total profit*, *min. kWh to sell*), and
@@ -165,10 +174,14 @@ What is left out of the score:
   the solar surplus and then from the battery is taken out of the day's solar and discharge, so the battery
   charging a car is not counted as a sale to the grid, and the best possible plan is not asked to keep that
   energy either.
-- **The battery's standby consumption** (many batteries use tens of watts around the clock, which the battery
-  power sensor shows as 0 W) and the efficiency model's own error. The best possible plan has to net the same
-  battery energy as the day did, by the same efficiencies, so a battery that lost 1 kWh in standby is not blamed
-  for it.
+- **The battery's standby consumption** and the efficiency model's own error. Many batteries use tens of watts
+  around the clock. What the power sensor doesn't show (only the level falls) is left out because the best possible
+  plan has to net the same battery energy as the day did, by the same efficiencies, so a battery that lost 1 kWh
+  that way is not blamed for it. What the sensor does show of a **resting battery** is taken out of the day: charging
+  and discharging both under 0.1 kW, without a solar surplus, and discharging no more than half of what the house
+  needed. That is a small trickle from the grid into an empty battery, or a few watts out of a held one. A small
+  flow with a purpose stays: charging from a solar surplus, or covering a small house. The other figures of the day
+  still show what was measured.
 
 Only days that can be trusted are scored. A day has no score when an hour was not recorded, the house
 consumption or battery power sensor was lost for a large part of an hour, the buy or sell price of an hour is not
@@ -186,6 +199,31 @@ When the calculation of the score changes, a day scored by an older version keep
 in the table with 🔄, by the formula of that version. Those days cannot be compared with the newer ones, so they
 are not part of the 30 day figure, and they are not listed as days without a score. A day whose hours were
 recorded by an older version and that has no stored score is still listed as one.
+
+#### The Reason column
+
+The last column says what happened in the hours where the day lost most against the best possible plan:
+
+| Shown | What happened in the hour |
+|---|---|
+| ✅ Optimal | the day reached 100 % (before rounding) |
+| ✅ Nearly optimal | the day reached 90 % or more; at most one reason is added below it |
+| ⏸ Held | the best plan used the battery more, and BattMind held it for at least 10 minutes |
+| 🔌 Little grid charging | the best plan charged, and grid charging was asked for less than 15 minutes of the hour |
+| ⚠️ Battery did not follow | grid charging or selling was asked for at least 45 minutes, and the plan check found that the battery did not do it |
+| ▶️ Used early | the battery gave energy the best plan kept for later |
+| 💰 Sold early | the battery sold energy the best plan kept |
+
+An hour's loss is what the day's choice in it cost: from where the day had left the battery when the hour started, with
+the rest of the day after it done as well as possible. So the losses of the hours add up to what the day lost (an hour
+the calculation has no figure for is left out). Only an hour that lost at least 0.10 DKK (converted
+for another currency) is named, at most two a day and at most one on a day of 90 % or more. An hour without a sure
+reason is not named; the next dearest one may be. Nothing the battery could not do is named: no hold of an empty battery, no missing grid charge for a full one, in an
+hour with a solar surplus or when grid charging is not one of the battery's actions, and *did not follow* only where the
+plan check judged the same hour so. – means there is no reason: also while it is being calculated (during the next day,
+a little every hour, so no single run holds up planning for long), for a day from before BattMind recorded the actions of
+each hour, or when Home Assistant was off for so long that the calculation was not finished. The column says **what**
+happened, not always **why** BattMind chose it: a forecast that was wrong and a choice that was bad look the same.
 
 A day that starts with a full battery and has no cheap hour left to charge in has little possible saving of its
 own: its use of yesterday's energy is not counted as a saving that day. The score of a single day can therefore

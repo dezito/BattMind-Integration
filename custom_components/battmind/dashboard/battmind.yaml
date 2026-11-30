@@ -1043,10 +1043,22 @@ views:
               {% if a.scores -%}
               @@score_intro_1@@ **{{ (a.score_30 * 100) | round(0) | int ~ ' %' if a.score_30 is number else '–' }}** @@score_intro_2@@ ({{ a.score_days }} @@days@@)
 
-              | @@day@@ | Score | @@saved@@ @@valuta@@ | @@possible@@ @@valuta@@ |
-              |:---|---:|---:|---:|
+              {% set why_texts = {'held': '⏸ @@score_why_held@@', 'no_charge': '🔌 @@score_why_no_charge@@', 'not_followed': '⚠️ @@score_why_not_followed@@', 'used_early': '▶️ @@score_why_used_early@@', 'sold_early': '💰 @@score_why_sold_early@@'} %}
+              | @@day@@ | Score | @@saved@@ @@valuta@@ | @@possible@@ @@valuta@@ | @@score_why@@ |
+              |:---|---:|---:|---:|:---|
               {% for d in a.scores | reverse -%}
-              | {{ d.date[8:10] }}/{{ d.date[5:7] }} | {{ '🔄 ' if d.old is defined and d.old }}{{ (d.score * 100) | round(0) | int ~ ' %' if d.score is number else '–' }} | {{ n(d.saved) }} | {{ n(d.possible) }} |
+              {%- set why = namespace(lines=[]) -%}
+              {%- if d.score is number -%}
+              {%- if d.perfect is defined -%}
+              {%- set why.lines = ['✅ @@score_why_optimal@@'] -%}
+              {%- else -%}
+              {%- if d.score >= 0.9 -%}{%- set why.lines = ['✅ @@score_why_near@@'] -%}{%- endif -%}
+              {%- for w in d.why | default([]) if w.r in why_texts -%}
+              {%- set why.lines = why.lines + [why_texts[w.r] | replace('{hour}', '%02d' % w.h)] -%}
+              {%- endfor -%}
+              {%- endif -%}
+              {%- endif -%}
+              | {{ d.date[8:10] }}/{{ d.date[5:7] }} | {{ '🔄 ' if d.old is defined and d.old }}{{ (d.score * 100) | round(0) | int ~ ' %' if d.score is number else '–' }} | {{ n(d.saved) }} | {{ n(d.possible) }} | {{ why.lines | join('<br>') or '–' }} |
               {% endfor %}
               {% if a.scores | selectattr('old', 'defined') | list %}
 
