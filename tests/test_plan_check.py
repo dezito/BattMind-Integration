@@ -504,7 +504,7 @@ def test_hour_end_judges_the_hour_from_the_measured_energy() -> None:
 def test_a_failing_plan_check_does_not_stop_the_hour_from_being_recorded() -> None:
     engine = _engine()
 
-    def broken(start):
+    def broken(start, seconds=None):
         raise RuntimeError("boom")
 
     engine._plan_check_record_hour = broken

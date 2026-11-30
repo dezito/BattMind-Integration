@@ -133,6 +133,8 @@ def step_hour(
     room = max(cfg.level_max - level, 0.0) * to_kwh  # kWh battery side
     available = max(level - cfg.level_min, 0.0) * to_kwh
     curve_fallback = cfg.curve_fallback_efficiency or cfg.efficiency
+    # the kWh below are those of the part of the hour that is left: the curves take the power (W) over that part
+    watts_per_kwh = 1000.0 / hour.fraction
     max_charge = cfg.max_charge * hour.fraction
     if cfg.charge_taper and (action == "grid_charging" or (cfg.solar_charging and hour.solar > 0.0 and action in ("discharge_allowed", "force_solar_only_charging"))):
         # the battery charges at the cap of the band its level is in: the hour is walked through the bands (only a charging action needs it)
@@ -147,26 +149,26 @@ def step_hour(
     solar_in = house = 0.0
     if cfg.solar_charging and action in ("discharge_allowed", "force_solar_only_charging", "grid_charging") and hour.solar > 0.0:
         wanted = min(hour.solar, max_charge)
-        charge_efficiency = efficiency_at_power(cfg.charge_efficiency_curve, wanted * 1000.0, curve_fallback)
+        charge_efficiency = efficiency_at_power(cfg.charge_efficiency_curve, wanted * watts_per_kwh, curve_fallback)
         solar_in = min(wanted, room / charge_efficiency)
         stored += solar_in * charge_efficiency
         exported -= solar_in
     if action == "grid_charging":
         wanted = max(min(max_charge - solar_in, max_charge if limit is None else limit), 0.0)
-        charge_efficiency = efficiency_at_power(cfg.charge_efficiency_curve, wanted * 1000.0, curve_fallback)
+        charge_efficiency = efficiency_at_power(cfg.charge_efficiency_curve, wanted * watts_per_kwh, curve_fallback)
         grid_in = min(wanted, max((room - stored) / charge_efficiency, 0.0))
         stored += grid_in * charge_efficiency
         bought += grid_in
     elif action == "discharge_allowed" and hour.solar <= 0.0:
         wanted = min(hour.consumption, max_discharge)
-        discharge_efficiency = efficiency_at_power(cfg.discharge_efficiency_curve, wanted * 1000.0, curve_fallback)
+        discharge_efficiency = efficiency_at_power(cfg.discharge_efficiency_curve, wanted * watts_per_kwh, curve_fallback)
         delivered = house = min(wanted, available * discharge_efficiency)
         battery_used = delivered / discharge_efficiency
         bought -= delivered
     elif action == "force_discharge":
         # the house first, then the planned kWh to the grid
         wanted = min(max_discharge, max_discharge if limit is None else hour.consumption + limit)
-        discharge_efficiency = efficiency_at_power(cfg.discharge_efficiency_curve, wanted * 1000.0, curve_fallback)
+        discharge_efficiency = efficiency_at_power(cfg.discharge_efficiency_curve, wanted * watts_per_kwh, curve_fallback)
         house = min(hour.consumption, max_discharge, available * discharge_efficiency)
         usage_floor = max(cfg.level_min, cfg.usage_reserve, hour.floor or 0.0)
         export_available = max(level - usage_floor, 0.0) * to_kwh * discharge_efficiency - house

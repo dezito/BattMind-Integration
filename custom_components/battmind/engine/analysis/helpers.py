@@ -57,7 +57,7 @@ SCORE_STEPS_MIN = 60  # battery levels in the hindsight optimisation at least (a
 SCORE_STEPS_MAX = 200  # and at most (a big battery): the run time grows with the square of it
 
 
-SCORE_VERSION = 4  # raised when the hindsight model changes: older scores are published marked "old", outside the 30 day figure (2: efficiency per power, profit requirements; 3: level neutral baseline, exact small moves, ignored consumers left out, standby, real hourly mean prices; 4: per price interval where the prices differ within an hour)
+SCORE_VERSION = 4  # raised when the hindsight model changes: older scores are published marked "old", outside the 30 day figure (2: efficiency per power, profit requirements; 3: level neutral baseline, exact small moves, ignored consumers left out, standby, real hourly mean prices; 4: per price interval where the prices differ within an hour, no sale under the reserve for the house, a resting battery's standby flows left out)
 
 
 SCORE_MIN_POSSIBLE = 0.05  # currency: a day with less possible saving than this (or than its stored "noise") has no score of its own
@@ -67,6 +67,9 @@ SCORE_TARGET_MARGIN = 0.05  # share of the usable battery the energy the day's p
 
 
 SCORE_MAX_DRIFT = 0.3  # share of the usable battery the day's energy balance may be off by (a level jump, a missed hour) before the day is not scored
+
+
+SCORE_STANDBY_KW = 0.1  # a battery charging and discharging under this average power may be resting (standby_flows()); the same 100 W as the plan check's "doesn't move"
 
 
 SCORE_GAP_MIN_POINTS = 80  # of the 100 points of an hour a battery power or consumption sensor needs numbers for (fewer: it was lost, the hour is not scored)
@@ -187,7 +190,8 @@ def score_steps(usable: float) -> int:
 def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: float, high: float,
                     max_charge: float, max_discharge: float, charge_efficiency: Callable[[float], float],
                     discharge_efficiency: Callable[[float], float], wear: float, min_profit_per_kwh: float = 0.0,
-                    min_total_profit: float = 0.0, min_sell_kwh: float = 0.0) -> list[float | None]:
+                    min_total_profit: float = 0.0, min_sell_kwh: float = 0.0, reserve: float | None = None,
+                    first_rows: int = 0, first_moves: list | None = None) -> list[float | None]:
     """Lowest grid cost of a day with perfect knowledge of consumption, solar and prices, per end level.
 
     rows: per hour, or per price interval of an hour with differing prices, {"load": kWh house - solar (negative = surplus),
@@ -198,7 +202,10 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
     are per hour and split over the rows of an hour, wear is paid per
     kWh charged. Like the optimiser, min_profit_per_kwh (per kWh out of the battery) and
     min_total_profit (per hour selling to the grid) only steer the choice, and a
-    sale needs min_sell_kwh: the result is the real cost of the cheapest plan BattMind may make.
+    sale needs min_sell_kwh: the result is the real cost of the cheapest plan BattMind may make. reserve (a level in kWh)
+    is the reserve for the house: a move that sells to the grid may not end under it, the house may use the energy under it.
+    first_moves (optional output) gets, per end level, the net AC kWh the cheapest plan moves in the first first_rows rows
+    (charged - discharged, None without a plan); it changes nothing in the result.
 
     Big moves are whole level steps (SCORE_STEP_KWH). Two exact moves are added in every hour, so a load or
     a surplus smaller than a step is neither lost nor invented: the battery covers the whole house load (a
@@ -223,6 +230,7 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
 
     steps = score_steps(usable)
     step = usable / steps
+    sale_floor = max((reserve or 0.0) - low, 0.0)  # kWh above low a sale may not take the battery under
     # With intervals shorter than an hour (many small moves) two plans of the same level step differ in the part of a step
     # they carry, and keeping only the cheaper one loses energy step after step. No one value of that energy is right in
     # every interval, so there two plans are kept per level step: the cheapest, and the cheapest when the carried energy
@@ -237,7 +245,7 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
             carry_values.append(sum(charged_at) / len(charged_at) / efficiency * 1.001)
     plans = len(carry_values)
 
-    def offer(states: list, level: int, total: float, real: float, carried: float) -> None:
+    def offer(states: list, moved: list, level: int, total: float, real: float, carried: float, net: float) -> None:
         """Keep this plan to a level step where it beats the one kept: cheaper (its carried energy counted), else of equal
         plans the one that kept more energy (a step that wastes a part of itself is not it)."""
         for kind, value in enumerate(carry_values):
@@ -248,6 +256,7 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
                 if not (ours < theirs - 1e-9 or (ours < theirs + 1e-9 and carried > known[2])):
                     continue
             states[at] = (total, real, carried)
+            moved[at] = net
 
     # AC kWh per number of battery level steps up (charged) and down (delivered) within a row of this length
     moves_by_length: dict[float, tuple[list, list]] = {}
@@ -269,8 +278,11 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
     start_rel = min(max(start - low, 0.0), usable)
     level = min(int(start_rel / step + 1e-9), steps)
     states[level * plans] = (0.0, 0.0, max(start_rel - level * step, 0.0))
-    for row in rows:
+    moved = [0.0] * len(states)  # per state: the net AC kWh of the plan in the first first_rows rows
+    for index, row in enumerate(rows):
         new: list[tuple[float, float, float] | None] = [None] * len(states)
+        new_moved = [0.0] * len(states)
+        counts = 1.0 if index < first_rows else 0.0
         load, buy, sell = row["load"], row["buy"], row["sell"]
         hours = row.get("hours", 1.0)
         ups, downs = moves_of(hours)
@@ -278,6 +290,7 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
         idle = grid_cost(load, buy, sell)
         # the exact moves: (battery kWh, objective, real cost)
         cover = absorb = None
+        absorbed = 0.0  # AC kWh of the absorb move
         if trace < load <= max_discharge * hours + 1e-9:
             efficiency = discharge_efficiency(load / hours)
             if efficiency > 0.0:
@@ -287,9 +300,11 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
             efficiency = charge_efficiency(ac / hours)
             if efficiency > 0.0:
                 absorb = (ac * efficiency, grid_cost(load + ac, buy, sell) + wear * ac)
+                absorbed = ac
         # in a short interval whole level steps stay far under the power limit, so full power is an exact move too
         # (a day of whole hours does not get them and is calculated as before)
         fill = drain = None
+        drain_sells = False
         if hours < 1.0 and max_charge > 0.0:
             ac = max_charge * hours
             efficiency = charge_efficiency(max_charge)
@@ -304,6 +319,7 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
                 real = grid_cost(load - ac, buy, sell)
                 penalty = ac * min_profit_per_kwh + (min_total_profit * hours if sold > trace else 0.0)
                 drain = (ac / efficiency, real + penalty, real)
+                drain_sells = sold > trace
         expanded: set = set()
         for at, state in enumerate(states):
             i = at // plans
@@ -311,23 +327,25 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
                 continue
             expanded.add((i, state))
             objective, cost, carry = state
+            before = moved[at]
             for j in range(max(i - len(downs) + 1, 0), min(i + len(ups) - 1, steps) + 1):
                 if j == steps and carry > 1e-9:
                     continue  # the level step above the top has no room for the part of a step
                 if j > i:
                     ac = ups[j - i]
                     real = grid_cost(load + ac, buy, sell) + wear * ac
-                    penalty = 0.0
+                    penalty, net = 0.0, ac
                 elif j < i:
                     ac = downs[i - j]
                     sold = ac - max(load, 0.0)
-                    if trace < sold < min_sell_kwh * hours:
+                    if trace < sold < min_sell_kwh * hours or (sold > trace and j * step + carry < sale_floor - 1e-9):
                         continue
                     real = grid_cost(load - ac, buy, sell)
                     penalty = ac * min_profit_per_kwh + (min_total_profit * hours if sold > trace else 0.0)
+                    net = -ac
                 else:
-                    real, penalty = idle, 0.0
-                offer(new, j, objective + real + penalty, cost + real, carry)
+                    real, penalty, net = idle, 0.0, 0.0
+                offer(new, new_moved, j, objective + real + penalty, cost + real, carry, before + counts * net)
             energy = i * step + carry
             if carry > 1e-9 and max_charge > 0.0:
                 # the top of the range is not on the grid of whole steps: fill the battery exactly
@@ -335,37 +353,43 @@ def hindsight_costs(rows: list[dict], start: float, ends: list[float], low: floa
                 ac = ac_kwh(room, charge_efficiency, True, hours) if room > 1e-9 else None
                 if ac is not None and ac <= max_charge * hours + 1e-9:
                     real = grid_cost(load + ac, buy, sell) + wear * ac
-                    offer(new, steps, objective + real, cost + real, 0.0)
+                    offer(new, new_moved, steps, objective + real, cost + real, 0.0, before + counts * ac)
             if cover is not None:
                 left = energy - cover[0]
                 if left >= -1e-9:
                     left = max(left, 0.0)
                     j = min(int(left / step + 1e-9), steps)
-                    offer(new, j, objective + cover[1], cost, max(left - j * step, 0.0))
+                    offer(new, new_moved, j, objective + cover[1], cost, max(left - j * step, 0.0), before - counts * load)
             if absorb is not None:
                 grown = energy + absorb[0]
                 if grown <= usable + 1e-9:
                     grown = min(grown, usable)
                     j = min(int(grown / step + 1e-9), steps)
-                    offer(new, j, objective + absorb[1], cost + absorb[1], max(grown - j * step, 0.0))
+                    offer(new, new_moved, j, objective + absorb[1], cost + absorb[1], max(grown - j * step, 0.0), before + counts * absorbed)
             for move, sign in ((fill, 1.0), (drain, -1.0)):
                 if move is None:
                     continue
                 left = energy + sign * move[0]
+                if sign < 0.0 and move[0] > 0.0 and drain_sells and left < sale_floor - 1e-9:
+                    continue
                 if -1e-9 <= left <= usable + 1e-9:
                     left = min(max(left, 0.0), usable)
                     j = min(int(left / step + 1e-9), steps)
-                    offer(new, j, objective + move[1], cost + move[2], max(left - j * step, 0.0))
-        states = new
+                    net = (max_charge if sign > 0.0 else -max_discharge) * hours
+                    offer(new, new_moved, j, objective + move[1], cost + move[2], max(left - j * step, 0.0), before + counts * net)
+        states, moved = new, new_moved
     results: list[float | None] = []
     for end in ends:
         required = min(max(end - low, 0.0), usable) - 1e-9
         best = None
+        best_moved = None
         for at, state in enumerate(states):
             level = at // plans
             if state is not None and level * step + state[2] >= required and (best is None or state[:2] < best):
-                best = state[:2]
+                best, best_moved = state[:2], moved[at]
         results.append(None if best is None else best[1])
+        if first_moves is not None:
+            first_moves.append(best_moved)
     return results
 
 
@@ -380,22 +404,45 @@ def hindsight_cost(rows: list[dict], start: float, end: float, low: float, high:
     )[0]
 
 
+def standby_flows(hour: dict) -> bool:
+    """True when what the battery charged and discharged in a row of day_score() is its own standby use, not the plan: both
+    are under SCORE_STANDBY_KW, the sun left no surplus to charge from, and what it gave is at most half of what the house
+    needed (more than that is a small house the battery covers)."""
+    length = hour.get("hours", 1.0)
+    charge, discharge = hour["charge"], hour["discharge"]
+    surplus = hour["solar"] - hour["use"]
+    return (
+        max(charge, discharge) < SCORE_STANDBY_KW * length
+        and surplus <= 0.01 * length
+        and discharge <= 0.5 * max(-surplus, 0.0)
+    )
+
+
 def day_score(hours: list[dict], start: float, end: float, low: float, high: float, levels: list[float],
               max_charge: float, max_discharge: float, charge_efficiency: Callable[[float], float],
               discharge_efficiency: Callable[[float], float], wear: float, min_profit_per_kwh: float = 0.0,
-              min_total_profit: float = 0.0, min_sell_kwh: float = 0.0) -> tuple[dict | None, str | None]:
+              min_total_profit: float = 0.0, min_sell_kwh: float = 0.0, reserve: float | None = None,
+              details: dict | None = None) -> tuple[dict | None, str | None]:
     """The grid cost of a closed day as it was, without the battery and with the best possible battery use: (score, None),
     or (None, why the day can not be scored).
 
     hours: per hour, or per price interval of an hour with differing prices, all kWh: {"use": the house (without the ignored
     consumers), "solar", "ignored": what the ignored consumers and the chargers on their own meters took, "charge",
     "discharge": the battery's AC energy, "buy": the price, "sell": what a sold kWh is worth (sell_value()), "hours": the
-    length (1 without)}. start/end/low/high/levels are battery levels in kWh (levels:
-    every level measured in the day, which widens low..high where the battery went outside the configured limits).
+    length (1 without)}. start/end/low/high/levels are battery levels in kWh: low..high is the configured range and
+    levels every level measured in the day. The best plan keeps to the configured range; only where the battery was
+    measured outside it does that day's range reach as far as what was measured (user decision).
+    reserve (kWh, user decision): the best plan does not sell under the reserve for the house (hindsight_costs()).
+    details (optional output, for the reasons of reasons.py) gets what a scored day was calculated from: "rows" (as given to
+    hindsight_costs(), with "at" of the given hour), per row "real" (the day's cost), "charge" and "given" (AC kWh of the
+    plan), and "level" (the battery in the model when the row starts), and "low", "high" and "target".
 
     The ignored consumers (and the CJP chargers) are not part of the score. What they took from the solar surplus, then from
     the battery, is taken out of the day's solar and discharge, and the battery energy it was is not asked of the best
     possible plan either.
+
+    The flows of a resting battery (standby_flows()) are left out of both the day and what the best plan must net (user
+    decision); only the check that the day's energy adds up is made on all that was measured.
 
     The best possible plan has to net the same battery energy as the day did, by the efficiencies of the model: the
     battery's standby consumption and the model's own error are the day's loss, which both plans have. That makes the
@@ -409,15 +456,30 @@ def day_score(hours: list[dict], start: float, end: float, low: float, high: flo
         return None, "battery"
     loads: list[dict] = []
     stored = taken = given = no_battery = actual = 0.0
+    rest_stored = rest_taken = 0.0  # what standby moved: in the measured balance, not in the plan's
+    used: dict = {"real": [], "charge": [], "given": [], "level": []}
     for hour in hours:
         use, solar = hour["use"], hour["solar"]
         charge, discharge = hour["charge"], hour["discharge"]
         length = hour.get("hours", 1.0)
+        if standby_flows(hour):
+            if charge > 0.0:
+                efficiency = charge_efficiency(charge / length)
+                if efficiency <= 0.0:
+                    return None, "battery"
+                rest_stored += charge * efficiency
+            if discharge > 0.0:
+                efficiency = discharge_efficiency(discharge / length)
+                if efficiency <= 0.0:
+                    return None, "battery"
+                rest_taken += discharge / efficiency
+            charge = discharge = 0.0
         # the ignored consumers take the solar surplus first, then the battery, then the grid
         from_solar = min(hour["ignored"], max(solar - use, 0.0))
         from_battery = min(max(discharge - max(use - solar, 0.0), 0.0), hour["ignored"] - from_solar)
         load = use - solar + from_solar
         buy, sell = hour["buy"], hour["sell"]
+        used["level"].append(start + stored - taken + given)
         if charge > 0.0:
             efficiency = charge_efficiency(charge / length)
             if efficiency <= 0.0:
@@ -429,25 +491,34 @@ def day_score(hours: list[dict], start: float, end: float, low: float, high: flo
                 return None, "battery"
             taken += discharge / efficiency
             given += from_battery / efficiency
-        loads.append({"load": load, "buy": buy, "sell": sell, "hours": length})
+        loads.append({"load": load, "buy": buy, "sell": sell, "hours": length, **({"at": hour["at"]} if "at" in hour else {})})
         no_battery += grid_cost(load, buy, sell)
-        actual += grid_cost(load + charge - (discharge - from_battery), buy, sell) + wear * charge
+        real = grid_cost(load + charge - (discharge - from_battery), buy, sell) + wear * charge
+        actual += real
+        used["real"].append(real)
+        used["charge"].append(charge)
+        used["given"].append(discharge - from_battery)
     # what the flows say the battery gained against what it did: a jump of the level or a missed hour is not a loss
-    if abs(start + stored - taken - end) > SCORE_MAX_DRIFT * usable:
+    if abs(start + stored + rest_stored - taken - rest_taken - end) > SCORE_MAX_DRIFT * usable:
         return None, "drift"
     target = start + stored - (taken - given)
     # the plan nets more energy than the battery has room for (an ignored consumer took the energy it refilled), or less than it can
     # hold: the best plan can not be asked for it, and clamping it would bill the day's plan for what it can not do
+    # judged with the standby flows too: at an end of the range the plan alone can net a little more than the battery holds,
+    # because the flows that made up for the standby are counted. The best plan is asked for what the range holds
     margin = SCORE_TARGET_MARGIN * usable
-    if target > high + margin or target < low - margin:
+    measured = target + rest_stored - rest_taken
+    if measured > high + margin or measured < low - margin:
         return None, "drift"
     target = min(max(target, low), high)
     optimal, neutral = hindsight_costs(
         loads, start, [target, start], low, high, max_charge, max_discharge, charge_efficiency, discharge_efficiency, wear,
-        min_profit_per_kwh=min_profit_per_kwh, min_total_profit=min_total_profit, min_sell_kwh=min_sell_kwh,
+        min_profit_per_kwh=min_profit_per_kwh, min_total_profit=min_total_profit, min_sell_kwh=min_sell_kwh, reserve=reserve,
     )
     if optimal is None or neutral is None:
         return None, "battery"
+    if details is not None:
+        details.update(used, rows=loads, low=low, high=high, target=target)
     return {
         "actual": round(actual, 3),
         "no_battery": round(no_battery, 3),
@@ -463,9 +534,11 @@ def day_score(hours: list[dict], start: float, end: float, low: float, high: flo
 def score_figures(score: dict) -> tuple[float, float]:
     """(saved, possible) of a day's stored score (day_score): possible is what the battery could have saved with the level at its
     start (without battery minus the best plan that ends where it started), saved is that minus what the day's plan lost against the
-    best plan with the day's own end level (actual minus optimal). The score is saved / possible."""
+    best plan with the day's own end level (actual minus optimal). The score is saved / possible. Saved is never more than
+    possible, so no score, also not of several days together, is over 100 % (user decision): a day that cost less than "the
+    best possible" lost nothing."""
     possible = _num(score.get("no_battery")) - _num(score.get("optimal_neutral"))
-    return possible - (_num(score.get("actual")) - _num(score.get("optimal"))), possible
+    return possible - max(_num(score.get("actual")) - _num(score.get("optimal")), 0.0), possible
 
 
 def old_score_figures(score) -> tuple[float, float] | None:
@@ -476,7 +549,8 @@ def old_score_figures(score) -> tuple[float, float] | None:
         return None
     if "optimal_neutral" in score:
         return score_figures(score) if _is_num(score["optimal_neutral"]) else None
-    return score["no_battery"] - score["actual"], score["no_battery"] - score["optimal"]
+    possible = score["no_battery"] - score["optimal"]
+    return min(score["no_battery"] - score["actual"], possible), possible  # never over 100 %, like score_figures()
 
 
 def measured_loss(charged: float, discharged: float, stored: float, charge_efficiency: float) -> float | None:

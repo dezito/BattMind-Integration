@@ -65,6 +65,17 @@ def test_the_best_possible_plan_scores_100_percent(label: str, start: float, end
     assert _ratio(score) == pytest.approx(1.0, abs=0.01), label
 
 
+def test_the_best_plan_can_fill_and_empty_the_battery_twice_a_day() -> None:
+    """The configured levels bound what the battery holds at a time, not what goes through it in a day (user decision)."""
+    cheap = {0, 1, 2, 11, 12, 13}
+    charge = {0: 3.0, 1: 3.0, 2: 2.0, 11: 3.0, 12: 3.0, 13: 2.0}  # 8 kWh twice into 8 kWh of room
+    discharge = {hour: 1.0 for hour in (*range(3, 11), *range(14, 22))}  # the house: 8 kWh after each fill
+    score, reason = _score(_hours(price=lambda hour: 1.0 if hour in cheap else 3.0, load=1.0, charge=charge, discharge=discharge))
+    assert sum(discharge.values()) > 9.0 - 1.0
+    assert reason is None and _ratio(score) == pytest.approx(1.0, abs=0.01)
+    assert score["optimal_raw"] == pytest.approx(score["actual"], abs=0.1)
+
+
 def test_an_idle_battery_scores_zero_and_a_bad_plan_below() -> None:
     idle, _ = _score(_hours())
     assert _ratio(idle) == pytest.approx(0.0, abs=0.01)
@@ -161,6 +172,34 @@ def test_the_score_of_a_day_takes_every_interval_of_an_hour_with_differing_price
         (pytest.approx(0.1 * quarter), 0.05, float(quarter)) for quarter in range(1, 5)]
 
 
+def test_a_day_is_scored_with_the_reserve_for_the_house(monkeypatch) -> None:
+    engine = _engine()
+    row = {"home": 0.5, "ignored": 0.0, "solar": 0.0, "charge": 0.0, "discharge": 0.0, "sv": SCORE_VERSION, "buy": 2.0, "sell": 1.0, "soc": 20.0}
+    given: dict = {}
+    monkeypatch.setattr("custom_components.battmind.engine.analysis.recording.day_score",
+                        lambda *args, **kwargs: given.update(kwargs) or (None, "test"))
+    number = engine.number
+    monkeypatch.setattr(engine, "number", lambda key: 40.0 if key == "usage_reserve" else number(key))
+    day, previous = {"soc_start": 20.0, "soc_end": 20.0}, {"soc_end": 20.0, "soc_exact": True}
+    engine._analysis_score(DAY, engine._hour_keys(DAY.isoformat(), None), [dict(row) for _hour in range(24)], day, previous)
+    assert given["reserve"] == pytest.approx(4.0)  # 40 % of 10 kWh
+
+
+@pytest.mark.parametrize(("measured", "bound"), [(110.0, 100.0), (-3.0, 0.0)], ids=["over_100", "under_0"])
+def test_a_level_no_battery_can_have_gives_the_best_plan_no_room(monkeypatch, measured: float, bound: float) -> None:
+    engine = _engine()
+    row = {"home": 0.5, "ignored": 0.0, "solar": 0.0, "charge": 0.0, "discharge": 0.0, "sv": SCORE_VERSION, "buy": 2.0, "sell": 1.0, "soc": 20.0}
+    rows = [dict(row) for _hour in range(24)]
+    rows[5]["soc"] = measured
+    given: list = []
+    monkeypatch.setattr("custom_components.battmind.engine.analysis.recording.day_score",
+                        lambda *args, **kwargs: given.append(args[5]) or (None, "test"))
+    day, previous = {"soc_start": 20.0, "soc_end": 20.0}, {"soc_end": 20.0, "soc_exact": True}
+    engine._analysis_score(DAY, engine._hour_keys(DAY.isoformat(), None), rows, day, previous)
+    assert engine.percentage_to_kwh(bound) in given[0]
+    assert all(engine.percentage_to_kwh(0.0) <= level <= engine.percentage_to_kwh(100.0) for level in given[0])
+
+
 def test_the_efficiency_is_read_at_the_power_of_the_interval_not_at_its_energy() -> None:
     """1.25 kWh of sun in a quarter is 5 kW."""
     asked: list[float] = []
@@ -245,9 +284,139 @@ def test_a_day_whose_energy_balance_is_off_is_not_scored(hours: list[dict], star
     assert (score is None) == (reason is not None)
 
 
+# the standby flows of a battery at rest --------------------------------------------------------------------------------
+
+# 8 kWh in, 8 kWh out; the battery rests (the house is bought) in the hours 9, 10 and 21-23
+REST_DAY = {**dict.fromkeys(range(3, 9), 0.5), **dict.fromkeys(range(11, 21), 0.5)}
+
+
+def test_the_standby_flows_of_a_resting_battery_are_not_part_of_the_score() -> None:
+    """A trickle from the grid into an empty battery and a few watts out of a held one are the battery's own use: neither a
+    cost of the day nor energy the best plan has to buy or deliver."""
+    quiet = _hours(charge=FILL, discharge=REST_DAY)
+    standby = _hours(charge={**FILL, 21: 0.02, 22: 0.03, 23: 0.02}, discharge={**REST_DAY, 9: 0.05, 10: 0.06})
+    assert _score(standby) == _score(quiet)
+    assert _ratio(_score(standby)[0]) == pytest.approx(1.0, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ("flow", "kwh", "hour"),
+    [
+        ("charge", 0.05, {"solar": 0.55}),  # a small surplus of the sun really charges
+        ("discharge", 0.08, {"use": 0.08}),  # a small house the battery really covers
+        ("discharge", 0.05, {"solar": 0.45}),  # what the sun leaves of the house, covered
+        ("charge", 0.12, {}),  # 120 W is no standby
+        ("discharge", 0.12, {}),
+    ],
+    ids=["solar_charge", "small_house", "rest_of_the_house", "charge_over", "discharge_over"],
+)
+def test_a_small_flow_with_a_purpose_stays_in_the_score(flow: str, kwh: float, hour: dict) -> None:
+    flows = {"charge": FILL, "discharge": REST_DAY}
+    without = _hours(**flows, h22=dict(hour))
+    assert _score(_hours(**flows, h22={**hour, flow: kwh}))[0]["actual"] != _score(without)[0]["actual"]
+
+
+@pytest.mark.parametrize(("kwh", "counts"), [(0.01, False), (0.05, True)], ids=["40_watts", "200_watts"])
+def test_standby_is_judged_by_the_power_of_a_price_interval(kwh: float, counts: bool) -> None:
+    quarters = [{**row, "hours": 0.25, "use": row["use"] / 4, "charge": row["charge"] / 4, "discharge": row["discharge"] / 4}
+                for row in _hours(charge=FILL, discharge=REST_DAY) for _ in range(4)]
+    flowing = [dict(row) for row in quarters]
+    flowing[-1]["charge"] = kwh
+    assert (_score(flowing)[0]["actual"] != _score(quarters)[0]["actual"]) is counts
+
+
+def test_standby_does_not_make_a_small_batterys_energy_look_wrong() -> None:
+    """The check that the energy adds up is made on what was measured: without the standby the level would seem to have jumped."""
+    hours = _hours(discharge=dict.fromkeys(range(14), 0.05))  # 0.7 kWh of a battery with 2 kWh to use, as the level shows
+    assert _score(hours, 2.7, 2.0, low=1.0, high=3.0)[1] is None
+
+
+@pytest.mark.parametrize(
+    ("level", "resting", "refill", "hour"),
+    [
+        # held at the top: a few watts out, and the sun puts them back
+        (9.0, "discharge", "charge", {"solar": 1.0}),
+        # empty: a trickle from the grid in, and the house takes it out again
+        (1.0, "charge", "discharge", {}),
+    ],
+    ids=["at_max", "at_min"],
+)
+def test_standby_at_the_end_of_the_range_does_not_lose_the_days_score(level: float, resting: str, refill: str, hour: dict) -> None:
+    """Without the standby the day nets a little more than the battery holds; what was measured adds up, so it is still scored."""
+    hours = _hours(**{resting: dict.fromkeys(range(12), 0.04), refill: dict.fromkeys(range(12, 15), 0.16)},
+                   **{f"h{at}": hour for at in range(12, 15)})
+    score, reason = _score(hours, level, level)
+    assert reason is None
+    assert score["optimal"] <= score["actual"]
+
+
 def test_a_battery_without_room_is_not_scored() -> None:
     score, why = _score(_hours(), 1.0, 1.0, low=5.0, high=5.0, levels=[5.0])
     assert (score, why) == (None, "battery")
+
+
+# the range of the configured levels ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("level", "low", "high"), [(0.5, 0.5, 9.0), (9.8, 1.0, 9.8)], ids=["under_min", "over_max"]
+)
+def test_a_battery_measured_outside_the_configured_levels_gives_the_best_plan_that_room(level: float, low: float, high: float) -> None:
+    """User decision: normally the best plan keeps to the configured levels; a day measured outside them is still scored, and
+    the best plan may use up to what was measured."""
+    hours = _hours(charge=FILL, discharge=dict.fromkeys(range(3, 19), 0.5))
+    assert _score(hours, levels=[1.0, level]) == _score(hours, low=low, high=high, levels=[1.0])
+    assert _score(hours, levels=[1.0, level])[1] is None
+
+
+# the reserve for the house ---------------------------------------------------------------------------------------------
+
+# two cheap hours, then three where a sold kWh is worth more than a bought one cost; the house uses nothing
+SALE_DAY = [{"load": 0.0, "buy": 1.0, "sell": 0.5}] * 2 + [{"load": 0.0, "buy": 3.0, "sell": 2.5}] * 3
+
+
+@pytest.mark.parametrize("parts", [1, 4], ids=["hours", "quarters"])
+def test_the_best_plan_does_not_sell_under_the_reserve_for_the_house(parts: int) -> None:
+    rows = [{**row, "hours": 1.0 / parts} for row in SALE_DAY for _ in range(parts)]
+    arguments = (rows, 5.0, [1.0], 1.0, 9.0, 3.0, 3.0, ONE, ONE, 0.0)
+    # 4 kWh bought at 1.0; without a reserve the 8 kWh down to the minimum are sold at 2.5
+    assert hindsight_costs(*arguments)[0] == pytest.approx(4.0 - 20.0, abs=0.05)
+    # with 5 kWh kept for the house only the 4 kWh above it are sold
+    assert hindsight_costs(*arguments, reserve=5.0)[0] == pytest.approx(4.0 - 10.0, abs=0.05)
+
+
+@pytest.mark.parametrize("parts", [1, 4], ids=["hours", "quarters"])
+def test_the_house_may_use_the_energy_under_the_reserve(parts: int) -> None:
+    rows = [{"load": 1.0 / parts, "buy": 3.0, "sell": 0.0, "hours": 1.0 / parts}] * (4 * parts)
+    arguments = (rows, 5.0, [1.0], 1.0, 9.0, 3.0, 3.0, ONE, ONE, 0.0)
+    assert hindsight_costs(*arguments, reserve=9.0) == hindsight_costs(*arguments) == [pytest.approx(0.0, abs=0.05)]
+
+
+def test_a_sale_that_also_covers_the_house_ends_at_the_reserve() -> None:
+    rows = [{"load": 1.0, "buy": 3.0, "sell": 2.5}]
+    # from 7 kWh with 5 kept: 2 kWh leave the battery in an hour with a sale (1 for the house, 1 sold), not 3
+    assert hindsight_costs(rows, 7.0, [1.0], 1.0, 9.0, 3.0, 3.0, ONE, ONE, 0.0, reserve=5.0)[0] == pytest.approx(-2.5, abs=0.05)
+
+
+def test_the_part_of_a_level_step_counts_towards_the_reserve() -> None:
+    rows = [{"load": 0.0, "buy": 3.0, "sell": 2.5}]
+    # 7.03 kWh with 5.02 kept: 2.00 kWh may be sold (to 5.03, a part of a level step above 5.0), not only the 1.95 down to 5.08
+    assert hindsight_costs(rows, 7.03, [1.0], 1.0, 9.0, 3.0, 3.0, ONE, ONE, 0.0, reserve=5.02)[0] == pytest.approx(-5.0, abs=0.01)
+
+
+def test_a_reserve_at_or_under_the_minimum_level_changes_nothing() -> None:
+    hours = _hours(charge=FILL, discharge=dict.fromkeys(range(3, 19), 0.5), h18={"sell": 2.8})
+    assert _score(hours, reserve=1.0) == _score(hours, reserve=0.0) == _score(hours)
+
+
+def test_a_day_that_sold_only_what_is_above_the_reserve_scores_100_percent() -> None:
+    quiet = {"sell": 0.5, "buy": 1.0}
+    hours = _hours(price=lambda hour: 1.0, load=0.0, charge={1: 2.0}, discharge={18: 2.0}, h1=quiet,
+                   h18={"buy": 3.0, "sell": 2.5})
+    kept, reason = _score(hours, 7.0, 7.0, reserve=7.0)
+    assert reason is None and _ratio(kept) == pytest.approx(1.0, abs=0.01)
+    free, _ = _score(hours, 7.0, 7.0)
+    assert score_figures(free)[1] > score_figures(kept)[1] + 1.0  # without a reserve 3 kWh could have been sold, not 2
 
 
 def test_a_big_battery_is_calculated_too() -> None:
@@ -523,3 +692,21 @@ def test_a_score_of_an_older_model_is_shown_marked_by_its_own_formula_outside_th
     # only the current model counts: 6 saved of 8 possible
     assert analysis["score_30"] == pytest.approx(0.75)
     assert analysis["score_days"] == 1
+
+
+@pytest.mark.parametrize("version", [SCORE_VERSION, 2], ids=["current", "older"])
+def test_a_score_is_never_over_100_percent(version: int) -> None:
+    """User decision: no day, no saved figure and not the 30 days, also not for stored figures where the day cost less than
+    "the best possible" (a day can do what the best plan may not, and day_score() is not the only thing in the database)."""
+    engine = _engine()
+    day = (DAY - datetime.timedelta(days=1)).isoformat()
+    score = {"actual": 6.0, "no_battery": 18.0, "optimal": 8.0, "optimal_neutral": 10.0, "v": version}
+    if version != SCORE_VERSION:
+        del score["optimal_neutral"]  # versions 1 and 2: saved = no_battery - actual, possible = no_battery - optimal
+    engine.analysis_db["days"][day] = {"final": True, "score": score}
+    result = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(0, 5)), 50.0), engine.publish_analysis)
+    analysis = result.attributes["analysis"]
+    row = next(row for row in analysis["scores"] if row["date"] == day)
+    assert row["score"] == 1.0
+    assert row["saved"] == row["possible"]
+    assert analysis["score_30"] == (1.0 if version == SCORE_VERSION else None)  # an older score is not in the 30 days

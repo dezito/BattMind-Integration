@@ -89,7 +89,7 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.power_values_db: dict = {}
         self.kwh_avg_prices_db: dict = {}
         self.solar_available_db: dict = {}
-        self.analysis_db: dict = {"hours": {}, "days": {}, "plans": {}, "rule_days": {}, "price_hours": {}, "price_days": {}, "plan_check": {}}
+        self.analysis_db: dict = {"hours": {}, "days": {}, "plans": {}, "rule_days": {}, "price_hours": {}, "price_days": {}, "plan_check": {}, "why_work": {}}
 
         # runtime state
         self.grid_price_cache: dict = {"using_offline_prices": False}

@@ -9,6 +9,7 @@ from ...utils.capacity import capacity_summary
 from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_steps, parse_efficiency_curve
 from ...utils.taper import band_powers
 from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, LOSS_DAY_MIN_CHARGED, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, loss_days, measured_loss, old_score_figures, score_figures
+from .reasons import REASON_MAX, REASON_NEAR_SCORE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -325,6 +326,12 @@ class AnalysisPublishing:
                 "possible": round(possible, price_decimals(self.config)),
                 "score": round(min(max(saved / possible, -1.0), 1.0), 3) if possible > max(_num(score.get("noise")), min_possible) else None,
             }
+            if row["score"] is not None:
+                if saved >= possible:  # 100 % before any rounding
+                    row["perfect"] = True
+                elif current and score.get("why"):
+                    # a near optimal day shows one reason at most, another day two (user decision)
+                    row["why"] = score["why"][:1 if row["score"] >= REASON_NEAR_SCORE else REASON_MAX]
             if not current:
                 row["old"] = True
             scores.append(row)

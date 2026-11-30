@@ -227,8 +227,9 @@ class PlanCheck:
             return False
         return start.replace(tzinfo=tz, fold=0).utcoffset() != start.replace(tzinfo=tz, fold=1).utcoffset()
 
-    def _plan_check_record_hour(self, start: datetime.datetime) -> None:
-        """hour_end: judge the hour that starts at start from what the actions held and what the battery measured."""
+    def plan_check_take(self, start: datetime.datetime) -> dict[str, float]:
+        """The seconds each action was published in the hour that starts at start, taken out of the tally (once per hour:
+        the time up to the end of the hour is counted here)."""
         key = hour_key(start)
         self._plan_check_credit(start + datetime.timedelta(hours=1))  # the last minute of the hour is the last action's
         tally = self._plan_tally
@@ -237,6 +238,14 @@ class PlanCheck:
         seconds = tally["hours"].pop(key, {})
         for old in [old for old in tally["hours"] if old < key]:
             del tally["hours"][old]
+        return seconds
+
+    def _plan_check_record_hour(self, start: datetime.datetime, seconds: dict[str, float] | None = None) -> None:
+        """hour_end: judge the hour that starts at start from what the actions held and what the battery measured.
+        seconds: plan_check_take() of the hour, taken here when not given."""
+        key = hour_key(start)
+        if seconds is None:
+            seconds = self.plan_check_take(start)
         row = self.analysis_db["hours"].get(key)
         if not isinstance(row, dict):
             return
