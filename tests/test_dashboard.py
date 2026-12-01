@@ -548,32 +548,28 @@ def test_one_price_chart_stromligning_preferred() -> None:
 
 def test_no_price_chart_takes_the_sell_fee_off_again() -> None:
     """The chart draws the plan's sell price (price_chart of the plan entity), which has the sell fee off already."""
-    charts = list((TEMPLATE.parent / "prices").glob("*.yaml"))
-    assert len(charts) == len(PROVIDER_CLASSES)
-    for path in charts:
-        text = path.read_text(encoding="utf-8")
-        assert "sell_fee_value" not in text and "sellFee" not in text, path.name
+    text = (TEMPLATE.parent / "price_chart.yaml").read_text(encoding="utf-8")
+    assert "sell_fee_value" not in text and "sellFee" not in text
 
 
-def test_every_price_provider_has_a_chart_file_of_its_own() -> None:
-    """dashboard/prices/<provider>.yaml for every key of PROVIDER_CLASSES, each included by the template."""
-    files = {path.stem for path in (TEMPLATE.parent / "prices").glob("*.yaml")}
-    assert files == set(PROVIDER_CLASSES)
-    main = TEMPLATE.read_text(encoding="utf-8")
-    for provider in PROVIDER_CLASSES:
-        assert main.count(f"# @include prices/{provider}.yaml") == 1, provider  # twice would draw the chart twice
+def test_the_template_includes_the_one_price_chart_once() -> None:
+    """One chart file for every price integration, and each integration has its own name for it."""
+    main = (TEMPLATE.parent / "battmind.yaml").read_text(encoding="utf-8")
+    assert main.count("# @include price_chart.yaml") == 1 and main.count("# @include") == 1  # twice would draw the chart twice
+    assert not list((TEMPLATE.parent / "prices").glob("*.yaml"))
+    names = [cls.display_name for cls in PROVIDER_CLASSES.values()]
+    assert all(names) and len(set(names)) == len(names)
 
 
-def test_the_expanded_template_has_every_price_chart_and_no_marker_left() -> None:
+def test_the_expanded_template_has_the_price_chart_and_no_marker_left() -> None:
     text = template_text()
     assert "@include" not in text
-    # exactly one chart stack per price integration: its first card is the "integration is down" notice
+    # exactly one chart stack: its first card is the "integration is down" notice
     stacks = [card for card in walk(yaml.safe_load(text)["views"]) if card.get("type") == "vertical-stack"]
     first_entities = [
         (stack["cards"][0].get("conditions") or [{}])[0].get("entity") for stack in stacks if stack["cards"] and stack["cards"][0].get("type") == "conditional"
     ]
-    assert first_entities.count("sensor.energi_data_service") == 1
-    assert first_entities.count("sensor.stromligning_current_price_vat") == 1
+    assert first_entities.count("sensor.price_chart_provider") == 1
 
 
 def test_an_include_is_indented_like_its_marker_and_a_missing_file_raises(tmp_path) -> None:

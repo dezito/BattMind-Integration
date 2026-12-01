@@ -199,9 +199,8 @@ class BasePriceProvider:
 
     @classmethod
     def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        """Template entity id -> configured entity id ("" = not configured) of this provider's price chart.
-
-        The chart is dashboard/prices/<source_name>.yaml; every external entity it uses is mapped here."""
+        """Template entity id -> configured entity id ("" = not configured) of this provider's row in the status card of the
+        dashboard ({} = it has no row). The price chart needs nothing here: it is the same for every provider."""
         return {}
 
     def _forecast_adder(self, timestamp: datetime.datetime, sell: bool = False) -> float:

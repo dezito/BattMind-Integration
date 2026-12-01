@@ -49,7 +49,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 ├── entity.py / repairs.py               Shared entity base and repair flows
 ├── translations/ texts/                 HA strings and user-facing descriptions
 ├── dashboard/ blueprints/               Bundled dashboard and automation blueprint
-│   └── dashboard/prices/                One price chart per price integration (the key of PROVIDER_CLASSES)
+│   └── dashboard/price_chart.yaml       The one price chart, the same for every price integration
 └── manifest.json                        HA integration metadata
 
 tests/                                   Pytest suite

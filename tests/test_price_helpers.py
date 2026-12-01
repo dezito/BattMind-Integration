@@ -1,13 +1,12 @@
 """The price helpers that live in prices/ because they read the price options and the Strømligning platform: flow time, repairs, dashboard."""
 from __future__ import annotations
 
-import re
-
 import pytest
 
-from custom_components.battmind.management.dashboard_build import TEMPLATE
+from custom_components.battmind.management.dashboard_build import template_text
 from custom_components.battmind.prices import (
     has_stromligning_sell_prices,
+    price_chart_provider_name,
     price_dashboard_entities,
     providers_from_options,
 )
@@ -59,26 +58,29 @@ def test_the_dashboard_has_one_price_chart_and_stromligning_is_preferred() -> No
     mapping = price_dashboard_entities(prices)
     assert mapping["sensor.energi_data_service"] == "sensor.eds" and "sensor.energi_data_service_salg" not in mapping
     assert mapping["sensor.stromligning_current_price_vat"] == ""
+    assert mapping["sensor.price_chart_provider"] == "sensor.eds" and price_chart_provider_name(prices) == "Energi Data Service"
 
     prices.update({BUY: "sensor.sl_current_price_vat", **{"stromligning_sell_current_price": "sensor.sl_15min_current_price_ex_vat", "stromligning_sell_nettariff": "sensor.sl_15min_nettariff_ex_vat"}})
     mapping = price_dashboard_entities(prices)
     assert mapping["sensor.stromligning_current_price_vat"] == "sensor.sl_current_price_vat"
     assert not any("nettariff" in entity or "15min" in entity for entity in mapping)  # the chart draws the plan's prices: nothing of the tariffs
-    assert mapping["sensor.energi_data_service"] == ""  # the Energi Data Service chart is removed
+    assert mapping["sensor.energi_data_service"] == ""  # its row of the status card is removed
+    assert mapping["sensor.price_chart_provider"] == "sensor.sl_current_price_vat" and price_chart_provider_name(prices) == "Strømligning"
 
 
 def test_the_dashboard_price_chart_with_only_stromligning_or_none() -> None:
     prices = dict.fromkeys(PRICE_KEYS, "")
-    assert set(price_dashboard_entities(prices).values()) == {""}
+    assert set(price_dashboard_entities(prices).values()) == {""} and price_chart_provider_name(prices) == ""
     prices[BUY] = "sensor.sl_current_price_vat"
     mapping = price_dashboard_entities(prices)
     assert mapping["sensor.stromligning_current_price_vat"] == "sensor.sl_current_price_vat"
     assert mapping["sensor.energi_data_service"] == ""
 
 
-@pytest.mark.parametrize(("provider", "prefix"), [("energidataservice", "energi_data_service"), ("stromligning", "stromligning"), ("energypriceforecast", "energy_price_forecast"), ("spotforecast", "spot_forecast"), ("elprognos", "elpris_prognos"), ("wattcast", "wattcast"), ("epexspot", "epex_spot"), ("gespot", "gespot"), ("octopus", "octopus"), ("nordpool", "nordpool")])
-def test_a_provider_maps_exactly_the_external_entities_of_its_chart_file(provider: str, prefix: str) -> None:
-    """dashboard/prices/<provider>.yaml and the provider's dashboard_entities() stay together."""
+@pytest.mark.parametrize(("provider", "row"), [("energidataservice", "sensor.energi_data_service"), ("stromligning", "sensor.stromligning_current_price_vat"), ("energypriceforecast", "sensor.energy_price_forecast"), ("spotforecast", "sensor.spot_forecast"), ("elprognos", "sensor.elpris_prognos"), ("wattcast", "sensor.wattcast"), ("epexspot", "sensor.epex_spot_total_price"), ("gespot", "sensor.gespot_current_price"), ("octopus", None), ("nordpool", "sensor.nordpool")])
+def test_a_provider_maps_exactly_its_row_of_the_status_card(provider: str, row: str | None) -> None:
+    """The status card of the overview and the provider's dashboard_entities() stay together (Octopus Energy has no row)."""
     mapped = set(PROVIDER_CLASSES[provider].dashboard_entities(dict.fromkeys(PRICE_KEYS, "")))
-    chart = (TEMPLATE.parent / "prices" / f"{provider}.yaml").read_text(encoding="utf-8")
-    assert mapped == set(re.findall(rf"\b(?:sensor|binary_sensor|event)\.{prefix}\w*", chart))
+    assert mapped == ({row} if row else set())
+    if row:
+        assert f"- entity: {row}\n" in template_text()

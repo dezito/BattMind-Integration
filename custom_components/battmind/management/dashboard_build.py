@@ -1,8 +1,8 @@
 """Generated sidebar dashboard: the bundled template mapped onto one BattMind instance.
 
 The template (dashboard/battmind.yaml) is written for the prefix ``battmind`` and the
-author's price/solar entities. The price chart of each price integration is a file of its own
-(dashboard/prices/<provider>.yaml) that the template includes with a ``# @include`` line.
+author's price/solar entities. The price chart, one for every price integration, is a file of its own
+(dashboard/price_chart.yaml) that the template includes with a ``# @include`` line.
 At setup it is rewritten for this config entry:
 
 * own entities ``<platform>.battmind_*`` -> ``<platform>.<prefix>_*``
@@ -43,7 +43,7 @@ from homeassistant.helpers.storage import Store
 from ..const import DOMAIN, dashboard_icon, normalize_language, unsupported_actions, unsupported_switches
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
-from ..prices import price_dashboard_entities
+from ..prices import price_chart_provider_name, price_dashboard_entities
 from .dashboard_cards import async_update_card_notification, async_watch_card_resources
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,8 +61,7 @@ _GAP = object()  # where _prune removed a list item
 def expand_includes(text: str, directory: Path = TEMPLATE.parent) -> str:
     """Replace every ``# @include <file>`` line by the lines of directory/<file>, indented like the marker.
 
-    The price chart of each price integration is a file of its own, dashboard/prices/<provider>.yaml
-    (<provider> is the key of ``PROVIDER_CLASSES``). A missing file raises: a card must never vanish silently.
+    The price chart is such a file, dashboard/price_chart.yaml. A missing file raises: a card must never vanish silently.
     """
 
     def expand(match: re.Match[str]) -> str:
@@ -377,6 +376,8 @@ def render_dashboard(
     # the link to the price provider report fills them in
     texts["dashboard.report_version"] = json.loads((Path(__file__).parent.parent / "manifest.json").read_text(encoding="utf-8"))["version"]
     texts["dashboard.report_ha_version"] = HA_VERSION
+    # one price chart for every price integration: it names the one whose buy sensor it watches
+    texts["dashboard.price_provider"] = price_chart_provider_name(config["prices"]["entity_ids"])
     # the charts show the forecast period: days_to_predict minus the half day already passed
     texts["dashboard.forecast_span"] = f"{max(float(config['days_to_predict']) - 0.5, 0.5):g}d"
     if abs(config["prices"].get("refund", 0.0)):

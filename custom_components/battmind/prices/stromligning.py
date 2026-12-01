@@ -103,8 +103,6 @@ class StromligningPriceProvider(BasePriceProvider):
 
     @classmethod
     def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices (attribute price_chart of the plan entity) and only watches the buy sensor of the provider:
-        # the card with the restart button when it is unavailable
         return {"sensor.stromligning_current_price_vat": prices["stromligning_buy_current_price"]}
 
     def _load_buy_real_prices(self):
