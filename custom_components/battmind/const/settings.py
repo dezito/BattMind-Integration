@@ -28,6 +28,10 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "enhance_battery_efficiency": {"default": True},
     # correct the price forecast with its measured bias (engine/analysis)
     "price_forecast_correction": {"default": True},
+    # correct the integration's solar forecast with the production that was measured (engine/solar_correction.py): the measuring always
+    # runs, this decides if the plan counts on it. Off by default: it changes how much sun the plan expects. Not a what-if setting:
+    # the simulator has no measurements of its own
+    "solar_forecast_correction": {"default": False},
     # use the measured charging power per battery level (utils/taper.py): the learning always runs, this decides if the plan counts on it.
     # Not a what-if setting: the simulator has no measurements of its own and does not simulate the taper
     "learn_charge_taper": {"default": True},

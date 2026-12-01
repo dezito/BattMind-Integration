@@ -35,6 +35,7 @@ class Planning:
             self.battery_size_used(),  # the measured capacity the plan counts on (switch learn_battery_capacity)
             self.full_charge_hash(),  # a full charge that becomes due or is done
             self.reserve_hash(),  # a new measurement of the forecast error changes the reserve (switch forecast_error_reserve)
+            self.solar_correction_hash(),  # a new factor changes the solar forecast (switch solar_forecast_correction)
         )
         return hashlib.blake2b(repr(data).encode(), digest_size=16).hexdigest()
 

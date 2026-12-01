@@ -105,6 +105,16 @@ class ReplayInputs:
     def reserve_summary(self) -> None:
         return None
 
+    def solar_correction_factor(self) -> float:
+        """The replay has no measured production of its own: the solar forecast is not corrected (the switch is not a what-if setting)."""
+        return 1.0
+
+    def solar_correction_hash(self):
+        return None
+
+    def solar_correction_summary(self) -> None:
+        return None
+
     def shadow_optimize(self, hours, start_level, cfg, end_value):
         if self.enabled("optimizer_control"):
             return super().shadow_optimize(hours, start_level, cfg, end_value)

@@ -137,6 +137,9 @@
       },
       "forecast_error_reserve": {
         "default": "mdi:battery-alert-variant-outline"
+      },
+      "solar_forecast_correction": {
+        "default": "mdi:solar-power-variant"
       }
     },
     "number": {
