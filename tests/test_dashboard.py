@@ -68,11 +68,12 @@ def test_the_analysis_sections_are_grouped_under_full_width_headings(language: s
             assert section["column_span"] == 4
             groups.append((cards[0]["heading"], []))
             continue
-        heading = next(card["heading"] for card in cards if card["type"] == "heading")
-        if heading == texts["dashboard.section_history"]:
+        headings = [card["heading"] for card in cards if card["type"] == "heading"]  # a section can hold several
+        assert headings
+        if headings == [texts["dashboard.section_history"]]:
             groups.append(("history", []))  # the History has its own heading and ends the last group
         else:
-            groups[-1][1].append(heading)
+            groups[-1][1].extend(headings)
     expected = [
         ("group_results", ["section_economy", "section_rules", "section_score", "section_cycles", "section_sufficiency"]),
         ("group_plan", ["section_planned", "section_expensive"]),
@@ -80,6 +81,37 @@ def test_the_analysis_sections_are_grouped_under_full_width_headings(language: s
         ("group_battery", ["section_loss", "section_efficiency_curve"]),
     ]
     assert groups == [(texts[f"dashboard.{group}"], [texts[f"dashboard.{key}"] for key in keys]) for group, keys in expected] + [("history", [])]
+
+
+def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
+    """The layout the user made: rules and score share a column; the two history graphs are side by side."""
+    view = yaml.safe_load(template_text())
+    analysis = next(item for item in (view["views"] if isinstance(view, dict) else view) if item["path"] == "analysis")
+    layout = [
+        (part.get("column_span", 1), [card["heading"].strip("@").removeprefix("section_") for card in part["cards"] if card["type"] == "heading"])
+        for part in analysis["sections"]
+    ]
+    assert layout == [
+        (4, ["group_results"]),
+        (3, ["economy"]),
+        (1, ["rules", "score"]),
+        (2, ["cycles"]),
+        (2, ["sufficiency"]),
+        (4, ["group_plan"]),
+        (3, ["planned"]),
+        (1, ["expensive"]),
+        (4, ["group_forecasts"]),
+        (2, ["forecast"]),
+        (2, ["consumption_forecast"]),
+        (2, ["solar_forecast"]),
+        (2, ["price_forecast"]),
+        (4, ["group_battery"]),
+        (2, ["loss"]),
+        (2, ["efficiency_curve"]),
+        (4, ["history"]),
+    ]
+    graphs = [card["grid_options"] for card in analysis["sections"][-1]["cards"] if card["type"] == "history-graph"]
+    assert graphs == [{"columns": 24, "rows": "auto"}, {"columns": 24}]  # 24 of the section's 48 columns each
 
 
 @pytest.mark.parametrize(
