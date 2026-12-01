@@ -614,6 +614,10 @@
     }
   },
   "dashboard": {
+    "axis_price": "Price",
+    "axis_solar": "Solar",
+    "axis_consumption": "Usage",
+    "axis_total": "Total",
     "enforce_planning": "Force planning",
     "view_overview": "Overview",
     "view_settings": "Settings",

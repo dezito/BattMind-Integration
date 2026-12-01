@@ -614,6 +614,10 @@
     }
   },
   "dashboard": {
+    "axis_price": "Cena",
+    "axis_solar": "Słońce",
+    "axis_consumption": "Zużycie",
+    "axis_total": "Razem",
     "enforce_planning": "Wymuś planowanie",
     "view_overview": "Przegląd",
     "view_settings": "Ustawienia",
