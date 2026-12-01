@@ -805,7 +805,7 @@ views:
             icon: mdi:chart-box-outline
       # economy per month (engine/analysis: the charging history per month)
       - type: grid
-        column_span: 2
+        column_span: 3
         cards:
           - type: heading
             heading: '@@section_economy@@'
@@ -1004,10 +1004,7 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-      # hindsight score
-      - type: grid
-        column_span: 1
-        cards:
+          # hindsight score
           - type: heading
             heading: '@@section_score@@'
             icon: mdi:target
@@ -1287,7 +1284,7 @@ views:
             icon: mdi:clipboard-check-outline
       # planned against actual
       - type: grid
-        column_span: 2
+        column_span: 3
         cards:
           - type: heading
             heading: '@@section_planned@@'
@@ -1788,7 +1785,7 @@ views:
             grid_options:
               columns: full
               rows: auto
-        column_span: 4
+        column_span: 2
       # the solar surplus forecast against the measured surplus
       - type: grid
         column_span: 2
@@ -2451,7 +2448,8 @@ views:
             min_y_axis: 0
             max_y_axis: 100
             grid_options:
-              columns: full
+              columns: 24
+              rows: auto
           - type: history-graph
             hours_to_show: 168
             entities:
@@ -2459,8 +2457,8 @@ views:
                 name:
                   type: entity
             grid_options:
-              columns: full
-        column_span: 1
+              columns: 24
+        column_span: 4
   - type: sections
     path: what-if
     title: '@@section_what_if@@'
