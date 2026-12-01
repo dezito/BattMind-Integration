@@ -52,6 +52,9 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
             valuta_kwh=valuta_kwh,
         )
 
+        # the reserve for the house (engine/reserve.py): before the rules, which all read it through usage_reserve_level()
+        self.reserve_setup(ctx)
+
         # 💯 full charge (engine/full_charge.py): due and its deadline priced, else None (also in the what-if replay)
         requirement = self.full_charge_requirement()
         self.full_charge_plan = (

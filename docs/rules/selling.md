@@ -23,6 +23,21 @@ rules also leave the hours alone where another rule holds the battery back (Prof
 would let the house use the battery afterwards and take it under the reserve. Without a reserve a sale wins over
 the hold.
 
+**Larger reserve when the forecast is often off** (a switch next to the reserve, off by default) makes the reserve
+grow by what the consumption forecast has usually missed. BattMind takes the forecast house use of the next 12
+hours that the sun does not cover, and adds how far the forecast type in use was off over the last days: its error as
+a share of the use, at least 20 % and at most 100 % (fewer than 7 measured days count as 20 %, never as nothing). The 12 hours
+run from now: what is left of this hour, whole hours, and the part of the last one that makes up 12. An hour with no forecast at
+all (a new installation) adds nothing, and the attribute says the need is incomplete.
+**Example:** the house is expected to use 4.8 kWh in the next 12 hours and the forecast is typically 25 % off, so
+1.2 kWh is held back, about 9 % of a 13.5 kWh battery on top of its minimum level. The reserve is the larger of this
+and **Reserve for the house**. It only holds back sales, like the number: the plan never buys power to fill it, and
+the house may always use the energy. One level holds for the whole plan; it is worked out from the next 12 hours and
+made again when the hour or the measurements change. With the switch on the reserve is above the minimum level, so the selling rules also leave the hours alone
+where another rule holds the battery back (see above). The [What-if simulator](../what-if-simulator.md) and the
+[score](../dashboard-analysis.md) use only your own number, so the score shows what the extra safety cost. The
+attribute `usage_reserve` of the action sensor shows the level, the share and where it comes from.
+
 **Numbers:** *Min. profit per kWh*, *Min. total profit*, *Minimum excess kWh for export* · **Text:** *Exclude selling hours*
 
 They apply to **every** charge, discharge and sale rule, and to the [whole period optimisation](optimizer.md).
@@ -40,6 +55,7 @@ the period is valued separately (see [Whole period optimisation](optimizer.md#wh
 | Min. excess kWh for export | 0.2 kWh | the smallest amount sold per hour (split over the hour's price periods) |
 | Exclude selling hours | empty | hours where nothing is sold, e.g. `17,18,19` |
 | Reserve for the house (not sold) | 0% | BattMind stops forced export at this level; normal self-consumption may still use it |
+| Larger reserve when the forecast is often off | off | the reserve grows by what the consumption forecast usually misses over the next 12 hours of house use; it only holds back sales |
 
 > [!TIP]
 > Raise **min. profit per kWh** (e.g. 0.10–0.30 kr) if the battery cycles a lot for small gains. Each cycle

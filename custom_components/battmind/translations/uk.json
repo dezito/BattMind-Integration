@@ -1210,6 +1210,9 @@
       "learn_battery_capacity": {
         "name": "Використовувати виміряну ємність батареї"
       },
+      "forecast_error_reserve": {
+        "name": "Більший резерв, коли прогноз часто помиляється"
+      },
       "price_forecast_correction": {
         "name": "Коригувати прогноз цін"
       },

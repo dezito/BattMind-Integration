@@ -23,7 +23,7 @@ class FutureSelling:
         A sale has to beat that buy price by min_profit_per_kwh, pay the battery kWh cost itself,
         sell at least min_sell_kwh and earn min_total_profit (per hour, split over the price periods).
         """
-        minimum = max(ctx.config["solar"]["powerwall_battery_level_min"], self.number("usage_reserve"))
+        minimum = max(ctx.config["solar"]["powerwall_battery_level_min"], self.usage_reserve_level())
         maximum = ctx.config["solar"]["powerwall_battery_level_max"]
         min_profit_per_kwh = ctx.get_min_profit_per_kwh()
         # selling has to earn something more than using the energy, also with min_profit_per_kwh = 0
@@ -190,7 +190,7 @@ class FutureSelling:
         day_periods_in_hour = self.price_provider.sell_periods_in_hour(ctx.charging_plan[day]["start_of_day"])
         lowest_timestamp, lowest_battery_level, using_next_day = self.lowest_battery_level_until_next_charge(ctx, day)
 
-        usage_minimum = max(ctx.config["solar"]["powerwall_battery_level_min"], self.number("usage_reserve"))
+        usage_minimum = max(ctx.config["solar"]["powerwall_battery_level_min"], self.usage_reserve_level())
         lowest_battery_level = round(lowest_battery_level, 0) - usage_minimum
         excess_kwh_available = round(ctx.percentage_to_kwh(max(lowest_battery_level, 0.0)) * ctx.efficiency, 1)
         min_sell_kwh = self.number("min_sell_kwh") / day_periods_in_hour

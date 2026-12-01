@@ -92,6 +92,19 @@ class ReplayInputs:
     def full_charge_observe(self) -> None:
         """The replay doesn't register full charges (see full_charge_status)."""
 
+    def reserve_setup(self, ctx) -> None:
+        """The replay keeps the user's reserve: its empty databases would make the buffer the minimum, whatever the live ones measured."""
+        self.reserve_state = None
+
+    def usage_reserve_level(self) -> float:
+        return self.number("usage_reserve")
+
+    def reserve_hash(self):
+        return None
+
+    def reserve_summary(self) -> None:
+        return None
+
     def shadow_optimize(self, hours, start_level, cfg, end_value):
         if self.enabled("optimizer_control"):
             return super().shadow_optimize(hours, start_level, cfg, end_value)

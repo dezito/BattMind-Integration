@@ -35,6 +35,9 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # the configured one: the measuring always runs, this decides if the plan counts on it. Off by default: it changes what the plan
     # thinks the battery holds. Not a what-if setting: the simulator has no measurements of its own
     "learn_battery_capacity": {"default": False},
+    # keep a larger reserve for the house when the consumption forecast is usually off (engine/reserve.py): it only holds back sales, for the
+    # next 12 hours of house use. Off by default: it changes how much the plan sells. Not a what-if setting: the simulator has no measurements
+    "forecast_error_reserve": {"default": False},
     # use the consumption forecast type that hit best the last 30 days (engine/analysis)
     "auto_forecast_type": {"default": False},
 }

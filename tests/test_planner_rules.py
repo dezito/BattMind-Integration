@@ -624,7 +624,7 @@ def test_sale_blocked_by_hold_only_with_a_reserve_above_the_minimum_level(reserv
     from custom_components.battmind.engine.planner.future.support import FutureSupport
 
     class Support(FutureSupport):
-        def number(self, key):
+        def usage_reserve_level(self):
             return reserve
 
     hour = datetime.datetime.combine(DAY, datetime.time(11))

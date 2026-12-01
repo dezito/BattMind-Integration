@@ -378,7 +378,7 @@ class FutureChargeRules:
         min_gain = max(ctx.get_min_profit_per_kwh(), scaled(ctx.config, MIN_GAIN_PER_KWH))
         exclude_hours = self.get_exclude_sell_hours()
         # the reserve for the house: nothing is planned to be exported below it (as in the other sell rules)
-        usage_minimum = max(ctx.config["solar"]["powerwall_battery_level_min"], self.number("usage_reserve"))
+        usage_minimum = max(ctx.config["solar"]["powerwall_battery_level_min"], self.usage_reserve_level())
         sell_prices, sell_price, using_grid_sell_price = self.sell_prices_for_window(ctx, 
             max(ctx.charging_plan[day]["start_of_day"], ctx.current_sell_price_timestamp), ctx.charging_plan[day]["end_of_day"]
         )

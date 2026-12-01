@@ -56,7 +56,7 @@ class FutureOptimizer:
             min_sell_kwh=self.number("min_sell_kwh"),
             min_total_profit=self.get_min_total_profit(),
             price_scale=price_scale(self.config),
-            usage_reserve=self.number("usage_reserve"),
+            usage_reserve=self.usage_reserve_level(),
             charge_taper=self.charge_taper(),
             unsupported=self.unsupported_actions(),
         )

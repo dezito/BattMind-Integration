@@ -329,7 +329,7 @@ class AutomationTest:
         """The levels and the power the verdicts are judged against."""
         solar = self.config["solar"]
         return {
-            "level_min": max(float(solar["powerwall_battery_level_min"]), self.number("usage_reserve")),
+            "level_min": max(float(solar["powerwall_battery_level_min"]), self.usage_reserve_level()),
             "level_max": float(solar["powerwall_battery_level_max"]),
             "margin": level_margin(self.battery_size_used()[0]),
             "discharge_limit_w": float(solar["powerwall_discharging_power"]),

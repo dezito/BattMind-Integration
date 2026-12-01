@@ -250,7 +250,7 @@ class PlanCheck:
         if not isinstance(row, dict):
             return
         solar = self.config["solar"]
-        level_min = max(float(solar["powerwall_battery_level_min"]), self.number("usage_reserve"))
+        level_min = max(float(solar["powerwall_battery_level_min"]), self.usage_reserve_level())
         entry = judge_hour(
             seconds, row, self._plan_check_level(start), level_min, float(solar["powerwall_battery_level_max"]),
             self._plan_check_ambiguous(start), level_margin(self.battery_size_used()[0]),
