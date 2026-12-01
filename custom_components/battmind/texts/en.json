@@ -615,7 +615,6 @@
   },
   "dashboard": {
     "axis_price": "Price",
-    "axis_solar": "Solar",
     "axis_consumption": "Usage",
     "axis_total": "Total",
     "enforce_planning": "Force planning",

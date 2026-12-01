@@ -231,7 +231,7 @@
             - id: solar
               apex_config:
                 title:
-                  text: '@@axis_solar@@'
+                  text: 'kWh'
                   rotate: -90
                   style:
                     fontSize: 12px
