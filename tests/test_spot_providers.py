@@ -28,9 +28,7 @@ from custom_components.battmind.prices.spot_rows import elprognos_rows, spot_for
 from .conftest import providers_input
 from .test_config_flow import _to_price_provider
 from .test_price_country import _defaults, _offered
-from custom_components.battmind.management.dashboard_build import TEMPLATE
 
-CHART_DIR = TEMPLATE.parent / "prices"
 
 BERLIN = zoneinfo.ZoneInfo("Europe/Berlin")
 TODAY = datetime.date(2026, 10, 30)
@@ -343,7 +341,7 @@ def test_the_dashboard_maps_only_the_buy_sensor_of_a_spot_chart_to_the_configure
 
     wattcast = {"wattcast_buy_entity_id": "sensor.wattcast_fi_price_hour", "wattcast_forecast_entity_id": "sensor.wattcast_fi_forecast", "spot_vat": 25.5, "spot_surcharge": 0.08}
     text = render_dashboard(build_config({**default_options(), "sell_fee": 0.03, **wattcast}), "battmind", None, "EUR")
-    assert "sensor.wattcast_fi_price_hour" in text and "'sensor.wattcast'" not in text and "@@" not in text
+    assert "sensor.wattcast_fi_price_hour" in text and "price_chart_provider" not in text and "@@" not in text
     assert "sensor.wattcast_fi_forecast" not in text  # Wattcast's forecast sensor is not the chart's: it draws the plan's prices
 
 

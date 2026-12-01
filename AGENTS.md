@@ -197,11 +197,13 @@ Read the relevant documentation before changing behavior. In particular:
   `custom_components/battmind/translations/`, update every supported language
   (`da`, `de`, `en`, `pl`, and `uk`) consistently. Check that keys and
   placeholders match across languages; do not update only Danish or English.
-- Read the dashboard template only through `template_text()` (`management/dashboard_build.py`). The price
-  chart of each price integration is `dashboard/prices/<provider>.yaml` (`<provider>` is the key of
-  `PROVIDER_CLASSES`), included by a `# @include` line, and the provider's `dashboard_entities()` maps the
-  external entities that chart uses; a test checks that both name the same entities. A new price integration
-  needs a provider class and a chart file. Keep `expand_includes()` in sync with Cable Juice Planner.
+- Read the dashboard template only through `template_text()` (`management/dashboard_build.py`). There is one price
+  chart for every price integration, `dashboard/price_chart.yaml`, included by a `# @include` line: never a copy per
+  integration. At render time its template entity `sensor.price_chart_provider` becomes the buy sensor of the first
+  configured provider in priority order, and `@@price_provider@@` that provider's `display_name`
+  (`prices/dashboard.py`). A new price integration needs a provider class with a `display_name` and no chart file;
+  `dashboard_entities()` maps only its row in the overview status card (Octopus Energy has none). Keep
+  `expand_includes()` in sync with Cable Juice Planner.
 - Do not edit generated/cache files such as `__pycache__`, `.pytest_cache`, or
   `.ruff_cache`.
 
@@ -839,17 +841,19 @@ electricity supplier charges for selling. Formula:
   configured, with a link to `.github/ISSUE_TEMPLATE/solar_forecast_verification.yml`; the link carries no kWh, entity ids or
   other user data, and the form's field ids must match its query parameters.
 - `sell_fee` is stored positive (`abs()`) and is always subtracted.
-- Every price chart (`dashboard/prices/<provider>.yaml`, one per provider) is the Energy Price Forecast chart with its data source replaced by
+- The price chart (`dashboard/price_chart.yaml`) is the Energy Price Forecast chart with its data source replaced by
   one inline `adapt()`: it reads the prices the plan is made on, whatever provider gave them, from attribute `price_chart` of
   `sensor.battmind_powerwall_action`. The attribute is set with every price update (`Pricing.update_grid_prices()`, `Pricing.price_chart_rows()`,
   `prices/chart_rows.py`, the same file in both repositories), not by the plan, which may not run: one row `{time, buy, sell, forecast}` per
   price period (15 minutes or an hour) for 7 days, real and forecast in one list. The sell price in it has `sell_fee` off already, so a
-  chart never takes it off again (a test checks that no chart has the placeholder); it is `null` where the plan has none (a sell price from the
-  price history is one), never the buy price or 0. The forecast zone starts at the first forecast period and is empty without one. A chart's
-  card lists the plan entity in `entities` (an empty list never re-renders the card, so the chart would stay as it was at page load), and
-  `dashboard_entities()` of a provider maps only the sensor of its restart card. The charts are generated from one template and differ only in
-  the provider's entity and name (a test pins the adapter): change the template, regenerate all of them, and keep the attribute, the
-  charts and their tests in step. `../ha-dev/tools/chart_check.py` runs the charts in headless Edge against the real combined provider
+  chart never takes it off again (a test checks that the chart has no placeholder); it is `null` where the plan has none (a sell price from the
+  price history is one), never the buy price or 0. The forecast zone starts at the first forecast period and is empty without one.
+  It is as high as the highest price above 0, else as deep as the lowest price (1 when every price is 0). Prices may be
+  0 or negative: the title shows the true lowest, mean and highest price; only the ends of the colour scale are 5 % in
+  from them, never past the mean. A chart's
+  card lists the plan entity in `entities` (an empty list never re-renders the card, so the chart would stay as it was at
+  page load). The only external entities the chart may name are `sensor.price_chart_provider` and the Solcast sensors (a
+  test checks it). Keep the attribute, the chart and its tests in step. `../ha-dev/tools/chart_check.py` runs the charts in headless Edge against the real combined provider
   (Strømligning and Energi Data Service have no stubs there, so they are not run).
 - `plan_inputs_hash()` includes the sell prices, so new sell prices replan.
 

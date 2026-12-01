@@ -3,31 +3,31 @@
     - type: conditional
       conditions:
         - condition: state
-          entity: sensor.energy_price_forecast
+          entity: sensor.price_chart_provider
           state: unavailable
       card:
         type: horizontal-stack
         cards:
           - type: markdown
-            content: '# Energy Price Forecast @@is_down@@ <font color=red>!!!</font>'
+            content: '# @@price_provider@@ @@is_down@@ <font color=red>!!!</font>'
           - show_name: true
             show_icon: true
             type: button
-            entity: sensor.energy_price_forecast
+            entity: sensor.price_chart_provider
             tap_action:
               action: call-service
               service: homeassistant.reload_config_entry
               target:
-                entity_id: sensor.energy_price_forecast
+                entity_id: sensor.price_chart_provider
             hold_action:
               action: none
             icon: mdi:reload
-            name: '@@restart@@ Energy Price Forecast'
+            name: '@@restart@@ @@price_provider@@'
             show_state: true
     - type: conditional
       conditions:
         - condition: state
-          entity: sensor.energy_price_forecast
+          entity: sensor.price_chart_provider
           state_not: unavailable
       card:
         type: custom:config-template-card
@@ -70,18 +70,17 @@
             adapt(states, 'buy').raw_forecast.map(item => Number(item.value)).filter(Number.isFinite)
           total_hours: |
             const allPrices = [...vars.today_prices, ...vars.tomorrow_prices, ...vars.forecast_prices]; allPrices.length
-          lowest_price: |
-            let min = 999; const allPrices = [...vars.today_prices, ...vars.tomorrow_prices, ...vars.forecast_prices]; allPrices.forEach(price => {
-              if (price < min) min = price;
-            }); min * 1.05
-          highest_price: |
-            let max = -999; const allPrices = [...vars.today_prices, ...vars.tomorrow_prices, ...vars.forecast_prices]; allPrices.forEach(price => {
-              if (price > max) max = price;
-            }); max * 0.95
+          min_price: |
+            const allPrices = [...vars.today_prices, ...vars.tomorrow_prices, ...vars.forecast_prices]; allPrices.length ? Math.min(...allPrices) : 0
+          max_price: |
+            const allPrices = [...vars.today_prices, ...vars.tomorrow_prices, ...vars.forecast_prices]; allPrices.length ? Math.max(...allPrices) : 0
           mean_price: |
             let sum = 0.0; const allPrices = [...vars.today_prices, ...vars.tomorrow_prices, ...vars.forecast_prices]; allPrices.forEach(price => {
               sum += price;
-            }); const mean = sum / vars.total_hours; mean
+            }); const mean = sum / (vars.total_hours || 1); mean
+          # the ends of the colour scale: 5 % in from the lowest and highest price whatever their sign, never past the mean
+          lowest_price: Math.min(vars.min_price + Math.abs(vars.min_price) * 0.05, vars.mean_price)
+          highest_price: Math.max(vars.max_price - Math.abs(vars.max_price) * 0.05, vars.mean_price)
           step_under_mean: |
             (vars.mean_price - vars.lowest_price) / 5
           step_over_mean: |
@@ -209,7 +208,7 @@
           brush:
             selection_span: ${total_span + "h"}
           header:
-            title: '${vars.total_hours ? ("@@price_chart_title@@ 🔵" + vars.lowest_price.toFixed(2) + " 🟢" + vars.mean_price.toFixed(2) + " 🟣" + vars.highest_price.toFixed(2)) : "@@price_chart_title@@"}'
+            title: '${vars.total_hours ? ("@@price_chart_title@@ 🔵" + vars.min_price.toFixed(2) + " 🟢" + vars.mean_price.toFixed(2) + " 🟣" + vars.max_price.toFixed(2)) : "@@price_chart_title@@"}'
             show: true
             standard_format: false
             show_states: false
@@ -249,7 +248,7 @@
             loading: true
             last_updated: true
           series:
-            - entity: sensor.energy_price_forecast
+            - entity: sensor.price_chart_provider
               yaxis_id: price
               type: column
               name: '@@incl_taxes@@'
@@ -309,7 +308,7 @@
               opacity: 0.75
               show:
                 in_brush: true
-            - entity: sensor.energy_price_forecast
+            - entity: sensor.price_chart_provider
               yaxis_id: price
               type: area
               name: '@@sell_price@@'
@@ -344,7 +343,7 @@
               opacity: 0.75
               show:
                 in_brush: true
-            - entity: sensor.energy_price_forecast
+            - entity: sensor.price_chart_provider
               yaxis_id: solar
               type: area
               name: '@@solar_forecast@@'
@@ -386,7 +385,7 @@
                 duration: 15min
               show:
                 in_brush: true
-            - entity: sensor.energy_price_forecast
+            - entity: sensor.price_chart_provider
               yaxis_id: price
               type: area
               name: '@@forecast@@'
@@ -428,13 +427,16 @@
                   if (eds.raw_forecast) rows = rows.concat(eds.raw_forecast);
                   if (eds.raw_tomorrow) rows = rows.concat(eds.raw_tomorrow);
 
-                  // Max price to fill "the full height"
-                  var maxP = 0;
+                  // Max price to fill "the full height": the highest price above 0, else the lowest one (the area fills from 0), so the
+                  // zone never stretches the price axis; 1 when every price is 0
+                  var high = 0, low = 0;
                   for (var i = 0; i < rows.length; i++) {
                     var p = Number(rows[i] && rows[i].value) / (String(eds.unit_of_measurement || '').toLowerCase().endsWith('mwh') ? 1000 : 1);
-                    if (!isNaN(p) && p > maxP) maxP = p;
+                    if (isNaN(p)) continue;
+                    if (p > high) high = p;
+                    if (p < low) low = p;
                   }
-                  if (maxP <= 0) maxP = 10;
+                  var maxP = high > 0 ? high : (low < 0 ? low : 1);
 
                   // Unique times, sorted
                   var map = {};

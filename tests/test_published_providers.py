@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import pathlib
+import re
 import zoneinfo
 
 import pytest
@@ -28,6 +29,7 @@ from custom_components.battmind.prices import (
 )
 from custom_components.battmind.const import PRICE_PROVIDER_PRIORITY
 from custom_components.battmind.prices.base import price_unit_error
+from custom_components.battmind.prices.factory import PROVIDER_CLASSES
 from custom_components.battmind.prices.published_rows import epex_rows, gespot_raw_is_spot, gespot_rows, octopus_rows
 
 from custom_components.battmind.management.dashboard_build import TEMPLATE
@@ -36,7 +38,7 @@ from .test_energypriceforecast import _balanced
 from .test_config_flow import _to_price_provider
 from .test_price_country import _defaults, _offered
 
-CHART_DIR = TEMPLATE.parent / "prices"
+CHART_FILE = TEMPLATE.parent / "price_chart.yaml"  # one price chart for every price integration
 
 COPENHAGEN = zoneinfo.ZoneInfo("Europe/Copenhagen")
 LONDON = zoneinfo.ZoneInfo("Europe/London")
@@ -413,8 +415,8 @@ PUBLISHED_CHARTS = ("stromligning", "energidataservice", "energypriceforecast", 
 PLAN_ENTITY = "sensor.battmind_powerwall_action"
 
 
-def _chart(provider: str) -> dict:
-    return yaml.safe_load((CHART_DIR / f"{provider}.yaml").read_text(encoding="utf-8"))
+def _chart() -> list:
+    return yaml.safe_load(CHART_FILE.read_text(encoding="utf-8"))
 
 
 def _strings(node) -> list[str]:
@@ -432,21 +434,21 @@ def _adapter(text: str) -> str:
     return text[start: text.index("\n};", start) + 3]
 
 
-@pytest.mark.parametrize("provider", PUBLISHED_CHARTS)
-def test_the_chart_of_every_provider_shows_the_prices_of_the_plan_for_7_days_through_one_adapter(provider: str) -> None:
-    """The chart is the Energy Price Forecast chart with its data source changed: every read of the prices goes through adapt(), which
+def test_the_price_chart_shows_the_prices_of_the_plan_for_7_days_through_one_adapter() -> None:
+    """There is one chart for every price integration: every read of the prices goes through adapt(), which
     reads the prices the planner uses (attribute price_chart of the plan entity: one row per price period for 7 days, real and forecast in
     one list, the sell price already less the sell fee). So it shows what the plan is made on, whatever provider gave the hours, and
     not only the days this provider publishes. The text is pinned here; that the JavaScript draws them was checked by running it in a
     headless browser (ha-dev/tools/chart_check.py), which is not part of this suite."""
-    chart = _chart(provider)
+    chart = _chart()
     users = [text for text in _strings(chart) if "adapt(" in text]
     assert len(users) >= 7 and len({_adapter(text) for text in users}) == 1
     adapter = _adapter(users[0])
     assert "`" not in adapter and "${" not in adapter  # config-template-card evaluates ${ anywhere in the card
     assert all(_balanced(text) for text in users)
-    text = (CHART_DIR / f"{provider}.yaml").read_text(encoding="utf-8")
-    assert provider == "energypriceforecast" or ("energy_price_forecast" not in text and "Energy Price Forecast" not in text)  # nothing of the template
+    text = CHART_FILE.read_text(encoding="utf-8")
+    # nothing of one integration: the entity of the restart card and the name come from the configured one (the test below)
+    assert "energy_price_forecast" not in text and not [cls.display_name for cls in PROVIDER_CLASSES.values() if cls.display_name in text]
     assert "@@spot_vat@@" not in text and "@@spot_surcharge@@" not in text  # the plan's prices have them already
     assert f"states['{PLAN_ENTITY}']?.attributes?.price_chart" in adapter
     # real hours are today's rows, the forecast hours the forecast rows (the forecast zone starts at the first of them), 7 days of both
@@ -475,23 +477,77 @@ def test_the_chart_of_every_provider_shows_the_prices_of_the_plan_for_7_days_thr
     find(chart)
     assert [card["entities"] for card in cards] == [[PLAN_ENTITY]]
 
-CHART_NAMES = {
-    "stromligning": ("sensor.stromligning_current_price_vat", "Strømligning"), "energidataservice": ("sensor.energi_data_service", "Energi Data Service"),
-    "energypriceforecast": ("sensor.energy_price_forecast", "Energy Price Forecast"), "spotforecast": ("sensor.spot_forecast", "Spot Forecast"),
-    "elprognos": ("sensor.elpris_prognos", "Elprisprognos"), "wattcast": ("sensor.wattcast", "Wattcast"), "epexspot": ("sensor.epex_spot_total_price", "EPEX Spot"),
-    "gespot": ("sensor.gespot_current_price", "GE-Spot"), "octopus": ("event.octopus_current_day_rates", "Octopus Energy"), "nordpool": ("sensor.nordpool", "Nord Pool"),
-}
+def _dicts(node):
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from _dicts(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _dicts(item)
 
 
-def test_the_charts_of_all_providers_differ_only_in_the_entity_and_the_name() -> None:
-    """One chart for every provider: the generated files are the same text but for the entity of the restart card and the provider's name."""
-    texts = {}
-    for provider, (entity, name) in CHART_NAMES.items():
-        text = (CHART_DIR / f"{provider}.yaml").read_text(encoding="utf-8")
-        assert entity in text and name in text, provider
-        texts[provider] = text.replace(entity, "@ENTITY@").replace(name, "@NAME@")
-    assert set(CHART_NAMES) == set(PUBLISHED_CHARTS)
-    assert len(set(texts.values())) == 1, {provider: len(text) for provider, text in texts.items()}
+def _rendered(**buy_sensors) -> str:
+    """The generated dashboard with these buy sensors and no other price integration."""
+    from custom_components.battmind.management.dashboard_build import render_dashboard
+
+    none = {cls.buy_key: "" for cls in PROVIDER_CLASSES.values()}
+    config = build_config({**default_options(), **none, "sell_fee": 0.03, **buy_sensors})
+    return render_dashboard(config, "battmind", None, "EUR")
+
+
+@pytest.mark.parametrize("provider", PUBLISHED_CHARTS)
+def test_every_price_integration_gets_the_one_price_chart_with_its_own_restart_card(provider: str) -> None:
+    """At render time the chart gets the buy sensor and the name of the configured price integration."""
+    assert set(PUBLISHED_CHARTS) == set(PROVIDER_CLASSES)
+    cls, entity = PROVIDER_CLASSES[provider], f"sensor.my_{provider}_buy"
+    content = _rendered(**{cls.buy_key: entity})
+    assert "price_chart_provider" not in content and "@@" not in content
+    nodes = list(_dicts(yaml.safe_load(content)))
+    assert len([n for n in nodes if n.get("type") == "custom:config-template-card" and "adapt(" in str(n)]) == 1
+    stacks = [n for n in nodes if n.get("type") == "vertical-stack" and "adapt(" in str(n) and n["cards"][0].get("type") == "conditional"]
+    assert len(stacks) == 1
+    down, up = stacks[0]["cards"]
+    assert down["conditions"] == [{"condition": "state", "entity": entity, "state": "unavailable"}]
+    assert up["conditions"] == [{"condition": "state", "entity": entity, "state_not": "unavailable"}]
+    notice, button = down["card"]["cards"]
+    assert cls.display_name and cls.display_name in notice["content"] and cls.display_name in button["name"]
+    assert button["entity"] == entity and button["tap_action"]["target"] == {"entity_id": entity}
+    others = {series["entity"] for series in up["card"]["card"]["series"]} - {entity}
+    assert len(others) == 1 and others.pop().endswith(PLAN_ENTITY.rsplit("_", 2)[-2] + "_" + PLAN_ENTITY.rsplit("_", 2)[-1])  # the rest: the plan
+
+
+def test_the_price_chart_names_no_entity_that_is_not_mapped() -> None:
+    """The placeholder of the restart card, the plan and the Solcast sensors: another entity would stay as it is in the dashboard."""
+    named = set(re.findall(r"\b(?:sensor|binary_sensor|event|switch|number|select)\.\w+", CHART_FILE.read_text(encoding="utf-8")))
+    solcast = {f"sensor.solcast_pv_forecast_forecast_{day}" for day in ("today", "tomorrow", "day_3", "day_4", "day_5", "day_6", "day_7")}
+    assert named - solcast - {PLAN_ENTITY} == {"sensor.price_chart_provider"}
+
+
+def test_without_a_price_integration_there_is_no_price_chart() -> None:
+    content = _rendered()
+    assert "adapt(" not in content and "price_chart_provider" not in content
+
+
+def test_the_title_the_colour_steps_and_the_forecast_zone_of_the_price_chart_hold_for_prices_of_zero_and_below() -> None:
+    """Prices can be 0 or below 0. The text is pinned here; the figures are checked in a browser by ha-dev/tools/chart_check.py."""
+    chart = _chart()
+    card = next(node for node in chart[0]["cards"] if node["conditions"][0].get("state_not"))["card"]  # the file is a list of one stack
+    variables = {name: str(code).strip() for name, code in card["variables"].items()}
+    # evaluated in this order: the colour steps need the true lowest, highest and mean price
+    names = list(variables)
+    assert names.index("min_price") < names.index("max_price") < names.index("mean_price") < names.index("lowest_price") < names.index("highest_price")
+    assert variables["min_price"].endswith("allPrices.length ? Math.min(...allPrices) : 0")
+    assert variables["max_price"].endswith("allPrices.length ? Math.max(...allPrices) : 0")
+    assert variables["mean_price"].endswith("const mean = sum / (vars.total_hours || 1); mean")
+    # 5 % in from each end whatever the sign, never past the mean: the steps always rise
+    assert variables["lowest_price"] == "Math.min(vars.min_price + Math.abs(vars.min_price) * 0.05, vars.mean_price)"
+    assert variables["highest_price"] == "Math.max(vars.max_price - Math.abs(vars.max_price) * 0.05, vars.mean_price)"
+    title = card["card"]["header"]["title"]
+    assert "vars.min_price.toFixed(2)" in title and "vars.max_price.toFixed(2)" in title
+    assert "lowest_price" not in title and "highest_price" not in title  # the steps of the colours are no prices
+    zone = next(text for text in _strings(chart) if "forecast_zone" in text)
+    assert "var maxP = high > 0 ? high : (low < 0 ? low : 1);" in zone and "maxP = 10" not in zone
 
 
 def test_the_overview_status_lists_the_buy_sensor_of_the_configured_provider_and_no_other() -> None:

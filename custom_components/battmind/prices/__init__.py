@@ -17,7 +17,7 @@ from .energidataservice import EnergiDataServicePriceProvider
 from .energypriceforecast import EnergyPriceForecastPriceProvider
 from .publishedprices import EpexSpotPriceProvider, GeSpotPriceProvider, NordpoolPriceProvider, OctopusPriceProvider
 from .spotprices import ElprognosPriceProvider, SpotForecastPriceProvider, WattcastPriceProvider
-from .dashboard import price_dashboard_entities
+from .dashboard import price_chart_provider_name, price_dashboard_entities
 from .availability import DEFAULT_COUNTRY, default_providers, provider_errors, provider_sections, providers_for_country, unconfirmed_providers
 from .factory import create_price_provider, providers_from_options
 from .stromligning import (
@@ -54,6 +54,7 @@ __all__ = [
     "detect_price_scale",
     "has_stromligning_sell_prices",
     "price_currency_errors",
+    "price_chart_provider_name",
     "price_dashboard_entities",
     "price_sensor_errors",
     "provider_errors",

@@ -81,7 +81,6 @@ class EpexSpotPriceProvider(PublishedPriceProvider):
 
     @classmethod
     def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
         return {"sensor.epex_spot_total_price": prices["epexspot_buy_entity_id"]}
 
     def _buy_rows(self) -> list[Row]:
@@ -103,7 +102,6 @@ class GeSpotPriceProvider(PublishedPriceProvider):
 
     @classmethod
     def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
         return {"sensor.gespot_current_price": prices["gespot_buy_entity_id"]}
 
     def _buy_rows(self) -> list[Row]:
@@ -137,11 +135,6 @@ class OctopusPriceProvider(PublishedPriceProvider):
         self.buy_next_entity_id = self.entity_ids.get("octopus_buy_next_day_entity_id", "")
         self.sell_next_entity_id = self.entity_ids.get("octopus_sell_next_day_entity_id", "")
         self.sells_nothing = not (self.sell_entity_id or self.sell_next_entity_id)
-
-    @classmethod
-    def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
-        return {"event.octopus_current_day_rates": prices["octopus_buy_entity_id"]}
 
     def history_source(self, get_state: GetState) -> dict | None:
         return None  # the state of an event entity is a time, not a price
@@ -191,7 +184,6 @@ class NordpoolPriceProvider(EnergyPriceForecastPriceProvider):
 
     @classmethod
     def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
-        # the chart draws the plan's prices and only watches the buy sensor of the provider (it is gone or unavailable: the restart button)
         return {"sensor.nordpool": prices["nordpool_buy_entity_id"]}
 
     def _divisor(self, entity_id: str) -> float:
