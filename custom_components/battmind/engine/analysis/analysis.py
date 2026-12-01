@@ -45,6 +45,7 @@ from ...utils.capacity import clean_capacity
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 from .plan_check import PlanCheck
 from .publishing import AnalysisPublishing
+from ...utils.solar_correction import clean_solar_correction
 from .reasons import AnalysisReasons
 from .recording import AnalysisRecording
 from .helpers import ANALYSIS_DAYS, ANALYSIS_BACKFILL_VERSION, DAY_SUMS, FLOWS_SCORE_TOLERANCE_KWH, FLOWS_VERSION, FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_CORRECTION_MAX, _num, _is_num, _r, auto_forecast_choice, forecast_errors, summarize_day
@@ -69,6 +70,8 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
                 db.pop("full_charge")
         # the measured battery capacity bounds (utils/capacity.py); a malformed entry is dropped
         db["capacity"] = clean_capacity(db.get("capacity"))
+        # the hours of the solar forecast correction (utils/solar_correction.py); an old backup has none, a malformed one is dropped
+        db["solar_correction"] = clean_solar_correction(db.get("solar_correction"))
         self.analysis_db = db
         self._job_cache.pop("battery_size", None)
 

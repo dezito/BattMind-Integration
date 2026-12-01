@@ -285,6 +285,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         if reserve is not None or self.reserve_published:  # an engine that never had the extra reserve publishes nothing
             self.set_attr("powerwall_action", "usage_reserve", reserve)
         self.reserve_published = reserve is not None
+        correction = self.solar_correction_summary()
+        if correction is not None or self.solar_correction_published:  # an engine that never had the correction publishes nothing
+            self.set_attr("powerwall_action", "solar_correction", correction)
+        self.solar_correction_published = correction is not None
 
         # timestamps per action for automations (attributes on sensor.<prefix>_powerwall_action)
         actions = {

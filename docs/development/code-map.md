@@ -17,6 +17,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── pricing.py                       Price helpers, incl. `sell_value()`
 │   ├── storm.py / storm_warning.py      Storm warning: pure rules (window, need, level per hour) and the engine part (snapshot alert, floors, status, the rules' fix)
 │   ├── reserve.py                       The reserve for the house that follows the consumption forecast's error (switch `forecast_error_reserve`): the need of the next 12 hours, the level, `usage_reserve_level()`
+│   ├── solar_correction.py              The solar forecast correction (switch `solar_forecast_correction`): the hourly measuring, the factor and what is published; the rules are in `utils/solar_correction.py`
 │   ├── full_charge.py                   Full charge: last full charge detection, due state and deadline, requirement for the rules and the optimiser
 │   ├── diagnostics.py                   Engine debug information
 │   ├── energy/                          Price, solar, forecast, and energy inputs

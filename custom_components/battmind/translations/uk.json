@@ -1216,6 +1216,9 @@
       "price_forecast_correction": {
         "name": "Коригувати прогноз цін"
       },
+      "solar_forecast_correction": {
+        "name": "Коригувати прогноз сонячної енергії за виміряним виробітком"
+      },
       "auto_forecast_type": {
         "name": "Автоматично вибирати тип прогнозу"
       },

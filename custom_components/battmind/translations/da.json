@@ -1394,6 +1394,9 @@
       "price_forecast_correction": {
         "name": "Ret prisprognosen"
       },
+      "solar_forecast_correction": {
+        "name": "Ret solprognosen efter målt produktion"
+      },
       "auto_forecast_type": {
         "name": "Vælg prognosetype automatisk"
       },

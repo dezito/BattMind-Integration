@@ -1394,6 +1394,9 @@
       "price_forecast_correction": {
         "name": "Correct the price forecast"
       },
+      "solar_forecast_correction": {
+        "name": "Correct the solar forecast with measured production"
+      },
       "auto_forecast_type": {
         "name": "Choose the forecast type automatically"
       },

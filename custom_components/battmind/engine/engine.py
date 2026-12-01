@@ -38,6 +38,7 @@ from .automation_test import AutomationTest
 from .energy.energy import Energy
 from .full_charge import FullCharge
 from .reserve import ForecastReserve
+from .solar_correction import SolarCorrection
 from .storm_warning import StormWarning
 from .history.history import History
 from .planner.planner import Planner
@@ -66,7 +67,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -132,6 +133,7 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.full_charge_plan: dict | None = None
         self.reserve_state: dict | None = None  # the reserve of the last plan (engine/reserve.py), None without the switch
         self.reserve_published = False  # the attribute usage_reserve of the action sensor was set (it is cleared when the extra reserve ends)
+        self.solar_correction_published = False  # the same for the attribute solar_correction
 
         # per job
         self._snap: Snapshot | None = None
@@ -225,6 +227,10 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.kwh_charged_by_solar()
         session = self.charging_history(timestamp=timestamp)
         self.analysis_hour_end(timestamp)
+        try:
+            self.solar_correction_record(timestamp)  # after the analysis: it reads the level the analysis stored for the hour
+        except Exception:  # noqa: BLE001 - the measuring of the solar forecast never fails the hour
+            _LOGGER.exception("The solar forecast of the hour %s could not be measured", timestamp)
         return session
 
     # ------------------------------------------------------------------ #

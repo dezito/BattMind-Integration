@@ -1216,6 +1216,9 @@
       "price_forecast_correction": {
         "name": "Preisprognose korrigieren"
       },
+      "solar_forecast_correction": {
+        "name": "Solprognose mit gemessener Produktion korrigieren"
+      },
       "auto_forecast_type": {
         "name": "Prognosetyp automatisch wählen"
       },

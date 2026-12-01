@@ -106,6 +106,7 @@ class EnergyForecast:
             return {}
         sell_prices = hourly_price_averages(self.get_sell_prices())  # the solar forecast is per hour
         forecast = {}
+        factor = self.solar_correction_factor()  # exactly 1.0 unless the switch is on and enough hours are measured
         for entity_id, rows in (self._snap.solcast if self._snap else {}).items():
             try:
                 for data in rows:
@@ -115,7 +116,7 @@ class EnergyForecast:
                     consumption = self.get_forecast_value(
                         self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0])
                     )
-                    surplus_kwh = round(max(data["pv_estimate"] * 1000.0 - consumption, 0.0) / 1000.0, 3)
+                    surplus_kwh = round(max(data["pv_estimate"] * factor * 1000.0 - consumption, 0.0) / 1000.0, 3)
                     forecast[date] = (surplus_kwh, self.sell_value(sell_prices[date]))
             except (KeyError, TypeError, AttributeError) as err:
                 _LOGGER.error("Invalid solar forecast data in %s: %s", entity_id, err)
