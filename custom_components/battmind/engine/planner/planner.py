@@ -38,6 +38,17 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0])
         ))
 
+    def consumption_forecast_kwh(self, timestamp: datetime.datetime, forecast_type: str, correction_factor: float) -> float:
+        """The forecast house kWh of the hour of timestamp, the figure of the plan's hour_cost_prediction (0.0: no history for the hour)."""
+        values = self.consumption_forecast_values(timestamp)
+        if forecast_type == "average":
+            value = average(values)
+        elif forecast_type == "trend":
+            value = calculate_trend(values) if values else 0.0
+        else:
+            value = calculate_ema(values)
+        return value / 1000 * correction_factor
+
     def cheap_grid_charge_hours(self, force_recalculate: bool = False):  # noqa: C901
         config = self.config
         t = self.t
@@ -270,6 +281,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         self.set_attr("powerwall_action", "battery_level_flow", battery_level_flow_sum)
         shadow = self.optimizer_shadow or {}
         self.set_attr("powerwall_action", "optimizer_shadow_summary", {key: value for key, value in shadow.items() if not key.startswith(("hours", "summary"))})
+        reserve = self.reserve_summary()
+        if reserve is not None or self.reserve_published:  # an engine that never had the extra reserve publishes nothing
+            self.set_attr("powerwall_action", "usage_reserve", reserve)
+        self.reserve_published = reserve is not None
 
         # timestamps per action for automations (attributes on sensor.<prefix>_powerwall_action)
         actions = {

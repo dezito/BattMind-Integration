@@ -1210,6 +1210,9 @@
       "learn_battery_capacity": {
         "name": "Używaj zmierzonej pojemności baterii"
       },
+      "forecast_error_reserve": {
+        "name": "Większa rezerwa, gdy prognoza często się myli"
+      },
       "price_forecast_correction": {
         "name": "Koryguj prognozę cen"
       },

@@ -627,6 +627,15 @@ Keep these invariants when touching any planner rule:
   own state): it is `entity_unavailable`. Without the option no sensor, number or dashboard section exists
   (`remove_entity()` clears old ones).
 
+- The reserve for the house can grow with the consumption forecast's error (switch `forecast_error_reserve`, off by default;
+  `engine/reserve.py`; user decisions). It only holds back sales, like `usage_reserve`: it never makes the plan buy power to fill it.
+  It covers the next 12 hours from now of forecast house use that the sun does not cover, times the storm warning's buffer
+  (`forecast_buffer()`; an unknown error is the minimum, never none). One level holds for the whole plan, made in
+  `reserve_setup()` before the rules run. Every reader of the reserve in the plan and in what the battery runs asks
+  `usage_reserve_level()`; a test pins that only `reserve.py`, `replay.py`, `recording.py` and `reasons.py` read
+  `number("usage_reserve")`. The score and the what-if keep the user's own number. With the switch off the plan, the hash and the
+  attributes are as before; the attribute `usage_reserve` is emptied once when the extra reserve ends.
+
 - The charging power taper (`utils/taper.py`) is learned from the battery's own power and level (the same measurements as
   the efficiency, `measure_efficiency(details=)`) and only from hours that proved a grid charge (plan check `ok`, grid
   charging held 3/4 of the hour, the whole measurement inside such hours): a charge limited by the sun must never teach a

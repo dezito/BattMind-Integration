@@ -153,7 +153,7 @@ The best possible plan keeps to the battery's **minimum and maximum level** from
 measured outside them (for example the sun filled it above BattMind's maximum), the best possible plan may that day
 reach as far as what was measured, within 0-100 %, so the day is still scored. It never sells from
 the **reserve for the house** (the house may use that energy, like in BattMind's own plan; the reserve counts as it
-is set when the day is calculated). Within that range it may charge and discharge as often as it pays, so it can
+is set when the day is calculated, without the switch *Larger reserve when the forecast is often off*, so the score shows what that safety cost). Within that range it may charge and discharge as often as it pays, so it can
 move more than the range holds in a day.
 
 The best possible cost is calculated afterwards with the day's actual consumption, solar and prices, the same

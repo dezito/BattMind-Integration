@@ -172,7 +172,7 @@ class FutureSupport:
         afterwards (the house uses the battery): the battery would end under the reserve. Without a reserve the sale
         wins over the hold (its energy is worth more than saving it). The reserve counts above the minimum level, like
         everywhere else (max(level_min, reserve))."""
-        reserve = self.number("usage_reserve") > ctx.config["solar"]["powerwall_battery_level_min"]
+        reserve = self.usage_reserve_level() > ctx.config["solar"]["powerwall_battery_level_min"]
         return reserve and hour_in(timestamp, data["blocked_discharge_timestamps"])
 
     def uncovered_kwh(self, ctx, day, hour):

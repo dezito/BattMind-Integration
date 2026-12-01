@@ -36,6 +36,7 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
   ignored consumers used (for example an electric car) is not surplus, and the simulation neither
   exports it nor charges the battery with it.
 - **Storm warning:** the [storm warning](rules/storm.md) is not simulated either.
+- **Larger reserve when the forecast is often off:** the [switch](rules/selling.md#profit-requirements) is not simulated: the simulator keeps your own **Reserve for the house**.
 - **Full charge:** the [periodic full charge](rules/charging.md#-full-charge) is not simulated; it is off in the simulator.
 - **Controller:** with **optimizer_control** on, the hours are executed with the whole period
   optimisation, otherwise with the rule plan, both converted to battery actions the same way as the live

@@ -135,7 +135,7 @@ class FutureDischargeRules:
         """
         max_hours_old = self.number("powerwall_max_hours_old")
         minimum = ctx.config["solar"]["powerwall_battery_level_min"]
-        usage_minimum = max(minimum, self.number("usage_reserve"))
+        usage_minimum = max(minimum, self.usage_reserve_level())
         from_timestamp = ctx.charging_plan[day]["start_of_day"].replace(hour=ctx.current_hour.hour if day == 0 else 0)
         old_keys = [
             key for key in ctx.battery_expenses_keys
@@ -361,7 +361,7 @@ class FutureDischargeRules:
 
         lowest_level = min(levels_until_refill)
         budget_kwh = min(ctx.percentage_to_kwh(pushed_out), ctx.percentage_to_kwh(max(lowest_level - minimum, 0.0))) * ctx.efficiency
-        usage_minimum = max(minimum, self.number("usage_reserve"))
+        usage_minimum = max(minimum, self.usage_reserve_level())
         sell_budget_kwh = min(
             ctx.percentage_to_kwh(pushed_out),
             ctx.percentage_to_kwh(max(lowest_level - usage_minimum, 0.0)),

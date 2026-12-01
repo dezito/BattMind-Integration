@@ -1210,6 +1210,9 @@
       "learn_battery_capacity": {
         "name": "Gemessene Batteriekapazität verwenden"
       },
+      "forecast_error_reserve": {
+        "name": "Größere Reserve, wenn die Prognose oft danebenliegt"
+      },
       "price_forecast_correction": {
         "name": "Preisprognose korrigieren"
       },

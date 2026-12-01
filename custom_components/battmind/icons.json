@@ -134,6 +134,9 @@
       },
       "learn_battery_capacity": {
         "default": "mdi:battery-heart-variant"
+      },
+      "forecast_error_reserve": {
+        "default": "mdi:battery-alert-variant-outline"
       }
     },
     "number": {

@@ -1388,6 +1388,9 @@
       "learn_battery_capacity": {
         "name": "Brug målt batterikapacitet"
       },
+      "forecast_error_reserve": {
+        "name": "Større reserve, når prognosen ofte rammer forkert"
+      },
       "price_forecast_correction": {
         "name": "Ret prisprognosen"
       },

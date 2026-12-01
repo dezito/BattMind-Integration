@@ -37,6 +37,7 @@ from .analysis.analysis import Analysis
 from .automation_test import AutomationTest
 from .energy.energy import Energy
 from .full_charge import FullCharge
+from .reserve import ForecastReserve
 from .storm_warning import StormWarning
 from .history.history import History
 from .planner.planner import Planner
@@ -65,7 +66,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -129,6 +130,8 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self._full_charge_full: bool | None = None
         self._full_charge_scanned: float | None = None
         self.full_charge_plan: dict | None = None
+        self.reserve_state: dict | None = None  # the reserve of the last plan (engine/reserve.py), None without the switch
+        self.reserve_published = False  # the attribute usage_reserve of the action sensor was set (it is cleared when the extra reserve ends)
 
         # per job
         self._snap: Snapshot | None = None

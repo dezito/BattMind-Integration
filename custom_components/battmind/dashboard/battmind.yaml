@@ -460,6 +460,9 @@ views:
               - entity: number.battmind_usage_reserve
                 name:
                   type: entity
+              - entity: switch.battmind_forecast_error_reserve
+                name:
+                  type: entity
               - entity: text.battmind_exclude_sell_hours
                 name:
                   type: entity

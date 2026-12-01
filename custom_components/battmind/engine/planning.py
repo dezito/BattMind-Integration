@@ -34,6 +34,7 @@ class Planning:
             self.charge_taper(),  # a new measurement can change what the battery takes
             self.battery_size_used(),  # the measured capacity the plan counts on (switch learn_battery_capacity)
             self.full_charge_hash(),  # a full charge that becomes due or is done
+            self.reserve_hash(),  # a new measurement of the forecast error changes the reserve (switch forecast_error_reserve)
         )
         return hashlib.blake2b(repr(data).encode(), digest_size=16).hexdigest()
 
@@ -153,7 +154,7 @@ class Planning:
                 rule = t("ui.charge_if_needed.planned_charging", emoji=emoji_parse(self.charge_hours[charge_hour]))
             elif (sale_period := self.current_period_in_force_discharge()) is not None:
                 # a storm warning keeps its level: nothing is exported under it, whatever the plan lists for the hour
-                usage_floor = max(self.config["solar"]["powerwall_battery_level_min"], self.number("usage_reserve"), self.storm_floor_now())
+                usage_floor = max(self.config["solar"]["powerwall_battery_level_min"], self.usage_reserve_level(), self.storm_floor_now())
                 if self.get_battery_level() > usage_floor:
                     action = "force_discharge"
                     current_rules["force_discharge"] = True
