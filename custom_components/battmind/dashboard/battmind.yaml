@@ -1579,6 +1579,51 @@ views:
                   show: true
                   format: ddd dd/MM HH:mm
               chart:
+                events:
+                  mounted: |
+                    EVAL:function(chart) {
+                      // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
+                      // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
+                      // A failure must never reach the card: it would stay without data.
+                      try {
+                        const globals = chart.w.globals;
+                        chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
+                          title.setAttribute('y', globals.translateY - 14);
+                          title.removeAttribute('transform');
+                          const box = title.getBBox();
+                          const matrix = title.getCTM();
+                          const left = box.x + (matrix ? matrix.e : 0);
+                          let shift = 0;
+                          if (left < 4) shift = 4 - left;
+                          if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
+                          if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
+                        });
+                      } catch (error) {
+                        console.warn('axis names', error);
+                      }
+                    }
+                  updated: |
+                    EVAL:function(chart) {
+                      // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
+                      // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
+                      // A failure must never reach the card: it would stay without data.
+                      try {
+                        const globals = chart.w.globals;
+                        chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
+                          title.setAttribute('y', globals.translateY - 14);
+                          title.removeAttribute('transform');
+                          const box = title.getBBox();
+                          const matrix = title.getCTM();
+                          const left = box.x + (matrix ? matrix.e : 0);
+                          let shift = 0;
+                          if (left < 4) shift = 4 - left;
+                          if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
+                          if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
+                        });
+                      } catch (error) {
+                        console.warn('axis names', error);
+                      }
+                    }
                 height: 340px
               dataLabels:
                 enabled: false
@@ -1606,12 +1651,24 @@ views:
                 decimals: 2
                 min: 0
                 apex_config:
+                  title:
+                    text: '@@axis_consumption@@'
+                    rotate: -90
+                    style:
+                      fontSize: 12px
+                      fontWeight: 700
                   tickAmount: 10
               - id: sum
                 opposite: true
                 decimals: 2
                 min: 0
                 apex_config:
+                  title:
+                    text: '@@axis_total@@'
+                    rotate: -90
+                    style:
+                      fontSize: 12px
+                      fontWeight: 700
                   tickAmount: 10
             all_series_config:
               type: line
