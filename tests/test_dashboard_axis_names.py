@@ -9,7 +9,7 @@ import yaml
 from custom_components.battmind.management.dashboard_build import TEMPLATE, template_text
 
 TEXTS = TEMPLATE.parent.parent / "texts"
-KEYS = ("axis_price", "axis_solar", "axis_consumption", "axis_total")
+KEYS = ("axis_price", "axis_consumption", "axis_total")
 
 
 def _nodes(node):
@@ -51,7 +51,7 @@ def test_every_visible_axis_of_a_chart_with_several_axes_has_a_name() -> None:
     for chart in several:
         for axis in _visible(chart):
             title = _title(axis)
-            assert title and title["rotate"] == -90 and re.fullmatch(r"@@\w+@@", title["text"]), axis
+            assert title and title["rotate"] == -90 and re.fullmatch(r"@@\w+@@|kWh", title["text"]), axis
         assert all(_title(axis) is None for axis in chart["yaxis"] if axis not in _visible(chart))
 
 
@@ -80,6 +80,22 @@ def test_the_names_are_placed_by_the_same_code_in_every_chart() -> None:
 def test_the_charts_keep_their_height() -> None:
     heights = [chart["apex_config"]["chart"].get("height") for chart in _charts() if len(_visible(chart)) > 1]
     assert heights.count("300px") == 1  # the price chart
+
+
+def _series(chart, axis):
+    return [series for series in chart["series"] if series.get("yaxis_id") == axis["id"]]
+
+
+def test_an_axis_named_by_a_unit_shows_the_unit_of_its_series() -> None:
+    named = []
+    for chart in _charts():
+        shared = chart.get("all_series_config", {}).get("unit")
+        for axis in chart["yaxis"]:
+            title = _title(axis)
+            if title and title["text"] == "kWh":
+                assert {series.get("unit", shared) for series in _series(chart, axis)} == {title["text"]}, axis
+                named.append(axis["id"])
+    assert sorted(named) == ["solar"]
 
 
 def test_every_language_has_short_axis_names() -> None:

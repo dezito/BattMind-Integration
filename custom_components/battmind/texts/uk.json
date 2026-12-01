@@ -615,7 +615,6 @@
   },
   "dashboard": {
     "axis_price": "Ціна",
-    "axis_solar": "Сонце",
     "axis_consumption": "Споживання",
     "axis_total": "Разом",
     "enforce_planning": "Примусове планування",

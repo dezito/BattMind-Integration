@@ -615,7 +615,6 @@
   },
   "dashboard": {
     "axis_price": "Pris",
-    "axis_solar": "Sol",
     "axis_consumption": "Forbrug",
     "axis_total": "I alt",
     "enforce_planning": "Gennemtving planlægning",
