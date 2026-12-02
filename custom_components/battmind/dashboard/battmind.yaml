@@ -387,7 +387,6 @@ views:
     path: settings
     title: '@@view_settings@@'
     max_columns: 4
-    dense_section_placement: true
     badges:
       - type: entity
         entity: button.battmind_enforce_planning
@@ -401,45 +400,22 @@ views:
           target:
             entity_id: button.battmind_enforce_planning
     sections:
+      # group: group_settings_rules (a full-width heading; removed with the group when no section of it is left)
       - type: grid
+        column_span: 4
         cards:
           - type: heading
-            heading: '@@section_control@@'
-            icon: mdi:tune-variant
-          - type: markdown
-            content: "<details><summary>@@read_more@@</summary>\n\n@@help_control@@\n\n</details>"
-            grid_options:
-              columns: full
-          - type: entities
-            state_color: true
-            show_header_toggle: false
-            entities:
-              - entity: switch.battmind_optimizer_control
-                name:
-                  type: entity
-              - entity: switch.battmind_enhance_battery_efficiency
-                name:
-                  type: entity
-              - entity: switch.battmind_learn_charge_taper
-                name:
-                  type: entity
-              - entity: switch.battmind_learn_battery_capacity
-                name:
-                  type: entity
-              - entity: switch.battmind_price_forecast_correction
-                name:
-                  type: entity
-              - entity: switch.battmind_solar_forecast_correction
-                name:
-                  type: entity
-              - entity: select.battmind_forecast_type
-                name:
-                  type: entity
-              - entity: switch.battmind_auto_forecast_type
-                name:
-                  type: entity
-            grid_options:
-              columns: full
+            heading: '@@group_settings_rules@@'
+            heading_style: title
+            card_mod:
+              style: |
+                ha-card {
+                  --ha-heading-card-title-font-size: 22px;
+                  border-bottom: 1px solid var(--divider-color);
+                }
+            icon: mdi:format-list-checks
+      - type: grid
+        cards:
           - type: heading
             heading: '@@section_profit@@'
             icon: mdi:cash-check
@@ -460,13 +436,13 @@ views:
               - entity: number.battmind_min_sell_kwh
                 name:
                   type: entity
+              - entity: text.battmind_exclude_sell_hours
+                name:
+                  type: entity
               - entity: number.battmind_usage_reserve
                 name:
                   type: entity
               - entity: switch.battmind_forecast_error_reserve
-                name:
-                  type: entity
-              - entity: text.battmind_exclude_sell_hours
                 name:
                   type: entity
             grid_options:
@@ -499,7 +475,21 @@ views:
               - entity: number.battmind_cheapest_price_rise_threshold
                 name:
                   type: entity
-              - type: divider
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_charging_other@@'
+            icon: mdi:battery-charging-medium
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_charging_other@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
               - entity: switch.battmind_most_expensive_planner
                 name:
                   type: entity
@@ -509,11 +499,187 @@ views:
               - entity: switch.battmind_negative_price_planner
                 name:
                   type: entity
-              - type: divider
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_full_charge@@'
+            icon: mdi:battery-heart-variant
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_full_charge@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
               - entity: number.battmind_full_charge_recommended
                 name:
                   type: entity
               - entity: sensor.battmind_last_full_charge
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_discharging@@'
+            icon: mdi:battery-arrow-down
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_discharging@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_only_discharge_on_profit
+                name:
+                  type: entity
+              - entity: switch.battmind_prioritize_discharge_hours_by_energy_cost
+                name:
+                  type: entity
+              - entity: switch.battmind_discharge_before_solar
+                name:
+                  type: entity
+              - type: divider
+              - entity: switch.battmind_force_powerwall_max_hours_old_discharge
+                name:
+                  type: entity
+              - entity: number.battmind_powerwall_max_hours_old
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_selling@@'
+            icon: mdi:transmission-tower-export
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_selling@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_most_profit
+                name:
+                  type: entity
+              - entity: switch.battmind_sell_excess_kwh_available
+                name:
+                  type: entity
+              - entity: switch.battmind_grid_charge_to_sell
+                name:
+                  type: entity
+              - entity: switch.battmind_use_midnight_battery_level
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_solar@@'
+            icon: mdi:solar-power-variant
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_solar@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_solar_charging
+                name:
+                  type: entity
+              - entity: switch.battmind_optimize_solar_charging
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      # group: group_settings_control (a full-width heading; removed with the group when no section of it is left)
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: '@@group_settings_control@@'
+            heading_style: title
+            card_mod:
+              style: |
+                ha-card {
+                  --ha-heading-card-title-font-size: 22px;
+                  border-bottom: 1px solid var(--divider-color);
+                }
+            icon: mdi:tune-variant
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_control@@'
+            icon: mdi:tune-variant
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_control@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_optimizer_control
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_forecast_settings@@'
+            icon: mdi:crystal-ball
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_forecast_settings@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: select.battmind_forecast_type
+                name:
+                  type: entity
+              - entity: switch.battmind_auto_forecast_type
+                name:
+                  type: entity
+              - entity: switch.battmind_price_forecast_correction
+                name:
+                  type: entity
+              - entity: switch.battmind_solar_forecast_correction
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: '@@section_battery@@'
+            icon: mdi:battery-heart-variant
+          - type: markdown
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_battery@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_enhance_battery_efficiency
+                name:
+                  type: entity
+              - entity: switch.battmind_learn_charge_taper
+                name:
+                  type: entity
+              - entity: switch.battmind_learn_battery_capacity
                 name:
                   type: entity
             grid_options:
@@ -565,83 +731,22 @@ views:
                   type: entity
             grid_options:
               columns: full
+      # group: group_settings_checks (a full-width heading; removed with the group when no section of it is left)
       - type: grid
+        column_span: 4
         cards:
           - type: heading
-            heading: '@@section_discharging@@'
-            icon: mdi:battery-arrow-down
-          - type: markdown
-            content: "<details><summary>@@read_more@@</summary>\n\n@@help_discharging@@\n\n</details>"
-            grid_options:
-              columns: full
-          - type: entities
-            state_color: true
-            show_header_toggle: false
-            entities:
-              - entity: switch.battmind_only_discharge_on_profit
-                name:
-                  type: entity
-              - entity: switch.battmind_prioritize_discharge_hours_by_energy_cost
-                name:
-                  type: entity
-              - entity: switch.battmind_discharge_before_solar
-                name:
-                  type: entity
-              - type: divider
-              - entity: switch.battmind_force_powerwall_max_hours_old_discharge
-                name:
-                  type: entity
-              - entity: number.battmind_powerwall_max_hours_old
-                name:
-                  type: entity
-            grid_options:
-              columns: full
-          - type: heading
-            heading: '@@section_selling@@'
-            icon: mdi:transmission-tower-export
-          - type: markdown
-            content: "<details><summary>@@read_more@@</summary>\n\n@@help_selling@@\n\n</details>"
-            grid_options:
-              columns: full
-          - type: entities
-            state_color: true
-            show_header_toggle: false
-            entities:
-              - entity: switch.battmind_most_profit
-                name:
-                  type: entity
-              - entity: switch.battmind_sell_excess_kwh_available
-                name:
-                  type: entity
-              - entity: switch.battmind_use_midnight_battery_level
-                name:
-                  type: entity
-              - entity: switch.battmind_grid_charge_to_sell
-                name:
-                  type: entity
-            grid_options:
-              columns: full
+            heading: '@@group_settings_checks@@'
+            heading_style: title
+            card_mod:
+              style: |
+                ha-card {
+                  --ha-heading-card-title-font-size: 22px;
+                  border-bottom: 1px solid var(--divider-color);
+                }
+            icon: mdi:clipboard-check-outline
       - type: grid
         cards:
-          - type: heading
-            heading: '@@section_solar@@'
-            icon: mdi:solar-power-variant
-          - type: markdown
-            content: "<details><summary>@@read_more@@</summary>\n\n@@help_solar@@\n\n</details>"
-            grid_options:
-              columns: full
-          - type: entities
-            state_color: true
-            show_header_toggle: false
-            entities:
-              - entity: switch.battmind_solar_charging
-                name:
-                  type: entity
-              - entity: switch.battmind_optimize_solar_charging
-                name:
-                  type: entity
-            grid_options:
-              columns: full
           - type: heading
             heading: '@@section_automation_test@@'
             icon: mdi:test-tube
@@ -670,6 +775,8 @@ views:
               </details>{% endif %}
             grid_options:
               columns: full
+      - type: grid
+        cards:
           - type: heading
             heading: '@@section_price_check@@'
             icon: mdi:cash-check
@@ -714,6 +821,8 @@ views:
               [Price Provider Verification Report (Confirmed)](https://github.com/dezito/BattMind-Integration/issues/new?{{ query | urlencode }})
             grid_options:
               columns: full
+      - type: grid
+        cards:
           - type: heading
             heading: '@@section_solar_check@@'
             icon: mdi:solar-power-variant-outline
@@ -755,6 +864,8 @@ views:
               [Solar Forecast Verification Report (Confirmed)](https://github.com/dezito/BattMind-Integration/issues/new?{{ query | urlencode }})
             grid_options:
               columns: full
+      - type: grid
+        cards:
           - type: heading
             heading: '@@section_problem@@'
             heading_style: subtitle
@@ -2545,6 +2656,14 @@ views:
               - entity: select.battmind_what_if_optimizer_control
                 name:
                   type: entity
+            grid_options:
+              columns: full
+          - type: heading
+            heading: '@@section_battery@@'
+            icon: mdi:battery-heart-variant
+          - type: entities
+            show_header_toggle: false
+            entities:
               - entity: select.battmind_what_if_enhance_battery_efficiency
                 name:
                   type: entity
@@ -2565,10 +2684,10 @@ views:
               - entity: number.battmind_what_if_min_sell_kwh
                 name:
                   type: entity
-              - entity: number.battmind_what_if_usage_reserve
+              - entity: text.battmind_what_if_exclude_sell_hours
                 name:
                   type: entity
-              - entity: text.battmind_what_if_exclude_sell_hours
+              - entity: number.battmind_what_if_usage_reserve
                 name:
                   type: entity
             grid_options:
@@ -2596,7 +2715,14 @@ views:
               - entity: number.battmind_what_if_cheapest_price_rise_threshold
                 name:
                   type: entity
-              - type: divider
+            grid_options:
+              columns: full
+          - type: heading
+            heading: '@@section_charging_other@@'
+            icon: mdi:battery-charging-medium
+          - type: entities
+            show_header_toggle: false
+            entities:
               - entity: select.battmind_what_if_most_expensive_planner
                 name:
                   type: entity
@@ -2660,10 +2786,10 @@ views:
               - entity: select.battmind_what_if_sell_excess_kwh_available
                 name:
                   type: entity
-              - entity: select.battmind_what_if_use_midnight_battery_level
+              - entity: select.battmind_what_if_grid_charge_to_sell
                 name:
                   type: entity
-              - entity: select.battmind_what_if_grid_charge_to_sell
+              - entity: select.battmind_what_if_use_midnight_battery_level
                 name:
                   type: entity
             grid_options:
