@@ -61,8 +61,8 @@ class SolarCorrection:
         return not rows or rows[0][0] > start_ts or len(self._wc.short_values(entity_id, start, end)) < SCORE_GAP_MIN_POINTS
 
     def solar_correction_record(self, timestamp: datetime.datetime) -> None:
-        """At the end of an hour (after the analysis has stored it): pair the forecast taken before the hour with what was measured,
-        and take the forecast of the next hour. It only measures: the switch decides if the plan counts on it."""
+        """At the end of an hour: pair the forecast taken before the hour with what was measured, and take the forecast of the next
+        hour. It only measures: the switch decides if the plan counts on it."""
         source = self._snap.solar_source if self._snap else None
         if not source or not self.is_solar_configured():
             return
@@ -76,16 +76,7 @@ class SolarCorrection:
             del data["pending"][stale]  # an hour that was missed can't be paired any more
         if raw is not None:
             end = start.replace(minute=59, second=59)
-            hours = self.analysis_db["hours"]
-            level_start = (hours.get((start - _ONE_HOUR).strftime(KEY_FORMAT)) or {}).get("soc")
-            level_end = (hours.get(this) or {}).get("soc")
-            reason = skip_reason(
-                not self._solar_gap(start, end),
-                self.real_hour_price(start, sell_prices=True),
-                level_start,
-                level_end,
-                self.config["solar"]["powerwall_battery_level_max"],
-            )
+            reason = skip_reason(not self._solar_gap(start, end))
             entry = {"raw": raw, "meas": round(self.power_values(start, end)["solar_production"] / 1000.0, 3)}
             if reason:
                 entry["skip"] = reason
@@ -93,7 +84,7 @@ class SolarCorrection:
         upcoming = self.solar_forecast_raw_hours().get(start + _ONE_HOUR)
         if upcoming is not None and upcoming >= SOLAR_CORRECTION_MIN_HOUR_KWH:
             data["pending"][(start + _ONE_HOUR).strftime(KEY_FORMAT)] = round(upcoming, 3)
-        oldest = (start.date() - datetime.timedelta(days=SOLAR_CORRECTION_DAYS + 1)).isoformat()
+        oldest = (start.date() - datetime.timedelta(days=SOLAR_CORRECTION_DAYS)).isoformat()  # the 14 days of the factor and a day more
         for key in [key for key in data["pairs"] if key[:10] < oldest]:
             del data["pairs"][key]
         self.mark_dirty("analysis")
@@ -104,7 +95,7 @@ class SolarCorrection:
             return None
         if "solar_correction" not in self._job_cache:
             data = self.solar_correction_db()
-            same_source = self._snap is not None and data["source"] == self._snap.solar_source
+            same_source = self._snap is not None and bool(self._snap.solar_source) and data["source"] == self._snap.solar_source
             self._job_cache["solar_correction"] = {**solar_factor(data["pairs"] if same_source else {}, self.now().date()), "source": data["source"]}
         return self._job_cache["solar_correction"]
 

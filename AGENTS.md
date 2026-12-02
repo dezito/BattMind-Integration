@@ -636,6 +636,17 @@ Keep these invariants when touching any planner rule:
   `number("usage_reserve")`. The score and the what-if keep the user's own number. With the switch off the plan, the hash and the
   attributes are as before; the attribute `usage_reserve` is emptied once when the extra reserve ends.
 
+- The solar forecast can be corrected with the production that was measured (switch `solar_forecast_correction`, off by default;
+  `engine/solar_correction.py`, rules in `utils/solar_correction.py`; user decisions). The measuring always runs at every hour end;
+  the switch only decides if the plan counts on it. The raw forecast of the next hour is stored at the end of the hour before and
+  paired with the measured production: the factor is never applied to what is stored, to the weather history (`solar_available_db`),
+  to `solar_check` or to the dashboard's own chart. Only an hour whose solar sensor was lost is left out (a real 0 W counts); a sell
+  price of 0 or below and a full battery do not leave an hour out (user decision: the power is then just sold). The factor is the
+  measured over the forecast kWh of the last 14 days, between 0.5 and 1.5, with at least 7 days, 20 hours and 10 kWh, else exactly
+  1.0. It multiplies `pv_estimate` before the house consumption is taken off. A new forecast source starts the data again. The
+  what-if replay and the score keep the forecast as it is; with the switch off the plan, the hash and the attributes are as before,
+  and the attribute `solar_correction` is emptied once when it is turned off.
+
 - The charging power taper (`utils/taper.py`) is learned from the battery's own power and level (the same measurements as
   the efficiency, `measure_efficiency(details=)`) and only from hours that proved a grid charge (plan check `ok`, grid
   charging held 3/4 of the hour, the whole measurement inside such hours): a charge limited by the sun must never teach a
