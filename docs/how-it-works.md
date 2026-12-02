@@ -83,12 +83,12 @@ before now when the weather only has an hourly forecast from now on) counts as n
 
 **Correct the solar forecast with measured production** (a switch, off by default): BattMind always compares, hour by hour, the
 production it measured with what the forecast integration said for that hour, taken before the hour started and never
-corrected. With the switch on, the plan multiplies the integration's forecast by what the sun gave over what was forecast in
-the last 14 days, between 0.5 and 1.5, before the house's consumption is taken off. It needs at least 7 days, 20 hours and
-10 kWh of forecast; with less the forecast is used as it is. Hours where the sun may have been cut are left out, whatever they
-gave: a solar sensor that was lost (a sensor that reads 0 W counts), a sell price of 0 or below or unknown, and a battery that was
-full at the start or the end of the hour or whose level is unknown. That leaves out most sunny summer middays when the battery is
-full, so the factor leans on the other hours. The weather history is already measured and is not corrected, the solar chart of the
+corrected (an hour with a forecast under 0.3 kWh is not measured). With the switch on, the plan multiplies the integration's
+forecast by what the sun gave over what was forecast in the last 14 days (today and the 13 before), between 0.5 and 1.5, before
+the house's consumption is taken off. It needs at least 7 days, 20 hours and 10 kWh of forecast; with less the forecast is used
+as it is. Only an hour with a lost solar sensor is left out (a sensor that reads 0 W counts); every other hour counts as it is,
+also with a sell price of 0 or below or a full battery, because the power is then just sold and the sun is not cut. A new forecast
+integration starts the measuring again. The weather history is already measured and is not corrected, the solar chart of the
 dashboard shows the integration's forecast as it is, and the [What-if simulator](what-if-simulator.md) does not use the
 correction. The attribute `solar_correction` of the action sensor shows the factor and the hours it is made from.
 

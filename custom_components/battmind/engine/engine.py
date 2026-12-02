@@ -228,7 +228,7 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         session = self.charging_history(timestamp=timestamp)
         self.analysis_hour_end(timestamp)
         try:
-            self.solar_correction_record(timestamp)  # after the analysis: it reads the level the analysis stored for the hour
+            self.solar_correction_record(timestamp)
         except Exception:  # noqa: BLE001 - the measuring of the solar forecast never fails the hour
             _LOGGER.exception("The solar forecast of the hour %s could not be measured", timestamp)
         return session

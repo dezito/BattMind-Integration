@@ -3,9 +3,8 @@
 Decided with the user:
  * The measured production of an hour is compared with the RAW forecast of the integration for that hour (kWh), taken at the end of
    the hour before, so it is the figure the plan worked from. The factor is never applied to what is stored.
- * An hour is left out by its conditions, never by what it gave (that would bias the factor): a solar sensor that was lost, a sell
-   price of 0 or below (the panels may be switched off or cut) or unknown, and a battery that was full at the start or the end of
-   the hour (an export limit may cut the sun) or whose level is unknown. A lost sensor is never a measurement of 0 W; a real 0 is.
+ * Only an hour whose solar sensor was lost is left out. A lost sensor is never a measurement of 0 W; a real 0 is. A sell price of 0
+   or below and a full battery do not leave an hour out (user decision: the power is then just sold, the sun is not cut).
  * The factor is what was measured over what was forecast in the used hours of the last SOLAR_CORRECTION_DAYS days, kept between
    SOLAR_CORRECTION_LOW and SOLAR_CORRECTION_HIGH. Too little data gives 1.0 (no correction), never a guess.
 """
@@ -14,9 +13,7 @@ from __future__ import annotations
 import datetime
 import math
 
-from ..const import FULL_CHARGE_MARGIN
-
-SOLAR_CORRECTION_DAYS = 14  # days of closed hours the factor is made from (and kept)
+SOLAR_CORRECTION_DAYS = 14  # days (today and the 13 before it) the factor is made from; the hours are kept one day more
 SOLAR_CORRECTION_MIN_DAYS = 7  # days with at least one used hour needed before the forecast is corrected
 SOLAR_CORRECTION_MIN_HOURS = 20  # used hours needed
 SOLAR_CORRECTION_MIN_KWH = 10.0  # forecast kWh of the used hours needed (a dark week should not decide the factor)
@@ -24,21 +21,11 @@ SOLAR_CORRECTION_MIN_HOUR_KWH = 0.3  # a forecast hour below this (dawn, dusk) i
 SOLAR_CORRECTION_LOW = 0.5  # the factor is kept between these
 SOLAR_CORRECTION_HIGH = 1.5
 KEY_FORMAT = "%Y-%m-%dT%H"  # an hour in the stored data (naive local time, like the analysis hours)
-SKIP_REASONS = ("gap", "price", "full", "level")
 
 
-def skip_reason(measured: bool, sell: float | None, level_start: float | None, level_end: float | None, level_max: float) -> str | None:
-    """Why an hour can't be counted (None: it counts). The first that applies: the sensor was lost ("gap"), the sell price is 0 or
-    below or unknown ("price"), the battery was full at the start or the end of the hour ("full") or its level is not known ("level")."""
-    if not measured:
-        return "gap"
-    if sell is None or not math.isfinite(sell) or sell <= 0.0:
-        return "price"
-    if level_start is None or level_end is None:
-        return "level"
-    if max(level_start, level_end) >= level_max - FULL_CHARGE_MARGIN:
-        return "full"
-    return None
+def skip_reason(measured: bool) -> str | None:
+    """Why an hour can't be counted (None: it counts): the solar sensor was lost ("gap")."""
+    return None if measured else "gap"
 
 
 def _number(value) -> float | None:
@@ -48,12 +35,12 @@ def _number(value) -> float | None:
 
 
 def solar_factor(pairs: dict, today: datetime.date) -> dict:
-    """The factor of the closed hours (key -> {"raw", "meas", optional "skip"}) of the last SOLAR_CORRECTION_DAYS days.
+    """The factor of the closed hours (key -> {"raw", "meas", optional "skip"}) of today and the 13 days before it.
 
     Returns the factor (1.0 without enough data), the status ("ok" or "too_little"), whether it was capped, the days and hours it is
     made from, their forecast and measured kWh, and how many hours were left out for each reason.
     """
-    first = (today - datetime.timedelta(days=SOLAR_CORRECTION_DAYS)).isoformat()
+    first = (today - datetime.timedelta(days=SOLAR_CORRECTION_DAYS - 1)).isoformat()
     raw = measured = 0.0
     hours = 0
     days: set[str] = set()
@@ -83,11 +70,16 @@ def solar_factor(pairs: dict, today: datetime.date) -> dict:
 
 
 def clean_solar_correction(value) -> dict:
-    """The stored data: {"source", "pairs", "pending"}. An old backup has none and a malformed one is dropped, never guessed."""
+    """The stored data: {"source", "pairs", "pending"}. An old backup has none and a malformed one is dropped, never guessed. An hour
+    that was left out for a reason this version does not know stays left out."""
     value = value if isinstance(value, dict) else {}
     pairs = {}
     for key, entry in (value.get("pairs") if isinstance(value.get("pairs"), dict) else {}).items():
-        if isinstance(key, str) and isinstance(entry, dict) and _number(entry.get("raw")) is not None and _number(entry.get("meas")) is not None:
-            pairs[key] = {"raw": entry["raw"], "meas": entry["meas"], **({"skip": entry["skip"]} if entry.get("skip") in SKIP_REASONS else {})}
+        if not (isinstance(key, str) and isinstance(entry, dict) and _number(entry.get("raw")) is not None and _number(entry.get("meas")) is not None):
+            continue
+        skip = entry.get("skip")
+        if skip is not None and not (isinstance(skip, str) and skip):
+            continue  # a reason that is no text: the hour can not be judged
+        pairs[key] = {"raw": entry["raw"], "meas": entry["meas"], **({"skip": skip} if skip else {})}
     pending = {key: raw for key, raw in (value.get("pending") if isinstance(value.get("pending"), dict) else {}).items() if isinstance(key, str) and _number(raw) is not None}
     return {"source": value["source"] if isinstance(value.get("source"), str) else None, "pairs": pairs, "pending": pending}

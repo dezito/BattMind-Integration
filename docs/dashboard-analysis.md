@@ -60,7 +60,7 @@ All rules, grouped, each group with a **Read more**:
 
 | Group | Contents |
 |---|---|
-| Control | [whole period optimisation](rules/optimizer.md), forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices) |
+| Control | [whole period optimisation](rules/optimizer.md), forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices), [correct the solar forecast with measured production](how-it-works.md#solar-forecast) |
 | Profit requirements | [min. profit per kWh, min. total profit, min. kWh for export, excluded sell hours](rules/selling.md#profit-requirements) |
 | Charging from the grid | [cheapest periods, fill up, most expensive periods, required before max level, negative prices, full charge (recommended full charge every, last full charge)](rules/charging.md) |
 | Discharging | [profit only, prioritise by energy cost, before the sun, max. age of kWh](rules/discharging.md) |
