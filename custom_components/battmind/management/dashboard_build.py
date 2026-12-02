@@ -9,7 +9,7 @@ At setup it is rewritten for this config entry:
 * external entities (Energi Data Service, Strømligning, Solcast) -> the configured ones
 * cards bound to an external entity that is not configured are removed
 * the switches and settings of rules that need an unsupported battery action are removed
-* a group heading of the analysis left without sections below it is removed (``_drop_empty_groups``)
+* a group heading of the analysis or settings view left without sections below it is removed (``_drop_empty_groups``)
 * ``@@key@@`` placeholders -> ``dashboard.key`` of texts/<language>.json (BattMind's language),
   ``@@forecast_span@@`` -> days_to_predict - 0.5 days,
   ``@@valuta@@`` / ``@@valuta_kwh@@`` -> the currency of Home Assistant
@@ -278,7 +278,7 @@ def _prune(node: Any, missing: set[str]) -> Any:
 
 
 def _is_group_heading(item: Any) -> bool:
-    """A full-width section with only a title heading: the heading of a group of analysis sections."""
+    """A full-width section with only a title heading: the heading of a group of sections (analysis and settings view)."""
     cards = item.get("cards") if isinstance(item, dict) else None
     return (
         isinstance(item, dict) and item.get("type") == "grid" and item.get("column_span") == 4
@@ -298,27 +298,29 @@ def _starts_history(item: Any) -> bool:
 
 
 def _drop_empty_groups(node: Any) -> Any:
-    """In the analysis view: a group heading with no section below it (before the next group or the History) is removed."""
+    """In the analysis and settings view: a group heading with no section below it (before the next group, the History of the
+    analysis or the end) is removed."""
     if isinstance(node, list):
         return [_drop_empty_groups(item) for item in node]
     if not isinstance(node, dict):
         return node
     node = {key: _drop_empty_groups(value) for key, value in node.items()}
     sections = node.get("sections")
-    if node.get("path") == "analysis" and isinstance(sections, list):
+    if node.get("path") in ("analysis", "settings") and isinstance(sections, list):
+        history_ends = node.get("path") == "analysis"  # only the analysis has the History after its last group
         node["sections"] = [
             item for index, item in enumerate(sections)
             if not (_is_group_heading(item) and (
-                index + 1 >= len(sections) or _is_group_heading(sections[index + 1]) or _starts_history(sections[index + 1])
+                index + 1 >= len(sections) or _is_group_heading(sections[index + 1]) or (history_ends and _starts_history(sections[index + 1]))
             ))
         ]
     return node
 
 
 def _drop_block(node: Any, heading: str) -> Any:
-    """Remove a heading and the cards under it, up to the next heading of its section."""
+    """Remove a heading and the cards under it, up to the next heading of its section (a section left without cards goes too)."""
     if isinstance(node, list):
-        return [_drop_block(item, heading) for item in node]
+        return [item for item in (_drop_block(item, heading) for item in node) if item is not _DROP]
     if not isinstance(node, dict):
         return node
     node = {key: _drop_block(value, heading) for key, value in node.items()}
@@ -330,6 +332,8 @@ def _drop_block(node: Any, heading: str) -> Any:
                 dropping = card.get("heading") == heading
             if not dropping:
                 kept.append(card)
+        if cards and not kept:
+            return _DROP  # a section that held only that block goes with it
         node["cards"] = kept
     return node
 

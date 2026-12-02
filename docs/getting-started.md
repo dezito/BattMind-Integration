@@ -86,7 +86,7 @@ battery power field is required, so it can be changed but not cleared. The batte
 | Charge/discharge loss | the **round trip** loss as a fraction: 0.1 = 10 %. A typical lithium battery with inverter loses 8–15 % |
 | Loss from history | after 6 full cycles BattMind measures the loss itself – leave it on |
 | Charging / discharging efficiency curve | optional object mapping AC power in W to efficiency in percent, e.g. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpolates between points. Leave empty to let BattMind measure the curve itself (the round-trip loss is used until there are enough measurements) |
-| Enhance battery efficiency | switch under **Settings → Control** that decides whether BattMind uses the configured curves. Turning it off keeps the curves and uses the round-trip loss instead |
+| Enhance battery efficiency | switch under **Settings → Battery** that decides whether BattMind uses the configured curves. Turning it off keeps the curves and uses the round-trip loss instead |
 | Min. / max. safe temperature | limits in °C from the battery manufacturer; defaults are 0 to 50 °C |
 
 The loss and the wear (on the page *Refund and fees*, see [prices](#prices)) decide how big a price difference has

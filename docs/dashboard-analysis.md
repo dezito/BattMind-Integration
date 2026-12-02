@@ -56,17 +56,25 @@ charging is off in the plan, or when the forecast does not cover all 24 hours of
 
 ## Settings
 
-All rules, grouped, each group with a **Read more**:
+All settings, in three groups under a heading of their own like the analysis, the most important first, each section with a **Read more**:
 
-| Group | Contents |
-|---|---|
-| Control | [whole period optimisation](rules/optimizer.md), forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices), [correct the solar forecast with measured production](how-it-works.md#solar-forecast) |
-| Profit requirements | [min. profit per kWh, min. total profit, min. kWh for export, excluded sell hours](rules/selling.md#profit-requirements) |
-| Charging from the grid | [cheapest periods, fill up, most expensive periods, required before max level, negative prices, full charge (recommended full charge every, last full charge)](rules/charging.md) |
-| Discharging | [profit only, prioritise by energy cost, before the sun, max. age of kWh](rules/discharging.md) |
-| Selling | [maximise profit, sell excess kWh, use midnight battery level, buy to sell](rules/selling.md) |
-| Solar | [solar surplus charging, optimise solar charging](rules/solar.md) |
-| Test my automation | [a switch that publishes each action in turn and a table of which ones the battery follows](actions.md#test-your-automation) |
+| Group | Section | Contents |
+|---|---|---|
+| Rules | Profit requirements | [min. profit per kWh, min. total profit, min. kWh for export, excluded sell hours, reserve for the house, larger reserve when the forecast is often off](rules/selling.md#profit-requirements) |
+|  | Charging: cheapest hours | [cheapest periods, fill up, cheap price periods and their price increases](rules/charging.md) |
+|  | Charging: other rules | [most expensive periods, required before max level, negative prices](rules/charging.md) |
+|  | Charging: full charge | [recommended full charge every, last full charge](rules/charging.md) |
+|  | Discharging | [profit only, prioritise by energy cost, before the sun, max. age of kWh](rules/discharging.md) |
+|  | Selling | [maximise profit, sell excess kWh, buy to sell, use midnight battery level](rules/selling.md) |
+|  | Solar | [solar surplus charging, optimise solar charging](rules/solar.md) |
+| Plan settings | Control | [whole period optimisation](rules/optimizer.md) |
+|  | Forecasts | forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices), [correct the solar forecast with measured production](how-it-works.md#solar-forecast) |
+|  | Battery | [enhance battery efficiency](#battery-efficiency), learn charging power by battery level, use measured battery capacity |
+|  | Storm warning | [the storm warning and the hours the battery covers](rules/storm.md) (only with a storm warning sensor chosen) |
+| Checks and help | Test my automation | [a switch that publishes each action in turn and a table of which ones the battery follows](actions.md#test-your-automation) |
+|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the last only with a solar forecast chosen), and the debug export |
+
+A group whose sections are all hidden (for example because the battery cannot run those rules) is hidden with its heading.
 
 The plan is recalculated 5 seconds after a change.
 
@@ -306,7 +314,7 @@ warning shows the numbers behind the suggestion: both types' error, how much sma
 each expected against the actual consumption. Choose the type under *Settings → Forecast type*.
 
 Which type is best can change over time (e.g. into winter). With **Choose the forecast type automatically**
-on (off by default; the switch is in this section and under *Settings → Control*), the plan uses the type
+on (off by default; the switch is in this section and under *Settings → Forecasts*), the plan uses the type
 with the smallest error the last 30 days instead:
 
 - it starts after 7 days of measurements; until then the selected type is used
@@ -364,7 +372,7 @@ with what the forecast said 1, 2, 3 … days before.
 | Worst hour | the biggest error in a single hour |
 | Cheapest found | how many of the day's 4 cheapest hours by the forecast really were among the 4 cheapest – the hours the plan charges in. In brackets the extra price per kWh of picking them by the forecast |
 | Most expensive found | the same for the 4 most expensive hours – the hours the plan uses the battery in |
-| Correction | what the plan adds to the forecast prices for that day ahead: minus the bias, after 7 days of measurements and at most ±0.50 kr. (converted for another currency, see [how it works](how-it-works.md)) – while there are too few days, or when *Correct the price forecast* (*Settings → Control*) is off |
+| Correction | what the plan adds to the forecast prices for that day ahead: minus the bias, after 7 days of measurements and at most ±0.50 kr. (converted for another currency, see [how it works](how-it-works.md)) – while there are too few days, or when *Correct the price forecast* (*Settings → Forecasts*) is off |
 
 The level of the forecast matters less than the order of the hours: a forecast that is 0.30 kr too high
 but finds the right cheap and expensive hours plans almost as well as the real prices. The charts show the
@@ -441,7 +449,7 @@ The configured battery size converts the battery level to kWh. If it is wrong, t
 discharging efficiency move in opposite directions; their product, the round trip, stays right.
 
 BattMind interpolates linearly between the points and uses the nearest endpoint outside the range, just
-as the whole-period optimiser does. **Enhance battery efficiency** under **Settings → Control** decides
+as the whole-period optimiser does. **Enhance battery efficiency** under **Settings → Battery** decides
 whether the curves are used in calculations. Turning it off keeps the graph, the saved curves and the
 measurements, but planning uses the round-trip loss.
 
@@ -469,7 +477,7 @@ power at a battery level, kept per band of 10 % (`efficiency_curves.taper` in th
   newer measurements replace it (the newest 200 of each band are kept).
 - **Where the plan is cut.** The rules' charge hours are cut to what the battery takes; a sale that was paired with a
   charge that was cut keeps its planned kWh until the next plan (it is made again every interval from the real level).
-- **Settings → Control → Learn charging power by battery level** decides whether the plan counts on it. The
+- **Settings → Battery → Learn charging power by battery level** decides whether the plan counts on it. The
   measuring goes on when it is off. The [what-if simulator](what-if-simulator.md) does not use it.
 
 #### Measured capacity
@@ -500,7 +508,7 @@ measuring itself always use the configured size.
   bound is more than 5 % above it, it looks larger (*larger than configured*). If more energy comes out than goes in
   per point, that points to a measurement problem: the sensor may measure the two directions differently, or the level does not follow
   the energy evenly (*check the sensor*). Otherwise the measurements do not contradict the configured capacity.
-- **Settings → Control → Use measured battery capacity** (off by default; the switch is also above the table) decides
+- **Settings → Battery → Use measured battery capacity** (off by default; the switch is also above the table) decides
   whether the plan counts on the measured capacity. On, and only when the measurements say *smaller than configured* (the
   charging bound is more than 5 % below the configured capacity, with runs in both directions: at least 3 each), the plan
   uses the charging bound rounded down to 0.1 kWh instead of the configured battery size: for the conversion between

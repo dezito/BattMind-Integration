@@ -264,7 +264,7 @@ def test_what_if_rules_are_in_the_sections_of_the_settings_view() -> None:
     """Each scenario rule and setting is beneath the same heading as the rule or setting it overrides."""
     what_if = _entities_by_heading(_what_if_view("en"))
     settings = _entities_by_heading(yaml.safe_load(rendered("en"))["views"][1])
-    sections = {"Control", "Profit requirements (all rules)", "Charging from the grid", "Discharging", "Selling", "Solar"}
+    sections = {"Control", "Battery", "Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Discharging", "Selling", "Solar"}
     assert sections <= set(what_if) and sections <= set(settings)
     for heading in sections:
         assert what_if[heading] <= settings[heading], (heading, what_if[heading] - settings[heading])
@@ -277,8 +277,9 @@ def test_what_if_rule_sections_leave_no_orphan_heading_when_their_rules_are_unsu
     headings = lambda view: [card["heading"] for section in view["sections"] for card in section.get("cards", ()) if card.get("type") == "heading"]  # noqa: E731
     full = headings(_what_if_view("en"))
     reduced = headings(_what_if_view("en", unsupported_actions=["grid_charging"]))
-    assert "Charging from the grid" in full and "Charging from the grid" not in reduced
-    assert [heading for heading in full if heading != "Charging from the grid"] == reduced
+    charging = ("Charging: cheapest hours", "Charging: other rules")
+    assert all(heading in full and heading not in reduced for heading in charging)
+    assert [heading for heading in full if heading not in charging] == reduced
     for section in _what_if_view("en", unsupported_actions=["grid_charging"])["sections"]:
         assert section.get("cards")
     # no entity is shown twice
@@ -298,8 +299,8 @@ def test_what_if_view_has_the_layout_of_the_dev_environment() -> None:
     # the rules: the explanation and the reset button, then the sections of the settings view
     assert [card["type"] for card in sections[2]["cards"][:3]] == ["heading", "markdown", "entities"]
     headings = lambda section: [card["heading"] for card in section["cards"] if card["type"] == "heading"]  # noqa: E731
-    assert headings(sections[2])[1:] == ["Control", "Profit requirements (all rules)"]
-    assert headings(sections[3]) == ["Charging from the grid", "Solar"] and headings(sections[4]) == ["Discharging", "Selling"]
+    assert headings(sections[2])[1:] == ["Control", "Battery", "Profit requirements (all rules)"]
+    assert headings(sections[3]) == ["Charging: cheapest hours", "Charging: other rules", "Solar"] and headings(sections[4]) == ["Discharging", "Selling"]
     # the progress of a running simulation (below the Selling section), then the heading above the results
     progress = sections[5]
     message, bar = progress["cards"]
@@ -860,8 +861,8 @@ def test_unsupported_action_hides_its_rules_on_the_settings_view(action: str) ->
         # the whole section goes: its switches and the settings only those rules use (cheap price, full charge)
         assert {"number.battmind_full_charge_recommended", "sensor.battmind_last_full_charge"} <= set(all_entities)
         assert not any(entity.startswith(grid_settings) for entity in entities)
-        assert "Charging from the grid" in all_headings
-        assert "Charging from the grid" not in headings
+        charging = ("Charging: cheapest hours", "Charging: other rules", "Charging: full charge")
+        assert all(heading in all_headings and heading not in headings for heading in charging)
     else:
         assert headings == all_headings
 
@@ -909,3 +910,43 @@ def test_a_group_heading_never_stands_alone() -> None:
     assert [s["cards"][0].get("heading") for s in kept] == ["A", "a1", None]
     other = {"path": "what-if", "sections": [_group("A"), _group("B")]}
     assert _drop_empty_groups(other) == other
+    # the settings view has no History: only a group at its end, or before the next group, has no section
+    settings = {"path": "settings", "sections": [_group("A"), _section("a1"), _group("B"), _group("C"), _section("c1", "mdi:chart-line"), _group("D")]}
+    assert [s["cards"][0]["heading"] for s in _drop_empty_groups(settings)["sections"]] == ["A", "a1", "C", "c1"]
+
+
+def _settings_groups(**options) -> list[tuple[str, list[str]]]:
+    """The group headings of the settings view in order, each with the headings of its sections."""
+    view = yaml.safe_load(render_dashboard(build_config({**OPTIONS, "language": "en", **options}), "battmind"))["views"][1]
+    assert view["path"] == "settings"
+    assert "dense_section_placement" not in view  # dense placement pulls a section into a gap above its group heading
+    groups: list[tuple[str, list[str]]] = []
+    for section in view["sections"]:
+        headings = [card for card in section["cards"] if card["type"] == "heading"]
+        if section.get("column_span") == 4 and len(section["cards"]) == 1 and headings[0].get("heading_style") == "title":
+            groups.append((headings[0]["heading"], []))
+        else:
+            groups[-1][1].append(headings[0]["heading"])
+            assert len(headings) == 1, "one topic in each section"
+    return groups
+
+
+def test_settings_view_is_in_groups_that_belong_together() -> None:
+    """Like the analysis: a full-width heading for each group, one section for each topic beneath it, the most important first."""
+    groups = dict(_settings_groups())
+    assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
+    assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Discharging", "Selling", "Solar"]
+    assert groups["Plan settings"] == ["Control", "Forecasts", "Battery"]  # (the storm warning follows when one is chosen)
+    assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
+    view = yaml.safe_load(rendered("en"))["views"][1]
+    shown = _entities_by_heading(view)
+    assert shown["Forecasts"] == {"forecast_type", "auto_forecast_type", "price_forecast_correction", "solar_forecast_correction"}
+    assert shown["Control"] == {"optimizer_control"}
+    assert shown["Battery"] == {"enhance_battery_efficiency", "learn_charge_taper", "learn_battery_capacity"}
+    assert shown["Solar"] == {"solar_charging", "optimize_solar_charging"}
+    assert shown["Charging: full charge"] == {"full_charge_recommended", "last_full_charge"}
+    assert shown["Charging: other rules"] == {"most_expensive_planner", "needed_before_max_level_planner", "negative_price_planner"}
+    assert len(shown["Charging: cheapest hours"]) == 5
+    # a topic is in exactly one group
+    every = [heading for _, headings in _settings_groups() for heading in headings]
+    assert len(every) == len(set(every))
