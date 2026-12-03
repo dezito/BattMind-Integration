@@ -138,6 +138,11 @@ An action is a decision for now. If BattMind stops making new ones, a forced mod
 successful calculation sets the attributes `updated` and `valid_until` on the action sensor: it counts for
 three planning intervals, at least 15 minutes. A calculation that fails renews neither.
 
+BattMind also ends a forced mode itself when the calculation fails twice in a row: the action sensor changes to
+`discharge_allowed` (`battery_stopped` when the temperature is unsafe or unknown). A running
+[automation test](#test-your-automation) is left alone. This works with your own automations too, but not when
+BattMind hangs or does not run at all: the fail-safe below covers that.
+
 The blueprint runs **Discharge allowed** (while the car charges: *While the car is charging*) instead of
 `grid_charging`, `force_discharge`, `force_solar_only_charging` or `blocked_solar_charge` when
 

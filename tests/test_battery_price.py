@@ -179,6 +179,36 @@ def test_a_failed_estimate_books_the_sell_price_with_loss_and_wear_once(monkeypa
     assert _run(engine, engine.get_powerwall_kwh_price) == pytest.approx(1.2111, abs=0.0001)  # 1.0 + 0.1111 loss + 0.10 wear
 
 
+@pytest.mark.parametrize("sell", [-0.5, RuntimeError("no sell prices")], ids=["negative", "can not be read"])
+def test_a_failed_estimate_never_books_the_energy_as_free_or_better(monkeypatch, sell) -> None:
+    engine = _engine(monkeypatch, [NOW], prices={NOW: 2.0})
+
+    def broken(*_args):
+        raise RuntimeError("no readings")
+
+    def sell_price():
+        if isinstance(sell, Exception):
+            raise sell
+        return sell
+
+    monkeypatch.setattr(engine, "power_values", broken)
+    monkeypatch.setattr(engine, "_current_sell_price", sell_price)
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(2.0)
+
+
+@pytest.mark.parametrize("failed_estimate", [False, True], ids=["nothing measured", "the estimate fails without a sell price"])
+def test_without_any_price_of_the_last_day_the_highest_known_buy_price_is_used(monkeypatch, failed_estimate: bool) -> None:
+    """Never 0: energy that costs nothing makes every sale look like a profit. Only coming hours have prices here."""
+    coming = {NOW + datetime.timedelta(hours=1): 2.0, NOW + datetime.timedelta(hours=2): 3.0}
+    engine = _engine(monkeypatch, [], prices=coming)
+    if failed_estimate:
+        def broken(_start, _end):
+            raise RuntimeError("no readings")
+
+        monkeypatch.setattr(engine, "power_values", broken)
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(3.0)
+
+
 def test_loss_and_wear_are_counted_once_by_every_user_of_the_battery_price(monkeypatch) -> None:
     """Without a unit price in the charging history the rules and the optimiser start from the estimate and add loss and wear
     themselves, as the booking's price already has them."""

@@ -406,8 +406,9 @@ out as an outlier – typically a jump of the battery level (recalibration) or a
 where its standby consumption dominates. The month table shows how many days were left out (**Outliers**).
 
 **Used now** is the loss BattMind plans with: the configured one, or the measured one after 6 full cycles if
-*loss from history* is on. When efficiency curves are configured, **Used now** is their combined loss at the
-configured maximum charge/discharge power.
+*loss from history* is on. The configured one is also used while the loss can't be measured: without a
+reading of the battery level, or when more came out of the battery than went in. When efficiency curves are
+configured, **Used now** is their combined loss at the configured maximum charge/discharge power.
 
 If the measured loss is far from the configured one, check the battery power sensor (and its sign) before
 changing the loss.

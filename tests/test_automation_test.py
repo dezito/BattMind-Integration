@@ -1002,7 +1002,8 @@ def test_a_calculation_that_fails_during_the_test_keeps_saying_that_the_test_run
     with patch.object(engine, "cheap_grid_charge_hours", side_effect=RuntimeError("prices")):
         result = _run(engine, _at(13, 0), engine.charge_if_needed, False)
     assert "🧪" not in result.states["current_charging_rule"] and "prices" in result.states["current_charging_rule"]
-    assert result.states["powerwall_action"] == real
+    # the second failure in a row: the held action goes, and a forced real action is not put back
+    assert real == "grid_charging" and result.states["powerwall_action"] == "discharge_allowed"
 
 
 def test_an_expired_hold_does_not_stay_on_the_sensor_when_the_calculation_fails() -> None:

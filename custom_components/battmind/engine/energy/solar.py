@@ -4,7 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 
 from ...const import WEATHER_CONDITION_DICT
-from ...utils.helpers import get_closest_key
+from ...utils.helpers import get_closest_key, same_clock_hour
 from ...utils.power import charge_shares
 from .forecast import SOLAR_SCORES
 
@@ -73,5 +73,9 @@ class EnergySolar:
             score = get_closest_key(score, self.solar_available_db[hour], return_key=True)
         keep = self.config["database"]["solar_available_db_data_to_save"]
         scores = self.solar_available_db[hour]
-        scores[score] = [[self.now(), power], *scores.get(score, [])][:keep]
+        now = self.now()
+        # one row per hour: a retried hour end replaces its own row, which another forecast may have put in another score
+        for key, rows in scores.items():
+            scores[key] = [row for row in rows if not same_clock_hour(row[0], now)]
+        scores[score] = [[now, power], *scores.get(score, [])][:keep]
         self.mark_dirty("solar_available")

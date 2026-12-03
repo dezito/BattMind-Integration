@@ -7,7 +7,7 @@ import math
 from copy import deepcopy
 
 from ...const import LEARNING_MIN_DAYS
-from ...utils.helpers import average, get_specific_values, reset_time_to_hour, start_of_day
+from ...utils.helpers import average, get_specific_values, reset_time_to_hour, same_clock_hour, start_of_day
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 
 from .forecast import EnergyForecast
@@ -186,9 +186,12 @@ class Energy(EnergyForecast, EnergySolar, EnergyPrice):
         if not self.power_values_db:
             self.load_power_values_db({})
         keep = self.config["database"]["power_values_db_data_to_save"]
-        hour_values = self.power_values_db[self.now().hour]
+        now = self.now()
+        hour_values = self.power_values_db[now.hour]
         for key, value in data.items():
-            hour_values[key] = [[self.now(), value], *hour_values.get(key, [])][:keep]
+            # one row per hour: a retried hour end replaces its own row
+            rows = [row for row in hour_values.get(key, []) if not same_clock_hour(row[0], now)]
+            hour_values[key] = [[now, value], *rows][:keep]
         self._job_cache.pop("learning", None)
         self.mark_dirty("power_values")
 

@@ -126,6 +126,7 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         # the hour in which the battery last ran something else than blocked_solar_charge
         self.unblocked_hour: datetime.datetime | None = None
         self.error_count = 0
+        self._solar_kwh_hour: datetime.datetime | None = None  # the last hour counted by the kWh sensor (hour_end)
         # full charge (engine/full_charge.py): whether the battery was full at the last check (None: not checked yet), the
         # epoch time up to which the battery level buffer was checked, and the full charge of the last plan
         self._full_charge_full: bool | None = None
@@ -224,7 +225,10 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
             self.local_energy_available(period=60, without_all_exclusion=True, solar_only=True)
         )
         self.power_values_to_db(self.power_values(period=60))
-        self.kwh_charged_by_solar()
+        # once per hour: the kWh sensor adds up also when a job fails, and a retried hour end runs this again
+        if self._solar_kwh_hour != timestamp:
+            self.kwh_charged_by_solar()
+            self._solar_kwh_hour = timestamp
         session = self.charging_history(timestamp=timestamp)
         self.analysis_hour_end(timestamp)
         try:

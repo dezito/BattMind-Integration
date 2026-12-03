@@ -63,6 +63,7 @@ tests/                                   Pytest suite
 ├── test_analysis.py / test_debug_states.py      Analysis and published state
 ├── test_hindsight_score.py                         Hindsight score: best plan, baseline, unscored days, real hourly prices
 ├── test_recorder_history.py             Recorder fallbacks for what-if data
+├── test_failure_paths.py                Lost battery level, retried hour end, loss that can't be measured, failing calculation
 ├── test_config_flow.py / test_init.py           Setup and lifecycle
 ├── test_backup.py / test_debug_export.py        Persistence and export
 ├── test_dashboard.py / test_blueprint_*.py       Dashboard and blueprint behavior

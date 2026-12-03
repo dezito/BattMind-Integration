@@ -5,11 +5,15 @@ import datetime
 import hashlib
 import logging
 
-from ..const import ACTION_VALID_INTERVALS, ACTION_VALID_MIN_MINUTES, CHARGING_TYPES, EMOJI_DESCRIPTION_GROUPS, LEARNING_MIN_DAYS
+from ..const import (
+    ACTION_VALID_INTERVALS, ACTION_VALID_MIN_MINUTES, CHARGING_TYPES, CONTROLLABLE_ACTIONS, EMOJI_DESCRIPTION_GROUPS, LEARNING_MIN_DAYS,
+)
 from ..utils.formatting import active_charging_rules, emoji_parse, emoji_rules
 from ..utils.helpers import float_or_none, limit_dict_size, reset_time_to_hour, start_of_day
 
 _LOGGER = logging.getLogger(__name__)
+
+FORCED_ACTION_FAILURES = 2  # failed calculations in a row before a forced mode is ended
 
 
 class Planning:
@@ -113,6 +117,37 @@ class Planning:
         self.set_attr("powerwall_action", "updated", calculated.isoformat(timespec="seconds"))
         self.set_attr("powerwall_action", "valid_until", valid_until.isoformat(timespec="seconds"))
 
+    def battery_temperature_state(self) -> tuple[str, float | None, bool]:
+        """(the temperature sensor, "" without one; its value in °C, None when unknown; whether the battery must stop)."""
+        entity_id = self.config["home"]["entity_ids"].get("battery_temperature_entity_id", "")
+        temperature = float_or_none(self.entity_state(entity_id)) if entity_id else None
+        if temperature is not None and self._snap:
+            unit = self._snap.units.get(entity_id)
+            if unit in ("°F", "F"):
+                temperature = (temperature - 32.0) * 5.0 / 9.0
+            elif unit in ("K", "kelvin"):
+                temperature -= 273.15
+        minimum, maximum = self.config["solar"]["battery_temperature_min"], self.config["solar"]["battery_temperature_max"]
+        stop = bool(entity_id) and (temperature is None or not minimum <= temperature <= maximum)
+        return entity_id, temperature, stop
+
+    def end_forced_action(self) -> None:
+        """After a calculation that keeps failing: normal operation instead of a forced mode, one of the modes that keep
+        the inverter away from it, the same ones the blueprint's fail-safe ends (the temperature stop where the
+        temperature asks for it). Nothing else is changed, and the action is not renewed (stamp_action)."""
+        if (
+            self.error_count < FORCED_ACTION_FAILURES
+            or self._automation_hold is not None
+            or self.last_powerwall_action not in CONTROLLABLE_ACTIONS
+        ):
+            return
+        action = "battery_stopped" if self.battery_temperature_state()[2] else "discharge_allowed"
+        _LOGGER.warning("The calculation keeps failing: %s is ended with %s", self.last_powerwall_action, action)
+        self.set_state("powerwall_action", action)
+        self.last_powerwall_action = self._published_action = action
+        self.plan_check_note(action)
+        self.unblocked_hour = reset_time_to_hour(self.now())
+
     def charge_if_needed(self, force_recalculate: bool = False) -> str:
         """Update the plan and decide what the battery should do right now."""
         t = self.t
@@ -125,29 +160,18 @@ class Planning:
                 self.notice("battery_level_lost", self.get_battery_level_or_none() is None, entity=level_entity)
             self.cheap_grid_charge_hours(force_recalculate=force_recalculate)
 
-            temperature_entity = self.config["home"]["entity_ids"].get("battery_temperature_entity_id", "")
-            temperature = float_or_none(self.entity_state(temperature_entity)) if temperature_entity else None
-            if temperature is not None and self._snap:
-                unit = self._snap.units.get(temperature_entity)
-                if unit in ("°F", "F"):
-                    temperature = (temperature - 32.0) * 5.0 / 9.0
-                elif unit in ("K", "kelvin"):
-                    temperature -= 273.15
-            temperature_min = self.config["solar"]["battery_temperature_min"]
-            temperature_max = self.config["solar"]["battery_temperature_max"]
-
             # push notification: the battery is stopped because of its temperature (unavailable is a stop too: nothing is known)
-            stopped_by_temperature = bool(temperature_entity) and (temperature is None or not temperature_min <= temperature <= temperature_max)
+            temperature_entity, temperature, stopped_by_temperature = self.battery_temperature_state()
             if temperature_entity and temperature is None:
                 action = "battery_stopped"
                 rule = t("ui.charge_if_needed.temperature_unavailable")
-            elif temperature is not None and not temperature_min <= temperature <= temperature_max:
+            elif stopped_by_temperature:
                 action = "battery_stopped"
                 rule = t(
                     "ui.charge_if_needed.temperature_safety_stop",
                     temperature=f"{temperature:.1f}",
-                    minimum=f"{temperature_min:.1f}",
-                    maximum=f"{temperature_max:.1f}",
+                    minimum=f"{self.config['solar']['battery_temperature_min']:.1f}",
+                    maximum=f"{self.config['solar']['battery_temperature_max']:.1f}",
                 )
             elif (charge_hour := self.current_hour_in_charge_hours()) is not None:
                 action = "grid_charging"
@@ -156,7 +180,9 @@ class Planning:
             elif (sale_period := self.current_period_in_force_discharge()) is not None:
                 # a storm warning keeps its level: nothing is exported under it, whatever the plan lists for the hour
                 usage_floor = max(self.config["solar"]["powerwall_battery_level_min"], self.usage_reserve_level(), self.storm_floor_now())
-                if self.get_battery_level() > usage_floor:
+                # a sale only on a real level: never on the 100 % fail-safe of a lost sensor
+                level = self.get_battery_level_or_none()
+                if level is not None and level > usage_floor:
                     action = "force_discharge"
                     current_rules["force_discharge"] = True
                     # the rule that sells (most profit, old energy, ...) for the analysis per rule
@@ -240,6 +266,7 @@ class Planning:
                 # an expired or dropped test action must not stay on the sensor because this calculation failed
                 if self._automation_hold is not None and self.now() >= self._automation_hold["until"]:
                     self._automation_hold, self._automation_abort = None, "expired"
+                self.end_forced_action()
                 self.automation_test_settle()
                 hold = self._automation_hold
                 if hold is not None and self._published_action == hold["action"]:
