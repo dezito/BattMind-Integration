@@ -1574,6 +1574,9 @@
     "backup_wrong_integration": {
       "message": "{name} ist kein BattMind-Backup"
     },
+    "backup_unsupported_format": {
+      "message": "Diese Version von BattMind kann das Format des Backups {name} nicht lesen ({format}). Aktualisiere BattMind, bevor du es importierst"
+    },
     "entry_not_loaded": {
       "message": "Der BattMind-Konfigurationseintrag {entry_id} ist nicht geladen"
     },

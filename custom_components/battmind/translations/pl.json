@@ -1574,6 +1574,9 @@
     "backup_wrong_integration": {
       "message": "{name} nie jest kopią zapasową BattMind"
     },
+    "backup_unsupported_format": {
+      "message": "Ta wersja BattMind nie potrafi odczytać formatu kopii zapasowej {name} ({format}). Zaktualizuj BattMind przed importem"
+    },
     "entry_not_loaded": {
       "message": "Wpis konfiguracji BattMind {entry_id} nie jest wczytany"
     },

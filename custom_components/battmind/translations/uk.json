@@ -1574,6 +1574,9 @@
     "backup_wrong_integration": {
       "message": "{name} не є резервною копією BattMind"
     },
+    "backup_unsupported_format": {
+      "message": "Ця версія BattMind не може прочитати формат резервної копії {name} ({format}). Оновіть BattMind перед імпортом"
+    },
     "entry_not_loaded": {
       "message": "Запис конфігурації BattMind {entry_id} не завантажено"
     },

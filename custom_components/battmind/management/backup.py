@@ -115,7 +115,12 @@ def list_backups(folder: str) -> dict[str, str]:
             continue
         try:
             backup = load_backup(folder, name)
-        except HomeAssistantError:
+        except HomeAssistantError as err:
+            if err.translation_key == "backup_unsupported_format":
+                _LOGGER.warning(
+                    "Backup %s is not offered: this version of BattMind can't read its format (%s)",
+                    name, (err.translation_placeholders or {}).get("format"),
+                )
             continue
         databases = ", ".join(sorted(backup.get("databases") or {})) or "-"
         label = f"{backup.get('title', name)} - {backup.get('created', '?')[:16].replace('T', ' ')} ({databases})"
@@ -124,7 +129,8 @@ def list_backups(folder: str) -> dict[str, str]:
 
 
 def load_backup(folder: str, name: str) -> dict[str, Any]:
-    """Read and check a backup file (blocking)."""
+    """Read and check a backup file (blocking). A format this version can't read is refused, never guessed: a newer
+    BattMind may store the data in another way. A file without the field is read as format 1."""
     if not _NAME_RE.match(name):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="backup_invalid_name", translation_placeholders={"name": name})
     path = os.path.join(folder, name)
@@ -136,6 +142,12 @@ def load_backup(folder: str, name: str) -> dict[str, Any]:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="backup_unreadable", translation_placeholders={"name": name, "error": str(err)}) from err
     if not isinstance(backup, dict) or backup.get("integration") != DOMAIN:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="backup_wrong_integration", translation_placeholders={"name": name})
+    version = backup.get("format", 1)
+    if type(version) is not int or not 1 <= version <= BACKUP_FORMAT:  # (type: True is an int for isinstance)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="backup_unsupported_format",
+            translation_placeholders={"name": name, "format": str(version)},
+        )
     return backup
 
 

@@ -96,6 +96,34 @@ async def test_import_rejects_unknown_file(hass: HomeAssistant, config_dir: Path
     assert loaded_entry.state is ConfigEntryState.LOADED
 
 
+def _write_backup(folder: Path, name: str, **fields) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    content = {"integration": DOMAIN, "title": name, "created": "2026-11-01T10:00:00+01:00", "options": {}, "databases": {}, **fields}
+    (folder / name).write_text(json.dumps(content), encoding="utf-8")
+
+
+@pytest.mark.parametrize("value", [2, 0, "1", True, None, 1.5], ids=["newer", "zero", "text", "bool", "null", "fraction"])
+async def test_import_refuses_a_format_it_can_not_read(hass: HomeAssistant, config_dir: Path, loaded_entry, value) -> None:
+    """A newer BattMind may store the data in another way: nothing is replaced and nothing is exported first."""
+    _write_backup(config_dir, "newer.json", format=value, databases={"solar_available": {}})
+    coordinator = loaded_entry.runtime_data
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(
+            DOMAIN, "import_data", {"config_entry_id": loaded_entry.entry_id, "file": "newer.json"}, blocking=True
+        )
+    assert raised.value.translation_key == "backup_unsupported_format"
+    assert loaded_entry.state is ConfigEntryState.LOADED and loaded_entry.runtime_data is coordinator
+    assert [path.name for path in config_dir.iterdir()] == ["newer.json"]
+
+
+def test_only_backups_with_a_readable_format_are_offered(tmp_path: Path, caplog) -> None:
+    _write_backup(tmp_path, "current.json", format=backup.BACKUP_FORMAT)
+    _write_backup(tmp_path, "without.json")  # a file without the field is read as the first format
+    _write_backup(tmp_path, "newer.json", format=backup.BACKUP_FORMAT + 1)
+    assert set(backup.list_backups(str(tmp_path))) == {"current.json", "without.json"}
+    assert "newer.json" in caplog.text  # why it is not in the list
+
+
 async def test_import_requires_admin(
     hass: HomeAssistant, config_dir: Path, loaded_entry, hass_read_only_user: User
 ) -> None:

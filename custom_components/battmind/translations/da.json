@@ -1752,6 +1752,9 @@
     "backup_wrong_integration": {
       "message": "{name} er ikke en BattMind-backup"
     },
+    "backup_unsupported_format": {
+      "message": "Denne version af BattMind kan ikke læse formatet i backuppen {name} ({format}). Opdatér BattMind, før du importerer den"
+    },
     "entry_not_loaded": {
       "message": "BattMind-konfigurationsindgangen {entry_id} er ikke indlæst"
     },
