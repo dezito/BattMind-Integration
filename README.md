@@ -195,8 +195,8 @@ e.g. `/battmind-dashboard`, with four views:
 - **What-if:** run the what-if simulator and view the last saved calculation
 
 Every card is explained in [Dashboard and analysis](docs/dashboard-analysis.md). Once you save your own
-changes to the dashboard, your version is kept. Press **Reset dashboard** (on the integration's device) to
-go back to the generated dashboard.
+changes to the dashboard, your version is kept. Press **Reset dashboard** (on the integration's device,
+administrators only) to go back to the generated dashboard.
 
 ---
 
@@ -205,7 +205,7 @@ go back to the generated dashboard.
 A backup is one JSON file in `/config/battmind_backups/` with the databases, the settings (switches, numbers, ...) and the configuration from the setup. The folder is included in Home Assistant's own backups.
 
 - **When you delete an instance**, a backup is saved automatically (`…_deleted.json`) before the databases are removed.
-- **Export** with the *Export data* button on the device, under **Configure → Backup** or with `battmind.export_data`.
+- **Export** (administrators) with the *Export data* button on the device, under **Configure → Backup** or with `battmind.export_data`.
 - **Import into a new instance**: when you create a new one, the setup offers to restore one of the backups. The configuration is pre-filled, and databases and settings are restored on first start.
 - **Import into an existing instance** under **Configure → Backup** or with `battmind.import_data` (`file: battmind_20261024_120000.json`). Databases and settings are replaced, and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
 
@@ -225,7 +225,7 @@ See [Switching from the PyScript version](docs/migration.md) for the steps and w
 See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
 
 - Turn on **Diagnostic file log** under **Configure → Advanced** (`battmind_<prefix>.log` in the config folder).
-- Found a bug? Press **Export debug info** on the device (or run `battmind.export_debug`) right after it happened, and follow the
+- Found a bug? As an administrator, press **Export debug info** on the device (or run `battmind.export_debug`) right after it happened, and follow the
   notification: it links to the file and to a prefilled GitHub issue. See [Report a problem](docs/faq-troubleshooting.md#report-a-problem).
 - **Settings → Devices & services → BattMind → ⋮ → Download diagnostics** gives the same anonymised data without
   the databases.

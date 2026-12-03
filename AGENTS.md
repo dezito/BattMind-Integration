@@ -389,6 +389,11 @@ Points a HACS reviewer raised; check every change against them.
   with `homeassistant.helpers.service.async_register_admin_service`, not
   `hass.services.async_register`. Cover it with a test that calls the service
   with `Context(user_id=hass_read_only_user.id)` and expects `Unauthorized`.
+- Admin only: the services `export_data`, `export_debug`, `debug_info`, `recalc_charging_history_today` and
+  `import_data`, and the buttons export data, export debug info and reset dashboard (user decision). The buttons check
+  the user themselves (`_AdminButton`), because `button.press` is not admin checked; test them with a normal user, as
+  Home Assistant already refuses a read only one. Calls without a user (automations) are allowed.
+  `enforce_planning` and `what_if` are open to every user.
 - Check the integration in ha-dev, not only in tests, and read
   `home-assistant.log` for `Detected blocking call` and errors from the
   integration. Tests that fake Home Assistant objects (`SimpleNamespace`,
@@ -896,7 +901,12 @@ electricity supplier charges for selling. Formula:
   the overview. Where it is written and how to replay a file handed in by the
   user: `docs/development/debug-export.md`.
 - The `Redactor` anonymises entity ids, names, locations, and secrets. Keep
-  `management/debug_export.py` in sync with the CJP copy.
+  `management/debug_export.py` in sync with the CJP copy. Until CJP has taken over the stricter patterns of BattMind,
+  the two differ.
+- The `Redactor` patterns are strict on purpose: they also run over the times, prices and ids the replay needs. Order
+  matters: URL before e-mail, IPv4 before IPv6. Not covered: phone numbers and coordinates in free text, `device_id`
+  values, lowercase VINs, MACs without separators, `token=...` in free text, a shortened IPv6 address of only two
+  groups of digits.
 - Besides the coordinator data the export holds `blueprints` (the bundled
   blueprint's automations from `automations.yaml`, read only, with inputs and
   automation state; the installed blueprint files with their content only

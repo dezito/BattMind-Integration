@@ -4,6 +4,7 @@ from __future__ import annotations
 from homeassistant.components import persistent_notification
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import Unauthorized, UnknownUser
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -44,12 +45,27 @@ class BattMindEnforcePlanningButton(BattMindEntity, ButtonEntity):
         self.coordinator.async_request_charge(force=True)
 
 
-class BattMindExportButton(BattMindEntity, ButtonEntity):
+class _AdminButton(BattMindEntity, ButtonEntity):
+    """A button only an administrator may press (it writes an export or deletes edits): button.press is not admin checked."""
+
+    async def _async_require_admin(self) -> None:
+        context = self._context
+        if context is None or not context.user_id:
+            return  # no user: an automation, as for an admin service
+        user = await self.hass.auth.async_get_user(context.user_id)
+        if user is None:
+            raise UnknownUser(context=context)
+        if not user.is_admin:
+            raise Unauthorized(context=context)
+
+
+class BattMindExportButton(_AdminButton):
     """Write a backup of the databases and settings to battmind_backups."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     async def async_press(self) -> None:
+        await self._async_require_admin()
         name = await async_export(self.hass, self.coordinator.entry)
         prefix = self.coordinator.prefix
         persistent_notification.async_create(
@@ -60,22 +76,24 @@ class BattMindExportButton(BattMindEntity, ButtonEntity):
         )
 
 
-class BattMindExportDebugButton(BattMindEntity, ButtonEntity):
+class BattMindExportDebugButton(_AdminButton):
     """Write the anonymised debug file for a GitHub issue to battmind_debug."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     async def async_press(self) -> None:
+        await self._async_require_admin()
         name = await async_export_debug(self.hass, self.coordinator)
         await async_notify_debug(self.hass, self.coordinator, name)
 
 
-class BattMindResetDashboardButton(BattMindEntity, ButtonEntity):
+class BattMindResetDashboardButton(_AdminButton):
     """Throw away the edits made to the sidebar dashboard in the UI."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     async def async_press(self) -> None:
+        await self._async_require_admin()
         await async_reset_dashboard(self.hass, self.coordinator.prefix)
 
 

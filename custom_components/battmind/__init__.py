@@ -512,21 +512,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         except HomeAssistantError as err:
             raise _validation_error(err) from err
 
-    hass.services.async_register(
-        DOMAIN, SERVICE_EXPORT_DATA, _export_data, schema=SERVICE_SCHEMA, supports_response=SupportsResponse.OPTIONAL
-    )
-    # replaces the databases and can rewrite the entry options: administrators only
+    # they write or show the data of the home, or replace it: administrators only
+    for service, handler in (
+        (SERVICE_EXPORT_DATA, _export_data),
+        (SERVICE_DEBUG_INFO, _debug_info),
+        (SERVICE_EXPORT_DEBUG, _export_debug),
+    ):
+        async_register_admin_service(hass, DOMAIN, service, handler, schema=SERVICE_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+    # replaces the databases and can rewrite the entry options
     async_register_admin_service(hass, DOMAIN, SERVICE_IMPORT_DATA, _import_data, schema=IMPORT_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, SERVICE_DEBUG_INFO, _debug_info, schema=SERVICE_SCHEMA, supports_response=SupportsResponse.OPTIONAL
-    )
-    hass.services.async_register(
-        DOMAIN, SERVICE_EXPORT_DEBUG, _export_debug, schema=SERVICE_SCHEMA, supports_response=SupportsResponse.OPTIONAL
-    )
     install_log_buffer()
     if getattr(hass, "http", None) is not None:
         hass.http.register_view(DebugDownloadView())
-    hass.services.async_register(DOMAIN, SERVICE_RECALC_HISTORY_TODAY, _recalc_history, schema=SERVICE_SCHEMA)
+    async_register_admin_service(hass, DOMAIN, SERVICE_RECALC_HISTORY_TODAY, _recalc_history, schema=SERVICE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ENFORCE_PLANNING, _enforce_planning, schema=SERVICE_SCHEMA)
     hass.services.async_register(
         DOMAIN,

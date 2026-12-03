@@ -47,3 +47,7 @@ Large attributes (markdown, plans) are not stored in the recorder database.
 | `battmind.import_data` | Replace data and settings with a backup |
 
 All services optionally take `config_entry_id` so they only affect one instance (`import_data` requires it).
+
+`recalc_charging_history_today`, `debug_info`, `export_debug`, `export_data` and `import_data` require an
+administrator, and so do the buttons for export data, export debug info and reset dashboard. Automations can run
+them.
