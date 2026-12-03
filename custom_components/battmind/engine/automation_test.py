@@ -221,6 +221,7 @@ class AutomationTest:
             return "battery_stopped" if self._automation_abort == "battery_stopped" else "not_published"
         if self._published_action != action:
             self._automation_hold = None
+            self.end_forced_action()  # the hold protected nothing: it never reached the sensor
             self.automation_test_settle()
             return "not_published"
         return "ok"

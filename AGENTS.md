@@ -358,6 +358,13 @@ private agent memory). Update or remove a note when it stops being true.
   (never in its except path or in `automation_test_settle()`). The blueprint's fail-safe never lifts
   `battery_stopped`. It has no time_pattern watchdog on purpose: only the running automation knows what was sent once
   the sensor is unavailable.
+- Failing calculation (user decision): after 2 failures in a row a forced mode (`CONTROLLABLE_ACTIONS`) becomes
+  `discharge_allowed`, or `battery_stopped` when the temperature is unsafe or unknown (`end_forced_action()`).
+  `battery_stopped` and a published automation test hold are left alone; releasing a storm hold this way is accepted.
+  This path never calls `stamp_action()`.
+- `power_values_db` and `solar_available_db` keep one row per date and clock hour, so a retried `hour_end` replaces its
+  own row (in the repeated autumn hour the second replaces the first). The solar kWh sensor counts each hour once
+  (`_solar_kwh_hour`), also when every `hour_end` attempt fails.
 
 ### HACS default-catalog review
 
@@ -537,6 +544,8 @@ Keep these invariants when touching any planner rule:
     `BATTERY_LEVEL_MAX_AGE` (2 hours) ago (measured from the first row after that number, so a level that never
     changed still counts), else 100 % with a warning (the existing fail-safe; it used to stop the job with an
     OverflowError). The battery temperature already stops the battery for NaN/inf.
+  - `force_discharge` needs `get_battery_level_or_none()` (a real number, at most 2 hours old), never the 100 %
+    fail-safe. The plan itself still counts on 100 %.
   - The planned-hours attributes never announce an unsupported action: with `force_solar_only_charging` unsupported its
     list is empty and the leftover hours are in `discharge_timestamps` (what `supported_action()` runs instead).
   - An hour that gets a charge session loses its hold (`add_charging_session_to_day()`): Profit only / Prioritise hold
@@ -700,6 +709,10 @@ the history holds for all of it: the rest is never free for lack of data. The wh
 only uses its history. The rest has no age (it is in the sums of `battery_expenses`, without a time). Accepted (user
 decision): once the measured hours are older than the buffers, the rest goes over to the cheapest hours, also when that
 lowers the price; don't report it as a bug.
+
+The energy in the battery is never free for lack of data (user decision): without a priced charge and without any price
+in the last 24 hours it costs the highest known buy price, also of coming hours (`_highest_known_price()`); 0.0 only
+when there is no price at all. When the estimate itself fails, a sell price of 0 or below is replaced the same way.
 
 Money of the battery (user decisions): the house takes the sun first, the whole house, also a car and other consumers
 the forecast ignores. Only what is left goes into the battery; the rest of a charge is bought. The booking, the battery

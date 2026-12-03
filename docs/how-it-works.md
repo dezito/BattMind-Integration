@@ -215,7 +215,9 @@ All decisions compare a price now with what a kWh from the battery costs. It is 
    of what is in the battery: the charges of the history, newest first, until they hold what the battery
    holds. Before the charging history has a price, it is estimated the same way from what the sensors
    measured as far back as BattMind keeps their readings (about two days); an hour whose price is not
-   known is left out of that average.
+   known is left out of that average. Without a priced charge it is the price of the cheapest hours of the last
+   24 hours, and without any price there either the highest known buy price, also of the coming hours: the energy
+   is never counted as free.
 
    **When the history only covers a part** of what is in the battery (typically just after the installation),
    the rest gets its own price: that of the charges the sensors measured in hours the history has nothing of
@@ -362,4 +364,10 @@ What each action should make the inverter do is described under [Actions](action
   reaches on its own counts. With
   *Days to plan* of 1, only a full charge that is a day overdue is planned.
 - **The optimisation fails:** the rules control the battery.
-- **The whole calculation fails 3 times in a row:** the integration is reloaded. Until then, the last action is kept.
+- **The whole calculation fails:** after the second failure in a row a forced mode (charge from grid, forced
+  discharge, solar charging only or solar charging blocked) is replaced with normal operation (*Discharge
+  allowed*), or with *Stop battery* when the battery temperature is unsafe or unknown. Other actions are kept, and
+  so is an [automation test](actions.md#test-your-automation) that is running. Under a storm warning normal operation lets
+  the house use the stored energy too. After 3 failures in a row the integration is reloaded.
+- **The battery level is lost** (no number for 2 hours): the plan counts on 100 %, and nothing is sold from the
+  battery.

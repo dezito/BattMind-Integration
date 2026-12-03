@@ -316,7 +316,7 @@ class Pricing:
     def battery_unit_price(self) -> float:
         """What a kWh of the charges the battery holds cost (as far back as the buffers go), without loss and wear: grid at the buy price,
         solar at what it could have been sold for. An hour with a price missing is not part of the average (never as 0).
-        Without a priced charge it is _cheapest_hours_price().
+        Without a priced charge it is _cheapest_hours_price(), and without a price in the last day _highest_known_price().
         Cached for the job, as the planner asks for it for every hour it evaluates.
         """
         if "battery_unit_price" in self._job_cache:
@@ -329,7 +329,13 @@ class Pricing:
             charged_kwh, total_cost, kwh_prices, _ = self._measured_charges(timestamp, lambda content: content > kwh)
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("Error getting the battery kWh price: %s", err)
-            price = self._current_sell_price()
+            try:
+                price = self._current_sell_price()
+            except Exception as sell_err:  # noqa: BLE001
+                _LOGGER.warning("Could not read the sell price for the battery kWh price: %s", sell_err)
+                price = 0.0
+            if price <= 0.0:  # no sell price (0.0), or one that would make the energy free or better
+                price = self._highest_known_price()
             self._job_cache["battery_unit_price"] = price
             return price
 
@@ -343,9 +349,25 @@ class Pricing:
         if sum(charged_kwh) > 0.0:
             unit = sum(total_cost) / sum(charged_kwh)
         else:
-            unit = self._cheapest_hours_price(hourly_price_averages(self.get_grid_prices()), timestamp) or 0.0
+            unit = self._cheapest_hours_price(hourly_price_averages(self.get_grid_prices()), timestamp)
+            if unit is None:
+                unit = self._highest_known_price()
         self._job_cache["battery_unit_price"] = unit
         return unit
+
+    def _highest_known_price(self) -> float:
+        """The highest buy price of the price list, also of the coming hours (user decision): used when nothing else prices
+        the energy in the battery, which must never look free then. 0.0 only without any price at all, where no hour can be
+        planned or sold."""
+        try:
+            prices = hourly_price_averages(self.get_grid_prices())
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not read the prices for the battery kWh price: %s", err)
+            prices = {}
+        if not prices:
+            _LOGGER.warning("There is no price at all for the energy in the battery")
+            return 0.0
+        return max(self.buy_value(price) for price in prices.values())
 
     def uncovered_energy_price(self, booked: frozenset, kwh: float) -> tuple[float, float] | None:
         """(price per kWh without loss and wear, the share of it from the sun) of kwh in the battery that the charging history

@@ -55,6 +55,12 @@ def reset_time_to_hour(date: datetime.datetime) -> datetime.datetime:
     return date.replace(minute=0, second=0, microsecond=0, tzinfo=None)
 
 
+def same_clock_hour(value, now: datetime.datetime) -> bool:
+    """Whether value is a time in the same date and clock hour as now (local time: the repeated hour of the autumn change
+    is the same hour, so its second row replaces the first)."""
+    return isinstance(value, datetime.datetime) and reset_time_to_hour(value) == reset_time_to_hour(now)
+
+
 def start_of_day(date: datetime.datetime) -> datetime.datetime:
     return datetime.datetime(date.year, date.month, date.day)
 
