@@ -306,6 +306,8 @@ Leave the page empty without solar. With solar:
 - **Inverter's max. power:** limits solar and battery power together.
 - **Fixed solar sell price:** −1 uses the hourly sell price. Set a price if your production agreement pays
   a fixed price and settles the difference to the spot price – see [Fixed solar sell price](rules/solar.md#fixed-solar-sell-price).
+- **The system limits export:** turn it on if the inverter has zero export or an export cap and can therefore cut the
+  sun. It only matters for the [correction of the solar forecast](how-it-works.md#solar-forecast).
 - **Solcast:** select e.g. `sensor.solcast_pv_forecast_forecast_today`. The other days are found automatically,
   but Solcast switches the forecast sensors of day 3 and on off by default: enable `…_forecast_day_3` and on
   for as many days as you plan (**Settings → Devices & services → Entities**, *Show disabled entities*), and keep

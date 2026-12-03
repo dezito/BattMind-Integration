@@ -341,12 +341,14 @@
         "data_description": {
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
-          "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży"
+          "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona."
         },
         "data": {
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Opcjonalnie. Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`. Bez paneli zostaw puste.",
         "title": "Panele słoneczne"
@@ -356,13 +358,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast domyślnie wyłącza czujniki prognozy od dnia 3: włącz je w **Ustawienia → Urządzenia i usługi → Encje** (*Pokaż wyłączone encje*) i włącz *Szczegóły godzinowe* w sekcji *Podział atrybutów prognozy* w opcjach Solcast, w przeciwnym razie te dni są planowane bez Solcast.\n\n⚠️ Czujniki Solcast wyłączone, brakujące, niedostępne lub bez szczegółów godzinowych: {solcast_problems}",
         "title": "Panele słoneczne – Solcast PV Forecast"
@@ -372,13 +376,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Wszystkie potrzebne czujniki Solcast są włączone.",
         "title": "Panele słoneczne – Solcast PV Forecast"
@@ -388,13 +394,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Forecast.Solar",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar jest odczytywany z jego prognozy słonecznej dla panelu Energia; godziny, których ona nie obejmuje, są planowane na podstawie prognozy pogody i zapisanej historii słonecznej; godzina bez żadnej z nich liczy się jako brak słońca.",
         "title": "Panele słoneczne – Forecast.Solar"
@@ -404,13 +412,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Helios Forecast",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast jest odczytywany z jego prognozy słonecznej dla panelu Energia; godziny, których ona nie obejmuje, są planowane na podstawie prognozy pogody i zapisanej historii słonecznej; godzina bez żadnej z nich liczy się jako brak słońca.",
         "title": "Panele słoneczne – Helios Forecast"
@@ -897,12 +907,14 @@
         "data_description": {
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
-          "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży"
+          "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona."
         },
         "data": {
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Opcjonalnie. Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`. Bez paneli zostaw puste.",
         "title": "Panele słoneczne"
@@ -912,13 +924,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast domyślnie wyłącza czujniki prognozy od dnia 3: włącz je w **Ustawienia → Urządzenia i usługi → Encje** (*Pokaż wyłączone encje*) i włącz *Szczegóły godzinowe* w sekcji *Podział atrybutów prognozy* w opcjach Solcast, w przeciwnym razie te dni są planowane bez Solcast.\n\n⚠️ Czujniki Solcast wyłączone, brakujące, niedostępne lub bez szczegółów godzinowych: {solcast_problems}",
         "title": "Panele słoneczne – Solcast PV Forecast"
@@ -928,13 +942,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Solcast PV Forecast",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Wszystkie potrzebne czujniki Solcast są włączone.",
         "title": "Panele słoneczne – Solcast PV Forecast"
@@ -944,13 +960,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Forecast.Solar",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar jest odczytywany z jego prognozy słonecznej dla panelu Energia; godziny, których ona nie obejmuje, są planowane na podstawie prognozy pogody i zapisanej historii słonecznej; godzina bez żadnej z nich liczy się jako brak słońca.",
         "title": "Panele słoneczne – Forecast.Solar"
@@ -960,13 +978,15 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
           "forecast_entity_id": "Czujnik Helios Forecast",
           "inverter_discharging_power_limit": "Limit mocy falownika",
           "production_entity_id": "Produkcja słoneczna",
-          "production_price": "Stała cena sprzedaży nadwyżki słonecznej"
+          "production_price": "Stała cena sprzedaży nadwyżki słonecznej",
+          "solar_export_limited": "Instalacja ogranicza eksport"
         },
         "description": "Z panelami BattMind przewiduje nadwyżkę, która ładuje baterię za darmo, może przesunąć ładowanie słoneczne na tańsze godziny i sumuje `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast jest odczytywany z jego prognozy słonecznej dla panelu Energia; godziny, których ona nie obejmuje, są planowane na podstawie prognozy pogody i zapisanej historii słonecznej; godzina bez żadnej z nich liczy się jako brak słońca.",
         "title": "Panele słoneczne – Helios Forecast"

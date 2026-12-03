@@ -20,16 +20,19 @@ from ..utils.solar_correction import (
     solar_factor,
 )
 from .analysis.helpers import SCORE_GAP_MIN_POINTS
+from .analysis.plan_check import PLAN_CHECK_MIN_COVERAGE, hour_key
 
 _LOGGER = logging.getLogger(__name__)
 _ONE_HOUR = datetime.timedelta(hours=1)
+# published actions with which a limited export may cut the sun: the battery takes none, or a sale takes the export
+_CUTTING_ACTIONS = ("blocked_solar_charge", "battery_stopped", "force_discharge")
 
 
 class SolarCorrection:
     """The engine part of the solar forecast correction."""
 
     def solar_correction_db(self) -> dict:
-        """analysis_db["solar_correction"]: {"source", "pairs": {hour: {"raw", "meas", "skip"?}}, "pending": {hour: raw kWh}}."""
+        """analysis_db["solar_correction"]: {"source", "pairs": {hour: {"raw", "meas", "skip"?, "limit"?}}, "pending": {hour: raw kWh}}."""
         data = self.analysis_db.get("solar_correction")
         if not isinstance(data, dict):
             data = self.analysis_db["solar_correction"] = clean_solar_correction(None)
@@ -60,6 +63,30 @@ class SolarCorrection:
         # a buffer that starts inside the hour holds its first state backwards in time: the hour before it is not measured
         return not rows or rows[0][0] > start_ts or len(self._wc.short_values(entity_id, start, end)) < SCORE_GAP_MIN_POINTS
 
+    def _solar_limit(self, start: datetime.datetime, end: datetime.datetime) -> str | None:
+        """What could have cut the sun in the hour when the export is limited: "full" (the battery was full in a part of it),
+        "blocked" (an action that may cut it: _CUTTING_ACTIONS), "unknown" (can't be judged), None when it could take the sun
+        all hour."""
+        entity_id = self.config["home"]["entity_ids"]["powerwall_battery_level_entity_id"]
+        rows = self._wc.buffers.get(entity_id) if self._wc is not None else None
+        if not rows or rows[0][0] > start.replace(tzinfo=self._wc.tz).timestamp():
+            return "unknown"
+        levels = self._wc.short_values(entity_id, start, end)  # real samples only, never the 100 % fail-safe
+        if len(levels) < SCORE_GAP_MIN_POINTS:
+            return "unknown"
+        if max(levels) >= self.full_charge_level() - 1e-9:
+            return "full"
+        row = self.analysis_db.get("hours", {}).get(hour_key(start))  # analysis_hour_end() stored what was published
+        actions = row.get("actions") if isinstance(row, dict) else None
+        if not isinstance(actions, dict):
+            return "unknown"
+        if any(actions.get(action, 0) > 0 for action in _CUTTING_ACTIONS):
+            return "blocked"
+        # the hour must be known: not mostly a restart or a pause, and no automation test that held something else
+        if actions.get("test") or sum(actions.values()) < PLAN_CHECK_MIN_COVERAGE * 3600:
+            return "unknown"
+        return None
+
     def solar_correction_record(self, timestamp: datetime.datetime) -> None:
         """At the end of an hour: pair the forecast taken before the hour with what was measured, and take the forecast of the next
         hour. It only measures: the switch decides if the plan counts on it."""
@@ -80,6 +107,8 @@ class SolarCorrection:
             entry = {"raw": raw, "meas": round(self.power_values(start, end)["solar_production"] / 1000.0, 3)}
             if reason:
                 entry["skip"] = reason
+            elif limit := self._solar_limit(start, end):  # stored whatever the switch and the option say: they only decide what counts
+                entry["limit"] = limit
             data["pairs"][this] = entry
         upcoming = self.solar_forecast_raw_hours().get(start + _ONE_HOUR)
         if upcoming is not None and upcoming >= SOLAR_CORRECTION_MIN_HOUR_KWH:
@@ -96,7 +125,9 @@ class SolarCorrection:
         if "solar_correction" not in self._job_cache:
             data = self.solar_correction_db()
             same_source = self._snap is not None and bool(self._snap.solar_source) and data["source"] == self._snap.solar_source
-            self._job_cache["solar_correction"] = {**solar_factor(data["pairs"] if same_source else {}, self.now().date()), "source": data["source"]}
+            limited = self.config["solar"].get("export_limited", False)  # (a debug export from before the option has none)
+            factor = solar_factor(data["pairs"] if same_source else {}, self.now().date(), limited)
+            self._job_cache["solar_correction"] = {**factor, "source": data["source"]}
         return self._job_cache["solar_correction"]
 
     def solar_correction_factor(self) -> float:

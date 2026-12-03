@@ -13,8 +13,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 
 from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN
-from custom_components.battmind.const.config import build_config, default_options
+from custom_components.battmind.const.config import FLOW_STEPS, build_config, default_options
 from custom_components.battmind.flow.pages import SOLAR_PAGES
+from custom_components.battmind.flow.schema import BOOLEAN, SELECTORS, build_schema
 from custom_components.battmind.flow.detection import Detection
 from custom_components.battmind.management.backup import BACKUP_DIR
 from custom_components.battmind.utils.formatting import format_charging_rule
@@ -579,6 +580,33 @@ async def test_options_flow_never_changes_the_existing_sensors(hass: HomeAssista
     await hass.async_block_till_done(wait_background_tasks=True)
     assert loaded_entry.options["powerwall_watt_flow_entity_id"] == BATTERY_FLOW
     assert loaded_entry.options["production_entity_id"] == PRODUCTION
+
+
+async def test_options_flow_stores_that_the_system_limits_export(hass: HomeAssistant, loaded_entry) -> None:
+    result = await hass.config_entries.options.async_init(loaded_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "menu_solar"})
+    assert result["step_id"] == "solar_forecast_source"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert result["step_id"].startswith("solar")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**form_defaults(result), "solar_export_limited": True})
+    assert result["step_id"] == "weather"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert result["step_id"] == "storm"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))  # as the page is
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert loaded_entry.options["storm_min_level"] == 3
+    assert loaded_entry.options["solar_export_limited"] is True
+    assert loaded_entry.runtime_data.config["solar"]["export_limited"] is True
+
+
+def test_only_a_switch_field_gets_a_true_or_false_default() -> None:
+    """A number that fell to the switch fallback got the default True, which its own field refuses (the storm level)."""
+    for step, keys in FLOW_STEPS.items():
+        for marker in build_schema(keys, default_options()).schema:
+            key = str(marker)
+            if callable(marker.default) and isinstance(marker.default(), bool):
+                assert SELECTORS[key] is BOOLEAN, f"{step}: {key}"
 
 
 def test_removed_testing_mode_is_ignored() -> None:

@@ -5,7 +5,9 @@ plan counts on it). The measured production of an hour is compared with the RAW 
 before the hour started. The factor multiplies the integration's forecast before the house consumption is taken off; it never
 touches the stored raw value, the weather history or the dashboard's own chart. Only an hour whose solar sensor was lost is left out
 (the user removed the rules for a sell price of 0 or below and for a full battery: with them the power is just sold, the sun is not
-cut, so those hours count as they are).
+cut, so those hours count as they are). A system that limits its export says so in the setup (option solar_export_limited): then
+the hours with a full battery, blocked solar charging, a stopped or force selling battery, and the hours that can't be judged, are
+left out too.
 """
 from __future__ import annotations
 
@@ -70,11 +72,18 @@ def hour_snapshot(
     return snap
 
 
-def engine_with(db: dict | None = None) -> BattMindEngine:
-    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(3, 30)), 50, options=SOLAR_OPTIONS)
+def engine_with(db: dict | None = None, limited: bool = False) -> BattMindEngine:
+    """limited: the setup says that the system limits its export (option solar_export_limited)."""
+    options = {**SOLAR_OPTIONS, "solar_export_limited": limited}
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(3, 30)), 50, options=options)
     if db is not None:
         engine.analysis_db["solar_correction"] = db
     return engine
+
+
+def measured(entry: dict) -> dict:
+    """A stored hour without its mark of what could have cut the sun (these snapshots have no battery level to judge it)."""
+    return {name: value for name, value in entry.items() if name != "limit"}
 
 
 def record(engine: BattMindEngine, hour: int, **kwargs) -> None:
@@ -157,7 +166,7 @@ def test_what_was_measured_in_the_hour_is_paired_with_the_forecast_taken_before_
     record(engine, 11, raw={12: 2.5})
     record(engine, 12, raw={13: 2.0})
     db = engine.analysis_db["solar_correction"]
-    assert db["pairs"][key(12)] == {"raw": 2.5, "meas": 1.8} and key(12) not in db["pending"] and db["pending"] == {key(13): 2.0}
+    assert measured(db["pairs"][key(12)]) == {"raw": 2.5, "meas": 1.8} and key(12) not in db["pending"] and db["pending"] == {key(13): 2.0}
 
 
 def test_the_measuring_runs_with_the_switch_off() -> None:
@@ -175,21 +184,137 @@ def test_an_hour_with_a_lost_solar_sensor_is_kept_with_its_reason_not_counted() 
 
 
 def test_an_hour_with_a_full_battery_or_a_sell_price_of_zero_counts_as_it_is() -> None:
-    """The user's decision: then the power is just sold, the sun is not cut, so those hours are not left out."""
+    """The user's decision: then the power is just sold, the sun is not cut, so those hours are not left out. Only the switch
+    for a limited export leaves hours out."""
     engine = engine_with(stored())
     engine.analysis_db["hours"][key(11)] = {"soc": 100.0}
     engine.analysis_db["hours"][key(12)] = {"soc": 100.0}
     engine.real_hour_price = lambda hour, sell_prices=False: 0.0
     record(engine, 11, raw={12: 2.5})
     record(engine, 12)
-    assert engine.analysis_db["solar_correction"]["pairs"][key(12)] == {"raw": 2.5, "meas": 1.8}
+    entry = engine.analysis_db["solar_correction"]["pairs"][key(12)]
+    assert entry["raw"] == 2.5 and entry["meas"] == 1.8 and "skip" not in entry
+    assert solar_factor(engine.analysis_db["solar_correction"]["pairs"], DAY)["hours"] == 1
+
+
+# --- a system that limits the export (setup option solar_export_limited) ----------------------------------------------------------------
+
+
+def _record_hour_12(battery: list[tuple[int, float]] | None, actions: dict | None) -> dict:
+    """The pair of 12:00 with these battery level rows (minute of the hour, %; None: no rows) and these seconds per action."""
+    engine = engine_with(stored())
+    record(engine, 11, raw={12: 2.5})
+    if actions is not None:
+        engine.analysis_db["hours"][key(12)] = {"actions": actions}
+    snap = hour_snapshot(12)
+    if battery is not None:
+        hour = datetime.datetime.combine(DAY, datetime.time(12), tzinfo=TZ).timestamp()
+        snap.buffers = {**snap.buffers, "sensor.battery_level": [(hour - 3600, 60.0), *((hour + minute * 60, level) for minute, level in battery)]}
+    result = engine.run_job(snap, engine.solar_correction_record, datetime.datetime.combine(DAY, datetime.time(12)))
+    assert result.error is None, result.error
+    return engine.analysis_db["solar_correction"]["pairs"][key(12)]
+
+
+NORMAL = {"discharge_allowed": 3600}
+
+
+@pytest.mark.parametrize(
+    ("battery", "actions", "limit"),
+    [
+        ([(10, 80.0)], NORMAL, None),
+        ([(10, 100.0), (20, 90.0)], NORMAL, "full"),  # full for a part of the hour
+        ([(10, 80.0)], {"discharge_allowed": 3000, "blocked_solar_charge": 600}, "blocked"),
+        ([(10, 80.0)], {"battery_stopped": 3600}, "blocked"),
+        (None, NORMAL, "unknown"),  # no battery level rows
+        ([(10, 80.0)], None, "unknown"),  # what BattMind published in the hour is not known
+        ([(10, 99.0)], NORMAL, "full"),  # the maximum level less the margin that counts as full
+        ([(10, 98.9)], NORMAL, None),
+        ([(10, 80.0)], {"discharge_allowed": 3000, "force_discharge": 600}, "blocked"),  # a sale takes the export
+        ([(10, 80.0)], {"discharge_allowed": 1100}, "unknown"),  # most of the hour is not recorded (a restart)
+        ([(10, 80.0)], {"discharge_allowed": 3000, "test": 600}, "unknown"),  # a test of the automation held something else
+        ([(10, 80.0)], "broken", "unknown"),
+    ],
+    ids=["normal", "full", "solar charging blocked", "battery stopped", "no battery level", "no actions", "at the full level",
+         "just under it", "forced discharge", "partly recorded", "automation test", "broken row"],
+)
+def test_the_hour_is_marked_when_the_sun_may_have_been_cut(battery, actions, limit) -> None:
+    entry = _record_hour_12(battery, actions)
+    assert entry.get("limit") == limit and "skip" not in entry
+
+
+def _hour_end_pair(actions: tuple[tuple[int, str], ...]) -> dict:
+    """The pair of 12:00 after the whole hour_end(), with these actions published from these minutes on."""
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(3, 30)), 50, options={**SOLAR_OPTIONS, "cron_interval": 60})
+    hour = datetime.datetime.combine(DAY, datetime.time(12))
+    for minute, action in actions:
+        snap = hour_snapshot(12)
+        snap.now = hour + datetime.timedelta(minutes=minute)
+        assert engine.run_job(snap, engine.plan_check_note, action).error is None
+    for at in (11, 12):
+        snap = hour_snapshot(at, raw={12: 2.5} if at == 11 else {})
+        stamp = datetime.datetime.combine(DAY, datetime.time(10), tzinfo=TZ).timestamp()
+        snap.buffers = {**_buffers(), **snap.buffers, "sensor.battery_level": [(stamp, 60.0)]}
+        assert engine.run_job(snap, engine.hour_end, datetime.datetime.combine(DAY, datetime.time(at))).error is None
+    return engine.analysis_db["solar_correction"]["pairs"][key(12)]
+
+
+def test_the_hour_end_marks_the_hour_from_what_was_published_in_it() -> None:
+    assert _hour_end_pair(((0, "discharge_allowed"),)).get("limit") is None
+    assert _hour_end_pair(((0, "discharge_allowed"), (20, "blocked_solar_charge")))["limit"] == "blocked"
+
+
+def test_a_battery_level_that_starts_inside_the_hour_can_not_be_judged() -> None:
+    engine = engine_with(stored())
+    record(engine, 11, raw={12: 2.5})
+    engine.analysis_db["hours"][key(12)] = {"actions": NORMAL}
+    snap = hour_snapshot(12)
+    stamp = datetime.datetime.combine(DAY, datetime.time(12, 20), tzinfo=TZ).timestamp()
+    snap.buffers = {**snap.buffers, "sensor.battery_level": [(stamp, 60.0)]}
+    assert engine.run_job(snap, engine.solar_correction_record, datetime.datetime.combine(DAY, datetime.time(12))).error is None
+    assert engine.analysis_db["solar_correction"]["pairs"][key(12)]["limit"] == "unknown"
+
+
+def test_marked_hours_are_left_out_only_with_the_option_set() -> None:
+    data = pairs(0.8)
+    for hour, reason in ((9, "full"), (10, "blocked"), (11, "unknown")):
+        for day in range(1, 9):
+            data[key(hour, DAY - datetime.timedelta(days=day))] = {"raw": 2.0, "meas": 0.4, "limit": reason}
+    counted = solar_factor(data, DAY)
+    assert counted["hours"] == 48 and counted["excluded"] == {}
+    assert counted["factor"] == pytest.approx(0.5)  # (24 normal hours at 0.8, 24 cut ones at 0.2)
+    left_out = solar_factor(data, DAY, export_limited=True)
+    assert left_out["factor"] == pytest.approx(0.8) and left_out["hours"] == 24
+    assert left_out["excluded"] == {"blocked": 8, "full": 8, "unknown": 8}
+
+
+def test_the_option_changes_the_factor_without_new_measurements() -> None:
+    data = stored(0.8)
+    for hour in (9, 10, 11):
+        for day in range(1, 9):
+            data["pairs"][key(hour, DAY - datetime.timedelta(days=day))] = {"raw": 2.0, "meas": 0.4, "limit": "full"}
+    factors = []
+    for limited in (False, True):
+        engine = engine_with(data, limited)
+        factors.append(engine.run_job(plan_snapshot({SWITCH: True}), engine.solar_correction_factor).value)
+    assert factors == [pytest.approx(0.5), pytest.approx(0.8)]
+    assert build_config({})["solar"]["export_limited"] is False
+
+
+def test_the_mark_survives_a_reload_and_a_backup() -> None:
+    data = {"source": "solcast", "pending": {}, "pairs": {
+        key(9): {"raw": 2.0, "meas": 1.0, "limit": "full"}, key(10): {"raw": 2.0, "meas": 1.0},
+        key(11): {"raw": 2.0, "meas": 1.0, "limit": 7},  # not a text: the hour can not be judged
+    }}
+    pairs_loaded = clean_solar_correction(data)["pairs"]
+    assert pairs_loaded[key(9)]["limit"] == "full" and "limit" not in pairs_loaded[key(10)]
+    assert pairs_loaded[key(11)]["limit"] == "unknown"
 
 
 def test_a_real_zero_is_a_measurement_a_lost_sensor_is_not() -> None:
     engine = engine_with(stored())
     record(engine, 11, raw={12: 2.5})
     record(engine, 12, production=0.0)  # snow on the panels
-    assert engine.analysis_db["solar_correction"]["pairs"][key(12)] == {"raw": 2.5, "meas": 0.0}  # counts, and pulls the factor down
+    assert measured(engine.analysis_db["solar_correction"]["pairs"][key(12)]) == {"raw": 2.5, "meas": 0.0}  # counts, and pulls the factor down
 
 
 def test_the_hour_end_of_the_engine_measures() -> None:
@@ -200,7 +325,7 @@ def test_the_hour_end_of_the_engine_measures() -> None:
         snap.buffers = {**_buffers(), **snap.buffers}
         result = engine.run_job(snap, engine.hour_end, datetime.datetime.combine(DAY, datetime.time(hour)))
         assert result.error is None, result.error
-    assert engine.analysis_db["solar_correction"]["pairs"][key(12)] == {"raw": 2.5, "meas": 1.8}
+    assert measured(engine.analysis_db["solar_correction"]["pairs"][key(12)]) == {"raw": 2.5, "meas": 1.8}
 
 
 def test_an_hour_without_a_forecast_when_it_was_taken_is_not_measured() -> None:
