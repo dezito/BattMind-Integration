@@ -208,6 +208,7 @@ A backup is one JSON file in `/config/battmind_backups/` with the databases, the
 - **Export** (administrators) with the *Export data* button on the device, under **Configure → Backup** or with `battmind.export_data`.
 - **Import into a new instance**: when you create a new one, the setup offers to restore one of the backups. The configuration is pre-filled, and databases and settings are restored on first start.
 - **Import into an existing instance** under **Configure → Backup** or with `battmind.import_data` (`file: battmind_20261024_120000.json`). Databases and settings are replaced, and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
+- **Backups from a newer version:** a backup in a format your BattMind can't read is not offered, and `import_data` refuses it without changing anything. Update BattMind first.
 
 ---
 

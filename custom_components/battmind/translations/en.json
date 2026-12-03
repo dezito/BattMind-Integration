@@ -1752,6 +1752,9 @@
     "backup_wrong_integration": {
       "message": "{name} is not a BattMind backup"
     },
+    "backup_unsupported_format": {
+      "message": "This version of BattMind can't read the format of backup {name} ({format}). Update BattMind before you import it"
+    },
     "entry_not_loaded": {
       "message": "BattMind config entry {entry_id} is not loaded"
     },

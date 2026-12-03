@@ -895,6 +895,13 @@ electricity supplier charges for selling. Formula:
   (Strømligning and Energi Data Service have no stubs there, so they are not run).
 - `plan_inputs_hash()` includes the sell prices, so new sell prices replan.
 
+### Backups
+
+- Backups (`management/backup.py`): `BACKUP_FORMAT` is the format this version writes and reads. Raise it whenever an
+  older BattMind could misread a newer backup. `load_backup()` refuses a format that is not an int from 1 to
+  `BACKUP_FORMAT` (a file without the field is format 1), before anything is exported, unloaded or replaced;
+  `list_backups()` leaves such a file out with a warning.
+
 ### Debug export
 
 - The export is offered in the dashboard's Settings view, not as a badge on
