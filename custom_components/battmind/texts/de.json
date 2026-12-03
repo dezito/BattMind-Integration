@@ -841,7 +841,7 @@
     "loss": "Verlust",
     "loss_title": "Ladeverlust pro Monat",
     "loss_measured": "Gemessen",
-    "loss_explain": "Der gemessene Verlust ist der Anteil der Energie, der beim Laden und Entladen der Batterie verloren geht, gemessen mit dem Leistungssensor der Batterie. Änderungen des Batteriestands werden berücksichtigt, sodass Tage, die die Batterie leeren oder füllen, keinen zu hohen oder zu niedrigen Verlust ergeben. Nur ganze Tage mit ausreichend Ladung zählen. Ein Tag, dessen Verlust weit von den anderen Tagen abweicht, wird weggelassen und unter **Ausreißer** gezählt. Wird angezeigt, sobald mindestens eine Batteriegröße geladen wurde. **Jetzt verwendet** ist der Verlust, mit dem BattMind plant.",
+    "loss_explain": "Der gemessene Verlust ist der Anteil der Energie, der beim Laden und Entladen der Batterie verloren geht, gemessen mit dem Leistungssensor der Batterie. Änderungen des Batteriestands werden berücksichtigt, sodass Tage, die die Batterie leeren oder füllen, keinen zu hohen oder zu niedrigen Verlust ergeben. Nur ganze Tage mit ausreichend Ladung zählen. Ein Tag, dessen Verlust weit von den anderen Tagen abweicht, wird weggelassen und unter **Ausreißer** gezählt. Wird angezeigt, sobald mindestens eine Batteriegröße geladen wurde. **Jetzt verwendet** ist der Verlust, mit dem BattMind plant. Der gemessene Verlust wird erst nach 6 vollen Ladezyklen im Verlauf verwendet und nur, wenn *Gemessenen Verlust nutzen* eingeschaltet ist.",
     "loss_outliers": "Ausreißer",
     "section_efficiency_curve": "Batteriewirkungsgrad",
     "efficiency_curve_title": "Wirkungsgrad nach Leistung",

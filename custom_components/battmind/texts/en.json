@@ -841,7 +841,7 @@
     "loss": "Loss",
     "loss_title": "Round trip loss per month",
     "loss_measured": "Measured",
-    "loss_explain": "Measured loss is the share of the energy that is lost when the battery is charged and discharged, measured with the battery's power sensor. Changes in the battery level are taken into account, so days that empty or fill the battery do not give a loss that is too high or too low. Only whole days with enough charging count. A day whose loss is far from the other days' is left out and counted under **Outliers**. Shown once at least one battery size has been charged. **Used now** is the loss BattMind plans with.",
+    "loss_explain": "Measured loss is the share of the energy that is lost when the battery is charged and discharged, measured with the battery's power sensor. Changes in the battery level are taken into account, so days that empty or fill the battery do not give a loss that is too high or too low. Only whole days with enough charging count. A day whose loss is far from the other days' is left out and counted under **Outliers**. Shown once at least one battery size has been charged. **Used now** is the loss BattMind plans with. The measured loss is only used after 6 full charge cycles of history, and when *Use measured loss* is on.",
     "loss_outliers": "Outliers",
     "section_efficiency_curve": "Battery efficiency",
     "efficiency_curve_title": "Efficiency by power",

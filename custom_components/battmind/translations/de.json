@@ -39,7 +39,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Heimspeicher Entladeleistung (Watt)",
           "powerwall_charge_discharge_loss": "Lade-/Entladeverlust in Prozent basierend auf Round-Trip-Effizienz (z.B. 10% Verlust = 0.1)",
-          "use_charge_discharge_loss_from_history": "Verwende tatsächliche Lade- und Entladeverluste basierend auf dem Ladeverlauf anstelle des geschätzten Verlusts in der Konfiguration",
+          "use_charge_discharge_loss_from_history": "Verwende tatsächliche Lade- und Entladeverluste basierend auf dem Ladeverlauf anstelle des geschätzten Verlusts in der Konfiguration (wird nach 6 vollen Ladezyklen im Verlauf verwendet)",
           "battery_charging_efficiency_curve": "AC-Ladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet).",
           "battery_discharging_efficiency_curve": "AC-Entladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet)."
         },
@@ -595,7 +595,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Heimspeicher Entladeleistung (Watt)",
           "powerwall_charge_discharge_loss": "Lade-/Entladeverlust in Prozent basierend auf Round-Trip-Effizienz (z.B. 10% Verlust = 0.1)",
-          "use_charge_discharge_loss_from_history": "Verwende tatsächliche Lade- und Entladeverluste basierend auf dem Ladeverlauf anstelle des geschätzten Verlusts in der Konfiguration",
+          "use_charge_discharge_loss_from_history": "Verwende tatsächliche Lade- und Entladeverluste basierend auf dem Ladeverlauf anstelle des geschätzten Verlusts in der Konfiguration (wird nach 6 vollen Ladezyklen im Verlauf verwendet)",
           "battery_charging_efficiency_curve": "AC-Ladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet).",
           "battery_discharging_efficiency_curve": "AC-Entladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet)."
         },

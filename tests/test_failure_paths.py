@@ -105,11 +105,11 @@ def test_a_retry_with_another_forecast_leaves_one_solar_row_of_the_hour(monkeypa
 
 
 @pytest.mark.parametrize(
-    ("discharged", "level"), [(12.0, "5"), (6.0, "unavailable")], ids=["more came out than went in", "no battery level"]
+    ("discharged", "level"), [(72.0, "5"), (36.0, "unavailable")], ids=["more came out than went in", "no battery level"]
 )
 def test_a_loss_that_can_not_be_measured_is_the_configured_one(discharged: float, level: str) -> None:
     engine = BattMindEngine(build_config(OPTIONS), "test", TEXTS)
-    engine.charging_history_total = {"charged_kwh": 10.0, "discharged_kwh": discharged}
+    engine.charging_history_total = {"charged_kwh": 60.0, "discharged_kwh": discharged}  # six full cycles
     snap = snapshot(NOW, 5)
     snap.entity_states["sensor.battery_level"] = level
     assert engine.run_job(snap, engine.get_charging_loss).value == pytest.approx(0.1)
