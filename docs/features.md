@@ -34,6 +34,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   - **Solar surplus charging:** include the solar surplus in the plan
   - **Optimise solar charging:** sell the solar surplus in the expensive hours and fill the battery in the cheap solar hours instead
   - **Correct the solar forecast with measured production:** the plan multiplies the forecast integration's forecast by what the sun gave over the last 14 days, leaving out hours with a lost solar sensor (a switch, off by default; [how it works](how-it-works.md#solar-forecast))
+  - **For a system that limits its export:** an option in the setup leaves out the hours in which the sun may have been cut
   - **Solar forecast** from one of these, and/or own history:
     - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
       only one drawn in the dashboard's price charts

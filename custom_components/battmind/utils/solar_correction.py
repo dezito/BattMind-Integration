@@ -3,8 +3,11 @@
 Decided with the user:
  * The measured production of an hour is compared with the RAW forecast of the integration for that hour (kWh), taken at the end of
    the hour before, so it is the figure the plan worked from. The factor is never applied to what is stored.
- * Only an hour whose solar sensor was lost is left out. A lost sensor is never a measurement of 0 W; a real 0 is. A sell price of 0
+ * By default only an hour whose solar sensor was lost is left out. A lost sensor is never a measurement of 0 W; a real 0 is. A sell price of 0
    or below and a full battery do not leave an hour out (user decision: the power is then just sold, the sun is not cut).
+ * A system that limits its export can cut the sun (setup option solar_export_limited, user decision). Every hour is stored with
+   what could have cut it ("limit": "full", "blocked" or "unknown"; none when the battery could take the sun), whatever the option
+   and the switch say; only with the option set are those hours left out of the factor. Hours stored without the field count.
  * The factor is what was measured over what was forecast in the used hours of the last SOLAR_CORRECTION_DAYS days, kept between
    SOLAR_CORRECTION_LOW and SOLAR_CORRECTION_HIGH. Too little data gives 1.0 (no correction), never a guess.
 """
@@ -34,8 +37,9 @@ def _number(value) -> float | None:
     return float(value)
 
 
-def solar_factor(pairs: dict, today: datetime.date) -> dict:
-    """The factor of the closed hours (key -> {"raw", "meas", optional "skip"}) of today and the 13 days before it.
+def solar_factor(pairs: dict, today: datetime.date, export_limited: bool = False) -> dict:
+    """The factor of the closed hours (key -> {"raw", "meas", optional "skip" and "limit"}) of today and the 13 days before it.
+    export_limited: the hours with a "limit" are left out as well.
 
     Returns the factor (1.0 without enough data), the status ("ok" or "too_little"), whether it was capped, the days and hours it is
     made from, their forecast and measured kWh, and how many hours were left out for each reason.
@@ -48,8 +52,8 @@ def solar_factor(pairs: dict, today: datetime.date) -> dict:
     for key, entry in pairs.items():
         if not isinstance(key, str) or not isinstance(entry, dict) or key[:10] < first:
             continue
-        if entry.get("skip"):
-            excluded[entry["skip"]] = excluded.get(entry["skip"], 0) + 1
+        if reason := entry.get("skip") or (entry.get("limit") if export_limited else None):
+            excluded[reason] = excluded.get(reason, 0) + 1
             continue
         forecast, meas = _number(entry.get("raw")), _number(entry.get("meas"))
         if forecast is None or meas is None or forecast <= 0.0 or meas < 0.0:
@@ -80,6 +84,9 @@ def clean_solar_correction(value) -> dict:
         skip = entry.get("skip")
         if skip is not None and not (isinstance(skip, str) and skip):
             continue  # a reason that is no text: the hour can not be judged
-        pairs[key] = {"raw": entry["raw"], "meas": entry["meas"], **({"skip": skip} if skip else {})}
+        limit = entry.get("limit")
+        if limit is not None and not (isinstance(limit, str) and limit):
+            limit = "unknown"
+        pairs[key] = {"raw": entry["raw"], "meas": entry["meas"], **({"skip": skip} if skip else {}), **({"limit": limit} if limit else {})}
     pending = {key: raw for key, raw in (value.get("pending") if isinstance(value.get("pending"), dict) else {}).items() if isinstance(key, str) and _number(raw) is not None}
     return {"source": value["source"] if isinstance(value.get("source"), str) else None, "pairs": pairs, "pending": pending}

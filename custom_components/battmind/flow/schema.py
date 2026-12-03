@@ -215,6 +215,7 @@ SELECTORS: dict[str, Any] = {
     "production_entity_id": _entity("sensor", device_class="power"),
     "inverter_discharging_power_limit": _number(100, 100000, 100, "W"),
     "production_price": _number(-1, 10, 0.01, "{valuta_kwh}"),
+    "solar_export_limited": BOOLEAN,
     # Solcast (its detailedHourly), or Forecast.Solar / Helios Forecast (their solar forecast for the Energy dashboard)
     "forecast_entity_id": _entity("sensor", integration=(SOLCAST_PLATFORM, *KEY_SEMANTICS)),
     "hourly_service_entity_id": _entity("weather"),
@@ -346,6 +347,8 @@ def build_schema(keys: list[str], values: dict[str, Any], currency: str | None =
         elif key == "dashboard_icon":
             # no default: a cleared field is left out by the frontend, and a default would bring back the old icon
             schema[vol.Optional(key, description={"suggested_value": value or dashboard_icon(None)})] = field
+        elif isinstance(field, selector.NumberSelector):
+            schema[vol.Optional(key, default=value)] = field  # not the switch below: bool(3) is True, which the field refuses
         else:
             schema[vol.Optional(key, default=bool(value))] = field
     return vol.Schema(schema)

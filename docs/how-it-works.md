@@ -86,9 +86,23 @@ production it measured with what the forecast integration said for that hour, ta
 corrected (an hour with a forecast under 0.3 kWh is not measured). With the switch on, the plan multiplies the integration's
 forecast by what the sun gave over what was forecast in the last 14 days (today and the 13 before), between 0.5 and 1.5, before
 the house's consumption is taken off. It needs at least 7 days, 20 hours and 10 kWh of forecast; with less the forecast is used
-as it is. Only an hour with a lost solar sensor is left out (a sensor that reads 0 W counts); every other hour counts as it is,
-also with a sell price of 0 or below or a full battery, because the power is then just sold and the sun is not cut. A new forecast
-integration starts the measuring again. The weather history is already measured and is not corrected, the solar chart of the
+as it is. An hour with a lost solar sensor is left out (a sensor that reads 0 W counts). Normally every other hour counts
+as it is, also with a sell price of 0 or below or a full battery, because the power is then just sold and the sun is not
+cut.
+
+**A system that limits its export** (zero export or an export cap) can cut the sun instead of selling it. On such a
+system, turn on *The system limits export* in the setup (**Configure → Solar panels, weather and storm warning**). The
+factor then also leaves out the hours in which the battery was full for a part of the hour, solar charging was blocked,
+the battery was stopped or it was forced to sell, and the hours that can't be judged (battery level readings missing,
+what BattMind published not recorded for most of the hour, or a
+[test of your automation](actions.md#test-your-automation)). BattMind notes this for every hour whether the option is on
+or not, so turning it on works on the hours already measured; hours measured before BattMind noted it still count until
+they are older than 14 days. It does not catch every curtailment: not while the battery charges at its
+maximum power, not an export cap that bites before the battery is full, and not curtailment at negative prices. The
+plan also still counts on surplus being sold. On a sunny stretch so many hours can be left out that there is too little
+data, and the forecast is then used as it is.
+
+A new forecast integration starts the measuring again. The weather history is already measured and is not corrected, the solar chart of the
 dashboard shows the integration's forecast as it is, and the [What-if simulator](what-if-simulator.md) does not use the
 correction. The attribute `solar_correction` of the action sensor shows the factor and the hours it is made from.
 

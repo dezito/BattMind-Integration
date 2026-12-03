@@ -394,12 +394,14 @@
         "data": {
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
-          "production_price": "Fixed sell price for solar surplus"
+          "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW). Leave empty if you have no solar panels.",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
-          "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price."
+          "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut."
         }
       },
       "solar_solcast": {
@@ -409,12 +411,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Solcast PV Forecast sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -425,12 +429,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Solcast PV Forecast sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -441,12 +447,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Forecast.Solar sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "Any of its sensors; the roof planes of the same solar source in the Energy dashboard are added up. Leave it empty to choose the solar forecast again."
         }
       },
@@ -457,12 +465,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Helios Forecast sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "E.g. sensor.helios_forecast_power_now. Leave it empty to choose the solar forecast again."
         }
       },
@@ -946,12 +956,14 @@
         "data": {
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
-          "production_price": "Fixed sell price for solar surplus"
+          "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW). Leave empty if you have no solar panels.",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
-          "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price."
+          "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut."
         }
       },
       "solar_solcast": {
@@ -961,12 +973,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Solcast PV Forecast sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -977,12 +991,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Solcast PV Forecast sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -993,12 +1009,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Forecast.Solar sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "Any of its sensors; the roof planes of the same solar source in the Energy dashboard are added up. Leave it empty to choose the solar forecast again."
         }
       },
@@ -1009,12 +1027,14 @@
           "production_entity_id": "Solar production",
           "inverter_discharging_power_limit": "Inverter power limit",
           "production_price": "Fixed sell price for solar surplus",
+          "solar_export_limited": "The system limits export",
           "forecast_entity_id": "Helios Forecast sensor"
         },
         "data_description": {
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
           "forecast_entity_id": "E.g. sensor.helios_forecast_power_now. Leave it empty to choose the solar forecast again."
         }
       },

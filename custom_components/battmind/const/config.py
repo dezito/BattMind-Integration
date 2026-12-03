@@ -126,6 +126,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         # fixed sell price for solar surplus, -1 = use the hourly sell price
         "production_price": -1.0,
+        # the inverter limits the export (zero export or a cap) and can cut the sun: the solar forecast correction then leaves
+        # out the hours in which that may have happened (utils/solar_correction.py)
+        "export_limited": False,
         "powerwall_battery_size": 10.0,
         "inverter_discharging_power_limit": 5000.0,
         "powerwall_charging_power_limit": 5000.0,
@@ -217,6 +220,7 @@ OPTION_PATHS: dict[str, str] = {
     "forecast_entity_id": "solar.entity_ids.forecast_entity_id",
     "inverter_discharging_power_limit": "solar.inverter_discharging_power_limit",
     "production_price": "solar.production_price",
+    "solar_export_limited": "solar.export_limited",
     "hourly_service_entity_id": "forecast.entity_ids.hourly_service_entity_id",
     "daily_service_entity_id": "forecast.entity_ids.daily_service_entity_id",
     # advanced
@@ -300,6 +304,7 @@ FLOW_STEPS: dict[str, list[str]] = {
         "production_entity_id",
         "inverter_discharging_power_limit",
         "production_price",
+        "solar_export_limited",
         "forecast_entity_id",
     ],
     "weather": ["hourly_service_entity_id", "daily_service_entity_id"],

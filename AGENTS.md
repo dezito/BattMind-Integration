@@ -654,8 +654,15 @@ Keep these invariants when touching any planner rule:
   `engine/solar_correction.py`, rules in `utils/solar_correction.py`; user decisions). The measuring always runs at every hour end;
   the switch only decides if the plan counts on it. The raw forecast of the next hour is stored at the end of the hour before and
   paired with the measured production: the factor is never applied to what is stored, to the weather history (`solar_available_db`),
-  to `solar_check` or to the dashboard's own chart. Only an hour whose solar sensor was lost is left out (a real 0 W counts); a sell
-  price of 0 or below and a full battery do not leave an hour out (user decision: the power is then just sold). The factor is the
+  to `solar_check` or to the dashboard's own chart.
+  By default only an hour whose solar sensor was lost is left out. A system that limits its export says so in the setup
+  (option `solar_export_limited`, `solar.export_limited`, off by default; user decision). Every hour is stored with `limit`,
+  whatever the option says: `full` (the full level was reached in part of the hour), `blocked` (`blocked_solar_charge`,
+  `battery_stopped` or `force_discharge` was published) or `unknown` (no level readings, actions known for under 90 % of the
+  hour, an automation test, a malformed row). Only with the option set are those hours left out; unknown never counts as
+  "the sun could be taken". Hours stored without the field count. Not caught: curtailment at full charge power, a cap that
+  bites before the battery is full, negative prices.
+  The factor is the
   measured over the forecast kWh of the last 14 days, between 0.5 and 1.5, with at least 7 days, 20 hours and 10 kWh, else exactly
   1.0. It multiplies `pv_estimate` before the house consumption is taken off. A new forecast source starts the data again. The
   what-if replay and the score keep the forecast as it is; with the switch off the plan, the hash and the attributes are as before,
