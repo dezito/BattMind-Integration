@@ -39,7 +39,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Moc rozładowania magazynu (W)",
           "powerwall_charge_discharge_loss": "Straty ładowania/rozładowania (%)",
-          "use_charge_discharge_loss_from_history": "Używaj rzeczywistych strat ładowania i rozładowania na podstawie historii ładowania zamiast szacowanych strat w konfiguracji",
+          "use_charge_discharge_loss_from_history": "Używaj rzeczywistych strat ładowania i rozładowania na podstawie historii ładowania zamiast szacowanych strat w konfiguracji (używane po 6 pełnych cyklach ładowania w historii)",
           "battery_charging_efficiency_curve": "Przypisz moc ładowania AC w W do sprawności w procentach, np. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu).",
           "battery_discharging_efficiency_curve": "Przypisz moc rozładowania AC w W do sprawności w procentach, np. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu)."
         },
@@ -595,7 +595,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Moc rozładowania magazynu (W)",
           "powerwall_charge_discharge_loss": "Straty ładowania/rozładowania (%)",
-          "use_charge_discharge_loss_from_history": "Używaj rzeczywistych strat ładowania i rozładowania na podstawie historii ładowania zamiast szacowanych strat w konfiguracji",
+          "use_charge_discharge_loss_from_history": "Używaj rzeczywistych strat ładowania i rozładowania na podstawie historii ładowania zamiast szacowanych strat w konfiguracji (używane po 6 pełnych cyklach ładowania w historii)",
           "battery_charging_efficiency_curve": "Przypisz moc ładowania AC w W do sprawności w procentach, np. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu).",
           "battery_discharging_efficiency_curve": "Przypisz moc rozładowania AC w W do sprawności w procentach, np. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu)."
         },

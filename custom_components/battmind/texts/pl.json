@@ -841,7 +841,7 @@
     "loss": "Strata",
     "loss_title": "Strata ładowania miesięcznie",
     "loss_measured": "Zmierzona",
-    "loss_explain": "Zmierzona strata to część energii, która ginie podczas ładowania i rozładowania baterii, mierzona czujnikiem mocy baterii. Zmiany poziomu baterii są uwzględniane, więc dni, które opróżniają lub napełniają baterię, nie dają zbyt wysokiej ani zbyt niskiej straty. Liczą się tylko pełne dni z wystarczającym ładowaniem. Dzień, którego strata mocno odbiega od pozostałych, jest pomijany i liczony jako **Odstające**. Wyświetlane, gdy naładowano co najmniej jedną pojemność baterii. **Używana teraz** to strata, z którą BattMind planuje.",
+    "loss_explain": "Zmierzona strata to część energii, która ginie podczas ładowania i rozładowania baterii, mierzona czujnikiem mocy baterii. Zmiany poziomu baterii są uwzględniane, więc dni, które opróżniają lub napełniają baterię, nie dają zbyt wysokiej ani zbyt niskiej straty. Liczą się tylko pełne dni z wystarczającym ładowaniem. Dzień, którego strata mocno odbiega od pozostałych, jest pomijany i liczony jako **Odstające**. Wyświetlane, gdy naładowano co najmniej jedną pojemność baterii. **Używana teraz** to strata, z którą BattMind planuje. Zmierzona strata jest używana dopiero po 6 pełnych cyklach ładowania w historii i gdy włączona jest opcja *Użyj zmierzonej straty*.",
     "loss_outliers": "Odstające",
     "section_efficiency_curve": "Sprawność baterii",
     "efficiency_curve_title": "Sprawność według mocy",

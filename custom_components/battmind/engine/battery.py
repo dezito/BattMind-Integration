@@ -14,6 +14,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # How long ago a battery level sensor may have stopped giving numbers for its last recorded number to still be used
 BATTERY_LEVEL_MAX_AGE = datetime.timedelta(hours=2)
+# full charges (kWh charged = this many battery sizes) the history must hold before the measured loss is used
+LOSS_MEASURE_MIN_CYCLES = 6
 
 
 class Battery:
@@ -100,7 +102,7 @@ class Battery:
         return max(round(self.percentage_to_kwh(target_level - battery), 2), 0.0)
 
     def get_charging_loss(self) -> float:
-        """Round trip loss: configured, or measured after one battery capacity of charging.
+        """Round trip loss: configured, or measured after LOSS_MEASURE_MIN_CYCLES full cycles of charging.
 
         The configured one also when it can't be measured: without a battery level (never the 100 % fail-safe), or when
         more came out than went in (a negative loss)."""
@@ -109,7 +111,7 @@ class Battery:
         solar = self.config["solar"]
         loss = solar["powerwall_charge_discharge_loss"]
         charged_kwh = self.charging_history_total.get("charged_kwh", 0.0)
-        if solar["use_charge_discharge_loss_from_history"] and charged_kwh >= solar["powerwall_battery_size"]:
+        if solar["use_charge_discharge_loss_from_history"] and charged_kwh >= LOSS_MEASURE_MIN_CYCLES * solar["powerwall_battery_size"]:
             level = self.get_battery_level_or_none()
             if level is not None:
                 in_battery = self.percentage_to_kwh(level - solar["powerwall_battery_level_min"])

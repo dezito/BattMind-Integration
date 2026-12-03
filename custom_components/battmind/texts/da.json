@@ -841,7 +841,7 @@
     "loss": "Tab",
     "loss_title": "Ladetab pr. måned",
     "loss_measured": "Målt",
-    "loss_explain": "Målt tab er den del af strømmen, der går tabt, når batteriet lades og aflades, målt med batteriets effektmåler. Der tages højde for ændringer i batteriniveauet, så dage, der tømmer eller fylder batteriet, ikke giver et for højt eller lavt tab. Kun hele dage med tilstrækkelig ladning tæller. En dag, hvis tab ligger langt fra de andre dages, udelades og tælles under **Afvigere**. Vises, når der er ladet mindst én batteristørrelse. **Bruges nu** er det tab, BattMind planlægger med.",
+    "loss_explain": "Målt tab er den del af strømmen, der går tabt, når batteriet lades og aflades, målt med batteriets effektmåler. Der tages højde for ændringer i batteriniveauet, så dage, der tømmer eller fylder batteriet, ikke giver et for højt eller lavt tab. Kun hele dage med tilstrækkelig ladning tæller. En dag, hvis tab ligger langt fra de andre dages, udelades og tælles under **Afvigere**. Vises, når der er ladet mindst én batteristørrelse. **Bruges nu** er det tab, BattMind planlægger med. Det målte tab bruges først, når der er historik for 6 fulde ladecyklusser, og *Brug målt tab* er slået til.",
     "loss_outliers": "Afvigere",
     "section_efficiency_curve": "Batteriets virkningsgrad",
     "efficiency_curve_title": "Virkningsgrad efter effekt",
