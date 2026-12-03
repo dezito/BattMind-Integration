@@ -138,8 +138,8 @@ If the inverter can't run the action at all (e.g. it can't block solar charging)
 
 ## Today's charging history looks wrong
 
-Call `battmind.recalc_charging_history_today` (or the button on the dashboard) to recalculate it from the
-power values.
+Call `battmind.recalc_charging_history_today` (or the button on the dashboard) as an administrator to recalculate
+it from the power values.
 
 ## The dashboard shows errors, or a notification says cards are missing
 
@@ -262,6 +262,8 @@ the plan check is published again.
 When BattMind does something wrong, create a debug file **as soon as possible** after it happened: it holds
 the latest calculations, the inputs they ran with and the latest log messages.
 
+You must be logged in as an administrator.
+
 1. Press the button **Export debug info** at the bottom of the dashboard's **Settings** view (under *Problem or
    error?*) or on the BattMind device (Settings → Devices & services → BattMind),
    or run the action `battmind.export_debug` under **Developer tools → Actions**.
@@ -306,18 +308,20 @@ Everything is anonymised before the file is written:
   `sensor.power_consumption` instead of `sensor.my_house_consumption`; other entities become `sensor.entity_1`
   and so on. BattMind's own entities (`sensor.<prefix>_...`) are kept. Friendly names are removed.
 - **Location**: Coordinates are rounded to whole degrees (about 100 × 60 km), and sunrise/sunset times to 5
-  minutes. Addresses, streets, cities and postal codes are removed.
-- **Contact and network details**: e-mail addresses, URLs and IP addresses are removed everywhere, also in log
-  messages. Phone numbers, MAC addresses and host names are removed from entity attributes.
-- **Device identifiers**: VIN and serial numbers in entity attributes are removed. Of devices only the
-  manufacturer, model and firmware are exported: not their names, serial numbers or identifiers, and not the
-  names of integration entries.
+  minutes. Addresses, streets, cities, postal codes, locations, zone names and Wi-Fi names are removed where they
+  are stored as such.
+- **Contact and network details**: e-mail addresses, web addresses (and any address with a user name in it), IP
+  and MAC addresses, `.local` host names and Bearer and JWT access tokens are removed in their usual forms, also in
+  log messages. Phone numbers and other host names are removed from entity attributes.
+- **Device identifiers**: VINs written in capitals are removed also from log messages, VIN and serial numbers from
+  entity attributes. Of devices only the manufacturer, model and firmware are exported: not their names, serial
+  numbers or identifiers, and not the names of integration entries.
 - **Services**: service names such as `number.set_value` or `zaptec.limit_current` are kept, so the blueprint
   actions can be read; notify services and scripts are named after your things and are replaced.
 
 What remains is your energy data (consumption, prices, plans and history) and how your setup is built
-(blueprint actions, integrations and device models). Open the file (it is gzip
-compressed JSON) if you want to check it before you upload it. BattMind never sends anything by itself; the
+(blueprint actions, integrations and device models). A log message or a text can hold something the
+anonymisation doesn't recognise, so open the file (it is gzip compressed JSON) and check it before you upload it. BattMind never sends anything by itself; the
 file only leaves your Home Assistant when you upload it.
 
 ## Logs and debug info
@@ -330,6 +334,7 @@ file only leaves your Home Assistant when you upload it.
     logs:
       custom_components.battmind: debug
   ```
-- Call `battmind.debug_info` under **Developer tools → Actions** to see the internal state as a
-  notification. It is **not** anonymised, so don't post it; use the debug file from
+- Call `battmind.debug_info` under **Developer tools → Actions** (administrators) to see the internal state as a
+  notification, which every user of Home Assistant can read. It is **not** anonymised, so don't post it; use the
+  debug file from
   [Report a problem](#report-a-problem) for issues.

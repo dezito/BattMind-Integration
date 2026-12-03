@@ -39,8 +39,8 @@ used. BattMind then never plans an unsupported action, neither with the
 The switches keep their value and get the attribute `unsupported_action`, so they work again when you clear
 the selection. The generated dashboard hides them under **Settings**, together with the settings only those
 rules use (the cheap price periods with `grid_charging`), and a section left without settings is hidden
-with its *Read more*. A dashboard you have edited in the UI is not changed: press *Reset dashboard* to get
-the generated one. The what-if simulator uses the same limits. If an unsupported action is somehow still due,
+with its *Read more*. A dashboard you have edited in the UI is not changed: press *Reset dashboard* (as an
+administrator) to get the generated one. The what-if simulator uses the same limits. If an unsupported action is somehow still due,
 BattMind runs `force_solar_only_charging` instead of `grid_charging` or `blocked_solar_charge` (if the
 inverter supports it), and `discharge_allowed` otherwise. The planned hours in the attributes follow it: with
 `force_solar_only_charging` unsupported, `force_solar_only_charging_timestamps` is empty and the hours that

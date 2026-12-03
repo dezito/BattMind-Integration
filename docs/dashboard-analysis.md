@@ -662,5 +662,5 @@ planning step finishes.
 
 You can edit the dashboard like any other (**Edit**, or **⋮ → Raw configuration editor** to copy it). Once
 you save your changes, your version is kept, and dashboard changes in later updates of the integration no
-longer show up. Press **Reset dashboard** (on the integration's device) to throw your changes away and go
-back to the generated dashboard.
+longer show up. Press **Reset dashboard** (on the integration's device, administrators only) to throw your changes
+away and go back to the generated dashboard.
