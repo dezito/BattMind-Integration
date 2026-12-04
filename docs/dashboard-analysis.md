@@ -405,6 +405,9 @@ days, a day whose loss is more than 3 scaled median absolute deviations from the
 out as an outlier – typically a jump of the battery level (recalibration) or a day the battery hardly ran,
 where its standby consumption dominates. The month table shows how many days were left out (**Outliers**).
 
+The power sensor should measure on the AC side, between the inverter and the house. A sensor on the battery
+(DC) side does not see the inverter's conversion, so the measured loss is too low.
+
 **Used now** is the loss BattMind plans with: the configured one, or the measured one after 6 full cycles if
 *loss from history* is on. The configured one is also used while the loss can't be measured: without a
 reading of the battery level, or when more came out of the battery than went in. When efficiency curves are
@@ -559,9 +562,11 @@ preselected (requires an administrator) for the settings the tab does not have.
 Current is an estimate assuming the current setup throughout the historical period, not the actual
 historical result. Focus on the difference between current and scenario; it too is an estimate.
 
-- **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, the switch **Compare a range of battery
+- **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, *Battery standby power* (optional, W: added
+  to the bill of every setup with a battery), *Share expected in practice* (optional, %), the switch **Compare a range of battery
   sizes** with *From*, *To* and *Step*, and the switch **Compare battery modules** with *Module capacity*,
-  *Price per module* and *Additional modules*. The two switches decide whether the range and the module
+  *Price per module*, *Price of current battery* (optional: what your current battery cost in total, with
+  inverter and installation) and *Additional modules*. The two switches decide whether the range and the module
   entities are used; a range has at most 12 sizes. The switch **Run simulation** starts a calculation (one at a time) when it is
   turned on and requests cancellation when it is turned off, and the status entity shows *idle*, *running*, *stopping*,
   *stopped* or *failed*. Only these entities and the scenario entities below are used by a new
@@ -583,8 +588,12 @@ historical result. Focus on the difference between current and scenario; it too 
 - **Result:** a status line while it runs, stopping, failed or stopped, the completion time and selected
   values, the simulated period, warnings for missing hours, estimated or unavailable tariffs, unknown
   selling costs and missing sell prices, a summary of the Current and Scenario profit and their
-  difference, and a table of profit and net bill. The calculated bill includes wear and the value of the
-  energy remaining in the battery; battery purchase cost and fixed fees are excluded. The result is
+  difference, and a table of profit and net bill. The calculated bill includes wear, an entered standby
+  consumption and the value of the energy remaining in the battery; battery purchase cost and fixed fees are
+  excluded. Below the table: the standby energy and cost (or that it is not included), the round-trip loss
+  each column used, and the full cycles and kWh out of the battery (AC side) per year. With a share expected
+  in practice also the gain, and in the module comparison the whole battery's payback, with that share: a
+  rough estimate next to the unchanged figures. The result is
   historical hindsight, not a forecast.
 - **Months:** for periods longer than three months, a table and a bar chart show the gain per calendar
   month for Current, Scenario and the difference, so you can see when in the year it pays most. Bold marks
@@ -626,8 +635,8 @@ the section keeps them apart:
   modules, priced together, against having no home battery ("whole battery" columns, and the total time in
   the graph legend). This time is an average of the current battery and the added modules, so it is
   shorter than the module-alone time only when the current battery pays back faster than the module does
-  (the summary says so only then). It only answers how long the whole battery would take to pay back if
-  bought today.
+  (the summary says so only then, and not with an entered price of the current battery). Without an entered price of the current battery it only answers how long
+  the whole battery would take to pay back if bought today.
 
 A short plain-language summary fills in the numbers of the run: the current battery's price, yearly
 saving and payback; what the first extra module costs, earns and pays back on its own; and the whole
@@ -636,7 +645,9 @@ is left out unless every number in it is known (never replaced by 0). The table 
 size, with the historical gain from the previous size, then the module-alone columns (extra yearly gain,
 module price, simple payback) and the whole-battery columns (total price, saving per year against no
 battery, payback). The whole-battery columns are "—" when the current battery's price or the yearly bills
-are unknown. The current battery is priced at the same price per kWh as a module.
+are unknown. The current battery is priced at the same price per kWh as a module, unless *Price of current
+battery* is above 0 (it also needs a current battery and a module price above 0); the summary and the note under the chart say
+which one is used.
 
 The payback chart shows the accumulated cost over time at a constant yearly bill. A grey dashed line is
 without a battery: it starts at 0 and rises with the whole estimated yearly bill. The current battery and
@@ -648,7 +659,8 @@ line before it, the table's simple payback; with a strict one-year window the ch
 longer), both counted from the start. The chart shows at most 30 years. It is not drawn when the current
 battery's price or the bill without a battery is unknown, or when the module price is 0 (a missing price
 is never treated as 0); without a current battery only the grey line and the extra module lines are drawn.
-These are historical estimates, not predictions, and exclude installation and other investment costs.
+These are historical estimates, not predictions. Module prices exclude installation and other investment
+costs; an entered price of the current battery holds what you included in it.
 
 The last successful calculation for each BattMind instance is
 saved with its completion time and selected values, shown by the **What-if** result sensor and kept

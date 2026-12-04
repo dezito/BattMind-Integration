@@ -2263,6 +2263,19 @@ def test_what_if_module_comparison_uses_same_assumptions_and_avoids_partial_year
     assert all(row["annualized_incremental_gain"] is None for row in module["rows"])
     assert all(row["payback_years"] is None for row in module["rows"])
     assert "module_comparison" not in baseline.value
+    assert "current_battery_cost" not in module
+
+    priced = engine.run_job(
+        realistic_snapshot(now, 40, {"optimizer_control": True}),
+        engine.what_if,
+        deepcopy(data),
+        overrides,
+        module_comparison={**options, "current_battery_cost": 30000.0},
+    )
+    assert priced.error is None, priced.error
+    # the price is only carried to the result: the simulation itself is the same
+    assert priced.value["module_comparison"]["current_battery_cost"] == 30000.0
+    assert priced.value["module_comparison"]["rows"] == module["rows"]
 
 
 @pytest.mark.parametrize("production_price", [-1.0, 1.5])
@@ -2810,3 +2823,90 @@ def test_a_gap_in_an_hour_gives_periods_that_do_not_overlap() -> None:
     assert provider.buy_period_end(hour + datetime.timedelta(minutes=45)) == hour + datetime.timedelta(hours=1)
     # an hour without prices of its own (from the price history) is one period
     assert provider.buy_period_end(hour + datetime.timedelta(hours=3)) == hour + datetime.timedelta(hours=4)
+
+
+def test_what_if_standby_buys_what_the_solar_surplus_does_not_cover() -> None:
+    start = datetime.datetime.combine(DAY, datetime.time(10))
+    hours = [
+        OptimizerHour(start, 2.0, 0.5, 1.0, 0.0),  # no surplus: bought
+        OptimizerHour(start + datetime.timedelta(hours=1), 2.0, 0.5, 0.0, 1.0),  # surplus: a sale less
+        OptimizerHour(start + datetime.timedelta(hours=2), 2.0, 0.5, 0.0, 0.04),  # part of each
+        OptimizerHour(start + datetime.timedelta(hours=3), 2.0, 0.0, 0.0, 1.0, can_sell=False),  # never free
+    ]
+
+    kwh, cost, months = what_if_module._standby_use(hours, 100.0)
+
+    assert kwh == pytest.approx(0.4)
+    assert cost == pytest.approx(0.2 + 0.05 + (0.04 * 0.5 + 0.06 * 2.0) + 0.2)
+    assert months == {start.strftime("%Y-%m"): pytest.approx(cost)}
+
+
+def test_what_if_standby_is_added_to_every_setup_with_a_battery_outside_the_plan() -> None:
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    data = _what_if_data(engine)
+    base_capacity = engine.config["solar"]["powerwall_battery_size"]
+    options = {"module_capacity": 2.5, "module_price": 1000.0, "module_count": 1}
+
+    def run(overrides: dict, **kwargs) -> dict:
+        result = engine.run_job(
+            realistic_snapshot(now, 40, {"optimizer_control": True}),
+            engine.what_if, deepcopy(data), overrides, **kwargs,
+        )
+        assert result.error is None, result.error
+        return result.value
+
+    plain = run({}, module_comparison=options)
+    assert plain == run({}, module_comparison=options, standby_power=0.0)
+    assert plain["standby"] is None
+    assert plain["current"]["with"]["standby_cost"] == 0.0
+
+    standby = run({}, module_comparison=options, standby_power=100.0)
+    used = standby["standby"]
+    assert used["power"] == 100.0
+    assert used["kwh"] == pytest.approx(standby["period"]["hours"] * 0.1)
+    assert used["cost"] > 0
+    for side in ("current", "scenario"):
+        column, before = standby[side], plain[side]
+        assert column["without"]["bill"] == before["without"]["bill"]
+        assert column["without"]["standby_cost"] == 0.0
+        assert column["with"]["standby_cost"] == used["cost"]
+        assert column["with"]["bill"] == pytest.approx(before["with"]["bill"] + used["cost"], abs=0.011)
+        assert column["profit"] == pytest.approx(before["profit"] - used["cost"], abs=0.011)
+        # the plan and its flows are the same
+        assert column["charged_grid_kwh"] == before["charged_grid_kwh"]
+        assert sum(month["profit"] for month in column["months"].values()) == pytest.approx(column["profit"], abs=0.05)
+        assert sum(month["bill"] for month in column["months"].values()) == pytest.approx(column["with"]["bill"], abs=0.05)
+    # once per battery, not per module
+    rows = standby["module_comparison"]["rows"]
+    assert rows[1]["incremental_gain"] == pytest.approx(
+        plain["module_comparison"]["rows"][1]["incremental_gain"], abs=0.011
+    )
+
+    invalid = engine.run_job(
+        realistic_snapshot(now, 40, {}), engine.what_if, deepcopy(data), {}, standby_power=-1.0
+    )
+    assert isinstance(invalid.error, ValueError)
+    assert "Invalid standby power" in str(invalid.error)
+
+    none = run({"battery_size": 0}, standby_power=100.0)
+    assert none["current_assumptions"]["battery_size"] == base_capacity
+    assert none["current"]["with"]["standby_cost"] == used["cost"]
+    assert none["scenario"]["with"]["standby_cost"] == 0.0
+    assert none["scenario"]["with"]["standby_kwh"] == 0.0
+    assert none["scenario"]["profit"] == 0.0
+
+
+def test_what_if_with_the_rules_in_control_builds_the_overview_without_errors(caplog: pytest.LogCaptureFixture) -> None:
+    """With the rules in control the overview asks the price provider where a charge period ends (also in a replay)."""
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    settings = {"optimizer_control": False}
+    engine, _ = planned(3, 40, settings, solar=True)
+    data = _what_if_data(engine)
+    caplog.clear()
+
+    result = engine.run_job(realistic_snapshot(now, 40, settings), engine.what_if, data, {})
+
+    assert result.error is None, result.error
+    assert result.value["current"]["charged_grid_kwh"] > 0  # there are charge hours to show
+    assert [record.getMessage() for record in caplog.records if record.levelname == "ERROR"] == []

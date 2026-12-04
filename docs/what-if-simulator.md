@@ -47,15 +47,25 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
   The cost and age of the energy in the battery come from the simulated charging, the same as the live
   charging history.
 - **Round-trip loss:** the replay has no charging history, so the round-trip loss currently measured
-  by BattMind (or the configured one) is used for both columns.
+  by BattMind (or the configured one) is used for both columns. The What-if tab shows the loss used for
+  each column; with efficiency curves it is the loss at the configured maximum power. Measure the loss on
+  the AC side (between the inverter and the house): a power sensor on the battery (DC) side does not see
+  the inverter's conversion, so the measured loss is too low and the simulation too favourable. Then
+  choose a sensor on the AC side, or turn *loss from history* off and enter the loss yourself.
+- **Cycles:** the What-if tab shows the full cycles and the kWh out of the battery per year of each column,
+  to compare with the warranty. A cycle is as many kWh out of the battery as its size. The kWh are the ones on
+  the AC side; a warranty that counts at the cells counts somewhat more. The numbers are
+  scaled from the simulated hours; with less than about a year the season affects them, and the tab says so.
+  A column without a battery has none.
 
 ## Run a simulation
 
 There are two ways to run a simulation.
 
 **From the dashboard.** The **What-if** tab of the BattMind dashboard has the inputs as entities: the
-history in days, the battery size, a capacity range (a switch with start, end and step) and a module
-comparison (a switch with module capacity, price and number of modules). The rules and settings of the
+history in days, the battery size, the battery's standby power (optional), the share expected in practice (optional), a capacity range (a switch with start, end and step) and a module
+comparison (a switch with module capacity, price and number of modules, and optionally the price of the current
+battery). The rules and settings of the
 scenario are one entity each (*current*, *on* or *off* for a rule switch; a number or text that has no
 value until you enter one, which means *current*). Turn on **Run simulation** (the switch
 `switch.<prefix>_what_if_run`) to run one; turning it off cancels it. **Reset to current** (a button) clears
@@ -125,8 +135,37 @@ what-if calculates. It only reads the live round trip loss and the measured effi
 the live engine, in a short job at the start. The [charging power by battery level](dashboard-analysis.md#charging-power-by-battery-level)
 is not simulated: the replay charges at the configured rate all the way up.
 
+**standby_power** (W, optional, up to 2000) is the constant draw of the battery system, also when it neither
+charges nor discharges. It is added to the net result with the battery of every setup that has a battery,
+once whatever the capacity or number of modules: at the buy price, and the part covered by solar surplus at
+the sell value (all of it at the buy price when the simulation can't sell in that hour: no sell price history
+and no fixed solar sell price). It is a calculation next to the replay: the plan does not take it into
+account, and in hours where the battery charges from the sun the surplus price is a little too favourable. 0 or left out: not included. Where the
+power is taken decides what to enter. If the battery supplies it itself, it may already be part of the measured
+round-trip loss: enter less or 0. If it is taken on the AC side of a battery you already have, it is probably
+part of your recorded consumption: with the field the difference is about right, but the net results with and
+without the battery are then both higher by its cost.
+
+**practice_share** (%, optional) is how large a part of the simulated gain you expect in practice: the simulation
+knows consumption and solar production in advance, a plan from forecasts does not. The What-if tab then also
+shows the gain of Current and Scenario, and with the module comparison the payback of the whole battery, with
+that share: of what the battery earns after wear (like the hindsight score), while the standby cost is kept
+whole. A setup that earns nothing in the
+simulation is not changed. It is a rough estimate shown next to the unchanged figures; the simulation, the
+response, the payback graph and the summary sentences do not use it. Your hindsight score under the analysis
+is a guide, but it is measured against the best possible plan, not against this simulation, and it varies
+with the season. 0 or left out: not shown. A changed share applies from the next simulation. With an estimated
+year the standby kept whole is scaled from the simulated hours, so that payback is approximate.
+
 For an optional module comparison, provide **module_capacity** and **module_price** together;
-**module_count** is optional (defaults to 5 and is limited to 12). The comparison starts with the
+**module_count** is optional (defaults to 5 and is limited to 12).
+**current_battery_cost** is optional too: what the current battery cost in total, with inverter and installation. It
+replaces the price of the current battery that is otherwise calculated from the module price per kWh, in the payback
+of the whole battery (table, graph and summary). The payback of a module alone and the simulation do not change. It is
+only used with a current battery and a module price above 0; 0 or left out means calculated. If you needed a new
+inverter anyway, subtract its price. On the dashboard it is used when the module comparison is on.
+
+The comparison starts with the
 current battery capacity, then simulates that baseline and each cumulative whole-module increase.
 Every case uses the same other supplied overrides, so the baseline is re-simulated with the candidates'
 assumptions rather than reusing the differently configured **current** result. Module capacities may
@@ -172,7 +211,8 @@ does not substitute default settings. The `annual.method` is `strict`, `estimate
 `unavailable`; an unavailable method also has a `status_reason`.
 `annual.rows[*].module_count` is the number of added modules.
 `cumulative_cost` and `annual_bill` feed the payback graph (a setup's line starts at the current
-battery price plus `cumulative_cost` and rises with its `annual_bill.with`); the marginal table uses
+battery price (**current_battery_cost**, else calculated from the module price) plus `cumulative_cost` and rises
+with its `annual_bill.with`); the marginal table uses
 the price of the last added module and `marginal_vs_previous.annual_gain` (its `payback_years`). The
 graph's time for each extra module count is where its line crosses the line before it. It uses the
 unscaled yearly bills, so it equals that figure for the `estimated` method; with `strict`, whose gains
@@ -212,7 +252,8 @@ The warning counts identify the relevant hours but do not validate historical ta
 The What-if tab displays these warnings when their counts are nonzero.
 These module parameters are saved with the successful result but are not planner settings.
 
-All fields are optional; a field you leave out uses the current setting. Power is in W, battery capacity
+All fields are optional; a field you leave out uses the current setting (**standby_power** and **practice_share** have none:
+left out, they are not included or shown). Power is in W, battery capacity
 in kWh, and battery levels and round-trip loss are percentages.
 Set **battery_size** to **0** to compare against a home without a battery. The scenario buys its
 consumption and sells its solar surplus at the historical prices, without battery flows, wear or stored
@@ -222,10 +263,11 @@ configurations, as in other simulations.
 
 | Group | Fields |
 |---|---|
-| Battery | **battery_size**, **minimum_level**, **maximum_level**, **starting_level**, **max_charging_power**, **max_discharging_power**, **round_trip_loss**, **wear_cost_per_kwh** |
+| Battery | **battery_size**, **minimum_level**, **maximum_level**, **starting_level**, **max_charging_power**, **max_discharging_power**, **round_trip_loss**, **wear_cost_per_kwh**, **standby_power** |
 | Controller | **optimizer_control** (on: whole period optimisation, off: rules), **use_midnight_battery_level**, **solar_charging**, **enhance_battery_efficiency** |
 | Profit and selling | **min_profit_per_kwh**, **min_total_profit**, **min_sell_kwh**, **usage_reserve**, **exclude_sell_hours** |
-| Module comparison | **module_capacity**, **module_price**, **module_count** |
+| Shown on the What-if tab only | **practice_share** |
+| Module comparison | **module_capacity**, **module_price**, **module_count**, **current_battery_cost** |
 | Charging rules | **cheapest_hour_fill_planner**, **cheapest_hour_fill_up**, **cheap_price_periods**, **cheapest_price_rise_threshold**, **cheap_price_period_rise_threshold**, **most_expensive_planner**, **needed_before_max_level_planner**, **negative_price_planner**, **grid_charge_to_sell** |
 | Discharging and selling rules | **only_discharge_on_profit**, **prioritize_discharge_hours_by_energy_cost**, **discharge_before_solar**, **most_profit**, **sell_excess_kwh_available**, **force_powerwall_max_hours_old_discharge**, **powerwall_max_hours_old** |
 | Solar | **optimize_solar_charging** |
@@ -250,13 +292,14 @@ the current value beside the scenario value for each setting you changed.
 | **tariff_unavailable_hours** | hours left out of the simulation because required tariff history was unavailable, or only available further than 31 days from the hour |
 | **sell_cost_unknown_hours** | hours with a raw Energi Data Service sell price whose selling costs (net and system tariff of the buy sensor) are unknown: they are counted as zero, so the sell value of those hours is too high. Shown in the notification and on the What-if tab |
 | **current_assumptions** | battery values, settings, rule switches (**rules**) and controller (**control_mode**) of the current comparison |
-| **assumptions** | the same for the scenario |
+| **assumptions** | the same for the scenario. In both, **round_trip_loss** (%) is the loss used, at the maximum power when **efficiency_curves** is true |
 | **current** | historical economy with the current configuration and settings |
 | **scenario** | economy with the changed values |
+| **standby** | with **standby_power** above 0: **power** (W), **kwh** and **cost** of one setup with a battery over the simulated hours; otherwise empty. **current** and **scenario** have **standby_kwh** and **standby_cost** with and without the battery |
 | **difference.profit** | scenario profit minus current profit; positive is better |
 | **difference.bill** | scenario bill minus current bill; negative is better |
 | **range** | only when all three capacity interval fields are supplied: entries with exactly **battery_size**, **profit**, **bill**, **difference_profit**, **difference_bill**, and **months** (`YYYY-MM` → that month's battery profit; the values sum to **profit** up to cent rounding), each compared with the current configuration |
-| **module_comparison** | only when module capacity and price are supplied: same-assumption current-capacity baseline plus cumulative whole-module results, actual matched-hour coverage, incremental historical gains, separate module costs, and annualization/payback fields when data suffices |
+| **module_comparison** | only when module capacity and price are supplied: same-assumption current-capacity baseline plus cumulative whole-module results, actual matched-hour coverage, incremental historical gains, separate module costs, and annualization/payback fields when data suffices; **current_battery_cost** only when it was entered |
 | **coverage** | only when at least 24 hours of the requested period have no data: requested and missing hours, the hours missing before the first simulated hour and inside the period (**gap_hours**), the entity whose history starts last (**limited_by**) and the requested/simulated hours per month |
 | **estimate** | the rough estimate of the whole requested period (see below), or empty when there is too little data |
 
@@ -266,7 +309,7 @@ profit, net result with the battery (**bill**) and simulated hours per calendar 
 change of the battery level within a month is valued like the energy left at the end, so the months add
 up to the profit and the net result. The items of the net result with the battery add up to **bill**:
 what is bought, minus what is sold, plus wear, minus the value of the energy left (**energy_value**), plus the
-value of the energy at the start (**start_value**). The column without a battery has neither. Because the
+value of the energy at the start (**start_value**), plus the standby cost (**standby_cost**). The column without a battery has none of the last three. Because the
 net result without a battery is the same for every setup, the difference in net result is the opposite
 of the difference in profit.
 

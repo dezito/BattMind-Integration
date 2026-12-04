@@ -1301,6 +1301,15 @@
       "what_if_module_price": {
         "name": "What-if – Cena modułu"
       },
+      "what_if_practice_share": {
+        "name": "What-if – Udział oczekiwany w praktyce"
+      },
+      "what_if_standby_power": {
+        "name": "What-if – Pobór w gotowości baterii"
+      },
+      "what_if_current_battery_cost": {
+        "name": "What-if – Cena obecnej baterii"
+      },
       "what_if_module_count": {
         "name": "What-if – Dodatkowe moduły"
       },
@@ -1755,6 +1764,9 @@
         "range_step": {"name": "Krok zakresu pojemności", "description": "Dodatni krok pojemności w kWh. Podaj razem z range_start i range_end; symulowanych jest najwyżej 12 wartości."},
         "module_capacity": {"name": "Pojemność modułu baterii", "description": "Opcjonalne porównanie modułów. Podaj razem z module_price; warianty dodają całe moduły do obecnej pojemności."},
         "module_price": {"name": "Cena modułu baterii", "description": "Cena jednego modułu w skonfigurowanej walucie; nie obejmuje montażu ani innych kosztów. Dopuszczalna jest wartość zero."},
+        "current_battery_cost": {"name": "Cena obecnej baterii", "description": "Opcjonalnie, z porównaniem modułów: ile łącznie kosztowała obecna bateria, z falownikiem i montażem. Zastępuje cenę wyliczoną z ceny modułu. Wymaga ceny modułu powyżej 0; 0 oznacza cenę wyliczoną."},
+        "standby_power": {"name": "Pobór w gotowości baterii", "description": "Opcjonalnie. Stała moc w W pobierana przez system baterii przez całą dobę. Dodawana do rachunku każdej konfiguracji z baterią; plan ładowania jej nie uwzględnia. 0 oznacza, że nie jest liczona."},
+        "practice_share": {"name": "Udział oczekiwany w praktyce", "description": "Opcjonalnie. Procent symulowanego zysku, którego oczekujesz w praktyce. Używany tylko przez kartę What-if, która pokazuje go obok wyniku; odpowiedź się nie zmienia. 0 oznacza, że nie podano."},
         "module_count": {"name": "Dodatkowe moduły baterii", "description": "Liczba całych modułów po wariancie bazowym z obecną pojemnością; domyślnie 5, maksymalnie 12."},
         "minimum_level": {"name": "Minimalny poziom baterii", "description": "Tymczasowy minimalny poziom naładowania baterii w procentach. Pomiń, aby użyć bieżącego ustawienia."},
         "maximum_level": {"name": "Maksymalny poziom baterii", "description": "Tymczasowy maksymalny poziom naładowania baterii w procentach. Pomiń, aby użyć bieżącego ustawienia."},

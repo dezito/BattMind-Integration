@@ -186,6 +186,10 @@ WHAT_IF_TEXTS = ("exclude_sell_hours",)
 WHAT_IF_INPUT_NUMBERS: dict[str, dict[str, Any]] = {
     "what_if_history_days": {"min": 1, "max": 365, "step": 1, "mode": "box", "unit": "d", "default": 365},
     "what_if_battery_size": {"min": 0, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 20},
+    # the constant draw of a battery system, added to the bill of every setup with a battery. 0 means not included
+    "what_if_standby_power": {"min": 0, "max": 2000, "step": 1, "mode": "box", "unit": "W", "default": 0},
+    # the share of the simulated gain expected in practice, only shown next to the result. 0 means not entered
+    "what_if_practice_share": {"min": 0, "max": 100, "step": 1, "mode": "box", "unit": "%", "default": 0},
     # a capacity interval: start, end and step (the action takes finer values than the 0.1 kWh of these entities)
     "what_if_range_start": {"min": 0, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 0},
     "what_if_range_end": {"min": 0, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 30},
@@ -193,6 +197,8 @@ WHAT_IF_INPUT_NUMBERS: dict[str, dict[str, Any]] = {
     # the module comparison
     "what_if_module_capacity": {"min": 0.1, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 5},
     "what_if_module_price": {"min": 0, "max": 1000000000, "step": 1, "mode": "box", "unit": "{valuta}", "default": 0},
+    # optional: 0 means not entered (the current battery is priced like the modules), never that it was free
+    "what_if_current_battery_cost": {"min": 0, "max": 1000000000, "step": 1, "mode": "box", "unit": "{valuta}", "default": 0},
     "what_if_module_count": {"min": 1, "max": 12, "step": 1, "mode": "box", "unit": None, "default": 5},
 }
 # the two optional groups of the form: a capacity interval and the module comparison

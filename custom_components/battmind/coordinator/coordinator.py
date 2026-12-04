@@ -353,6 +353,7 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
         capacity_range: list[float] | None = None,
         cancel_check: Callable[[], None] | None = None,
         module_comparison: dict | None = None,
+        standby_power: float = 0.0,
     ) -> JobResult:
         """Load hourly recorder statistics and run an economic historical comparison.
 
@@ -421,7 +422,7 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
         try:
             return await self._async_what_if_run(
                 overrides, history_days, start, end, entities, price_providers, report_phase,
-                report if progress else None, capacity_range, cancel_check, module_comparison,
+                report if progress else None, capacity_range, cancel_check, module_comparison, standby_power,
             )
         finally:
             cancel_ticker()
@@ -439,6 +440,7 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
         capacity_range: list[float] | None = None,
         cancel_check: Callable[[], None] | None = None,
         module_comparison: dict | None = None,
+        standby_power: float = 0.0,
     ) -> JobResult:
         """Read the Recorder history of the what-if comparison and run it on the what-if thread."""
         from homeassistant.components.recorder import get_instance, history
@@ -538,6 +540,8 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
             job_kwargs["capacity_range"] = capacity_range
         if module_comparison is not None:
             job_kwargs["module_comparison"] = module_comparison
+        if standby_power:
+            job_kwargs["standby_power"] = standby_power
         if cancel_check:
             job_kwargs["cancel_check"] = cancel_check
         return await self._async_run_what_if_job(data, overrides, **job_kwargs)

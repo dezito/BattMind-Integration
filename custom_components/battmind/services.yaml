@@ -96,6 +96,34 @@ what_if:
           min: 0
           step: 0.01
           mode: box
+    current_battery_cost:
+      name: Current battery cost
+      description: Optional, with the module comparison. What the current battery cost in total, with inverter and installation. Replaces the price calculated from the module price. Needs a module price above 0; 0 means calculated.
+      selector:
+        number:
+          min: 0
+          step: 0.01
+          mode: box
+    standby_power:
+      name: Battery standby power
+      description: Optional. Constant power in W the battery system uses around the clock. Added to the bill of every setup with a battery; the plan does not take it into account. 0 means not included.
+      selector:
+        number:
+          min: 0
+          max: 2000
+          step: 1
+          unit_of_measurement: W
+          mode: box
+    practice_share:
+      name: Share expected in practice
+      description: Optional. Percent of the simulated gain you expect in practice. Only used by the What-if tab, which shows it next to the result; the response is unchanged. 0 means not entered.
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
     module_count:
       name: Additional battery modules
       description: Number of whole modules to compare after the current-capacity baseline; defaults to 5 and is limited to 12.

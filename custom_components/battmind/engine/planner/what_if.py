@@ -104,6 +104,24 @@ def _nearest_eds_tariffs(
     return tariffs, nearest_timestamp == timestamp
 
 
+def _standby_use(hours: list[OptimizerHour], power: float) -> tuple[float, float, dict[str, float]]:
+    """(kWh, cost, cost per "YYYY-MM") of a constant draw of power W in the simulated hours.
+
+    A kWh of solar surplus used is a sale less; the rest is bought. Without a possible (or known) sale all of it is bought,
+    so missing sell data never makes it free. It is the same for every setup with a battery.
+    """
+    per_hour = power / 1000.0
+    total = 0.0
+    months: dict[str, float] = {}
+    for hour in hours:
+        surplus = min(hour.solar, per_hour) if hour.can_sell else 0.0
+        cost = surplus * hour.sell + (per_hour - surplus) * hour.buy
+        total += cost
+        key = hour.timestamp.strftime("%Y-%m")
+        months[key] = months.get(key, 0.0) + cost
+    return per_hour * len(hours), total, months
+
+
 def _requested_hours_per_month(start: float, end: float, tz) -> dict[str, int]:
     """Hours of the requested period per local calendar month ("YYYY-MM")."""
     months: dict[str, int] = {}
@@ -451,7 +469,7 @@ class WhatIf:
 
     def what_if(
         self, data: dict, overrides: dict, progress=None, capacity_range: list[float] | None = None,
-        cancel_check=None, module_comparison: dict | None = None, live: dict | None = None,
+        cancel_check=None, module_comparison: dict | None = None, live: dict | None = None, standby_power: float = 0.0,
     ) -> dict:
         """Compare battery assumptions against historical hourly statistics.
 
@@ -675,6 +693,11 @@ class WhatIf:
         if not hours:
             raise ValueError("No matching hourly consumption and price statistics were found")
 
+        standby_power = float(standby_power or 0.0)
+        if not math.isfinite(standby_power) or standby_power < 0:
+            raise ValueError("Invalid standby power")
+        standby_kwh, standby_cost, standby_months = _standby_use(hours, standby_power)
+
         current_config, current_settings = self._what_if_setup({}, live)
         scenario_config, scenario_settings = self._what_if_setup(overrides, live)
         requested_start = overrides.get("starting_level")
@@ -774,6 +797,16 @@ class WhatIf:
 
             without = {key: total("without", key) for key in summaries[0]["without"]}
             with_battery = {key: total("with", key) for key in summaries[0]["with"]}
+            # the standby draw of the battery system: only a cost of a setup with a battery, outside the plan
+            battery = replay["config"].battery_size > 0
+            without.update(standby_kwh=0.0, standby_cost=0.0)
+            with_battery["standby_kwh"] = round(standby_kwh, 2) if battery else 0.0
+            with_battery["standby_cost"] = round(standby_cost, 2) if battery else 0.0
+            with_battery["bill"] = round(with_battery["bill"] + with_battery["standby_cost"], 2)
+            if battery:
+                for key, month in replay["months"].items():
+                    month["profit"] -= standby_months.get(key, 0.0)
+                    month["bill"] += standby_months.get(key, 0.0)
             cycled = sum(summary["delivered_house_kwh"] + summary["with"]["sold_kwh"] for summary in summaries)
             profit = round(without["bill"] - with_battery["bill"], 2)
             return {
@@ -904,6 +937,9 @@ class WhatIf:
                 },
                 "rows": rows,
             }
+            # what the user paid for the current battery: only used by the payback of the view
+            if module_comparison.get("current_battery_cost") is not None:
+                module_result["current_battery_cost"] = float(module_comparison["current_battery_cost"])
         current_cfg, cfg = current.pop("config"), summary.pop("config")
         coverage, estimate = self._what_if_coverage(
             data.get("requested_period"), tz, timestamps, hours, required, price_sources, current, summary
@@ -942,6 +978,11 @@ class WhatIf:
                 "bill": round(summary["with"]["bill"] - current["with"]["bill"], 2),
             },
         }
+        # None when it is not included, also in results saved before it existed
+        result["standby"] = (
+            {"power": standby_power, "kwh": round(standby_kwh, 2), "cost": round(standby_cost, 2)}
+            if standby_power > 0 else None
+        )
         if capacity_range is not None:
             result["range"] = range_results
         if module_result is not None:
@@ -1086,6 +1127,8 @@ class WhatIf:
             "max_charging_power": cfg.max_charge * 1000.0,
             "max_discharging_power": cfg.max_discharge * 1000.0,
             "round_trip_loss": round((1.0 - cfg.efficiency**2) * 100.0, 2),
+            # then the loss depends on the power and round_trip_loss is the one at the maximum power
+            "efficiency_curves": bool(cfg.charge_efficiency_curve or cfg.discharge_efficiency_curve),
             "wear_cost_per_kwh": cfg.wear,
             **{key: number(key) for key in WHAT_IF_NUMBERS},
             "exclude_sell_hours": str(settings.get("exclude_sell_hours") or ""),

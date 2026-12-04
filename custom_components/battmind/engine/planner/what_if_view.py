@@ -219,6 +219,15 @@ def _range_view(simulation: dict, months: dict | None, t: Translate) -> dict | N
     }
 
 
+def _entered_current_cost(comparison: dict) -> float | None:
+    """The entered price of the current battery, or None when it is priced like the modules.
+
+    Only with a current battery and a module price above 0: the extra modules are never drawn as free next to it.
+    """
+    values = [comparison.get(key) for key in ("current_battery_cost", "base_capacity", "module_price")]
+    return values[0] if all(_finite(value) and value > 0 for value in values) else None
+
+
 def payback_series(comparison: dict, annual: dict, t: Translate, language: str) -> list[dict] | None:
     """One result per setup against no battery (price, yearly saving, payback), or None when the numbers are unknown.
 
@@ -231,6 +240,8 @@ def payback_series(comparison: dict, annual: dict, t: Translate, language: str) 
     * ``years``: where the line crosses the line before it. For the current battery that is the no-battery line, for
       +N modules the last added module on its own (its price divided by its extra yearly saving).
 
+    The current battery price is the one the user entered (_entered_current_cost()), else the module price per kWh.
+
     The series is None when the price of the current battery is unknown, negative or (with a current battery) zero,
     or the yearly bill without a battery is not a number: a missing price is never treated as 0. A negative bill is a
     real net-exporter bill and is drawn.
@@ -242,7 +253,8 @@ def payback_series(comparison: dict, annual: dict, t: Translate, language: str) 
     if not all(_finite(value) for value in (base_capacity, module_capacity, module_price)) or module_capacity <= 0:
         return None
     has_current_battery = base_capacity > 0
-    current_cost = base_capacity / module_capacity * module_price
+    entered = _entered_current_cost(comparison)
+    current_cost = base_capacity / module_capacity * module_price if entered is None else entered
     usable = [
         row for row in rows
         if _finite((row.get("annual_bill") or {}).get("with")) and _finite(row.get("cumulative_cost"))
@@ -352,7 +364,8 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
     current = line(0)
     if current and current["total_years"] is not None:
         sentences.append(t(
-            "dashboard.what_if_module_summary_current",
+            "dashboard.what_if_module_summary_current" if _entered_current_cost(comparison) is None
+            else "dashboard.what_if_module_summary_current_entered",
             capacity=capacity_text(current["capacity"]), price=money_text(current["start"]),
             gain=money_text(lines[0]["rate"] - current["rate"]), currency=currency,
             time=duration_text(current["total_years"], t),
@@ -386,7 +399,8 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
         payback = (step or {}).get("payback_years")
         faster = not _finite(payback) or first["total_years"] < payback
         sentences.append(t(
-            "dashboard.what_if_module_summary_total" if faster else "dashboard.what_if_module_summary_total_plain",
+            # not "as if bought today" with an entered price: that one was paid earlier
+            "dashboard.what_if_module_summary_total" if faster and _entered_current_cost(comparison) is None else "dashboard.what_if_module_summary_total_plain",
             capacity=capacity_text(first["capacity"]), time=duration_text(first["total_years"], t),
         ))
     if sentences:
@@ -394,7 +408,36 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
     return sentences
 
 
-def _module_view(simulation: dict, months: dict | None, t: Translate, language: str) -> dict | None:
+def _expected_gain(gain: float, standby: float, share: float) -> float:
+    """The gain expected in practice: share % of what the battery earns, less the whole standby cost (it is not reduced
+    by worse planning). A battery that earns nothing even in the simulation keeps its gain: a share never makes a loss
+    smaller."""
+    earned = gain + standby
+    return earned * share / 100.0 - standby if earned > 0 else gain
+
+
+def _practice_view(simulation: dict, share: float | None) -> dict | None:
+    """The gain of the simulated period expected in practice, None without a share."""
+    if share is None:
+        return None
+    result = {"share": share}
+    for name in ("current", "scenario"):
+        side = simulation.get(name) or {}
+        gain, standby = side.get("profit"), (side.get("with") or {}).get("standby_cost", 0.0)
+        result[name] = _round(_expected_gain(gain, standby, share)) if _finite(gain) and _finite(standby) else None
+    return result
+
+
+def _annual_standby(simulation: dict) -> float:
+    """The standby cost of a battery per year, scaled from the simulated hours; 0 when it is not included."""
+    cost = (simulation.get("standby") or {}).get("cost")
+    hours = (simulation.get("period") or {}).get("hours")
+    return cost * 8760 / hours if _finite(cost) and _finite(hours) and hours > 0 else 0.0
+
+
+def _module_view(
+    simulation: dict, months: dict | None, t: Translate, language: str, share: float | None = None
+) -> dict | None:
     comparison = simulation.get("module_comparison")
     if not comparison:
         return None
@@ -440,6 +483,9 @@ def _module_view(simulation: dict, months: dict | None, t: Translate, language: 
             "whole_payback_years": _round(whole_years) if line else None,
             "whole_no_payback": whole_no_payback,
         })
+        if share is not None and line:
+            gain = _expected_gain(lines[0]["rate"] - line["rate"], _annual_standby(simulation), share)
+            rows[-1]["expected_whole_payback_years"] = _round(line["start"] / gain) if gain > 0 else None
 
     monthly = None
     baseline = next((row for row in comparison["rows"] if row["added_modules"] == 0), None)
@@ -474,6 +520,8 @@ def _module_view(simulation: dict, months: dict | None, t: Translate, language: 
         "rows": rows,
         "has_no_payback": has_no_payback,
         "payback_missing": has_annual and lines is None,
+        "current_price_entered": bool(lines) and _entered_current_cost(comparison) is not None,
+        "practice_share": share if lines else None,
         "payback_chart": chart,
         "payback_apex": payback_apex,
         "monthly": monthly,
@@ -566,12 +614,16 @@ _INPUT_LABELS = {
     "module_capacity": "dashboard.what_if_module_capacity",
     "module_price": "dashboard.what_if_module_price",
     "module_count": "dashboard.what_if_module_count",
+    "current_battery_cost": "dashboard.what_if_current_battery_cost",
+    "standby_power": "dashboard.what_if_standby_power",
+    "practice_share": "dashboard.what_if_practice_share",
 }
 
 
 # a capacity is shown with one decimal, a price with two, the days and the number of modules as they are
 _INPUT_DECIMALS = {
     "battery_size": 1, "range_start": 1, "range_end": 1, "range_step": 1, "module_capacity": 1, "module_price": 2,
+    "current_battery_cost": 2,
 }
 
 
@@ -601,6 +653,40 @@ def _inputs_view(inputs: dict | None, t: Translate) -> list[dict[str, str]]:
     return result
 
 
+def _round_trip_view(simulation: dict) -> dict:
+    """The round-trip loss (%) each side was simulated with, None without a battery or in an unknown result."""
+    result: dict = {}
+    for name, key in (("current", "current_assumptions"), ("scenario", "assumptions")):
+        side = simulation.get(key) or {}
+        size, loss = side.get("battery_size"), side.get("round_trip_loss")
+        used = _finite(size) and size > 0 and _finite(loss)
+        result[name] = loss if used else None
+        result[f"{name}_curves"] = bool(used and side.get("efficiency_curves"))
+    return result
+
+
+def _cycles_view(simulation: dict) -> dict:
+    """kWh out of the battery and full cycles (that / the battery size) per year of each side, to compare with a warranty.
+
+    Scaled from the simulated hours; partial_year when they are under 90 % of a year (the season then matters). A side is
+    None without a battery or without the numbers.
+    """
+    hours = (simulation.get("period") or {}).get("hours")
+    result: dict = {"days": None, "partial_year": False, "current": None, "scenario": None}
+    if not _finite(hours) or hours <= 0:
+        return result
+    result.update(days=round(hours / 24), partial_year=hours < 0.9 * 8760)
+    for name, key in (("current", "current_assumptions"), ("scenario", "assumptions")):
+        size = (simulation.get(key) or {}).get("battery_size")
+        side = simulation.get(name) or {}
+        house, sold = side.get("delivered_house_kwh"), (side.get("with") or {}).get("sold_kwh")
+        if not all(_finite(value) for value in (size, house, sold)) or size <= 0:
+            continue
+        kwh = (house + sold) * 8760 / hours
+        result[name] = {"kwh": round(kwh), "cycles": round(kwh / size)}
+    return result
+
+
 def build_view(
     simulation: dict, t: Translate, language: str, currency: str, inputs: dict | None = None
 ) -> dict:
@@ -612,6 +698,8 @@ def build_view(
     current = simulation["current"]
     scenario = simulation["scenario"]
     months = _monthly_series(simulation)
+    share = (inputs or {}).get("practice_share")
+    share = share if _finite(share) and 0 < share <= 100 else None
     return {
         "inputs": _inputs_view(inputs, t),
         "summary": {
@@ -625,9 +713,13 @@ def build_view(
                 "current": _round(current["with"]["bill"]), "scenario": _round(scenario["with"]["bill"]),
                 "difference": _round(simulation["difference"]["bill"]),
             },
+            "standby": simulation.get("standby"),
+            "round_trip_loss": _round_trip_view(simulation),
+            "cycles": _cycles_view(simulation),
+            "practice": _practice_view(simulation, share),
         },
         "months": months,
         "range": _range_view(simulation, months, t),
-        "module": _module_view(simulation, months, t, language),
+        "module": _module_view(simulation, months, t, language, share),
         "rules": _rules_view(simulation, t, currency),
     }

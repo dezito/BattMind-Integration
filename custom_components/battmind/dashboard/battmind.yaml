@@ -2595,6 +2595,12 @@ views:
               - entity: number.battmind_what_if_battery_size
                 name:
                   type: entity
+              - entity: number.battmind_what_if_standby_power
+                name:
+                  type: entity
+              - entity: number.battmind_what_if_practice_share
+                name:
+                  type: entity
               - type: divider
               - entity: switch.battmind_what_if_range
                 name:
@@ -2616,6 +2622,9 @@ views:
                 name:
                   type: entity
               - entity: number.battmind_what_if_module_price
+                name:
+                  type: entity
+              - entity: number.battmind_what_if_current_battery_cost
                 name:
                   type: entity
               - entity: number.battmind_what_if_module_count
@@ -2925,6 +2934,25 @@ views:
               | @@what_if_bill@@ | {{ money(v.summary.bill.current) }} | {{ money(v.summary.bill.scenario) }} | {{ money(v.summary.bill.difference) }} |
 
               @@what_if_bill_explain@@
+              {% set pr = v.summary.get('practice') %}
+              {% if pr %}
+
+              **@@what_if_practice_title@@ ({{ pr.share | round(0) | int }} %)**: @@what_if_current@@ {{ money(pr.current) }} &middot; @@what_if_scenario@@ {{ money(pr.scenario) }}<br>@@what_if_practice_note@@
+              {% endif %}
+              {% set sb = v.summary.get('standby') %}
+              {% set rt = v.summary.get('round_trip_loss') %}
+
+              {% if sb %}**@@what_if_standby_included@@**: {{ sb.power | round(0) | int }} W &middot; {{ sb.kwh | round(1) }} kWh &middot; {{ money(sb.cost) }}{% else %}@@what_if_standby_not_included@@{% endif %}
+              {% if rt and (rt.current is not none or rt.scenario is not none) %}
+
+              **@@what_if_round_trip_used@@**: @@what_if_current@@ {{ (rt.current | round(1)) ~ ' %' if rt.current is not none else '–' }}{{ ' ¹' if rt.get('current_curves') else '' }} &middot; @@what_if_scenario@@ {{ (rt.scenario | round(1)) ~ ' %' if rt.scenario is not none else '–' }}{{ ' ¹' if rt.get('scenario_curves') else '' }}
+              {%- if rt.get('current_curves') or rt.get('scenario_curves') %}<br>¹ @@what_if_round_trip_curves@@{% endif %}
+              {% endif %}
+              {% set cy = v.summary.get('cycles') %}
+              {% if cy and (cy.current or cy.scenario) %}
+
+              **@@what_if_cycles_year@@**: @@what_if_current@@ {{ (cy.current.cycles ~ ' (' ~ cy.current.kwh ~ ' kWh)') if cy.current else '–' }} &middot; @@what_if_scenario@@ {{ (cy.scenario.cycles ~ ' (' ~ cy.scenario.kwh ~ ' kWh)') if cy.scenario else '–' }}<br>@@what_if_cycles_note@@{% if cy.partial_year %} @@what_if_cycles_partial@@: {{ cy.days }}.{% endif %}
+              {% endif %}
               {% set mo = v.months %}
               {% if mo %}
 
@@ -3129,6 +3157,16 @@ views:
 
                     @@what_if_module_no_payback@@
                     {% endif %}
+                    {% if m.get('practice_share') %}
+
+                    **@@what_if_practice_title@@ ({{ m.practice_share | round(0) | int }} %)**
+
+                    | @@what_if_module_added@@ / @@what_if_module_capacity@@ | @@what_if_module_whole_payback@@ | @@what_if_practice_title@@ |
+                    |:---|---:|---:|
+                    {% for row in m.rows if row.whole_cost is not none -%}
+                    | {{ row.added_modules }} &middot; {{ cap(row.battery_size) }} | {{ years(row.whole_payback_years) }} | {{ years(row.expected_whole_payback_years) }} |
+                    {% endfor %}
+                    {% endif %}
 
                     @@what_if_module_estimate_details@@
                     {% if m.payback_chart %}
@@ -3136,6 +3174,11 @@ views:
                     **@@what_if_module_payback_title@@ (@@valuta@@)**
 
                     @@what_if_module_payback_note@@
+                    {% if m.current_price_entered %}
+                    @@what_if_module_payback_price_entered@@
+                    {% else %}
+                    @@what_if_module_payback_price_derived@@
+                    {% endif %}
                     {% elif m.payback_missing %}
 
                     @@what_if_module_payback_missing@@
