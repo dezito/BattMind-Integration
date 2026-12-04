@@ -172,6 +172,65 @@ async def test_export_has_blueprint_automations_and_integrations(hass: HomeAssis
     assert file["up_to_date"] is False and "BattMind (mine) - control" in file["content"]
 
 
+PLACE_AUTOMATION = """
+- id: '1700000000002'
+  alias: Battery Klubhuset Nord
+  use_blueprint:
+    path: battmind/battery_control.yaml
+    input:
+      grid_charging:
+        - condition: state
+          entity_id: device_tracker.thomas_car
+          state: Hos Mormor Testvej
+        - condition: state
+          entity_id: person.test
+          state: not_home
+        - condition: template
+          value_template: "{{ is_state('device_tracker.phone', 'Sommerland') }}"
+"""
+
+
+async def test_export_holds_no_place_name(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
+    """BattMind reads no location itself, but the user's blueprint actions can: a zone's name can be a family member, a
+    workplace or an address."""
+    hass.states.async_set("zone.granny", "0", {"friendly_name": "Hos Mormor Testvej"})
+    hass.states.async_set("zone.club", "0", {"friendly_name": "Klubhuset Nord"})
+    hass.states.async_set("device_tracker.thomas_car", "Hos Mormor Testvej")
+    hass.states.async_set("device_tracker.phone", "Sommerland")  # a place of the tracker's own, no zone
+    hass.states.async_set("person.test", "Klubhuset Nord", {"friendly_name": "Anna Hansen"})
+    Path(hass.config.path("automations.yaml")).write_text(PLACE_AUTOMATION, encoding="utf-8")
+    logging.getLogger("custom_components.battmind.engine").warning("arrived at Klubhuset Nord")
+
+    response = await hass.services.async_call(DOMAIN, "export_debug", {}, blocking=True, return_response=True)
+    data, text = _read(config_dir.parent / response["files"][PREFIX])
+
+    for name in ("Hos Mormor Testvej", "Mormor", "Klubhuset", "Sommerland"):
+        assert name not in text, name
+    [automation] = data["blueprints"]["automations"]
+    car, person, _template = automation["input"]["grid_charging"]
+    # the same number everywhere: the condition still matches the tracker's state, and "away" stays
+    assert car["state"].startswith("zone_") and data["entities"][car["entity_id"]]["state"] == car["state"]
+    assert person["state"] == "not_home"
+    assert automation["alias"] == f"Battery {data['entities'][person['entity_id']]['state']}"
+    assert any(record["message"].startswith("arrived at zone_") for record in data["log"])
+
+
+def test_zone_names_become_numbered_zones_and_home_and_away_stay() -> None:
+    redactor = Redactor("bm", {}, [], places=["Granny's (old) house", "Work", "home", "not_home", "unavailable"])
+    value = {"states": ["home", "not_home", "Work", "Granny's (old) house", "unavailable"], "log": "left Granny's (old) house for Work",
+             "work": 1, "rule": "work"}  # BattMind's own words and keys are not places (case matters)
+    assert redactor.value(value) == {
+        "states": ["home", "not_home", "zone_2", "zone_1", "unavailable"], "log": "left zone_1 for zone_2", "work": 1, "rule": "work"}
+
+
+def test_a_zone_named_like_the_time_zone_leaves_it_readable() -> None:
+    """The replay reads the time zone out of the export: neither a zone nor a person named like its city may change it."""
+    redactor = Redactor("bm", {}, ["Sydney"], places=["Copenhagen"])
+    value = {"time_zone": "Europe/Copenhagen", "snapshot": {"tz": "Australia/Sydney"}, "state": "Copenhagen", "name": "Sydney"}
+    assert redactor.value(value) == {
+        "time_zone": "Europe/Copenhagen", "snapshot": {"tz": "Australia/Sydney"}, "state": "zone_1", "name": "<redacted>"}
+
+
 async def test_button_keeps_the_newest_files(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
     config_dir.mkdir(parents=True)
     for index in range(KEEP_FILES + 2):

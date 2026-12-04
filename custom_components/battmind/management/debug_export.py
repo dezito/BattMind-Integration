@@ -13,8 +13,9 @@ integration, the device (manufacturer, model, firmware) and the integration's ve
 
 The file is meant to hold nothing personal: entity ids of other integrations are replaced by
 the config key or blueprint input they are used for (sensor.power_consumption), names of
-people, the home and notify services are replaced by <redacted>, coordinates are rounded to
-whole degrees and keys, addresses and locations are removed. Web addresses, e-mails, IP and
+people, the home and notify services are replaced by <redacted>, the names of zones and other
+places a tracker shows by zone_1, zone_2 ... (home and not_home stay), coordinates are rounded
+to whole degrees and keys, addresses and locations are removed. Web addresses, e-mails, IP and
 MAC addresses, VINs, Bearer and JWT tokens and .local host names are also removed from free
 text, in their usual forms. Free text can still hold something the patterns don't know, so the
 user is told to look before uploading.
@@ -117,6 +118,11 @@ _SENSITIVE_KEY_RE = re.compile(
     r"|token|password|secret|api_?key|webhook"
     r"|(?:^|_)[be]?ssid(?:$|_)"
 )
+# states of a device tracker or a person that name no place
+_NO_PLACE_STATES = ("", "home", "not_home", "unknown", "unavailable")
+_LOCATION_DOMAINS = ("device_tracker", "person")
+# the time zone is kept as it is: the replay reads it, and its city can also be the name of a zone or a person
+_TIME_ZONE_KEYS = {"time_zone", "tz"}
 _COORDINATE_KEYS = {"latitude", "longitude", "lat", "lon", "lng"}
 _ROUNDED_KEYS = {"elevation": -2, "altitude": -2, "gps_accuracy": -2}
 REDACTED = "<redacted>"
@@ -262,7 +268,14 @@ class Redactor:
         words: list[str],
         services: set[str] | frozenset[str] = frozenset(),
         inputs: list[dict] | None = None,
+        places: list[str] | None = None,
     ) -> None:
+        # zone names and the other places trackers show, as zone_N: home stays apart from away
+        names = sorted({name for name in (str(place).strip() for place in places or []) if name.lower() not in _NO_PLACE_STATES})
+        self._places = {name: f"zone_{number}" for number, name in enumerate(names, 1)}
+        # case matters, and the name stands alone: BattMind's own words ("work") and keys are not a zone called "Work"
+        longest = sorted((name for name in names if len(name) >= 3), key=len, reverse=True)
+        self._place_re = re.compile(r"(?<!\w)(" + "|".join(map(re.escape, longest)) + r")(?!\w)") if longest else None
         self.own_prefix = own_prefix
         self.services = services  # domain.service names that look like entity ids and are kept
         self.aliases: dict[str, str] = {}  # domain.object base -> alias base
@@ -311,6 +324,12 @@ class Redactor:
             return match.group(0)
         return self._alias(domain, object_id)
 
+    def _place(self, value: str) -> str:
+        """Place names in a value (not in keys). Before text(): a person's name inside a zone name would break the match."""
+        if value in self._places:
+            return self._places[value]
+        return self._place_re.sub(lambda match: self._places[match.group(1)], value) if self._place_re else value
+
     def text(self, value: str) -> str:
         value = _ENTITY_RE.sub(self._entity, value)
         value = _URL_RE.sub("<url>", value)  # before the e-mails: user:password@host is part of the URL
@@ -346,7 +365,7 @@ class Redactor:
         if isinstance(value, (list, tuple, set, frozenset, deque)):
             return [self.value(item) for item in value]
         if isinstance(value, str):
-            return self.text(value)
+            return value if lower in _TIME_ZONE_KEYS else self.text(self._place(value))
         if isinstance(value, (bool, int, float)) or value is None:
             return value
         if isinstance(value, datetime.datetime):
@@ -545,6 +564,13 @@ async def _async_words(hass: HomeAssistant, coordinator: BattMindCoordinator) ->
     return words
 
 
+def _places(hass: HomeAssistant) -> list[str]:
+    """The names of the zones (not the home) and every place a device tracker or a person shows now. No snapshot holds a
+    location: BattMind reads none, only the user's blueprint automations can."""
+    names = [str(state.attributes.get("friendly_name") or "") for state in hass.states.async_all("zone") if state.entity_id != "zone.home"]
+    return names + [state.state for domain in _LOCATION_DOMAINS for state in hass.states.async_all(domain)]
+
+
 def _log_file_tail(path: str) -> list[str] | None:
     if not os.path.isfile(path):
         return None
@@ -627,7 +653,7 @@ async def async_debug_data(
         "log_file": await hass.async_add_executor_job(_log_file_tail, hass.config.path(f"{DOMAIN}_{prefix}.log")),
     }
     inputs = [item["input"] for item in blueprints["automations"] if isinstance(item["input"], dict)]
-    return data, Redactor(prefix, coordinator.config, await _async_words(hass, coordinator), services, inputs)
+    return data, Redactor(prefix, coordinator.config, await _async_words(hass, coordinator), services, inputs, _places(hass))
 
 
 def jsonable(data: dict[str, Any], redactor: Redactor) -> dict[str, Any]:
