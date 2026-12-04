@@ -309,8 +309,11 @@ Everything is anonymised before the file is written:
   `sensor.power_consumption` instead of `sensor.my_house_consumption`; other entities become `sensor.entity_1`
   and so on. BattMind's own entities (`sensor.<prefix>_...`) are kept. Friendly names are removed.
 - **Location**: Coordinates are rounded to whole degrees (about 100 × 60 km), and sunrise/sunset times to 5
-  minutes. Addresses, streets, cities, postal codes, locations, zone names and Wi-Fi names are removed where they
-  are stored as such.
+  minutes. Addresses, streets, cities, postal codes, locations and Wi-Fi names are removed where they
+  are stored as such. The names of your zones, and the other places your device trackers and people show right
+  now, become `zone_1`, `zone_2` and so on, also in your blueprint actions and in log messages (`home` and
+  `not_home` stay). A zone name in a text is only found when it is written with the same capitals and is at
+  least 3 characters long. The time zone is kept.
 - **Contact and network details**: e-mail addresses, web addresses (and any address with a user name in it), IP
   and MAC addresses, `.local` host names and Bearer and JWT access tokens are removed in their usual forms, also in
   log messages. Phone numbers and other host names are removed from entity attributes.

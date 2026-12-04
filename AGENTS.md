@@ -941,8 +941,10 @@ electricity supplier charges for selling. Formula:
   the overview. Where it is written and how to replay a file handed in by the
   user: `docs/development/debug-export.md`.
 - The `Redactor` anonymises entity ids, names, locations, and secrets. Keep
-  `management/debug_export.py` in sync with the CJP copy. Until CJP has taken over the stricter patterns of BattMind,
-  the two differ.
+  `management/debug_export.py` in sync with the CJP copy. Zone names and the places trackers and people show become
+  `zone_N`; `home` and `not_home` stay. The values of `time_zone` and `tz` are never replaced, because the replay reads
+  the time zone. BattMind differs on purpose in one place: `_places()` reads current states only (BattMind reads no
+  location, so no snapshot holds one).
 - The `Redactor` patterns are strict on purpose: they also run over the times, prices and ids the replay needs. Order
   matters: URL before e-mail, IPv4 before IPv6. Not covered: phone numbers and coordinates in free text, `device_id`
   values, lowercase VINs, MACs without separators, `token=...` in free text, a shortened IPv6 address of only two
