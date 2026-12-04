@@ -23,17 +23,21 @@ from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from ..const import CONF_ENTITY_PREFIX, DOMAIN, SIGNAL_UPDATE, build_config, default_options, normalize_language
+from ..const import (
+    CONF_ENTITY_PREFIX, CONTROLLABLE_ACTIONS, DOMAIN, SIGNAL_UPDATE, build_config, default_options, normalize_language,
+)
 from ..engine import BattMindEngine, JobResult, Snapshot
 from ..engine.planner.what_if import PROGRESS_INTERVAL
 from ..engine.planner.replay import WhatIfCancelled
 from ..utils.cjp import cjp_charger_power_entities
 from ..utils.formatting import translate
 from ..utils.power import unique_entity_ids
+from ..management.action_store import ActionStore
 from ..management.debug_export import DebugRecorder
 from ..management.notifier import PushNotifier
 from ..management.storage import BattMindStorage
@@ -72,6 +76,7 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
         self.started = False
         # the push notifications (management/notifier.py), made in async_setup when the texts are loaded
         self.notifier: PushNotifier | None = None
+        self.action_store: ActionStore | None = None
 
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"battmind_{self.prefix}_worker")
         # the what-if simulation (minutes to hours) runs on a thread of its own, on an engine of its own, so the worker
@@ -211,12 +216,24 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
         )
         keys.add("current_charging_rule")
 
+        # The stored action must never say less than the inverter may be doing: a forced mode is stored before the sensor
+        # shows it, an action that ends one only once the sensor does show it (_sensor_shows).
+        action = result.states.get("powerwall_action")
+        store = self.action_store if action is not None else None
+        # a stop held by the automation test ends with the test, so it counts as a forced mode here
+        ends_forced = action not in CONTROLLABLE_ACTIONS and not (result.held and action == "battery_stopped")
+        if store is not None and not ends_forced:
+            await store.async_save(action, result.held)
+
         if result.solar_kwh_increment:
             self.solar_kwh_total = round((self.solar_kwh_total or 0.0) + result.solar_kwh_increment, 3)
             keys.add("kwh_charged_by_solar")
 
         for key in keys:
             async_dispatcher_send(self.hass, self.signal, key)
+
+        if store is not None and ends_forced and self._sensor_shows(action):
+            await store.async_save(action, result.held)
 
         for message, title, notification_id in result.notifications:
             persistent_notification.async_create(self.hass, message, title=title, notification_id=notification_id)
@@ -232,6 +249,15 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
 
         if result.request_reload:
             self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
+
+    def _sensor_shows(self, action: str) -> bool:
+        """Whether the action sensor now shows action, so the automation can run it. Not while the entry unloads (a running
+        calculation then publishes to nobody) or Home Assistant stops (the automation may be gone)."""
+        if self.hass.is_stopping:
+            return False
+        entity_id = er.async_get(self.hass).async_get_entity_id("sensor", DOMAIN, f"{self.entry.entry_id}_powerwall_action")
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return state is not None and state.state == action
 
     def _push_notices(self, result: JobResult) -> None:
         """What the job found for the push notifications (conditions, something learned, the daily summary), and what is pending."""
@@ -269,7 +295,12 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
             cancel_check = job_kwargs.get("cancel_check")
             if cancel_check:
                 cancel_check()
-            snapshot = await self._async_snapshot(include_prices=include_prices, include_forecast=include_forecast)
+            try:
+                snapshot = await self._async_snapshot(include_prices=include_prices, include_forecast=include_forecast)
+            except Exception as err:
+                if job_name == "charge_if_needed":
+                    await self._async_run_without_data("calculation_failed", err)
+                raise
             if cancel_check:
                 cancel_check()
             func = getattr(self.engine, job_name)
@@ -289,6 +320,19 @@ class BattMindCoordinator(CoordinatorLifecycle, CoordinatorEvents, CoordinatorDa
                 _LOGGER.error("Job %s was run without publishing but returned output that is discarded", job_name)
             _LOGGER.debug("Job %s ran in %s for %.3fs", job_name, result.worker_thread, result.duration)
             return result
+
+    async def _async_run_without_data(self, job_name: str, *args) -> None:
+        """Run and publish a job that must work when the data for a calculation can't be collected (_failure_snapshot).
+        The caller holds _job_lock. It never raises: the caller's own error is the one that matters."""
+        try:
+            snapshot = self._failure_snapshot()
+            result: JobResult = await self.hass.loop.run_in_executor(
+                self._executor, partial(self.engine.run_job, snapshot, getattr(self.engine, job_name), *args)
+            )
+            await self._async_publish(result, job_name)
+            self.debug.record(job_name, tuple(str(arg) for arg in args), snapshot, result, self.data.get("current_charging_rule"))
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not run the job %s", job_name)
 
     def _local_now(self) -> datetime.datetime:
         return dt_util.now().replace(tzinfo=None, microsecond=0)

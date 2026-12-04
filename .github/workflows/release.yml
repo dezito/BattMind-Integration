@@ -30,7 +30,7 @@ jobs:
       - name: Set manifest version from the tag
         run: |
           version="${TAG#v}"
-          python3 -m pip install --quiet awesomeversion
+          python3 -m pip install --quiet awesomeversion==25.8.0
           python3 .github/check_version.py "$version"
           manifest="custom_components/$DOMAIN/manifest.json"
           jq --arg v "$version" '.version = $v' "$manifest" > manifest.tmp

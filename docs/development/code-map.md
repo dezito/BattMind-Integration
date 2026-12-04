@@ -41,6 +41,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
 │   ├── health_checks.py                 HealthWatcher: the health repairs of an entry (sensors, units, value scale, prices, plan, frozen consumption)
 │   ├── value_checks.py                  Pure checks of sensor values in the wrong scale (shared with Cable Juice Planner)
+│   ├── action_store.py                  The last published action, kept over restarts so a forced mode can still be ended (own store `.action`)
 │   └── notifier.py                      Push notifications to the chosen notify services: conditions, debounce, once, daily summary (own store `.notices`)
 ├── utils/                               Shared codecs, formatting, and calculations
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with Cable Juice Planner)
@@ -65,6 +66,8 @@ tests/                                   Pytest suite
 ├── test_recorder_history.py             Recorder fallbacks for what-if data
 ├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports
 ├── test_failure_paths.py                Lost battery level, retried hour end, loss that can't be measured, failing calculation
+├── test_restart_forced_mode.py          A forced mode from before a restart: stored, ended, never sent again
+├── test_restart_gaps.py / test_action_recorder.py  Its other cases: data that can't be collected, no store, a stop of the automation test
 ├── test_config_flow.py / test_init.py           Setup and lifecycle
 ├── test_backup.py / test_debug_export.py        Persistence and export
 ├── test_dashboard.py / test_blueprint_*.py       Dashboard and blueprint behavior

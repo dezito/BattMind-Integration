@@ -40,6 +40,8 @@ class JobResult:
     """Everything a worker job wants the event loop to publish."""
 
     states: dict[str, Any] = field(default_factory=dict)
+    # the published battery action is one the test of the user's automation holds
+    held: bool = False
     attributes: dict[str, dict[str, Any]] = field(default_factory=dict)
     notifications: list[tuple[str, str, str]] = field(default_factory=list)
     # push notifications (management/notifier.py): kind -> (True active / False over / None not evaluated, text parameters)

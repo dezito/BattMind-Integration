@@ -116,6 +116,10 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.last_plan_hash: str | None = None
         self.last_overview = ""
         self.last_powerwall_action = ""
+        # the action on the sensor before a restart or reload (management/action_store.py): only to know what to end when no
+        # calculation succeeds (end_forced_action()), never to publish again
+        self.restored_action = ""
+        self.restored_test = False  # restored_action was held by the test of the user's automation
         # the action the test of the user's automation holds on the action sensor for a while, and why one ended by itself
         self._automation_hold: dict | None = None
         self._automation_abort: str | None = None

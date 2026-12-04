@@ -128,6 +128,7 @@ If the inverter runs normally although the action is a forced one, the blueprint
 [fail-safe](actions.md#fail-safe) may have ended it: BattMind has not calculated a new action for a while.
 The attribute `valid_until` of the action sensor is then in the past, and the log and the charging rule show
 why the calculation fails or stopped.
+After a restart where BattMind is not loaded at all, the fail-safe runs normal operation too, see the link above.
 
 If it still doesn't follow, check the blueprint's trace (*Automations → ⋮ → Traces*): did the actions run,
 and did the inverter accept them?

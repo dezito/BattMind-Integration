@@ -11,7 +11,6 @@ from functools import partial
 
 from homeassistant.const import SUN_EVENT_SUNRISE, SUN_EVENT_SUNSET
 from homeassistant.core import Event, State, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.sun import get_astral_event_date
@@ -188,6 +187,18 @@ class CoordinatorData:
             snapshot.solar_source = self._solar_source()
         return snapshot
 
+    def _failure_snapshot(self) -> Snapshot:
+        """States, units and time only: nothing that can fail the way collecting the data of a calculation can. Enough for
+        the jobs that end a forced mode (the temperature is read from it)."""
+        states = {entity_id: self.hass.states.get(entity_id) for entity_id in self.snapshot_entities}
+        return Snapshot(
+            now=self._local_now(),
+            tz=dt_util.get_default_time_zone(),
+            settings=dict(self.settings),
+            entity_states={entity_id: state.state if state else None for entity_id, state in states.items()},
+            units={entity_id: state.attributes.get("unit_of_measurement") if state else None for entity_id, state in states.items()},
+        )
+
     def _price_snapshot(self) -> dict:
         provider = self.price_provider
         return provider.snapshot(self.hass.states.get) if provider else {"attributes": {}, "values": {}}
@@ -275,8 +286,8 @@ class CoordinatorData:
                         blocking=True,
                         return_response=True,
                     )
-                result[forecast_type] = list((response or {}).get(entity_id, {}).get("forecast", []))
-            except (HomeAssistantError, TimeoutError) as err:
+                result[forecast_type] = list((response or {}).get(entity_id, {}).get("forecast") or [])
+            except Exception as err:  # noqa: BLE001 - whatever the weather integration does, it is only a missing forecast
                 _LOGGER.warning("Cant get %s forecast from %s: %s", forecast_type, entity_id, err)
         return result
 

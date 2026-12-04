@@ -37,6 +37,7 @@ from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_
 from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard
 from .management.dashboard_cards import async_dismiss_card_notification
 from .management.dependency_checks import remove_issues
+from .management.action_store import async_remove_action_store
 from .management.health_checks import async_remove_health_store
 from .management.notifier import async_remove_notices_store
 from .management.what_if_request import (
@@ -621,6 +622,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
         await async_remove_notices_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:
         _LOGGER.warning("Could not delete the push notification state of BattMind %s: %s", entry.title, err)
+    try:
+        await async_remove_action_store(hass, entry.entry_id)
+    except (OSError, HomeAssistantError) as err:
+        _LOGGER.warning("Could not delete the stored battery action of BattMind %s: %s", entry.title, err)
     # the data can be imported again (config flow of a new entry, or import_data)
     try:
         await async_export(hass, entry, "deleted")
