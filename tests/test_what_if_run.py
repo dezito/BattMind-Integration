@@ -9,6 +9,7 @@ from threading import Event
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 import yaml
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -213,6 +214,36 @@ async def test_the_current_battery_cost_is_part_of_the_module_comparison_only(ha
     # never an override of the scenario
     assert call.args[0] == {"battery_size": 20.0}
     assert call.kwargs.get("module_comparison", {}).get("current_battery_cost") == (30000.0 if sent else None)
+
+
+@pytest.mark.parametrize(("power", "sent"), [(50, 50.0), (0, None)])
+async def test_the_standby_power_is_not_an_override_of_the_scenario(hass, loaded_entry, power, sent):
+    coordinator = loaded_entry.runtime_data
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value=simulation()))
+    await set_number(hass, "what_if_battery_size", 20)
+    await set_number(hass, "what_if_standby_power", power)
+
+    await run(hass)
+
+    call = coordinator.async_what_if.call_args
+    # it applies to Current too, so it is never an override of the scenario
+    assert call.args[0] == {"battery_size": 20.0}
+    assert call.kwargs.get("standby_power") == sent
+
+
+@pytest.mark.parametrize(("share", "sent"), [(90, 90.0), (0, None)])
+async def test_the_share_expected_in_practice_is_only_kept_with_the_inputs(hass, loaded_entry, share, sent):
+    coordinator = loaded_entry.runtime_data
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value=simulation()))
+    await set_number(hass, "what_if_battery_size", 20)
+    await set_number(hass, "what_if_practice_share", share)
+
+    await run(hass)
+
+    call = coordinator.async_what_if.call_args
+    assert call.args[0] == {"battery_size": 20.0}
+    assert "practice_share" not in call.kwargs
+    assert result(hass).attributes["inputs"].get("practice_share") == sent
 
 
 async def test_a_rule_the_battery_cannot_run_is_not_a_scenario_value(hass, loaded_entry):
@@ -641,6 +672,28 @@ async def test_service_passes_the_current_battery_cost_to_the_module_comparison(
     assert coordinator.async_what_if.call_args.kwargs["module_comparison"]["current_battery_cost"] == 30000.0
 
 
+async def test_service_passes_the_standby_power_beside_the_overrides(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value={}))
+    with (
+        patch("custom_components.battmind.persistent_notification.async_create"),
+        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+    ):
+        await hass.services.async_call(
+            DOMAIN, "what_if", {"config_entry_id": loaded_entry.entry_id, "standby_power": 50},
+            blocking=True, return_response=True,
+        )
+
+    assert coordinator.async_what_if.call_args.args[:2] == ({}, 365)
+    assert coordinator.async_what_if.call_args.kwargs["standby_power"] == 50.0
+    for invalid in (-1, 2001):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(
+                DOMAIN, "what_if", {"config_entry_id": loaded_entry.entry_id, "standby_power": invalid},
+                blocking=True, return_response=True,
+            )
+
+
 async def test_stop_does_not_target_the_ordinary_service(hass, loaded_entry):
     entered, release = asyncio.Event(), asyncio.Event()
 
@@ -1031,7 +1084,12 @@ async def test_the_markdown_cards_render_the_published_result_and_status(hass, l
         {"battery_size": 10.0, "profit": 100.0, "bill": 900.0, "months": {key: 25.0 for key in months}},
         {"battery_size": 20.0, "profit": 150.0, "bill": 850.0, "months": {key: 37.5 for key in months}},
     ]
-    sim = simulation(range=sizes, module_comparison=module_comparison(), coverage={"missing_hours": 12}, sell_cost_unknown_hours=5)
+    sim = simulation(range=sizes, module_comparison=module_comparison(), coverage={"missing_hours": 12}, sell_cost_unknown_hours=5,
+                     standby={"power": 50.0, "kwh": 438.0, "cost": 700.0})
+    sim["current_assumptions"] = {**sim["current_assumptions"], "round_trip_loss": 15.0}
+    sim["assumptions"] = {**sim["assumptions"], "round_trip_loss": 20.6, "efficiency_curves": True}
+    for side in ("current", "scenario"):
+        sim[side] = {**sim[side], "delivered_house_kwh": 1000.0, "with": {**sim[side]["with"], "sold_kwh": 0.0}}
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value=sim))
     cards = _what_if_markdown(coordinator)
     assert len(cards) >= 6
@@ -1042,6 +1100,7 @@ async def test_the_markdown_cards_render_the_published_result_and_status(hass, l
     assert not any("Error" in text or "UndefinedError" in text for text in rendered)
 
     await set_number(hass, "what_if_history_days", 90)
+    await set_number(hass, "what_if_practice_share", 80)
     await run(hass)
     rendered = "\n".join(_render(hass, content) for content in cards)
     # the scenario against current, the monthly table, the range, the module comparison and the rules
@@ -1049,6 +1108,8 @@ async def test_the_markdown_cards_render_the_published_result_and_status(hass, l
         "150.00 kr", "100.00 kr", "50.00 kr", "850.00 kr", "2026-02", "**40.00 kr**",
         "10.0 kWh", "**150.00 kr**", "10.00 kr/kWh", "2000.00 kr", "10.00 år", "12.00 år", "20.00 år",
         "Sammenligning af batteristørrelser", "Modulsammenligning", "Historik (dage): 90",
+        "50 W &middot; 438.0 kWh &middot; 700.00 kr", "15.0 %", "20.6 % ¹", "ved maksimal effekt",
+        "Fulde cyklusser pr. år", "304 (3042 kWh)", "152 (3042 kWh)", "Simulerede dage: 120.", "Forventet i praksis (80 %)", "80.00 kr",
     ):
         assert expected in rendered, expected
     assert "None" not in rendered and "Undefined" not in rendered

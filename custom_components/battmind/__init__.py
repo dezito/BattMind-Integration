@@ -98,6 +98,8 @@ _WHAT_IF_METRICS = (
     ("sold_kwh", "sold_kwh", "kWh", False),
     ("sold_income", "sold_income", "{valuta}", True),
     ("wear", "wear", "{valuta}", False),
+    ("standby_kwh", "standby_kwh", "kWh", False),
+    ("standby_cost", "standby_cost", "{valuta}", False),
     ("paid", "paid", "{valuta}", False),
     ("earned", "earned", "{valuta}", True),
     ("bill", "bill", "{valuta}", False),
@@ -148,6 +150,8 @@ def _what_if_notification(coordinator: BattMindCoordinator, simulation: dict, ov
     scenario_summary = simulation["scenario"]["with"]
     metric_rows = []
     for key, label_key, unit, income in _WHAT_IF_METRICS:
+        if key.startswith("standby") and not simulation.get("standby"):
+            continue
         current_value = current_summary[key] if key in current_summary else simulation["current"][key]
         scenario_value = scenario_summary[key] if key in scenario_summary else simulation["scenario"][key]
         if income:
@@ -371,7 +375,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         module_comparison = _what_if_module_options(call.data)
         range_keys = {
             "range_start", "range_end", "range_step", "module_capacity", "module_price", "module_count",
-            "current_battery_cost",
+            "current_battery_cost", "standby_power", "practice_share",
         }
         overrides = {
             key: value
@@ -420,6 +424,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     kwargs["capacity_range"] = capacity_range
                 if module_comparison is not None:
                     kwargs["module_comparison"] = module_comparison
+                if call.data.get("standby_power"):
+                    kwargs["standby_power"] = call.data["standby_power"]
                 if kwargs:
                     result = await coordinator.async_what_if(
                         overrides, history_days, _progress, **kwargs

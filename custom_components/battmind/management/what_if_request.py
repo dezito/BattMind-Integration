@@ -23,6 +23,8 @@ WHAT_IF_SCHEMA = vol.Schema(
         vol.Optional("config_entry_id"): cv.string,
         vol.Optional("history_days", default=365): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
         vol.Optional("battery_size"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
+        vol.Optional("standby_power"): vol.All(vol.Coerce(float), vol.Range(min=0, max=2000)),
+        vol.Optional("practice_share"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("range_start"): vol.Coerce(float),
         vol.Optional("range_end"): vol.Coerce(float),
         vol.Optional("range_step"): vol.Coerce(float),

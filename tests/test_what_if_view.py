@@ -5,6 +5,7 @@ import math
 
 import pytest
 
+from custom_components.battmind.engine.planner import what_if_view
 from custom_components.battmind.engine.planner.what_if_view import (
     build_view,
     duration_text,
@@ -69,6 +70,11 @@ def test_summary_and_monthly_series_with_the_best_month() -> None:
         "scenario_capacity": 20.0,
         "profit": {"current": 100.0, "scenario": 150.0, "difference": 50.0},
         "bill": {"current": 900.0, "scenario": 850.0, "difference": -50.0},
+        # a result without them: standby is not included and the loss is unknown
+        "standby": None,
+        "round_trip_loss": {"current": None, "scenario": None, "current_curves": False, "scenario_curves": False},
+        "cycles": {"days": 120, "partial_year": True, "current": None, "scenario": None},
+        "practice": None,
     }
     monthly = result["months"]
     assert monthly["order"] == MONTHS
@@ -410,3 +416,87 @@ def test_every_language_formats_the_view_without_missing_texts() -> None:
         text = repr(result)
         assert "dashboard." not in text and "ui.what_if" not in text, language
         assert not math.isnan(result["summary"]["profit"]["difference"])
+
+
+def test_summary_shows_the_standby_consumption_and_the_round_trip_loss_used() -> None:
+    standby = {"power": 50.0, "kwh": 438.0, "cost": 700.0}
+    sim = simulation(standby=standby)
+    sim["current_assumptions"] = {**sim["current_assumptions"], "round_trip_loss": 15.0}
+    sim["assumptions"] = {**sim["assumptions"], "round_trip_loss": 20.6, "efficiency_curves": True}
+
+    result = view(sim, inputs={"standby_power": 50.0})
+
+    assert result["summary"]["standby"] == standby
+    assert result["summary"]["round_trip_loss"] == {
+        "current": 15.0, "scenario": 20.6, "current_curves": False, "scenario_curves": True,
+    }
+    assert result["inputs"] == [{"label": translator("en")("dashboard.what_if_standby_power"), "value": "50"}]
+
+    # without a battery there is no loss
+    sim["assumptions"] = {**sim["assumptions"], "battery_size": 0.0}
+    assert view(sim)["summary"]["round_trip_loss"] == {
+        "current": 15.0, "scenario": None, "current_curves": False, "scenario_curves": False,
+    }
+
+
+def test_summary_scales_the_cycles_to_a_year_for_each_battery() -> None:
+    sim = simulation(period={"hours": 4380})  # half a year
+    sim["current"] = {**sim["current"], "delivered_house_kwh": 1500.0, "with": {"bill": 900.0, "sold_kwh": 150.0}}
+    sim["scenario"] = {**sim["scenario"], "delivered_house_kwh": 3000.0, "with": {"bill": 850.0, "sold_kwh": 0.0}}
+
+    assert view(sim)["summary"]["cycles"] == {
+        "days": 182, "partial_year": True,
+        "current": {"kwh": 3300, "cycles": 330},  # 10 kWh
+        "scenario": {"kwh": 6000, "cycles": 300},  # 20 kWh
+    }
+
+    sim["period"] = {"hours": 8760}
+    sim["assumptions"] = {**sim["assumptions"], "battery_size": 0.0}
+    cycles = view(sim)["summary"]["cycles"]
+    assert cycles["partial_year"] is False
+    assert cycles["current"] == {"kwh": 1650, "cycles": 165}
+    assert cycles["scenario"] is None
+
+
+def test_the_share_expected_in_practice_scales_what_the_battery_earns_but_not_the_standby_cost() -> None:
+    sim = simulation()
+    sim["current"] = {**sim["current"], "profit": 100.0, "with": {"bill": 900.0, "standby_cost": 20.0}}
+    sim["scenario"] = {**sim["scenario"], "profit": -30.0, "with": {"bill": 850.0, "standby_cost": 20.0}}
+
+    # (100 + 20) * 90 % - 20; a setup that earns nothing (-30 + 20 <= 0) is not made better
+    assert view(sim, inputs={"practice_share": 90.0})["summary"]["practice"] == {
+        "share": 90.0, "current": 88.0, "scenario": -30.0,
+    }
+    for inputs in (None, {}, {"practice_share": 0.0}):
+        assert view(sim, inputs=inputs)["summary"]["practice"] is None
+
+
+def test_the_share_expected_in_practice_lengthens_the_whole_battery_payback() -> None:
+    sim = simulation(module_comparison=module_comparison())
+    perfect = view(sim)["module"]
+    expected = view(sim, inputs={"practice_share": 80.0})["module"]
+
+    assert perfect["practice_share"] is None
+    assert not any("expected_whole_payback_years" in row for row in perfect["rows"])
+    assert expected["practice_share"] == 80.0
+    paid = [row for row in expected["rows"] if row["whole_payback_years"] is not None]
+    assert paid
+    for row in paid:
+        assert row["expected_whole_payback_years"] == pytest.approx(row["whole_payback_years"] / 0.8, abs=0.02)
+    # the unchanged figures stay
+    assert [row["whole_payback_years"] for row in expected["rows"]] == [row["whole_payback_years"] for row in perfect["rows"]]
+    assert expected["summary"] == perfect["summary"]
+
+
+def test_the_payback_expected_in_practice_keeps_the_standby_cost_whole() -> None:
+    sim = simulation(
+        module_comparison=module_comparison(),
+        standby={"power": 50.0, "kwh": 438.0, "cost": 100.0}, period={"hours": 8760},
+    )
+
+    rows = view(sim, inputs={"practice_share": 80.0})["module"]["rows"]
+
+    # savings 200, 250 and 270 a year for 2000, 3000 and 4000: 80 % of (saving + 100) - 100 = 140, 180 and 196
+    assert [row["expected_whole_payback_years"] for row in rows] == [14.29, 16.67, 20.41]
+    assert what_if_view._expected_gain(1000.0, 200.0, 80.0) == 760.0
+    assert what_if_view._expected_gain(-300.0, 200.0, 80.0) == -300.0  # earns nothing: never made smaller

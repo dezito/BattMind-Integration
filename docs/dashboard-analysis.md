@@ -405,6 +405,9 @@ days, a day whose loss is more than 3 scaled median absolute deviations from the
 out as an outlier – typically a jump of the battery level (recalibration) or a day the battery hardly ran,
 where its standby consumption dominates. The month table shows how many days were left out (**Outliers**).
 
+The power sensor should measure on the AC side, between the inverter and the house. A sensor on the battery
+(DC) side does not see the inverter's conversion, so the measured loss is too low.
+
 **Used now** is the loss BattMind plans with: the configured one, or the measured one after 6 full cycles if
 *loss from history* is on. The configured one is also used while the loss can't be measured: without a
 reading of the battery level, or when more came out of the battery than went in. When efficiency curves are
@@ -559,7 +562,8 @@ preselected (requires an administrator) for the settings the tab does not have.
 Current is an estimate assuming the current setup throughout the historical period, not the actual
 historical result. Focus on the difference between current and scenario; it too is an estimate.
 
-- **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, the switch **Compare a range of battery
+- **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, *Battery standby power* (optional, W: added
+  to the bill of every setup with a battery), *Share expected in practice* (optional, %), the switch **Compare a range of battery
   sizes** with *From*, *To* and *Step*, and the switch **Compare battery modules** with *Module capacity*,
   *Price per module*, *Price of current battery* (optional: what your current battery cost in total, with
   inverter and installation) and *Additional modules*. The two switches decide whether the range and the module
@@ -584,8 +588,12 @@ historical result. Focus on the difference between current and scenario; it too 
 - **Result:** a status line while it runs, stopping, failed or stopped, the completion time and selected
   values, the simulated period, warnings for missing hours, estimated or unavailable tariffs, unknown
   selling costs and missing sell prices, a summary of the Current and Scenario profit and their
-  difference, and a table of profit and net bill. The calculated bill includes wear and the value of the
-  energy remaining in the battery; battery purchase cost and fixed fees are excluded. The result is
+  difference, and a table of profit and net bill. The calculated bill includes wear, an entered standby
+  consumption and the value of the energy remaining in the battery; battery purchase cost and fixed fees are
+  excluded. Below the table: the standby energy and cost (or that it is not included), the round-trip loss
+  each column used, and the full cycles and kWh out of the battery (AC side) per year. With a share expected
+  in practice also the gain, and in the module comparison the whole battery's payback, with that share: a
+  rough estimate next to the unchanged figures. The result is
   historical hindsight, not a forecast.
 - **Months:** for periods longer than three months, a table and a bar chart show the gain per calendar
   month for Current, Scenario and the difference, so you can see when in the year it pays most. Bold marks

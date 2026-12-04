@@ -49,6 +49,9 @@ class _KnownPrices:
     def buy_periods_in_hour(self, timestamp: datetime.datetime) -> int:
         return 1
 
+    def buy_period_end(self, timestamp: datetime.datetime) -> datetime.datetime:
+        return reset_time_to_hour(timestamp) + datetime.timedelta(hours=1)  # the replay's prices are hourly
+
     def current_price_timestamp(self, timestamp: datetime.datetime, sell_prices: bool = False):
         return reset_time_to_hour(timestamp)
 

@@ -1279,6 +1279,8 @@
         "module_capacity": {"name": "Battery module capacity", "description": "Optional module comparison. Provide this with module_price; candidates add whole modules to current capacity."},
         "module_price": {"name": "Battery module price", "description": "Price of one module in the configured currency; excludes installation and other costs. Zero is allowed."},
         "current_battery_cost": {"name": "Current battery cost", "description": "Optional, with the module comparison: what the current battery cost in total, with inverter and installation. Replaces the price calculated from the module price. Needs a module price above 0; 0 means calculated."},
+        "standby_power": {"name": "Battery standby power", "description": "Optional. Constant power in W the battery system uses around the clock. Added to the bill of every setup with a battery; the plan does not take it into account. 0 means not included."},
+        "practice_share": {"name": "Share expected in practice", "description": "Optional. Percent of the simulated gain you expect in practice. Only used by the What-if tab, which shows it next to the result; the response is unchanged. 0 means not entered."},
         "module_count": {"name": "Additional battery modules", "description": "Number of whole modules after the current-capacity baseline; defaults to 5 and is limited to 12."},
         "minimum_level": {"name": "Minimum battery level", "description": "Temporary minimum battery state of charge in percent. Leave out to use the current setting."},
         "maximum_level": {"name": "Maximum battery level", "description": "Temporary maximum battery state of charge in percent. Leave out to use the current setting."},
@@ -1479,6 +1481,12 @@
       },
       "what_if_module_price": {
         "name": "What-if – Price per module"
+      },
+      "what_if_practice_share": {
+        "name": "What-if – Share expected in practice"
+      },
+      "what_if_standby_power": {
+        "name": "What-if – Battery standby power"
       },
       "what_if_current_battery_cost": {
         "name": "What-if – Price of current battery"

@@ -37,7 +37,8 @@ _LOGGER = logging.getLogger(__name__)
 # the request fields that are not overrides of the scenario
 _REQUEST_FIELDS = (
     "config_entry_id", "history_days", "range_start", "range_end", "range_step",
-    "module_capacity", "module_price", "module_count", "current_battery_cost",
+    "module_capacity", "module_price", "module_count", "current_battery_cost", "standby_power",
+    "practice_share",
 )
 # a failed attempt is shown with one of these reasons (texts: dashboard.what_if_reason_<reason>)
 INTERNAL_ERROR = "internal_error"
@@ -112,6 +113,12 @@ class CoordinatorWhatIf:
         cost = inputs.get("what_if_current_battery_cost")
         if inputs.get("what_if_modules") and cost is not None and float(cost) > 0:
             data["current_battery_cost"] = float(cost)
+        standby = inputs.get("what_if_standby_power")
+        if standby is not None and float(standby) > 0:
+            data["standby_power"] = float(standby)
+        share = inputs.get("what_if_practice_share")
+        if share is not None and float(share) > 0:
+            data["practice_share"] = float(share)
         unsupported = unsupported_switches(unsupported_actions(self.config))
         for entity_key, key in WHAT_IF_RULE_SELECTS.items():
             # a rule that needs an action the battery can't run is off, it can't be a scenario value
@@ -252,6 +259,8 @@ class CoordinatorWhatIf:
                 kwargs["capacity_range"] = capacity_range
             if module_comparison is not None:
                 kwargs["module_comparison"] = module_comparison
+            if data.get("standby_power"):
+                kwargs["standby_power"] = data["standby_power"]
             job.check()
             result = await self.async_what_if(
                 overrides, data["history_days"], lambda info: self._what_if_progress(job, info), **kwargs
