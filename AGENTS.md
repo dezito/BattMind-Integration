@@ -355,13 +355,39 @@ private agent memory). Update or remove a note when it stops being true.
   engines never feed the notifier. The PyScript import never turns the push notifications on (`NOT_IMPORTED_OPTIONS`). Keep
   `notify_list` at the top level of the config: the debug export redacts it by that key.
 - `updated`/`valid_until` on the action sensor are stamped only as the last step of a successful `charge_if_needed`
-  (never in its except path or in `automation_test_settle()`). The blueprint's fail-safe never lifts
-  `battery_stopped`. It has no time_pattern watchdog on purpose: only the running automation knows what was sent once
-  the sensor is unavailable.
+  (never in its except path or in `automation_test_settle()`). The blueprint's fail-safe never lifts `battery_stopped`,
+  with one exception (user decision): when BattMind is not loaded after a Home Assistant start (the sensor stays
+  `unavailable` or missing for the wait), it runs normal operation, also over a stop, because what was sent is unknown.
+  Only a real start counts, never `automation_reloaded` (user decision: saving any automation fires it). It must not
+  react to `unknown` there: BattMind is loaded then and decides itself. It has no time_pattern watchdog on purpose: only
+  the running automation knows what was sent once the sensor is unavailable. After the fail-safe has run normal
+  operation, the run stays until BattMind has an action again and follows the car: it runs the EV action or normal
+  operation when that choice changes (30 s). Don't let the `ev` triggers through the conditions instead: on a running
+  Home Assistant they could lift a temperature stop. The loop keeps no variable over its rounds (`repeat.index`). The
+  blueprint's `min_version` is the `hacs.json` minimum: the loop was not checked with the older script variable rules.
+  It waits with a `wait_template`, not a template trigger: a trigger never fires for a change that came while the
+  commands were still being sent.
 - Failing calculation (user decision): after 2 failures in a row a forced mode (`CONTROLLABLE_ACTIONS`) becomes
   `discharge_allowed`, or `battery_stopped` when the temperature is unsafe or unknown (`end_forced_action()`).
   `battery_stopped` and a published automation test hold are left alone; releasing a storm hold this way is accepted.
   This path never calls `stamp_action()`.
+- Forced mode when a restart or missing data gets in the way (implementation, not user decisions): Until a calculation
+  has succeeded after a start or reload, the forced mode is the one last published (`engine.restored_action`, kept by
+  `management/action_store.py` in its own store `.action`, outside `DB_NAMES`, backups and the debug export). A forced
+  mode is stored before the sensor shows it, any other action only once the sensor shows it (`_sensor_shows()`: a job
+  still running at unload or stop publishes to nobody). It only says what to end: never publish it again, and don't
+  restore the action sensor's state (the blueprint would send the old action again). A start that fails before the
+  calculations are scheduled ends it at once (`end_action_after_failed_start()`). When the integration is not loaded at
+  all, only that start fail-safe of the blueprint ends it. Data that can't be collected for `charge_if_needed` counts as
+  a failed calculation: `async_run_job` runs `calculation_failed()` (the same code as the except path of
+  `charge_if_needed`) on a minimal snapshot of states, units and time (`_failure_snapshot()`), then raises the error as
+  before. A failed weather forecast is only a missing forecast. Without a stored action (the first start after the
+  update, or an unreadable store) the newest real state of the action sensor in the recorder is used
+  (`async_recorded_action()`); without that nothing is known and nothing is ended. A stop published by the automation
+  test is stored with `test` (`JobResult.held`) and after a restart ended like a forced mode, through the temperature
+  check; a real stop never is. "A published test hold is left alone" is about the hold of the running session. Data that
+  can't be collected never requests a reload: it can't bring the data back, and a start that fails on it would leave
+  BattMind stopped.
 - `power_values_db` and `solar_available_db` keep one row per date and clock hour, so a retried `hour_end` replaces its
   own row (in the repeated autumn hour the second replaces the first). The solar kWh sensor counts each hour once
   (`_solar_kwh_hour`), also when every `hour_end` attempt fails.

@@ -18,6 +18,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from ..const import DOMAIN, ENTITY_UNAVAILABLE_STATES
 from ..engine import BattMindEngine
 from ..management.dependency_checks import DependencyWatcher
+from ..management.action_store import ActionStore, async_recorded_action
 from ..management.health_checks import HealthWatcher
 from ..management.notifier import PushNotifier
 from ..prices import stromligning_entities_to_watch
@@ -54,6 +55,12 @@ class CoordinatorLifecycle:
             if key.startswith(f"component.{DOMAIN}.entity.") and key.endswith(".name") and key.count(".") == 5
         }
         self.engine = BattMindEngine(self.config, self.prefix, self.texts)
+        # before the first job: what the inverter was last sent is known also when no calculation succeeds
+        self.action_store = ActionStore(self.hass, self.entry.entry_id)
+        stored = await self.action_store.async_load()
+        if stored is None:  # the first start with the store, or an unreadable one
+            stored = await async_recorded_action(self.hass, self.entry.entry_id)
+        self.engine.restored_action, self.engine.restored_test = stored, self.action_store.test
 
         if self.config.get("enable_diagnostic_file_log"):
             await self._async_enable_file_log()
@@ -310,6 +317,8 @@ class CoordinatorLifecycle:
             log_lines.append(f"⛔Error during startup: {err}")
             self.set_charging_rule(f"⛔{t('ui.init.script_stopped')}.\n{t('ui.init.check_log')}:\n{err}")
             self._startup_failed_notification(log_lines, str(err))
+            if not self.started:
+                await self._async_end_action_after_failed_start()
         else:
             if job_error:
                 self.set_charging_rule(f"⛔{t('ui.init.script_stopped')}.\n{t('ui.init.check_log')}:\n{job_error}")
@@ -322,6 +331,11 @@ class CoordinatorLifecycle:
             for line in log_lines:
                 if line.strip("-# "):
                     _LOGGER.info(line.lstrip("#* ").replace("**", ""))
+
+    async def _async_end_action_after_failed_start(self) -> None:
+        """Without the triggers no calculation ever runs: end a forced mode from before the restart or reload now."""
+        async with self._job_lock:  # without the data of a calculation: collecting it may be what failed
+            await self._async_run_without_data("end_action_after_failed_start")
 
     def _startup_failed_notification(self, log_lines: list[str], error: str = "") -> None:
         """A failed start stays visible until the next start (a successful one only goes to the log), and is pushed."""

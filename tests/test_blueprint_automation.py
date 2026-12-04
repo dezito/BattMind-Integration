@@ -10,7 +10,7 @@ from typing import Any
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -537,5 +537,267 @@ async def test_the_fail_safe_keeps_the_car_out_of_the_battery(hass: HomeAssistan
     await _setup(hass, freezer, **EV_INPUTS)
     _publish(hass, "grid_charging", -1)
     await _settle()
+    assert ran == ["ev_charging"]
+    await _stop(hass)
+
+
+# --- fail-safe: BattMind is not loaded after Home Assistant has started -------------------------------------------
+
+
+async def _start_without_battmind(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, state: str | None = "unavailable", **inputs: Any
+) -> None:
+    """Home Assistant starts while the action sensor is unavailable (None: it does not exist at all)."""
+    hass.set_state(CoreState.not_running)
+    await _setup(hass, freezer, **inputs)
+    if state is None:
+        hass.states.async_remove(ACTION_SENSOR)
+    else:
+        hass.states.async_set(ACTION_SENSOR, state, {"restored": True})
+    await hass.async_start()
+    await _settle()
+
+
+@pytest.mark.parametrize("state", ["unavailable", None], ids=["unavailable", "no entity"])
+@pytest.mark.parametrize("default_repeat", [False, True], ids=["no repeat", "repeat"])
+async def test_a_battmind_that_is_not_loaded_ends_in_normal_operation(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], default_repeat: bool, state: str | None
+) -> None:
+    await _start_without_battmind(hass, freezer, state, default_repeat=default_repeat)
+    await _wait(hass, freezer, 14 * 60, step=30)
+    assert ran == []  # not before the wait: a slow start is over by then
+    await _wait(hass, freezer, 2 * 60, step=30)
+    assert ran == ["discharge_allowed"]
+    await _wait(hass, freezer, 30 * 60, step=60)
+    assert ran == ["discharge_allowed"]  # once
+    await _stop(hass)
+
+
+async def test_a_loaded_battmind_without_an_action_is_left_to_itself(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    """unknown: BattMind runs and ends a forced mode itself, and it knows when the battery must stay stopped."""
+    await _start_without_battmind(hass, freezer, "unknown", default_repeat=True)
+    await _wait(hass, freezer, 30 * 60, step=60)
+    assert ran == []
+    await _stop(hass)
+
+
+async def test_a_battmind_that_loads_during_the_wait_takes_over(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    await _start_without_battmind(hass, freezer)
+    await _wait(hass, freezer, 5 * 60, step=30)
+    hass.states.async_set(ACTION_SENSOR, "unknown")  # loaded, not calculated yet
+    await _wait(hass, freezer, 30 * 60, step=60)
+    assert ran == []
+    await _stop(hass)
+
+
+async def test_an_action_that_comes_during_the_wait_is_run_instead(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    await _start_without_battmind(hass, freezer)
+    await _wait(hass, freezer, 5 * 60, step=30)
+    _publish(hass, "battery_stopped", 60)
+    await _wait(hass, freezer, 30 * 60, step=60)
+    assert ran == ["battery_stopped"]
+    await _stop(hass)
+
+
+async def test_other_triggers_and_reloads_do_not_end_or_restart_the_wait(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    await _start_without_battmind(hass, freezer, extra_triggers=[{"trigger": "event", "event_type": "modbus_tick"}])
+    await _wait(hass, freezer, 10 * 60, step=30)
+    hass.bus.async_fire("modbus_tick")
+    hass.bus.async_fire("automation_reloaded")  # saving any automation
+    await _settle()
+    assert ran == []
+    await _wait(hass, freezer, 6 * 60, step=30)
+    assert ran == ["discharge_allowed"]
+    await _stop(hass)
+
+
+async def test_a_battmind_that_is_not_loaded_keeps_the_car_out_of_the_battery(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    hass.states.async_set(EV_POWER, "7000")
+    await _start_without_battmind(hass, freezer, **EV_INPUTS)
+    await _wait(hass, freezer, 16 * 60, step=30)
+    assert ran == ["ev_charging"]
+    await _stop(hass)
+
+
+async def test_fail_safe_off_does_nothing_without_battmind(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    await _start_without_battmind(hass, freezer, default_repeat=True, fail_safe=False)
+    await _wait(hass, freezer, 30 * 60, step=60)
+    assert ran == []
+    await _stop(hass)
+
+
+@pytest.mark.parametrize("default_repeat", [False, True], ids=["no repeat", "repeat"])
+async def test_a_reload_without_battmind_never_lifts_a_temperature_stop(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], default_repeat: bool
+) -> None:
+    """User decision: only a Home Assistant start counts. After a reload (saving any automation) nothing is run."""
+    await _setup(hass, freezer, default_repeat=default_repeat)
+    _publish(hass, "battery_stopped", 60)
+    await _settle()
+    hass.states.async_set(ACTION_SENSOR, "unavailable")
+    await _settle()
+    ran.clear()
+    hass.bus.async_fire("automation_reloaded")
+    await _settle()
+    await _wait(hass, freezer, 30 * 60, step=60)
+    assert ran == []
+    await _stop(hass)
+
+
+@pytest.mark.parametrize("comes_back", ["unavailable", "unknown"], ids=["stays gone", "loaded without an action"])
+async def test_a_reload_does_not_restart_the_wait_of_a_run_that_sent_a_forced_mode(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], comes_back: str
+) -> None:
+    """Saving any automation reloads: a running fail-safe wait must go on, not start over (and not be dropped)."""
+    await _setup(hass, freezer)
+    _publish(hass, "grid_charging", 60)
+    await _settle()
+    hass.states.async_set(ACTION_SENSOR, "unavailable")
+    await _settle()
+    ran.clear()
+    await _wait(hass, freezer, 10 * 60, step=30)
+    hass.bus.async_fire("automation_reloaded")
+    await _settle()
+    hass.states.async_set(ACTION_SENSOR, comes_back)
+    await _settle()
+    await _wait(hass, freezer, 6 * 60, step=30)
+    assert ran == ["discharge_allowed"]
+    await _stop(hass)
+
+
+# --- after the fail-safe: the car is still followed ---------------------------------------------------------------
+
+
+async def _fail_safe_run(hass: HomeAssistant, freezer: FrozenDateTimeFactory, path: str, **inputs: Any) -> None:
+    """Bring the automation past one of the two fail-safes that give up on BattMind."""
+    if path == "start":
+        await _start_without_battmind(hass, freezer, **inputs)
+    else:
+        await _setup(hass, freezer, **inputs)
+        _publish(hass, "grid_charging", 60)
+        await _settle()
+        hass.states.async_set(ACTION_SENSOR, "unavailable")
+        await _settle()
+    await _wait(hass, freezer, 16 * 60, step=30)
+
+
+async def _car(hass: HomeAssistant, freezer: FrozenDateTimeFactory, watt: str) -> None:
+    hass.states.async_set(EV_POWER, watt)
+    await _settle()
+    await _wait(hass, freezer, 40, step=1)
+
+
+@pytest.mark.parametrize("path", ["start", "lost sensor"])
+async def test_the_car_is_followed_while_battmind_stays_away(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], path: str
+) -> None:
+    hass.states.async_set(EV_POWER, "0")
+    await _fail_safe_run(hass, freezer, path, **EV_INPUTS)
+    assert ran[-1] == "discharge_allowed"
+    ran.clear()
+    await _car(hass, freezer, "7000")
+    assert ran == ["ev_charging"]
+    await _wait(hass, freezer, 30 * 60, step=60)
+    assert ran == ["ev_charging"]  # sent on a change only
+    await _car(hass, freezer, "0")
+    await _car(hass, freezer, "7000")
+    assert ran == ["ev_charging", "discharge_allowed", "ev_charging"]
+    # BattMind is back: its action again, and the car is handled as always
+    ran.clear()
+    _publish(hass, "grid_charging", 60)
+    await _settle()
+    await _car(hass, freezer, "0")
+    assert ran == ["grid_charging", "grid_charging"]
+    await _stop(hass)
+
+
+async def test_the_car_that_stops_after_the_fail_safe_gets_the_battery_back(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    hass.states.async_set(EV_POWER, "7000")
+    await _fail_safe_run(hass, freezer, "start", **EV_INPUTS)
+    await _car(hass, freezer, "0")
+    assert ran == ["ev_charging", "discharge_allowed"]
+    await _stop(hass)
+
+
+async def test_discharging_into_the_car_is_followed_after_the_fail_safe(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    hass.states.async_set(EV_POWER, "7000")
+    hass.states.async_set(EV_ALLOWED, "off")
+    await _fail_safe_run(hass, freezer, "start", **EV_INPUTS, ev_discharge_allowed=EV_ALLOWED)
+    hass.states.async_set(EV_ALLOWED, "on")
+    await _settle()
+    await _wait(hass, freezer, 40, step=1)
+    assert ran == ["ev_charging", "discharge_allowed"]
+    await _stop(hass)
+
+
+async def test_a_car_does_not_end_the_wait_or_lift_a_stop_on_a_running_home_assistant(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    hass.states.async_set(EV_POWER, "0")
+    await _setup(hass, freezer, **EV_INPUTS)
+    _publish(hass, "battery_stopped", 60)
+    await _settle()
+    hass.states.async_set(ACTION_SENSOR, "unavailable")
+    await _settle()
+    ran.clear()
+    await _car(hass, freezer, "7000")
+    await _car(hass, freezer, "0")
+    assert ran == []
+    await _stop(hass)
+
+
+@pytest.mark.parametrize(("starts_at", "then"), [("0", "7000"), ("7000", "0")], ids=["starts", "stops"])
+async def test_a_car_that_changes_while_the_commands_are_sent_is_not_missed(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], starts_at: str, then: str
+) -> None:
+    """The steps of an action can take a while (the blueprint advises delays between them)."""
+    slow = {name: [{"event": "battmind_test", "event_data": {"action": name}}, {"delay": 60}]
+            for name in ("discharge_allowed", "ev_charging")}
+    hass.states.async_set(EV_POWER, starts_at)
+    await _start_without_battmind(hass, freezer, ev_chargers=[EV_POWER], **slow)
+    await _wait(hass, freezer, 14 * 60, step=30)
+    for _ in range(120):
+        if ran:
+            break
+        await _wait(hass, freezer, 1)
+    first = ran[0]
+    hass.states.async_set(EV_POWER, then)  # while the first action is still running
+    await _settle()
+    await _wait(hass, freezer, 150, step=1)
+    assert ran == [first, "ev_charging" if first == "discharge_allowed" else "discharge_allowed"]
+    await _stop(hass)
+
+
+async def test_a_change_of_the_car_must_hold_for_30_seconds(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    hass.states.async_set(EV_POWER, "0")
+    await _fail_safe_run(hass, freezer, "start", **EV_INPUTS)
+    ran.clear()
+    for _ in range(3):  # 20 seconds each time: nothing is sent
+        hass.states.async_set(EV_POWER, "7000")
+        await _settle()
+        await _wait(hass, freezer, 20)
+        hass.states.async_set(EV_POWER, "0")
+        await _settle()
+        await _wait(hass, freezer, 5)
+    assert ran == []
+    await _car(hass, freezer, "7000")
     assert ran == ["ev_charging"]
     await _stop(hass)

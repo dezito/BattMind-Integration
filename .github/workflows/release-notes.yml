@@ -70,7 +70,7 @@ jobs:
             echo "::error::Tag must look like v1.0.9, v1.0.9-beta.1 or v1.0.9.1b1, got '$TAG'"
             exit 1
           fi
-          python3 -m pip install --quiet awesomeversion
+          python3 -m pip install --quiet awesomeversion==25.8.0
           python3 .github/check_version.py "${TAG#v}"
           state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo missing)
           if [ "$state" = "false" ]; then

@@ -106,7 +106,7 @@ The easiest way is the **blueprint** that is installed with the integration
 (*Settings → Automations & scenes → Blueprints → BattMind - control the home battery*). It works with all
 inverters: you add what your inverter should do for each action, and optionally what should happen while
 an EV is charging. If BattMind stops renewing its action, the blueprint's
-[fail-safe](docs/actions.md#fail-safe) ends a forced mode. See [Actions and battery control](docs/actions.md) and the
+[fail-safe](docs/actions.md#fail-safe) ends a forced mode, also when BattMind does not load after a restart. See [Actions and battery control](docs/actions.md) and the
 [inverter pages](docs/README.md#inverters): [Huawei Solar](docs/inverters/huawei.md),
 [SolarEdge](docs/inverters/solaredge.md), [Deye](docs/inverters/deye-solarman.md) and
 [Sofar](docs/inverters/sofar-solarman.md) (the last three are checked against the source, not tested).
@@ -238,7 +238,8 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
 1. **Settings → Devices & services → BattMind**: delete each entry with **⋮ → Delete**. BattMind first saves the
    entry's data to `battmind_backups/<prefix>_<time>_deleted.json`, so it can be imported again in a new entry, and then
    removes its databases, its health-check data (`.storage/battmind.<entry id>.health`), its push notification state
-   (`.storage/battmind.<entry id>.notices`), its repairs and its dashboard.
+   (`.storage/battmind.<entry id>.notices`), the last battery action (`.storage/battmind.<entry id>.action`), its
+   repairs and its dashboard.
 2. Delete the automations that control the home battery, or switch them to other entities: they stop working without
    BattMind's entities.
 3. **HACS** → BattMind → ⋮ → **Remove**, then restart Home Assistant.

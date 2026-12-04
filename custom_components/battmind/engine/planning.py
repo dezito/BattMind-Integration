@@ -131,22 +131,71 @@ class Planning:
         stop = bool(entity_id) and (temperature is None or not minimum <= temperature <= maximum)
         return entity_id, temperature, stop
 
-    def end_forced_action(self) -> None:
+    def end_forced_action(self, start_failed: bool = False) -> None:
         """After a calculation that keeps failing: normal operation instead of a forced mode, one of the modes that keep
         the inverter away from it, the same ones the blueprint's fail-safe ends (the temperature stop where the
-        temperature asks for it). Nothing else is changed, and the action is not renewed (stamp_action)."""
+        temperature asks for it). Nothing else is changed, and the action is not renewed (stamp_action).
+
+        Until a calculation has succeeded the forced mode is the one from before the restart or reload (restored_action).
+        start_failed: no calculation will run at all, so it does not wait for failures.
+
+        A stop the automation test held when the restart came is ended too (the test is over); a real stop never is."""
+        forced = self.last_powerwall_action or self.restored_action
+        test_stop = not self.last_powerwall_action and self.restored_test and forced == "battery_stopped"
         if (
-            self.error_count < FORCED_ACTION_FAILURES
+            (not start_failed and self.error_count < FORCED_ACTION_FAILURES)
             or self._automation_hold is not None
-            or self.last_powerwall_action not in CONTROLLABLE_ACTIONS
+            or not (forced in CONTROLLABLE_ACTIONS or test_stop)
         ):
             return
         action = "battery_stopped" if self.battery_temperature_state()[2] else "discharge_allowed"
-        _LOGGER.warning("The calculation keeps failing: %s is ended with %s", self.last_powerwall_action, action)
+        _LOGGER.warning(
+            "%s: %s is ended with %s", "BattMind could not start" if start_failed else "The calculation keeps failing", forced, action
+        )
         self.set_state("powerwall_action", action)
         self.last_powerwall_action = self._published_action = action
         self.plan_check_note(action)
         self.unblocked_hour = reset_time_to_hour(self.now())
+
+    def end_action_after_failed_start(self) -> None:
+        """The job of a start that failed before the calculations were scheduled. It touches no database."""
+        self.end_forced_action(start_failed=True)
+
+    def calculation_failed(self, error: Exception | str) -> str:
+        """The job for a calculation whose data could not be collected: it counts like a calculation that fails, but never
+        reloads. A reload can't bring the data back, and a start that fails on it would leave BattMind stopped."""
+        self._calculation_failed(error, reload=False)
+        return self.last_powerwall_action
+
+    def _calculation_failed(self, err: Exception | str, reload: bool = True) -> None:
+        """A calculation that did not get through: tell, count, reload after the third (reload), and end a forced mode."""
+        t = self.t
+        detail = f"{err} {type(err)}" if isinstance(err, Exception) else err
+        count = f"{self.error_count + 1}/3 before reload" if reload else f"{self.error_count + 1} in a row"
+        self.notify(
+            f"Error running charge_if_needed() ({count}): {detail}",
+            title=f"{self.title} error",
+            notification_id=f"{self.name}_charge_if_needed_restart_count_error",
+        )
+        self.error_count += 1
+        if self.error_count >= 3 and self._out is not None:
+            self._out.request_reload = reload
+            self.notice("job_failing", True, error=f"{err}"[:300])  # (pushed once: a reload loop that keeps failing is one problem)
+        error_rule = f"{emoji_parse({'error': True})}{t('ui.charge_if_needed.calculation_error', error=err)}"
+        self.set_charging_rule(error_rule)
+        try:
+            # an expired or dropped test action must not stay on the sensor because this calculation failed
+            if self._automation_hold is not None and self.now() >= self._automation_hold["until"]:
+                self._automation_hold, self._automation_abort = None, "expired"
+            self.end_forced_action()
+            self.automation_test_settle()
+            hold = self._automation_hold
+            if hold is not None and self._published_action == hold["action"]:
+                # the held action is still on the sensor: the rule still says that the test runs, with the error under it
+                test_rule = t("ui.automation_test.rule", action=t(f"ui.automation_test.action.{hold['action']}"))
+                self.set_charging_rule(f"🧪{test_rule}\n{error_rule}")
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not put the real action back after a failed calculation")
 
     def charge_if_needed(self, force_recalculate: bool = False) -> str:
         """Update the plan and decide what the battery should do right now."""
@@ -239,6 +288,8 @@ class Planning:
             else:
                 self.set_charging_rule(f"🧪{t('ui.automation_test.rule', action=t(f'ui.automation_test.action.{held}'))}")
             self.set_state("powerwall_action", held or action)
+            if self._out is not None:
+                self._out.held = held is not None
             self._published_action = held or action
             self.plan_check_note("test" if held else action)
             if action != "blocked_solar_charge":
@@ -251,28 +302,5 @@ class Planning:
             self.stamp_action()  # last: only a calculation that got all the way through renews the action
         except Exception as err:  # noqa: BLE001
             _LOGGER.exception("Error running charge_if_needed()")
-            self.notify(
-                f"Error running charge_if_needed() ({self.error_count + 1}/3 before reload): {err} {type(err)}",
-                title=f"{self.title} error",
-                notification_id=f"{self.name}_charge_if_needed_restart_count_error",
-            )
-            self.error_count += 1
-            if self.error_count >= 3 and self._out is not None:
-                self._out.request_reload = True
-                self.notice("job_failing", True, error=f"{err}"[:300])  # (pushed once: a reload loop that keeps failing is one problem)
-            error_rule = f"{emoji_parse({'error': True})}{t('ui.charge_if_needed.calculation_error', error=err)}"
-            self.set_charging_rule(error_rule)
-            try:
-                # an expired or dropped test action must not stay on the sensor because this calculation failed
-                if self._automation_hold is not None and self.now() >= self._automation_hold["until"]:
-                    self._automation_hold, self._automation_abort = None, "expired"
-                self.end_forced_action()
-                self.automation_test_settle()
-                hold = self._automation_hold
-                if hold is not None and self._published_action == hold["action"]:
-                    # the held action is still on the sensor: the rule still says that the test runs, with the error under it
-                    test_rule = t("ui.automation_test.rule", action=t(f"ui.automation_test.action.{hold['action']}"))
-                    self.set_charging_rule(f"🧪{test_rule}\n{error_rule}")
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Could not put the real action back after a failed calculation")
+            self._calculation_failed(err)
         return self.last_powerwall_action

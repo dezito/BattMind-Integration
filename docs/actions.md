@@ -143,6 +143,19 @@ BattMind also ends a forced mode itself when the calculation fails twice in a ro
 [automation test](#test-your-automation) is left alone. This works with your own automations too, but not when
 BattMind hangs or does not run at all: the fail-safe below covers that.
 
+This also holds after a restart of Home Assistant or a reload of BattMind. BattMind remembers the action it last
+showed, so a forced mode from before is ended when no calculation succeeds twice in a row afterwards, or at once
+when the start fails so early that no calculations are scheduled. The old action itself is never shown again. A **Stop
+battery** from before stays, except one that [the automation test](#test-your-automation) was holding when the
+restart came. Without a stored action, BattMind reads the last one from the recorder; if the recorder has none (the sensor is
+excluded or its history purged), nothing is known and nothing is ended.
+
+Data that can't be collected for a calculation (e.g. from a forecast integration) counts as a failed calculation
+too, without the reload of BattMind that repeated failed calculations otherwise cause. A weather integration that
+fails only means there is no forecast.
+
+If BattMind is not loaded at all, nothing in it runs: only the blueprint's fail-safe below can act then.
+
 The blueprint runs **Discharge allowed** (while the car charges: *While the car is charging*) instead of
 `grid_charging`, `force_discharge`, `force_solar_only_charging` or `blocked_solar_charge` when
 
@@ -150,19 +163,30 @@ The blueprint runs **Discharge allowed** (while the car charges: *While the car 
   within about a minute, whatever the repeat interval is. It is run again with the repeat interval (once
   with the repeat off), and the real action is back within about a minute after BattMind calculates again.
 - the action sensor stays `unavailable` or `unknown` for **Wait for an unavailable action** (default 15
-  minutes): the integration is stopped, disabled or doesn't start. It is run once.
+  minutes) while the automation runs a forced mode: the integration is stopped, disabled or doesn't start. It is
+  run once.
+- BattMind is not loaded after a Home Assistant start: the sensor stays `unavailable`, or is missing, for the
+  same wait. It is run once, also with the repeat off. A reload of the automations does not count. A BattMind that is
+  loaded but has not calculated yet shows `unknown` and is left to itself.
+
+After either of the last two, the automation stays and follows the car until BattMind has an action again: it runs
+*While the car is charging* or **Discharge allowed** when that choice has changed for 30 seconds. Saving a change to that automation ends this.
 
 | Input | Meaning |
 |---|---|
 | Fail-safe | on by default. Off: nothing is changed, and the last action keeps being repeated while the sensor shows it |
 | Wait for an unavailable action | minutes before an unavailable action ends a forced mode (default 15) |
 
-**Stop battery** is the temperature safety and is never changed by the fail-safe. With the sensor
+**Stop battery** is the temperature safety. A running automation that sent it never changes it. With the sensor
 unavailable, no temperature is watched either, so the battery stays stopped until BattMind is back.
 
-The fail-safe is part of the running automation, which remembers what it sent. It therefore does nothing
+> **One exception:** when BattMind is not loaded after a Home Assistant start, the automation does not know what
+> it sent before, so **Discharge allowed** can also lift a **Stop battery**. Your battery's own protection (BMS) is
+> not affected. Turn **Fail-safe** off if the stop must never be lifted; then no forced mode is ended either.
 
-- while Home Assistant is down, or after a restart where BattMind never comes up
+The fail-safe is part of the automation. It does nothing
+
+- while Home Assistant is down
 - after one of your steps has failed: the error ends the run until the action changes or something else
   starts it again. For a step that may fail now and then (e.g. a cloud command), set `continue_on_error:
   true` on it in the YAML editor

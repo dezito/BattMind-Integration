@@ -49,8 +49,18 @@ blueprint:
     attribute of the action has passed), or the action stays unavailable, a forced
     mode is ended: "Discharge allowed" is run, so the battery does not keep
     charging from the grid, selling or holding back on an old decision. "Stop
-    battery" (temperature safety) is never lifted. It needs a running automation,
-    so it does not cover a Home Assistant that is down.
+    battery" (temperature safety) is never lifted by this.
+
+
+    After either of these the automation keeps following the car until BattMind
+    has an action again.
+
+
+    If **BattMind is not loaded** after a Home Assistant start, "Discharge
+    allowed" is run after the same wait. What the inverter
+    was last sent is unknown then, so this **can also lift a "Stop battery"**.
+    The fail-safe needs a running automation, so it does not cover a Home
+    Assistant that is down.
 
 
     **Ready-made setups:** others' setups for many inverters, ready to paste,
@@ -58,7 +68,7 @@ blueprint:
   domain: automation
   author: dezito
   homeassistant:
-    min_version: "2024.10.0"
+    min_version: "2025.12.0"
   source_url: https://github.com/dezito/BattMind-Integration/blob/main/custom_components/battmind/blueprints/battery_control.yaml
   input:
     battmind:
@@ -164,7 +174,9 @@ blueprint:
             End a forced mode (charge from grid, forced discharge, solar charging
             only, solar charging blocked) with "Discharge allowed" when BattMind
             no longer renews its action, or the action stays unavailable. "Stop
-            battery" is never changed.
+            battery" is not changed, except when BattMind is not loaded after a
+            Home Assistant start: then "Discharge allowed" is run whatever was sent
+            before.
           default: true
           selector:
             boolean:
@@ -343,6 +355,8 @@ variables:
   fail_safe_minutes: !input fail_safe_minutes
   # the actions the fail-safe ends: never "Stop battery" (temperature safety), and normal operation needs no end
   watched: "{{ fail_safe and action not in ['battery_stopped', 'discharge_allowed'] }}"
+  # not loaded: the sensor is unavailable or gone. A loaded BattMind without an action shows unknown and handles it itself
+  not_loaded: "{{ states[battmind_action] is none or states(battmind_action) == 'unavailable' }}"
   repeat_seconds: >-
     {% set r = repeat_interval %}
     {% if r is mapping %}
@@ -364,17 +378,81 @@ variables:
   ev_discharge_ok: &ev_discharge_ok "{{ ev_discharge_entity != '' and is_state(ev_discharge_entity, 'on') and (ev_discharge_min_entity == '' or states(home_battery_entity) | float(0) > states(ev_discharge_min_entity) | float(100)) }}"
 
 conditions:
-  - alias: BattMind has a valid action
+  # without BattMind only a real Home Assistant start counts: a reload of the automations (saving any automation) never does
+  - alias: BattMind has a valid action, or is not loaded when Home Assistant has started
     condition: template
-    value_template: "{{ action in battmind_actions }}"
-  - alias: Started or reloaded - only when the action is repeated
+    value_template: >-
+      {{ action in battmind_actions
+         or (fail_safe and not_loaded and trigger.id == 'start' and trigger.platform == 'homeassistant') }}
+  - alias: Started or reloaded - only when the action is repeated, or BattMind is not loaded
     condition: template
-    value_template: "{{ trigger.id != 'start' or repeat_seconds | float > 0 }}"
+    value_template: "{{ trigger.id != 'start' or repeat_seconds | float > 0 or not_loaded }}"
   - alias: Discharging into the car changed - only matters while the car is charging
     condition: template
     value_template: "{{ trigger.id != 'ev_discharge' or car_charging }}"
 
 actions:
+  # only a Home Assistant start gets here without BattMind (see the conditions); a manual run has no trigger id
+  - alias: Fail-safe - BattMind is not loaded after a start
+    if: "{{ fail_safe and not_loaded and trigger is defined and trigger.id | default('') == 'start' }}"
+    then:
+      # ends when BattMind loads; an action that comes restarts the automation
+      - wait_template: "{{ states[battmind_action] is not none and states(battmind_action) != 'unavailable' }}"
+        timeout:
+          minutes: "{{ fail_safe_minutes | int(15) }}"
+        continue_on_timeout: true
+      - if: "{{ not wait.completed }}"
+        # what the inverter was last sent is unknown: normal operation, also if that was "Stop battery" (user decision)
+        then: &end_with_normal_operation
+          # looked at again: no trigger restarts the waiting run, and the car may have started in the meantime
+          - variables:
+              car_charging: *car_charging
+              ev_discharge_ok: *ev_discharge_ok
+          - choose:
+              - alias: Car is charging (and discharging into it is not allowed)
+                conditions: "{{ car_charging and not ev_discharge_ok }}"
+                sequence: !input ev_charging
+            default: !input discharge_allowed
+          # BattMind is still away: stay, and follow the car until it has an action again (that restarts the automation).
+          # Letting the car triggers through the conditions instead could lift a "Stop battery" on a running instance.
+          - if: "{{ ev_actions | count > 0 and ev_chargers | count > 0 }}"
+            then:
+              - variables:
+                  kept_out: "{{ car_charging and not ev_discharge_ok }}"
+              - repeat:
+                  while: "{{ states(battmind_action) not in battmind_actions }}"
+                  sequence:
+                    # every round is a change of the last one: no variable has to be kept between them
+                    - variables:
+                        sent_kept_out: "{{ kept_out == (repeat.index % 2 == 1) }}"
+                    # wait until the car calls for the other action and keeps doing so for 30 seconds. A wait_template, not
+                    # a trigger: it also sees a change that came while the commands above were still being sent
+                    - repeat:
+                        sequence:
+                          - variables:
+                              wanted: "{{ not sent_kept_out }}"
+                          - wait_template: &car_wants >-
+                              {%- set ns = namespace(on=false) -%}
+                              {%- for e in ([ev_chargers] if ev_chargers is string else ev_chargers or []) -%}
+                                {%- set unit = state_attr(e, 'unit_of_measurement') -%}
+                                {%- set watt = states(e) | float(0) * (1000000 if unit == 'MW' else 1000 if unit == 'kW' else 1) -%}
+                                {%- if watt > ev_threshold | float -%}{%- set ns.on = true -%}{%- endif -%}
+                              {%- endfor -%}
+                              {%- set may_discharge = ev_discharge_entity != '' and is_state(ev_discharge_entity, 'on') and (ev_discharge_min_entity == '' or states(home_battery_entity) | float(0) > states(ev_discharge_min_entity) | float(100)) -%}
+                              {{ (ns.on and not may_discharge) == wanted }}
+                          - variables:
+                              wanted: "{{ sent_kept_out }}"
+                          - wait_template: *car_wants
+                            timeout: "00:00:30"
+                            continue_on_timeout: true
+                        # not back to what was sent within the 30 seconds
+                        until: "{{ not wait.completed }}"
+                    - choose:
+                        - alias: Car is charging (and discharging into it is not allowed)
+                          conditions: "{{ not sent_kept_out }}"
+                          sequence: !input ev_charging
+                      default: !input discharge_allowed
+      - stop: BattMind was not loaded
   - alias: Run the action, and again every repeat interval
     repeat:
       sequence:
@@ -432,13 +510,4 @@ actions:
           minutes: "{{ fail_safe_minutes | int(15) }}"
         continue_on_timeout: true
       - if: "{{ not wait.completed }}"
-        then:
-          # looked at again: no trigger restarts the waiting run, and the car may have started in the meantime
-          - variables:
-              car_charging: *car_charging
-              ev_discharge_ok: *ev_discharge_ok
-          - choose:
-              - alias: Car is charging (and discharging into it is not allowed)
-                conditions: "{{ car_charging and not ev_discharge_ok }}"
-                sequence: !input ev_charging
-            default: !input discharge_allowed
+        then: *end_with_normal_operation
