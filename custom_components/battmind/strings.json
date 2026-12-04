@@ -1278,6 +1278,7 @@
         "range_step": {"name": "Capacity range step", "description": "Positive capacity increment in kWh. Provide this with range_start and range_end; at most 12 values are simulated."},
         "module_capacity": {"name": "Battery module capacity", "description": "Optional module comparison. Provide this with module_price; candidates add whole modules to current capacity."},
         "module_price": {"name": "Battery module price", "description": "Price of one module in the configured currency; excludes installation and other costs. Zero is allowed."},
+        "current_battery_cost": {"name": "Current battery cost", "description": "Optional, with the module comparison: what the current battery cost in total, with inverter and installation. Replaces the price calculated from the module price. Needs a module price above 0; 0 means calculated."},
         "module_count": {"name": "Additional battery modules", "description": "Number of whole modules after the current-capacity baseline; defaults to 5 and is limited to 12."},
         "minimum_level": {"name": "Minimum battery level", "description": "Temporary minimum battery state of charge in percent. Leave out to use the current setting."},
         "maximum_level": {"name": "Maximum battery level", "description": "Temporary maximum battery state of charge in percent. Leave out to use the current setting."},
@@ -1478,6 +1479,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Price per module"
+      },
+      "what_if_current_battery_cost": {
+        "name": "What-if – Price of current battery"
       },
       "what_if_module_count": {
         "name": "What-if – Additional modules"

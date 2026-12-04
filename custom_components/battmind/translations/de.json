@@ -1301,6 +1301,9 @@
       "what_if_module_price": {
         "name": "What-if – Preis je Modul"
       },
+      "what_if_current_battery_cost": {
+        "name": "What-if – Preis der aktuellen Batterie"
+      },
       "what_if_module_count": {
         "name": "What-if – Zusätzliche Module"
       },
@@ -1755,6 +1758,7 @@
         "range_step": {"name": "Schrittweite des Kapazitätsbereichs", "description": "Positive Kapazitätsschrittweite in kWh. Zusammen mit range_start und range_end angeben; es werden höchstens 12 Werte simuliert."},
         "module_capacity": {"name": "Kapazität des Batteriemoduls", "description": "Optionaler Modulvergleich. Zusammen mit module_price angeben; die Kandidaten ergänzen ganze Module zur aktuellen Kapazität."},
         "module_price": {"name": "Preis des Batteriemoduls", "description": "Preis für ein Modul in der konfigurierten Währung; Installation und weitere Kosten sind nicht enthalten. Null ist zulässig."},
+        "current_battery_cost": {"name": "Preis der aktuellen Batterie", "description": "Optional, mit dem Modulvergleich: was die aktuelle Batterie insgesamt gekostet hat, mit Wechselrichter und Installation. Ersetzt den aus dem Modulpreis berechneten Preis. Erfordert einen Modulpreis über 0; 0 bedeutet berechnet."},
         "module_count": {"name": "Zusätzliche Batteriemodule", "description": "Anzahl ganzer Module nach der Vergleichsbasis mit aktueller Kapazität; Standardwert 5, höchstens 12."},
         "minimum_level": {"name": "Minimaler Batteriestand", "description": "Vorübergehender minimaler Ladestand der Batterie in Prozent. Weglassen, um die aktuelle Einstellung zu verwenden."},
         "maximum_level": {"name": "Maximaler Batteriestand", "description": "Vorübergehender maximaler Ladestand der Batterie in Prozent. Weglassen, um die aktuelle Einstellung zu verwenden."},

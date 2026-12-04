@@ -2263,6 +2263,19 @@ def test_what_if_module_comparison_uses_same_assumptions_and_avoids_partial_year
     assert all(row["annualized_incremental_gain"] is None for row in module["rows"])
     assert all(row["payback_years"] is None for row in module["rows"])
     assert "module_comparison" not in baseline.value
+    assert "current_battery_cost" not in module
+
+    priced = engine.run_job(
+        realistic_snapshot(now, 40, {"optimizer_control": True}),
+        engine.what_if,
+        deepcopy(data),
+        overrides,
+        module_comparison={**options, "current_battery_cost": 30000.0},
+    )
+    assert priced.error is None, priced.error
+    # the price is only carried to the result: the simulation itself is the same
+    assert priced.value["module_comparison"]["current_battery_cost"] == 30000.0
+    assert priced.value["module_comparison"]["rows"] == module["rows"]
 
 
 @pytest.mark.parametrize("production_price", [-1.0, 1.5])

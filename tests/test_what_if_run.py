@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 import yaml
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.template import Template
 
@@ -20,6 +20,7 @@ from custom_components.battmind.engine import BattMindEngine, JobResult, Snapsho
 from custom_components.battmind.engine.planner.replay import WhatIfCancelled, replay_history
 from custom_components.battmind.management.backup import _collect_settings
 from custom_components.battmind.management.dashboard_build import render_dashboard
+from custom_components.battmind.management.what_if_request import what_if_module_options
 from custom_components.battmind.management.what_if_storage import DashboardJob
 from .conftest import PREFIX, async_join_workers
 from .test_analysis import _measured_engine
@@ -195,6 +196,23 @@ async def test_range_modules_and_scenario_overrides_reach_the_simulation(hass, l
     assert record["inputs"]["range_end"] == 10.0 and record["inputs"]["module_count"] == 3.0
     assert hass.states.get(f"binary_sensor.{PREFIX}_what_if_has_range").state == "on"
     assert hass.states.get(f"binary_sensor.{PREFIX}_what_if_has_modules").state == "on"
+
+
+@pytest.mark.parametrize(("modules", "cost", "sent"), [(True, 30000, True), (True, 0, False), (False, 30000, False)])
+async def test_the_current_battery_cost_is_part_of_the_module_comparison_only(hass, loaded_entry, modules, cost, sent):
+    coordinator = loaded_entry.runtime_data
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value=simulation()))
+    await set_number(hass, "what_if_battery_size", 20)
+    await switch(hass, "what_if_modules", modules)
+    await set_number(hass, "what_if_module_price", 100)
+    await set_number(hass, "what_if_current_battery_cost", cost)
+
+    await run(hass)
+
+    call = coordinator.async_what_if.call_args
+    # never an override of the scenario
+    assert call.args[0] == {"battery_size": 20.0}
+    assert call.kwargs.get("module_comparison", {}).get("current_battery_cost") == (30000.0 if sent else None)
 
 
 async def test_a_rule_the_battery_cannot_run_is_not_a_scenario_value(hass, loaded_entry):
@@ -598,6 +616,29 @@ async def test_service_accepts_optional_module_comparison(hass, loaded_entry):
         "module_price": 0.0,
         "module_count": 3,
     }
+
+
+async def test_service_passes_the_current_battery_cost_to_the_module_comparison(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value={"module_comparison": {"rows": []}}))
+    data = {"config_entry_id": loaded_entry.entry_id, "current_battery_cost": 30000}
+    with (
+        patch("custom_components.battmind.persistent_notification.async_create"),
+        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+    ):
+        # a price alone is not silently ignored
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(DOMAIN, "what_if", data, blocking=True, return_response=True)
+        coordinator.async_what_if.assert_not_called()
+        # 0 is "not entered": on its own it is no module comparison
+        assert what_if_module_options({"current_battery_cost": 0}) is None
+        await hass.services.async_call(
+            DOMAIN, "what_if", {**data, "module_capacity": 2.5, "module_price": 1000},
+            blocking=True, return_response=True,
+        )
+
+    assert coordinator.async_what_if.call_args.args[:2] == ({}, 365)
+    assert coordinator.async_what_if.call_args.kwargs["module_comparison"]["current_battery_cost"] == 30000.0
 
 
 async def test_stop_does_not_target_the_ordinary_service(hass, loaded_entry):

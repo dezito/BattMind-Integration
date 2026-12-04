@@ -219,6 +219,15 @@ def _range_view(simulation: dict, months: dict | None, t: Translate) -> dict | N
     }
 
 
+def _entered_current_cost(comparison: dict) -> float | None:
+    """The entered price of the current battery, or None when it is priced like the modules.
+
+    Only with a current battery and a module price above 0: the extra modules are never drawn as free next to it.
+    """
+    values = [comparison.get(key) for key in ("current_battery_cost", "base_capacity", "module_price")]
+    return values[0] if all(_finite(value) and value > 0 for value in values) else None
+
+
 def payback_series(comparison: dict, annual: dict, t: Translate, language: str) -> list[dict] | None:
     """One result per setup against no battery (price, yearly saving, payback), or None when the numbers are unknown.
 
@@ -231,6 +240,8 @@ def payback_series(comparison: dict, annual: dict, t: Translate, language: str) 
     * ``years``: where the line crosses the line before it. For the current battery that is the no-battery line, for
       +N modules the last added module on its own (its price divided by its extra yearly saving).
 
+    The current battery price is the one the user entered (_entered_current_cost()), else the module price per kWh.
+
     The series is None when the price of the current battery is unknown, negative or (with a current battery) zero,
     or the yearly bill without a battery is not a number: a missing price is never treated as 0. A negative bill is a
     real net-exporter bill and is drawn.
@@ -242,7 +253,8 @@ def payback_series(comparison: dict, annual: dict, t: Translate, language: str) 
     if not all(_finite(value) for value in (base_capacity, module_capacity, module_price)) or module_capacity <= 0:
         return None
     has_current_battery = base_capacity > 0
-    current_cost = base_capacity / module_capacity * module_price
+    entered = _entered_current_cost(comparison)
+    current_cost = base_capacity / module_capacity * module_price if entered is None else entered
     usable = [
         row for row in rows
         if _finite((row.get("annual_bill") or {}).get("with")) and _finite(row.get("cumulative_cost"))
@@ -352,7 +364,8 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
     current = line(0)
     if current and current["total_years"] is not None:
         sentences.append(t(
-            "dashboard.what_if_module_summary_current",
+            "dashboard.what_if_module_summary_current" if _entered_current_cost(comparison) is None
+            else "dashboard.what_if_module_summary_current_entered",
             capacity=capacity_text(current["capacity"]), price=money_text(current["start"]),
             gain=money_text(lines[0]["rate"] - current["rate"]), currency=currency,
             time=duration_text(current["total_years"], t),
@@ -386,7 +399,8 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
         payback = (step or {}).get("payback_years")
         faster = not _finite(payback) or first["total_years"] < payback
         sentences.append(t(
-            "dashboard.what_if_module_summary_total" if faster else "dashboard.what_if_module_summary_total_plain",
+            # not "as if bought today" with an entered price: that one was paid earlier
+            "dashboard.what_if_module_summary_total" if faster and _entered_current_cost(comparison) is None else "dashboard.what_if_module_summary_total_plain",
             capacity=capacity_text(first["capacity"]), time=duration_text(first["total_years"], t),
         ))
     if sentences:
@@ -474,6 +488,7 @@ def _module_view(simulation: dict, months: dict | None, t: Translate, language: 
         "rows": rows,
         "has_no_payback": has_no_payback,
         "payback_missing": has_annual and lines is None,
+        "current_price_entered": bool(lines) and _entered_current_cost(comparison) is not None,
         "payback_chart": chart,
         "payback_apex": payback_apex,
         "monthly": monthly,
@@ -566,12 +581,14 @@ _INPUT_LABELS = {
     "module_capacity": "dashboard.what_if_module_capacity",
     "module_price": "dashboard.what_if_module_price",
     "module_count": "dashboard.what_if_module_count",
+    "current_battery_cost": "dashboard.what_if_current_battery_cost",
 }
 
 
 # a capacity is shown with one decimal, a price with two, the days and the number of modules as they are
 _INPUT_DECIMALS = {
     "battery_size": 1, "range_start": 1, "range_end": 1, "range_step": 1, "module_capacity": 1, "module_price": 2,
+    "current_battery_cost": 2,
 }
 
 

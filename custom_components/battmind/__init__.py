@@ -371,6 +371,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         module_comparison = _what_if_module_options(call.data)
         range_keys = {
             "range_start", "range_end", "range_step", "module_capacity", "module_price", "module_count",
+            "current_battery_cost",
         }
         overrides = {
             key: value

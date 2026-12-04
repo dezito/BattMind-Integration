@@ -191,6 +191,9 @@
       "what_if_module_price": {
         "default": "mdi:cash"
       },
+      "what_if_current_battery_cost": {
+        "default": "mdi:cash-check"
+      },
       "what_if_module_count": {
         "default": "mdi:counter"
       },

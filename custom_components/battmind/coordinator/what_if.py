@@ -37,7 +37,7 @@ _LOGGER = logging.getLogger(__name__)
 # the request fields that are not overrides of the scenario
 _REQUEST_FIELDS = (
     "config_entry_id", "history_days", "range_start", "range_end", "range_step",
-    "module_capacity", "module_price", "module_count",
+    "module_capacity", "module_price", "module_count", "current_battery_cost",
 )
 # a failed attempt is shown with one of these reasons (texts: dashboard.what_if_reason_<reason>)
 INTERNAL_ERROR = "internal_error"
@@ -109,6 +109,9 @@ class CoordinatorWhatIf:
                     if value is None:
                         raise vol.Invalid(f"what_if_{key} has no value")
                     data[key] = float(value)
+        cost = inputs.get("what_if_current_battery_cost")
+        if inputs.get("what_if_modules") and cost is not None and float(cost) > 0:
+            data["current_battery_cost"] = float(cost)
         unsupported = unsupported_switches(unsupported_actions(self.config))
         for entity_key, key in WHAT_IF_RULE_SELECTS.items():
             # a rule that needs an action the battery can't run is off, it can't be a scenario value

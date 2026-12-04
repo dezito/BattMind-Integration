@@ -29,6 +29,7 @@ WHAT_IF_SCHEMA = vol.Schema(
         vol.Optional("module_capacity"): vol.All(vol.Coerce(float), vol.Range(min=0.001, max=1000)),
         vol.Optional("module_price"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000000000)),
         vol.Optional("module_count"): vol.All(vol.Coerce(float), vol.Range(min=1, max=12), whole_module_count),
+        vol.Optional("current_battery_cost"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000000000)),
         vol.Optional("minimum_level"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("maximum_level"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("starting_level"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
@@ -128,7 +129,8 @@ def what_if_module_options(data: dict) -> dict | None:
     has_capacity = "module_capacity" in data
     has_price = "module_price" in data
     has_count = "module_count" in data
-    if not has_capacity and not has_price and not has_count:
+    has_cost = data.get("current_battery_cost", 0) != 0  # 0 is not entered, also on its own
+    if not has_capacity and not has_price and not has_count and not has_cost:
         return None
     if not has_capacity or not has_price:
         raise ServiceValidationError(
@@ -138,6 +140,7 @@ def what_if_module_options(data: dict) -> dict | None:
     capacity = float(data["module_capacity"])
     price = float(data["module_price"])
     count = int(data.get("module_count", 5))
+    cost = float(data.get("current_battery_cost", 0.0))
     if (
         not math.isfinite(capacity)
         or capacity <= 0
@@ -145,13 +148,18 @@ def what_if_module_options(data: dict) -> dict | None:
         or not math.isfinite(price)
         or price < 0
         or not 1 <= count <= 12
+        or not math.isfinite(cost)
+        or cost < 0
     ):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="what_if_module_invalid",
         )
-    return {
+    options = {
         "module_capacity": capacity,
         "module_price": price,
         "module_count": count,
     }
+    if cost > 0:  # 0 is not entered
+        options["current_battery_cost"] = cost
+    return options

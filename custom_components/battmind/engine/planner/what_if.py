@@ -904,6 +904,9 @@ class WhatIf:
                 },
                 "rows": rows,
             }
+            # what the user paid for the current battery: only used by the payback of the view
+            if module_comparison.get("current_battery_cost") is not None:
+                module_result["current_battery_cost"] = float(module_comparison["current_battery_cost"])
         current_cfg, cfg = current.pop("config"), summary.pop("config")
         coverage, estimate = self._what_if_coverage(
             data.get("requested_period"), tz, timestamps, hours, required, price_sources, current, summary

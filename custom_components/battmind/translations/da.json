@@ -1278,6 +1278,7 @@
         "range_step": {"name": "Trin i kapacitetsinterval", "description": "Positivt kapacitetstrin i kWh. Angiv det sammen med range_start og range_end; højst 12 værdier simuleres."},
         "module_capacity": {"name": "Batterimodulkapacitet", "description": "Valgfri modulsammenligning. Angiv sammen med module_price; kandidater tilføjer hele moduler til den nuværende kapacitet."},
         "module_price": {"name": "Batterimodulpris", "description": "Pris for ét modul i den konfigurerede valuta; installation og andre omkostninger er ikke medregnet. Nul er tilladt."},
+        "current_battery_cost": {"name": "Pris på nuværende batteri", "description": "Valgfri, sammen med modulsammenligningen: hvad det nuværende batteri har kostet i alt, med inverter og montering. Erstatter prisen beregnet ud fra modulprisen. Kræver en modulpris over 0; 0 betyder beregnet."},
         "module_count": {"name": "Ekstra batterimoduler", "description": "Antal hele moduler efter grundlinjen med nuværende kapacitet; standard er 5, højst 12."},
         "minimum_level": {"name": "Minimum batteriniveau", "description": "Midlertidigt minimum for batteriets ladeniveau i procent. Udelad feltet for at bruge den nuværende indstilling."},
         "maximum_level": {"name": "Maksimum batteriniveau", "description": "Midlertidigt maksimum for batteriets ladeniveau i procent. Udelad feltet for at bruge den nuværende indstilling."},
@@ -1478,6 +1479,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Pris pr. modul"
+      },
+      "what_if_current_battery_cost": {
+        "name": "What-if – Pris på nuværende batteri"
       },
       "what_if_module_count": {
         "name": "What-if – Ekstra moduler"

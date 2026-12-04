@@ -55,7 +55,8 @@ There are two ways to run a simulation.
 
 **From the dashboard.** The **What-if** tab of the BattMind dashboard has the inputs as entities: the
 history in days, the battery size, a capacity range (a switch with start, end and step) and a module
-comparison (a switch with module capacity, price and number of modules). The rules and settings of the
+comparison (a switch with module capacity, price and number of modules, and optionally the price of the current
+battery). The rules and settings of the
 scenario are one entity each (*current*, *on* or *off* for a rule switch; a number or text that has no
 value until you enter one, which means *current*). Turn on **Run simulation** (the switch
 `switch.<prefix>_what_if_run`) to run one; turning it off cancels it. **Reset to current** (a button) clears
@@ -126,7 +127,14 @@ the live engine, in a short job at the start. The [charging power by battery lev
 is not simulated: the replay charges at the configured rate all the way up.
 
 For an optional module comparison, provide **module_capacity** and **module_price** together;
-**module_count** is optional (defaults to 5 and is limited to 12). The comparison starts with the
+**module_count** is optional (defaults to 5 and is limited to 12).
+**current_battery_cost** is optional too: what the current battery cost in total, with inverter and installation. It
+replaces the price of the current battery that is otherwise calculated from the module price per kWh, in the payback
+of the whole battery (table, graph and summary). The payback of a module alone and the simulation do not change. It is
+only used with a current battery and a module price above 0; 0 or left out means calculated. If you needed a new
+inverter anyway, subtract its price. On the dashboard it is used when the module comparison is on.
+
+The comparison starts with the
 current battery capacity, then simulates that baseline and each cumulative whole-module increase.
 Every case uses the same other supplied overrides, so the baseline is re-simulated with the candidates'
 assumptions rather than reusing the differently configured **current** result. Module capacities may
@@ -172,7 +180,8 @@ does not substitute default settings. The `annual.method` is `strict`, `estimate
 `unavailable`; an unavailable method also has a `status_reason`.
 `annual.rows[*].module_count` is the number of added modules.
 `cumulative_cost` and `annual_bill` feed the payback graph (a setup's line starts at the current
-battery price plus `cumulative_cost` and rises with its `annual_bill.with`); the marginal table uses
+battery price (**current_battery_cost**, else calculated from the module price) plus `cumulative_cost` and rises
+with its `annual_bill.with`); the marginal table uses
 the price of the last added module and `marginal_vs_previous.annual_gain` (its `payback_years`). The
 graph's time for each extra module count is where its line crosses the line before it. It uses the
 unscaled yearly bills, so it equals that figure for the `estimated` method; with `strict`, whose gains
@@ -225,7 +234,7 @@ configurations, as in other simulations.
 | Battery | **battery_size**, **minimum_level**, **maximum_level**, **starting_level**, **max_charging_power**, **max_discharging_power**, **round_trip_loss**, **wear_cost_per_kwh** |
 | Controller | **optimizer_control** (on: whole period optimisation, off: rules), **use_midnight_battery_level**, **solar_charging**, **enhance_battery_efficiency** |
 | Profit and selling | **min_profit_per_kwh**, **min_total_profit**, **min_sell_kwh**, **usage_reserve**, **exclude_sell_hours** |
-| Module comparison | **module_capacity**, **module_price**, **module_count** |
+| Module comparison | **module_capacity**, **module_price**, **module_count**, **current_battery_cost** |
 | Charging rules | **cheapest_hour_fill_planner**, **cheapest_hour_fill_up**, **cheap_price_periods**, **cheapest_price_rise_threshold**, **cheap_price_period_rise_threshold**, **most_expensive_planner**, **needed_before_max_level_planner**, **negative_price_planner**, **grid_charge_to_sell** |
 | Discharging and selling rules | **only_discharge_on_profit**, **prioritize_discharge_hours_by_energy_cost**, **discharge_before_solar**, **most_profit**, **sell_excess_kwh_available**, **force_powerwall_max_hours_old_discharge**, **powerwall_max_hours_old** |
 | Solar | **optimize_solar_charging** |
@@ -256,7 +265,7 @@ the current value beside the scenario value for each setting you changed.
 | **difference.profit** | scenario profit minus current profit; positive is better |
 | **difference.bill** | scenario bill minus current bill; negative is better |
 | **range** | only when all three capacity interval fields are supplied: entries with exactly **battery_size**, **profit**, **bill**, **difference_profit**, **difference_bill**, and **months** (`YYYY-MM` → that month's battery profit; the values sum to **profit** up to cent rounding), each compared with the current configuration |
-| **module_comparison** | only when module capacity and price are supplied: same-assumption current-capacity baseline plus cumulative whole-module results, actual matched-hour coverage, incremental historical gains, separate module costs, and annualization/payback fields when data suffices |
+| **module_comparison** | only when module capacity and price are supplied: same-assumption current-capacity baseline plus cumulative whole-module results, actual matched-hour coverage, incremental historical gains, separate module costs, and annualization/payback fields when data suffices; **current_battery_cost** only when it was entered |
 | **coverage** | only when at least 24 hours of the requested period have no data: requested and missing hours, the hours missing before the first simulated hour and inside the period (**gap_hours**), the entity whose history starts last (**limited_by**) and the requested/simulated hours per month |
 | **estimate** | the rough estimate of the whole requested period (see below), or empty when there is too little data |
 

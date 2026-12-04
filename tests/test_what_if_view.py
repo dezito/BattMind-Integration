@@ -261,6 +261,44 @@ def test_module_summary_leaves_out_sentences_with_unknown_numbers() -> None:
     assert all("None" not in sentence and "nan" not in sentence for sentence in summary)
 
 
+def test_entered_current_battery_cost_replaces_the_derived_price() -> None:
+    comparison = module_comparison(current_battery_cost=3000.0)
+    none, current, first, second = payback_series(comparison, comparison["annual"], translator(), "en")
+    assert (current["start"], current["total_years"]) == (3000.0, 15.0)
+    # the whole battery starts at the entered price plus the modules, the module alone is unchanged
+    assert (first["start"], first["years"]) == (4000.0, 20.0)
+    assert first["total_years"] == pytest.approx(4000 / 250)
+    assert second["start"] == 5000.0
+
+    module = view(simulation(module_comparison=comparison))["module"]
+    assert module["current_price_entered"] is True
+    assert module["rows"][0]["whole_cost"] == 3000.0
+    assert any("at your price of 3000.00" in sentence for sentence in module["summary"])
+    assert not any("bought the whole battery today" in sentence for sentence in module["summary"])
+
+
+@pytest.mark.parametrize("cost", [None, 0.0, -5.0, math.nan])
+def test_without_an_entered_cost_the_current_battery_is_priced_like_the_modules(cost) -> None:
+    comparison = module_comparison(current_battery_cost=cost)
+    lines = payback_series(comparison, comparison["annual"], translator(), "en")
+    assert lines[1]["start"] == 2000.0
+    module = view(simulation(module_comparison=comparison))["module"]
+    assert module["current_price_entered"] is False
+    assert any("is priced at about 2000.00" in sentence for sentence in module["summary"])
+
+
+def test_entered_cost_needs_a_current_battery_and_a_module_price() -> None:
+    comparison = module_comparison(current_battery_cost=3000.0, base_capacity=0.0)
+    lines = payback_series(comparison, comparison["annual"], translator(), "en")
+    assert [line["start"] for line in lines] == [0.0, 1000.0, 2000.0]
+    # a module price of 0 (the default of the input) never draws extra modules as free next to a real battery price
+    comparison = module_comparison(current_battery_cost=3000.0, module_price=0.0)
+    for row in comparison["annual"]["rows"]:
+        row["cumulative_cost"] = 0.0
+    assert payback_series(comparison, comparison["annual"], translator(), "en") is None
+    assert view(simulation(module_comparison=comparison))["module"]["current_price_entered"] is False
+
+
 def test_module_without_payback_is_marked_and_the_summary_says_so() -> None:
     comparison = module_comparison()
     comparison["annual"]["rows"][1]["marginal_vs_previous"] = {"annual_gain": -5.0, "payback_years": None}

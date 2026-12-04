@@ -96,6 +96,14 @@ what_if:
           min: 0
           step: 0.01
           mode: box
+    current_battery_cost:
+      name: Current battery cost
+      description: Optional, with the module comparison. What the current battery cost in total, with inverter and installation. Replaces the price calculated from the module price. Needs a module price above 0; 0 means calculated.
+      selector:
+        number:
+          min: 0
+          step: 0.01
+          mode: box
     module_count:
       name: Additional battery modules
       description: Number of whole modules to compare after the current-capacity baseline; defaults to 5 and is limited to 12.
