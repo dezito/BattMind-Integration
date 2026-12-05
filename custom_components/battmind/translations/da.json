@@ -318,7 +318,7 @@
       },
       "prices_stromligning_tariffs": {
         "title": "Strømligning - tariffer ved salg",
-        "description": "Ved salg fratrækkes tariffer og afgifter prisen, og transport-/systemtarif og salgsgebyr lægges til. Lad et felt være tomt for at bruge 0.\n\nTarif-sensorerne kan være deaktiveret i Strømligning, og så kan de ikke vælges her: aktivér dem først under **Indstillinger → Enheder og tjenester → Entiteter** (*Vis deaktiverede entiteter*).\n\n⚠️ Deaktiverede Strømligning-sensorer, som ikke kan vælges her: {stromligning_disabled}",
+        "description": "Ved salg trækkes tarifferne, afgifterne og elselskabets tillæg i prisen fra, og derefter det, salget koster: salgsgebyret samt Energinets nettarif og systemtariffen en gang til. Lad et felt være tomt for at bruge 0.\n\nTarif-sensorerne kan være deaktiveret i Strømligning, og så kan de ikke vælges her: aktivér dem først under **Indstillinger → Enheder og tjenester → Entiteter** (*Vis deaktiverede entiteter*).\n\n⚠️ Deaktiverede Strømligning-sensorer, som ikke kan vælges her: {stromligning_disabled}",
         "data": {
           "stromligning_sell_distribution": "Transporttarif",
           "stromligning_sell_electricity_tax": "Elafgift",
@@ -336,7 +336,7 @@
       },
       "prices_stromligning_tariffs_ready": {
         "title": "Strømligning - tariffer ved salg",
-        "description": "Ved salg fratrækkes tariffer og afgifter prisen, og transport-/systemtarif og salgsgebyr lægges til. Lad et felt være tomt for at bruge 0.\n\n✅ Alle de Strømligning-sensorer, der kan vælges på denne side, er aktiveret.",
+        "description": "Ved salg trækkes tarifferne, afgifterne og elselskabets tillæg i prisen fra, og derefter det, salget koster: salgsgebyret samt Energinets nettarif og systemtariffen en gang til. Lad et felt være tomt for at bruge 0.\n\n✅ Alle de Strømligning-sensorer, der kan vælges på denne side, er aktiveret.",
         "data": {
           "stromligning_sell_distribution": "Transporttarif",
           "stromligning_sell_electricity_tax": "Elafgift",
@@ -354,7 +354,7 @@
       },
       "prices_stromligning_tariffs_missing": {
         "title": "Strømligning - tariffer ved salg",
-        "description": "Ved salg fratrækkes tariffer og afgifter prisen, og transport-/systemtarif og salgsgebyr lægges til. Lad et felt være tomt for at bruge 0.\n\n⚠️ Der blev ikke fundet nogen Strømligning-sensorer til denne side. Sæt først Strømligning-integrationen op.",
+        "description": "Ved salg trækkes tarifferne, afgifterne og elselskabets tillæg i prisen fra, og derefter det, salget koster: salgsgebyret samt Energinets nettarif og systemtariffen en gang til. Lad et felt være tomt for at bruge 0.\n\n⚠️ Der blev ikke fundet nogen Strømligning-sensorer til denne side. Sæt først Strømligning-integrationen op.",
         "data": {
           "stromligning_sell_distribution": "Transporttarif",
           "stromligning_sell_electricity_tax": "Elafgift",
@@ -880,7 +880,7 @@
       },
       "prices_stromligning_tariffs": {
         "title": "Strømligning - tariffer ved salg",
-        "description": "Ved salg fratrækkes tariffer og afgifter prisen, og transport-/systemtarif og salgsgebyr lægges til. Lad et felt være tomt for at bruge 0.\n\nTarif-sensorerne kan være deaktiveret i Strømligning, og så kan de ikke vælges her: aktivér dem først under **Indstillinger → Enheder og tjenester → Entiteter** (*Vis deaktiverede entiteter*).\n\n⚠️ Deaktiverede Strømligning-sensorer, som ikke kan vælges her: {stromligning_disabled}",
+        "description": "Ved salg trækkes tarifferne, afgifterne og elselskabets tillæg i prisen fra, og derefter det, salget koster: salgsgebyret samt Energinets nettarif og systemtariffen en gang til. Lad et felt være tomt for at bruge 0.\n\nTarif-sensorerne kan være deaktiveret i Strømligning, og så kan de ikke vælges her: aktivér dem først under **Indstillinger → Enheder og tjenester → Entiteter** (*Vis deaktiverede entiteter*).\n\n⚠️ Deaktiverede Strømligning-sensorer, som ikke kan vælges her: {stromligning_disabled}",
         "data": {
           "stromligning_sell_distribution": "Transporttarif",
           "stromligning_sell_electricity_tax": "Elafgift",
@@ -898,7 +898,7 @@
       },
       "prices_stromligning_tariffs_ready": {
         "title": "Strømligning - tariffer ved salg",
-        "description": "Ved salg fratrækkes tariffer og afgifter prisen, og transport-/systemtarif og salgsgebyr lægges til. Lad et felt være tomt for at bruge 0.\n\n✅ Alle de Strømligning-sensorer, der kan vælges på denne side, er aktiveret.",
+        "description": "Ved salg trækkes tarifferne, afgifterne og elselskabets tillæg i prisen fra, og derefter det, salget koster: salgsgebyret samt Energinets nettarif og systemtariffen en gang til. Lad et felt være tomt for at bruge 0.\n\n✅ Alle de Strømligning-sensorer, der kan vælges på denne side, er aktiveret.",
         "data": {
           "stromligning_sell_distribution": "Transporttarif",
           "stromligning_sell_electricity_tax": "Elafgift",
@@ -916,7 +916,7 @@
       },
       "prices_stromligning_tariffs_missing": {
         "title": "Strømligning - tariffer ved salg",
-        "description": "Ved salg fratrækkes tariffer og afgifter prisen, og transport-/systemtarif og salgsgebyr lægges til. Lad et felt være tomt for at bruge 0.\n\n⚠️ Der blev ikke fundet nogen Strømligning-sensorer til denne side. Sæt først Strømligning-integrationen op.",
+        "description": "Ved salg trækkes tarifferne, afgifterne og elselskabets tillæg i prisen fra, og derefter det, salget koster: salgsgebyret samt Energinets nettarif og systemtariffen en gang til. Lad et felt være tomt for at bruge 0.\n\n⚠️ Der blev ikke fundet nogen Strømligning-sensorer til denne side. Sæt først Strømligning-integrationen op.",
         "data": {
           "stromligning_sell_distribution": "Transporttarif",
           "stromligning_sell_electricity_tax": "Elafgift",

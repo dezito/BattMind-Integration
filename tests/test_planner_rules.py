@@ -1117,6 +1117,56 @@ def test_what_if_epf_without_a_sell_sensor_sells_at_the_buy_sensor_but_gives_no_
     assert own.value["current"]["without"]["solar_income"] != from_buy.value["current"]["without"]["solar_income"]
 
 
+@pytest.mark.parametrize("production_price", [1.5, -1.0], ids=["fixed solar sell price", "hourly sell price"])
+def test_what_if_counts_the_hours_sold_without_sell_history(production_price: float) -> None:
+    """Without sell history a sale is valued at 0, or at the fixed price (too high: the spot price is unknown). The result
+    counts those hours, whatever the fixed price is, and the scenario cannot change the fixed price."""
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    engine.config["solar"]["production_price"] = production_price
+    data = _what_if_data(engine)
+    data["sell_price_history_available"] = False
+    snap = realistic_snapshot(datetime.datetime.combine(DAY, datetime.time(3, 30)), 40, {"optimizer_control": True})
+    result = engine.run_job(snap, engine.what_if, deepcopy(data), {})
+    assert result.error is None, result.error
+    assumptions = result.value["assumptions"]
+    assert assumptions["sell_price_history_available"] is False
+    assert assumptions["fixed_sell_price"] is (production_price != -1.0)
+    assert assumptions["sell_history_missing_hours"] == result.value["period"]["hours"] == 48
+    assert engine._what_if_setup({"production_price": 9.0})[0]["solar"]["production_price"] == production_price
+
+
+def test_what_if_counts_only_the_hours_of_a_source_without_sell_history() -> None:
+    """Two providers on one buy sensor: the first has sell prices for the first day only, the second none. Only the
+    second day is counted, and the sales of the first day are not flagged."""
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    engine.config["solar"]["production_price"] = 1.5
+    data = _what_if_data(engine)
+    buy_id, sell_id = "sensor.historical_buy", "sensor.historical_sell"
+    data["stats"][sell_id] = data["stats"][sell_id][:24]
+    data["price_providers"] = [
+        {"name": "", "buy_entity_id": buy_id, "sell_entity_id": sell_id, "sell_fee": 0.0},
+        {"name": "", "buy_entity_id": buy_id, "sell_entity_id": None, "sell_fee": 0.0},
+    ]
+    snap = realistic_snapshot(datetime.datetime.combine(DAY, datetime.time(3, 30)), 40, {"optimizer_control": True})
+    result = engine.run_job(snap, engine.what_if, data, {})
+    assert result.error is None, result.error
+    assert result.value["period"]["hours"] == 48
+    assert result.value["assumptions"]["sell_price_history_available"] is False
+    assert result.value["assumptions"]["sell_history_missing_hours"] == 24
+    assert result.value["assumptions"]["fixed_sell_price"] is True
+
+
+def test_what_if_with_sell_history_has_no_hours_without_it() -> None:
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    engine.config["solar"]["production_price"] = 1.5
+    snap = realistic_snapshot(datetime.datetime.combine(DAY, datetime.time(3, 30)), 40, {"optimizer_control": True})
+    result = engine.run_job(snap, engine.what_if, _what_if_data(engine), {})
+    assert result.error is None, result.error
+    assert result.value["assumptions"]["sell_price_history_available"] is True
+    assert result.value["assumptions"]["sell_history_missing_hours"] == 0
+    assert result.value["assumptions"]["fixed_sell_price"] is True
+
+
 def test_what_if_simulator_does_not_change_the_active_plan() -> None:
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))
     engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)

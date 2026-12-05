@@ -210,9 +210,9 @@
           "stromligning_buy_current_price": "Strømligning поточна ціна купівлі",
           "stromligning_buy_tomorrow_available": "Strømligning ціни купівлі на завтра доступні",
           "stromligning_buy_forecasts": "Strømligning прогнози цін купівлі",
-          "stromligning_sell_current_price": "Strømligning поточна ціна продажу",
-          "stromligning_sell_tomorrow_available": "Strømligning ціни продажу на завтра",
-          "stromligning_sell_forecasts": "Strømligning прогнози цін продажу"
+          "stromligning_sell_current_price": "Поточна ціна Strømligning без ПДВ для продажу (наприклад, 15-хвилинний датчик ex_vat). Відкриває сторінку тарифів.",
+          "stromligning_sell_tomorrow_available": "Сутність Strømligning ’tomorrow available’ для ціни продажу.",
+          "stromligning_sell_forecasts": "Датчик прогнозу Strømligning для ціни продажу."
         },
         "data": {
           "stromligning_buy_current_price": "Ціна купівлі",
@@ -230,9 +230,9 @@
           "stromligning_buy_current_price": "Strømligning поточна ціна купівлі",
           "stromligning_buy_tomorrow_available": "Strømligning ціни купівлі на завтра доступні",
           "stromligning_buy_forecasts": "Strømligning прогнози цін купівлі",
-          "stromligning_sell_current_price": "Strømligning поточна ціна продажу",
-          "stromligning_sell_tomorrow_available": "Strømligning ціни продажу на завтра",
-          "stromligning_sell_forecasts": "Strømligning прогнози цін продажу"
+          "stromligning_sell_current_price": "Поточна ціна Strømligning без ПДВ для продажу (наприклад, 15-хвилинний датчик ex_vat). Відкриває сторінку тарифів.",
+          "stromligning_sell_tomorrow_available": "Сутність Strømligning ’tomorrow available’ для ціни продажу.",
+          "stromligning_sell_forecasts": "Датчик прогнозу Strømligning для ціни продажу."
         },
         "data": {
           "stromligning_buy_current_price": "Ціна купівлі",
@@ -250,9 +250,9 @@
           "stromligning_buy_current_price": "Strømligning поточна ціна купівлі",
           "stromligning_buy_tomorrow_available": "Strømligning ціни купівлі на завтра доступні",
           "stromligning_buy_forecasts": "Strømligning прогнози цін купівлі",
-          "stromligning_sell_current_price": "Strømligning поточна ціна продажу",
-          "stromligning_sell_tomorrow_available": "Strømligning ціни продажу на завтра",
-          "stromligning_sell_forecasts": "Strømligning прогнози цін продажу"
+          "stromligning_sell_current_price": "Поточна ціна Strømligning без ПДВ для продажу (наприклад, 15-хвилинний датчик ex_vat). Відкриває сторінку тарифів.",
+          "stromligning_sell_tomorrow_available": "Сутність Strømligning ’tomorrow available’ для ціни продажу.",
+          "stromligning_sell_forecasts": "Датчик прогнозу Strømligning для ціни продажу."
         },
         "data": {
           "stromligning_buy_current_price": "Ціна купівлі",
@@ -267,11 +267,11 @@
       },
       "prices_stromligning_tariffs": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning продаж тариф на розподіл",
-          "stromligning_sell_electricity_tax": "Strømligning продаж податок на електроенергію",
-          "stromligning_sell_nettariff": "Strømligning продаж мережевий тариф",
-          "stromligning_sell_systemtariff": "Strømligning продаж системний тариф",
-          "stromligning_sell_surcharge": "Strømligning продаж надбавка до спотової ціни"
+          "stromligning_sell_distribution": "Датчик тарифу на передачу (розподіл) оператора мережі за кожен період. Тариф віднімається під час розрахунку ціни продажу (дні без тарифу використовують той самий час останнього відомого дня).",
+          "stromligning_sell_electricity_tax": "Датчик податку на електроенергію. Податок віднімається під час розрахунку ціни продажу.",
+          "stromligning_sell_nettariff": "Датчик мережевого тарифу Energinet. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_systemtariff": "Датчик системного тарифу. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_surcharge": "Надбавка постачальника до спотової ціни. Віднімається під час розрахунку ціни продажу."
         },
         "data": {
           "stromligning_sell_distribution": "Тариф на передачу",
@@ -280,16 +280,16 @@
           "stromligning_sell_surcharge": "Надбавка постачальника",
           "stromligning_sell_systemtariff": "Системний тариф"
         },
-        "description": "Під час продажу тарифи та податки віднімаються від ціни, а тариф на передачу/системний тариф і плата за продаж додаються. Залиште поле порожнім, щоб використати 0.\n\nДатчики тарифів можуть бути вимкнені в Strømligning, і тоді їх тут не можна вибрати: спершу увімкніть їх у **Налаштування → Пристрої та служби → Сутності** (*Показувати вимкнені сутності*).\n\n⚠️ Вимкнені датчики Strømligning, які тут не можна вибрати: {stromligning_disabled}",
+        "description": "Під час продажу від ціни віднімаються закладені в неї тарифи, податки та надбавка постачальника, а потім витрати на продаж: плата за продаж, а також ще раз мережевий тариф Energinet і системний тариф. Залиште поле порожнім, щоб використати 0.\n\nДатчики тарифів можуть бути вимкнені в Strømligning, і тоді їх тут не можна вибрати: спершу увімкніть їх у **Налаштування → Пристрої та служби → Сутності** (*Показувати вимкнені сутності*).\n\n⚠️ Вимкнені датчики Strømligning, які тут не можна вибрати: {stromligning_disabled}",
         "title": "Strømligning - тарифи під час продажу"
       },
       "prices_stromligning_tariffs_ready": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning продаж тариф на розподіл",
-          "stromligning_sell_electricity_tax": "Strømligning продаж податок на електроенергію",
-          "stromligning_sell_nettariff": "Strømligning продаж мережевий тариф",
-          "stromligning_sell_systemtariff": "Strømligning продаж системний тариф",
-          "stromligning_sell_surcharge": "Strømligning продаж надбавка до спотової ціни"
+          "stromligning_sell_distribution": "Датчик тарифу на передачу (розподіл) оператора мережі за кожен період. Тариф віднімається під час розрахунку ціни продажу (дні без тарифу використовують той самий час останнього відомого дня).",
+          "stromligning_sell_electricity_tax": "Датчик податку на електроенергію. Податок віднімається під час розрахунку ціни продажу.",
+          "stromligning_sell_nettariff": "Датчик мережевого тарифу Energinet. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_systemtariff": "Датчик системного тарифу. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_surcharge": "Надбавка постачальника до спотової ціни. Віднімається під час розрахунку ціни продажу."
         },
         "data": {
           "stromligning_sell_distribution": "Тариф на передачу",
@@ -298,16 +298,16 @@
           "stromligning_sell_surcharge": "Надбавка постачальника",
           "stromligning_sell_systemtariff": "Системний тариф"
         },
-        "description": "Під час продажу тарифи та податки віднімаються від ціни, а тариф на передачу/системний тариф і плата за продаж додаються. Залиште поле порожнім, щоб використати 0.\n\n✅ Усі датчики Strømligning, які можна вибрати на цій сторінці, увімкнені.",
+        "description": "Під час продажу від ціни віднімаються закладені в неї тарифи, податки та надбавка постачальника, а потім витрати на продаж: плата за продаж, а також ще раз мережевий тариф Energinet і системний тариф. Залиште поле порожнім, щоб використати 0.\n\n✅ Усі датчики Strømligning, які можна вибрати на цій сторінці, увімкнені.",
         "title": "Strømligning - тарифи під час продажу"
       },
       "prices_stromligning_tariffs_missing": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning продаж тариф на розподіл",
-          "stromligning_sell_electricity_tax": "Strømligning продаж податок на електроенергію",
-          "stromligning_sell_nettariff": "Strømligning продаж мережевий тариф",
-          "stromligning_sell_systemtariff": "Strømligning продаж системний тариф",
-          "stromligning_sell_surcharge": "Strømligning продаж надбавка до спотової ціни"
+          "stromligning_sell_distribution": "Датчик тарифу на передачу (розподіл) оператора мережі за кожен період. Тариф віднімається під час розрахунку ціни продажу (дні без тарифу використовують той самий час останнього відомого дня).",
+          "stromligning_sell_electricity_tax": "Датчик податку на електроенергію. Податок віднімається під час розрахунку ціни продажу.",
+          "stromligning_sell_nettariff": "Датчик мережевого тарифу Energinet. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_systemtariff": "Датчик системного тарифу. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_surcharge": "Надбавка постачальника до спотової ціни. Віднімається під час розрахунку ціни продажу."
         },
         "data": {
           "stromligning_sell_distribution": "Тариф на передачу",
@@ -316,7 +316,7 @@
           "stromligning_sell_surcharge": "Надбавка постачальника",
           "stromligning_sell_systemtariff": "Системний тариф"
         },
-        "description": "Під час продажу тарифи та податки віднімаються від ціни, а тариф на передачу/системний тариф і плата за продаж додаються. Залиште поле порожнім, щоб використати 0.\n\n⚠️ Для цієї сторінки не знайдено датчиків Strømligning. Спочатку налаштуйте інтеграцію Strømligning.",
+        "description": "Під час продажу від ціни віднімаються закладені в неї тарифи, податки та надбавка постачальника, а потім витрати на продаж: плата за продаж, а також ще раз мережевий тариф Energinet і системний тариф. Залиште поле порожнім, щоб використати 0.\n\n⚠️ Для цієї сторінки не знайдено датчиків Strømligning. Спочатку налаштуйте інтеграцію Strømligning.",
         "title": "Strømligning - тарифи під час продажу"
       },
       "price_fees": {
@@ -776,9 +776,9 @@
           "stromligning_buy_current_price": "Strømligning поточна ціна купівлі",
           "stromligning_buy_tomorrow_available": "Strømligning ціни купівлі на завтра доступні",
           "stromligning_buy_forecasts": "Strømligning прогнози цін купівлі",
-          "stromligning_sell_current_price": "Strømligning поточна ціна продажу",
-          "stromligning_sell_tomorrow_available": "Strømligning ціни продажу на завтра",
-          "stromligning_sell_forecasts": "Strømligning прогнози цін продажу"
+          "stromligning_sell_current_price": "Поточна ціна Strømligning без ПДВ для продажу (наприклад, 15-хвилинний датчик ex_vat). Відкриває сторінку тарифів.",
+          "stromligning_sell_tomorrow_available": "Сутність Strømligning ’tomorrow available’ для ціни продажу.",
+          "stromligning_sell_forecasts": "Датчик прогнозу Strømligning для ціни продажу."
         },
         "data": {
           "stromligning_buy_current_price": "Ціна купівлі",
@@ -796,9 +796,9 @@
           "stromligning_buy_current_price": "Strømligning поточна ціна купівлі",
           "stromligning_buy_tomorrow_available": "Strømligning ціни купівлі на завтра доступні",
           "stromligning_buy_forecasts": "Strømligning прогнози цін купівлі",
-          "stromligning_sell_current_price": "Strømligning поточна ціна продажу",
-          "stromligning_sell_tomorrow_available": "Strømligning ціни продажу на завтра",
-          "stromligning_sell_forecasts": "Strømligning прогнози цін продажу"
+          "stromligning_sell_current_price": "Поточна ціна Strømligning без ПДВ для продажу (наприклад, 15-хвилинний датчик ex_vat). Відкриває сторінку тарифів.",
+          "stromligning_sell_tomorrow_available": "Сутність Strømligning ’tomorrow available’ для ціни продажу.",
+          "stromligning_sell_forecasts": "Датчик прогнозу Strømligning для ціни продажу."
         },
         "data": {
           "stromligning_buy_current_price": "Ціна купівлі",
@@ -816,9 +816,9 @@
           "stromligning_buy_current_price": "Strømligning поточна ціна купівлі",
           "stromligning_buy_tomorrow_available": "Strømligning ціни купівлі на завтра доступні",
           "stromligning_buy_forecasts": "Strømligning прогнози цін купівлі",
-          "stromligning_sell_current_price": "Strømligning поточна ціна продажу",
-          "stromligning_sell_tomorrow_available": "Strømligning ціни продажу на завтра",
-          "stromligning_sell_forecasts": "Strømligning прогнози цін продажу"
+          "stromligning_sell_current_price": "Поточна ціна Strømligning без ПДВ для продажу (наприклад, 15-хвилинний датчик ex_vat). Відкриває сторінку тарифів.",
+          "stromligning_sell_tomorrow_available": "Сутність Strømligning ’tomorrow available’ для ціни продажу.",
+          "stromligning_sell_forecasts": "Датчик прогнозу Strømligning для ціни продажу."
         },
         "data": {
           "stromligning_buy_current_price": "Ціна купівлі",
@@ -833,11 +833,11 @@
       },
       "prices_stromligning_tariffs": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning продаж тариф на розподіл",
-          "stromligning_sell_electricity_tax": "Strømligning продаж податок на електроенергію",
-          "stromligning_sell_nettariff": "Strømligning продаж мережевий тариф",
-          "stromligning_sell_systemtariff": "Strømligning продаж системний тариф",
-          "stromligning_sell_surcharge": "Strømligning продаж надбавка до спотової ціни"
+          "stromligning_sell_distribution": "Датчик тарифу на передачу (розподіл) оператора мережі за кожен період. Тариф віднімається під час розрахунку ціни продажу (дні без тарифу використовують той самий час останнього відомого дня).",
+          "stromligning_sell_electricity_tax": "Датчик податку на електроенергію. Податок віднімається під час розрахунку ціни продажу.",
+          "stromligning_sell_nettariff": "Датчик мережевого тарифу Energinet. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_systemtariff": "Датчик системного тарифу. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_surcharge": "Надбавка постачальника до спотової ціни. Віднімається під час розрахунку ціни продажу."
         },
         "data": {
           "stromligning_sell_distribution": "Тариф на передачу",
@@ -846,16 +846,16 @@
           "stromligning_sell_surcharge": "Надбавка постачальника",
           "stromligning_sell_systemtariff": "Системний тариф"
         },
-        "description": "Під час продажу тарифи та податки віднімаються від ціни, а тариф на передачу/системний тариф і плата за продаж додаються. Залиште поле порожнім, щоб використати 0.\n\nДатчики тарифів можуть бути вимкнені в Strømligning, і тоді їх тут не можна вибрати: спершу увімкніть їх у **Налаштування → Пристрої та служби → Сутності** (*Показувати вимкнені сутності*).\n\n⚠️ Вимкнені датчики Strømligning, які тут не можна вибрати: {stromligning_disabled}",
+        "description": "Під час продажу від ціни віднімаються закладені в неї тарифи, податки та надбавка постачальника, а потім витрати на продаж: плата за продаж, а також ще раз мережевий тариф Energinet і системний тариф. Залиште поле порожнім, щоб використати 0.\n\nДатчики тарифів можуть бути вимкнені в Strømligning, і тоді їх тут не можна вибрати: спершу увімкніть їх у **Налаштування → Пристрої та служби → Сутності** (*Показувати вимкнені сутності*).\n\n⚠️ Вимкнені датчики Strømligning, які тут не можна вибрати: {stromligning_disabled}",
         "title": "Strømligning - тарифи під час продажу"
       },
       "prices_stromligning_tariffs_ready": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning продаж тариф на розподіл",
-          "stromligning_sell_electricity_tax": "Strømligning продаж податок на електроенергію",
-          "stromligning_sell_nettariff": "Strømligning продаж мережевий тариф",
-          "stromligning_sell_systemtariff": "Strømligning продаж системний тариф",
-          "stromligning_sell_surcharge": "Strømligning продаж надбавка до спотової ціни"
+          "stromligning_sell_distribution": "Датчик тарифу на передачу (розподіл) оператора мережі за кожен період. Тариф віднімається під час розрахунку ціни продажу (дні без тарифу використовують той самий час останнього відомого дня).",
+          "stromligning_sell_electricity_tax": "Датчик податку на електроенергію. Податок віднімається під час розрахунку ціни продажу.",
+          "stromligning_sell_nettariff": "Датчик мережевого тарифу Energinet. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_systemtariff": "Датчик системного тарифу. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_surcharge": "Надбавка постачальника до спотової ціни. Віднімається під час розрахунку ціни продажу."
         },
         "data": {
           "stromligning_sell_distribution": "Тариф на передачу",
@@ -864,16 +864,16 @@
           "stromligning_sell_surcharge": "Надбавка постачальника",
           "stromligning_sell_systemtariff": "Системний тариф"
         },
-        "description": "Під час продажу тарифи та податки віднімаються від ціни, а тариф на передачу/системний тариф і плата за продаж додаються. Залиште поле порожнім, щоб використати 0.\n\n✅ Усі датчики Strømligning, які можна вибрати на цій сторінці, увімкнені.",
+        "description": "Під час продажу від ціни віднімаються закладені в неї тарифи, податки та надбавка постачальника, а потім витрати на продаж: плата за продаж, а також ще раз мережевий тариф Energinet і системний тариф. Залиште поле порожнім, щоб використати 0.\n\n✅ Усі датчики Strømligning, які можна вибрати на цій сторінці, увімкнені.",
         "title": "Strømligning - тарифи під час продажу"
       },
       "prices_stromligning_tariffs_missing": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning продаж тариф на розподіл",
-          "stromligning_sell_electricity_tax": "Strømligning продаж податок на електроенергію",
-          "stromligning_sell_nettariff": "Strømligning продаж мережевий тариф",
-          "stromligning_sell_systemtariff": "Strømligning продаж системний тариф",
-          "stromligning_sell_surcharge": "Strømligning продаж надбавка до спотової ціни"
+          "stromligning_sell_distribution": "Датчик тарифу на передачу (розподіл) оператора мережі за кожен період. Тариф віднімається під час розрахунку ціни продажу (дні без тарифу використовують той самий час останнього відомого дня).",
+          "stromligning_sell_electricity_tax": "Датчик податку на електроенергію. Податок віднімається під час розрахунку ціни продажу.",
+          "stromligning_sell_nettariff": "Датчик мережевого тарифу Energinet. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_systemtariff": "Датчик системного тарифу. Тариф віднімається від ціни продажу та ще раз як витрати на продаж.",
+          "stromligning_sell_surcharge": "Надбавка постачальника до спотової ціни. Віднімається під час розрахунку ціни продажу."
         },
         "data": {
           "stromligning_sell_distribution": "Тариф на передачу",
@@ -882,7 +882,7 @@
           "stromligning_sell_surcharge": "Надбавка постачальника",
           "stromligning_sell_systemtariff": "Системний тариф"
         },
-        "description": "Під час продажу тарифи та податки віднімаються від ціни, а тариф на передачу/системний тариф і плата за продаж додаються. Залиште поле порожнім, щоб використати 0.\n\n⚠️ Для цієї сторінки не знайдено датчиків Strømligning. Спочатку налаштуйте інтеграцію Strømligning.",
+        "description": "Під час продажу від ціни віднімаються закладені в неї тарифи, податки та надбавка постачальника, а потім витрати на продаж: плата за продаж, а також ще раз мережевий тариф Energinet і системний тариф. Залиште поле порожнім, щоб використати 0.\n\n⚠️ Для цієї сторінки не знайдено датчиків Strømligning. Спочатку налаштуйте інтеграцію Strømligning.",
         "title": "Strømligning - тарифи під час продажу"
       },
       "price_fees": {

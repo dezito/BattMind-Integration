@@ -15,7 +15,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers.restore_state import StoredState
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import mock_restore_cache
+from pytest_homeassistant.common import mock_restore_cache
 
 from custom_components.battmind.management import backup
 from custom_components.battmind.management.backup import BACKUP_DIR, async_get_stored_state
@@ -236,7 +236,7 @@ async def test_stored_max_age_is_kept_inside_the_limits_of_the_entity(hass: Home
 
 async def test_imported_max_age_is_kept_inside_the_limits_of_the_entity(hass: HomeAssistant) -> None:
     """The first value of a new entry (e.g. imported from the PyScript version) is raised to the minimum of 12 h too."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from .conftest import MOCK_OPTIONS, set_source_states
 

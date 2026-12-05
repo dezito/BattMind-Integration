@@ -210,9 +210,9 @@
           "stromligning_buy_current_price": "Strømligning aktueller Kaufpreis",
           "stromligning_buy_tomorrow_available": "Strømligning Kaufpreise für morgen verfügbar",
           "stromligning_buy_forecasts": "Strømligning Kaufpreisprognosen",
-          "stromligning_sell_current_price": "Strømligning aktueller Verkaufspreis",
-          "stromligning_sell_tomorrow_available": "Strømligning Verkaufspreise für morgen",
-          "stromligning_sell_forecasts": "Strømligning Verkaufspreisprognosen"
+          "stromligning_sell_current_price": "Aktueller Preis von Strømligning ohne MwSt. für den Verkauf (z. B. der 15-Minuten-Sensor ex_vat). Schaltet die Tarifseite frei.",
+          "stromligning_sell_tomorrow_available": "Strømligning-Entität ’tomorrow available’ für den Verkaufspreis.",
+          "stromligning_sell_forecasts": "Strømligning-Prognosesensor für den Verkaufspreis."
         },
         "data": {
           "stromligning_buy_current_price": "Kaufpreis",
@@ -230,9 +230,9 @@
           "stromligning_buy_current_price": "Strømligning aktueller Kaufpreis",
           "stromligning_buy_tomorrow_available": "Strømligning Kaufpreise für morgen verfügbar",
           "stromligning_buy_forecasts": "Strømligning Kaufpreisprognosen",
-          "stromligning_sell_current_price": "Strømligning aktueller Verkaufspreis",
-          "stromligning_sell_tomorrow_available": "Strømligning Verkaufspreise für morgen",
-          "stromligning_sell_forecasts": "Strømligning Verkaufspreisprognosen"
+          "stromligning_sell_current_price": "Aktueller Preis von Strømligning ohne MwSt. für den Verkauf (z. B. der 15-Minuten-Sensor ex_vat). Schaltet die Tarifseite frei.",
+          "stromligning_sell_tomorrow_available": "Strømligning-Entität ’tomorrow available’ für den Verkaufspreis.",
+          "stromligning_sell_forecasts": "Strømligning-Prognosesensor für den Verkaufspreis."
         },
         "data": {
           "stromligning_buy_current_price": "Kaufpreis",
@@ -250,9 +250,9 @@
           "stromligning_buy_current_price": "Strømligning aktueller Kaufpreis",
           "stromligning_buy_tomorrow_available": "Strømligning Kaufpreise für morgen verfügbar",
           "stromligning_buy_forecasts": "Strømligning Kaufpreisprognosen",
-          "stromligning_sell_current_price": "Strømligning aktueller Verkaufspreis",
-          "stromligning_sell_tomorrow_available": "Strømligning Verkaufspreise für morgen",
-          "stromligning_sell_forecasts": "Strømligning Verkaufspreisprognosen"
+          "stromligning_sell_current_price": "Aktueller Preis von Strømligning ohne MwSt. für den Verkauf (z. B. der 15-Minuten-Sensor ex_vat). Schaltet die Tarifseite frei.",
+          "stromligning_sell_tomorrow_available": "Strømligning-Entität ’tomorrow available’ für den Verkaufspreis.",
+          "stromligning_sell_forecasts": "Strømligning-Prognosesensor für den Verkaufspreis."
         },
         "data": {
           "stromligning_buy_current_price": "Kaufpreis",
@@ -267,11 +267,11 @@
       },
       "prices_stromligning_tariffs": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning Verkauf Netzentgelt",
-          "stromligning_sell_electricity_tax": "Strømligning Verkauf Stromsteuer",
-          "stromligning_sell_nettariff": "Strømligning Verkauf Netztarif",
-          "stromligning_sell_systemtariff": "Strømligning Verkauf Systemtarif",
-          "stromligning_sell_surcharge": "Strømligning Verkauf Aufschlag auf Spotpreis"
+          "stromligning_sell_distribution": "Sensor mit dem Netzentgelt (Verteilung) des Netzbetreibers je Zeitraum. Er wird bei der Berechnung des Verkaufspreises abgezogen (Tage ohne Tarif verwenden dieselbe Uhrzeit des letzten bekannten Tages).",
+          "stromligning_sell_electricity_tax": "Sensor mit der Stromsteuer. Sie wird bei der Berechnung des Verkaufspreises abgezogen.",
+          "stromligning_sell_nettariff": "Sensor mit dem Netztarif von Energinet. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_systemtariff": "Sensor mit dem Systemtarif. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_surcharge": "Aufschlag des Anbieters auf den Spotpreis. Er wird bei der Berechnung des Verkaufspreises abgezogen."
         },
         "data": {
           "stromligning_sell_distribution": "Übertragungstarif",
@@ -280,16 +280,16 @@
           "stromligning_sell_surcharge": "Aufschlag des Anbieters",
           "stromligning_sell_systemtariff": "Systemtarif"
         },
-        "description": "Beim Verkaufen werden Tarife und Steuern vom Preis abgezogen und Übertragungs-/Systemtarif und Verkaufsgebühr addiert. Lass ein Feld leer, um 0 zu nutzen.\n\nDie Tarifsensoren können in Strømligning deaktiviert sein und lassen sich dann hier nicht wählen: aktiviere sie zuerst unter **Einstellungen → Geräte & Dienste → Entitäten** (*Deaktivierte Entitäten anzeigen*).\n\n⚠️ Deaktivierte Strømligning-Sensoren, die hier nicht gewählt werden können: {stromligning_disabled}",
+        "description": "Beim Verkaufen werden die im Preis enthaltenen Tarife, Steuern und der Aufschlag des Anbieters abgezogen und danach die Kosten des Verkaufs: die Verkaufsgebühr sowie noch einmal der Netztarif von Energinet und der Systemtarif. Lass ein Feld leer, um 0 zu nutzen.\n\nDie Tarifsensoren können in Strømligning deaktiviert sein und lassen sich dann hier nicht wählen: aktiviere sie zuerst unter **Einstellungen → Geräte & Dienste → Entitäten** (*Deaktivierte Entitäten anzeigen*).\n\n⚠️ Deaktivierte Strømligning-Sensoren, die hier nicht gewählt werden können: {stromligning_disabled}",
         "title": "Strømligning - Tarife beim Verkaufen"
       },
       "prices_stromligning_tariffs_ready": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning Verkauf Netzentgelt",
-          "stromligning_sell_electricity_tax": "Strømligning Verkauf Stromsteuer",
-          "stromligning_sell_nettariff": "Strømligning Verkauf Netztarif",
-          "stromligning_sell_systemtariff": "Strømligning Verkauf Systemtarif",
-          "stromligning_sell_surcharge": "Strømligning Verkauf Aufschlag auf Spotpreis"
+          "stromligning_sell_distribution": "Sensor mit dem Netzentgelt (Verteilung) des Netzbetreibers je Zeitraum. Er wird bei der Berechnung des Verkaufspreises abgezogen (Tage ohne Tarif verwenden dieselbe Uhrzeit des letzten bekannten Tages).",
+          "stromligning_sell_electricity_tax": "Sensor mit der Stromsteuer. Sie wird bei der Berechnung des Verkaufspreises abgezogen.",
+          "stromligning_sell_nettariff": "Sensor mit dem Netztarif von Energinet. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_systemtariff": "Sensor mit dem Systemtarif. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_surcharge": "Aufschlag des Anbieters auf den Spotpreis. Er wird bei der Berechnung des Verkaufspreises abgezogen."
         },
         "data": {
           "stromligning_sell_distribution": "Übertragungstarif",
@@ -298,16 +298,16 @@
           "stromligning_sell_surcharge": "Aufschlag des Anbieters",
           "stromligning_sell_systemtariff": "Systemtarif"
         },
-        "description": "Beim Verkaufen werden Tarife und Steuern vom Preis abgezogen und Übertragungs-/Systemtarif und Verkaufsgebühr addiert. Lass ein Feld leer, um 0 zu nutzen.\n\n✅ Alle Strømligning-Sensoren, die auf dieser Seite gewählt werden können, sind aktiviert.",
+        "description": "Beim Verkaufen werden die im Preis enthaltenen Tarife, Steuern und der Aufschlag des Anbieters abgezogen und danach die Kosten des Verkaufs: die Verkaufsgebühr sowie noch einmal der Netztarif von Energinet und der Systemtarif. Lass ein Feld leer, um 0 zu nutzen.\n\n✅ Alle Strømligning-Sensoren, die auf dieser Seite gewählt werden können, sind aktiviert.",
         "title": "Strømligning - Tarife beim Verkaufen"
       },
       "prices_stromligning_tariffs_missing": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning Verkauf Netzentgelt",
-          "stromligning_sell_electricity_tax": "Strømligning Verkauf Stromsteuer",
-          "stromligning_sell_nettariff": "Strømligning Verkauf Netztarif",
-          "stromligning_sell_systemtariff": "Strømligning Verkauf Systemtarif",
-          "stromligning_sell_surcharge": "Strømligning Verkauf Aufschlag auf Spotpreis"
+          "stromligning_sell_distribution": "Sensor mit dem Netzentgelt (Verteilung) des Netzbetreibers je Zeitraum. Er wird bei der Berechnung des Verkaufspreises abgezogen (Tage ohne Tarif verwenden dieselbe Uhrzeit des letzten bekannten Tages).",
+          "stromligning_sell_electricity_tax": "Sensor mit der Stromsteuer. Sie wird bei der Berechnung des Verkaufspreises abgezogen.",
+          "stromligning_sell_nettariff": "Sensor mit dem Netztarif von Energinet. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_systemtariff": "Sensor mit dem Systemtarif. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_surcharge": "Aufschlag des Anbieters auf den Spotpreis. Er wird bei der Berechnung des Verkaufspreises abgezogen."
         },
         "data": {
           "stromligning_sell_distribution": "Übertragungstarif",
@@ -316,7 +316,7 @@
           "stromligning_sell_surcharge": "Aufschlag des Anbieters",
           "stromligning_sell_systemtariff": "Systemtarif"
         },
-        "description": "Beim Verkaufen werden Tarife und Steuern vom Preis abgezogen und Übertragungs-/Systemtarif und Verkaufsgebühr addiert. Lass ein Feld leer, um 0 zu nutzen.\n\n⚠️ Für diese Seite wurden keine Strømligning-Sensoren gefunden. Richte zuerst die Strømligning-Integration ein.",
+        "description": "Beim Verkaufen werden die im Preis enthaltenen Tarife, Steuern und der Aufschlag des Anbieters abgezogen und danach die Kosten des Verkaufs: die Verkaufsgebühr sowie noch einmal der Netztarif von Energinet und der Systemtarif. Lass ein Feld leer, um 0 zu nutzen.\n\n⚠️ Für diese Seite wurden keine Strømligning-Sensoren gefunden. Richte zuerst die Strømligning-Integration ein.",
         "title": "Strømligning - Tarife beim Verkaufen"
       },
       "price_fees": {
@@ -776,9 +776,9 @@
           "stromligning_buy_current_price": "Strømligning aktueller Kaufpreis",
           "stromligning_buy_tomorrow_available": "Strømligning Kaufpreise für morgen verfügbar",
           "stromligning_buy_forecasts": "Strømligning Kaufpreisprognosen",
-          "stromligning_sell_current_price": "Strømligning aktueller Verkaufspreis",
-          "stromligning_sell_tomorrow_available": "Strømligning Verkaufspreise für morgen",
-          "stromligning_sell_forecasts": "Strømligning Verkaufspreisprognosen"
+          "stromligning_sell_current_price": "Aktueller Preis von Strømligning ohne MwSt. für den Verkauf (z. B. der 15-Minuten-Sensor ex_vat). Schaltet die Tarifseite frei.",
+          "stromligning_sell_tomorrow_available": "Strømligning-Entität ’tomorrow available’ für den Verkaufspreis.",
+          "stromligning_sell_forecasts": "Strømligning-Prognosesensor für den Verkaufspreis."
         },
         "data": {
           "stromligning_buy_current_price": "Kaufpreis",
@@ -796,9 +796,9 @@
           "stromligning_buy_current_price": "Strømligning aktueller Kaufpreis",
           "stromligning_buy_tomorrow_available": "Strømligning Kaufpreise für morgen verfügbar",
           "stromligning_buy_forecasts": "Strømligning Kaufpreisprognosen",
-          "stromligning_sell_current_price": "Strømligning aktueller Verkaufspreis",
-          "stromligning_sell_tomorrow_available": "Strømligning Verkaufspreise für morgen",
-          "stromligning_sell_forecasts": "Strømligning Verkaufspreisprognosen"
+          "stromligning_sell_current_price": "Aktueller Preis von Strømligning ohne MwSt. für den Verkauf (z. B. der 15-Minuten-Sensor ex_vat). Schaltet die Tarifseite frei.",
+          "stromligning_sell_tomorrow_available": "Strømligning-Entität ’tomorrow available’ für den Verkaufspreis.",
+          "stromligning_sell_forecasts": "Strømligning-Prognosesensor für den Verkaufspreis."
         },
         "data": {
           "stromligning_buy_current_price": "Kaufpreis",
@@ -816,9 +816,9 @@
           "stromligning_buy_current_price": "Strømligning aktueller Kaufpreis",
           "stromligning_buy_tomorrow_available": "Strømligning Kaufpreise für morgen verfügbar",
           "stromligning_buy_forecasts": "Strømligning Kaufpreisprognosen",
-          "stromligning_sell_current_price": "Strømligning aktueller Verkaufspreis",
-          "stromligning_sell_tomorrow_available": "Strømligning Verkaufspreise für morgen",
-          "stromligning_sell_forecasts": "Strømligning Verkaufspreisprognosen"
+          "stromligning_sell_current_price": "Aktueller Preis von Strømligning ohne MwSt. für den Verkauf (z. B. der 15-Minuten-Sensor ex_vat). Schaltet die Tarifseite frei.",
+          "stromligning_sell_tomorrow_available": "Strømligning-Entität ’tomorrow available’ für den Verkaufspreis.",
+          "stromligning_sell_forecasts": "Strømligning-Prognosesensor für den Verkaufspreis."
         },
         "data": {
           "stromligning_buy_current_price": "Kaufpreis",
@@ -833,11 +833,11 @@
       },
       "prices_stromligning_tariffs": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning Verkauf Netzentgelt",
-          "stromligning_sell_electricity_tax": "Strømligning Verkauf Stromsteuer",
-          "stromligning_sell_nettariff": "Strømligning Verkauf Netztarif",
-          "stromligning_sell_systemtariff": "Strømligning Verkauf Systemtarif",
-          "stromligning_sell_surcharge": "Strømligning Verkauf Aufschlag auf Spotpreis"
+          "stromligning_sell_distribution": "Sensor mit dem Netzentgelt (Verteilung) des Netzbetreibers je Zeitraum. Er wird bei der Berechnung des Verkaufspreises abgezogen (Tage ohne Tarif verwenden dieselbe Uhrzeit des letzten bekannten Tages).",
+          "stromligning_sell_electricity_tax": "Sensor mit der Stromsteuer. Sie wird bei der Berechnung des Verkaufspreises abgezogen.",
+          "stromligning_sell_nettariff": "Sensor mit dem Netztarif von Energinet. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_systemtariff": "Sensor mit dem Systemtarif. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_surcharge": "Aufschlag des Anbieters auf den Spotpreis. Er wird bei der Berechnung des Verkaufspreises abgezogen."
         },
         "data": {
           "stromligning_sell_distribution": "Übertragungstarif",
@@ -846,16 +846,16 @@
           "stromligning_sell_surcharge": "Aufschlag des Anbieters",
           "stromligning_sell_systemtariff": "Systemtarif"
         },
-        "description": "Beim Verkaufen werden Tarife und Steuern vom Preis abgezogen und Übertragungs-/Systemtarif und Verkaufsgebühr addiert. Lass ein Feld leer, um 0 zu nutzen.\n\nDie Tarifsensoren können in Strømligning deaktiviert sein und lassen sich dann hier nicht wählen: aktiviere sie zuerst unter **Einstellungen → Geräte & Dienste → Entitäten** (*Deaktivierte Entitäten anzeigen*).\n\n⚠️ Deaktivierte Strømligning-Sensoren, die hier nicht gewählt werden können: {stromligning_disabled}",
+        "description": "Beim Verkaufen werden die im Preis enthaltenen Tarife, Steuern und der Aufschlag des Anbieters abgezogen und danach die Kosten des Verkaufs: die Verkaufsgebühr sowie noch einmal der Netztarif von Energinet und der Systemtarif. Lass ein Feld leer, um 0 zu nutzen.\n\nDie Tarifsensoren können in Strømligning deaktiviert sein und lassen sich dann hier nicht wählen: aktiviere sie zuerst unter **Einstellungen → Geräte & Dienste → Entitäten** (*Deaktivierte Entitäten anzeigen*).\n\n⚠️ Deaktivierte Strømligning-Sensoren, die hier nicht gewählt werden können: {stromligning_disabled}",
         "title": "Strømligning - Tarife beim Verkaufen"
       },
       "prices_stromligning_tariffs_ready": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning Verkauf Netzentgelt",
-          "stromligning_sell_electricity_tax": "Strømligning Verkauf Stromsteuer",
-          "stromligning_sell_nettariff": "Strømligning Verkauf Netztarif",
-          "stromligning_sell_systemtariff": "Strømligning Verkauf Systemtarif",
-          "stromligning_sell_surcharge": "Strømligning Verkauf Aufschlag auf Spotpreis"
+          "stromligning_sell_distribution": "Sensor mit dem Netzentgelt (Verteilung) des Netzbetreibers je Zeitraum. Er wird bei der Berechnung des Verkaufspreises abgezogen (Tage ohne Tarif verwenden dieselbe Uhrzeit des letzten bekannten Tages).",
+          "stromligning_sell_electricity_tax": "Sensor mit der Stromsteuer. Sie wird bei der Berechnung des Verkaufspreises abgezogen.",
+          "stromligning_sell_nettariff": "Sensor mit dem Netztarif von Energinet. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_systemtariff": "Sensor mit dem Systemtarif. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_surcharge": "Aufschlag des Anbieters auf den Spotpreis. Er wird bei der Berechnung des Verkaufspreises abgezogen."
         },
         "data": {
           "stromligning_sell_distribution": "Übertragungstarif",
@@ -864,16 +864,16 @@
           "stromligning_sell_surcharge": "Aufschlag des Anbieters",
           "stromligning_sell_systemtariff": "Systemtarif"
         },
-        "description": "Beim Verkaufen werden Tarife und Steuern vom Preis abgezogen und Übertragungs-/Systemtarif und Verkaufsgebühr addiert. Lass ein Feld leer, um 0 zu nutzen.\n\n✅ Alle Strømligning-Sensoren, die auf dieser Seite gewählt werden können, sind aktiviert.",
+        "description": "Beim Verkaufen werden die im Preis enthaltenen Tarife, Steuern und der Aufschlag des Anbieters abgezogen und danach die Kosten des Verkaufs: die Verkaufsgebühr sowie noch einmal der Netztarif von Energinet und der Systemtarif. Lass ein Feld leer, um 0 zu nutzen.\n\n✅ Alle Strømligning-Sensoren, die auf dieser Seite gewählt werden können, sind aktiviert.",
         "title": "Strømligning - Tarife beim Verkaufen"
       },
       "prices_stromligning_tariffs_missing": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning Verkauf Netzentgelt",
-          "stromligning_sell_electricity_tax": "Strømligning Verkauf Stromsteuer",
-          "stromligning_sell_nettariff": "Strømligning Verkauf Netztarif",
-          "stromligning_sell_systemtariff": "Strømligning Verkauf Systemtarif",
-          "stromligning_sell_surcharge": "Strømligning Verkauf Aufschlag auf Spotpreis"
+          "stromligning_sell_distribution": "Sensor mit dem Netzentgelt (Verteilung) des Netzbetreibers je Zeitraum. Er wird bei der Berechnung des Verkaufspreises abgezogen (Tage ohne Tarif verwenden dieselbe Uhrzeit des letzten bekannten Tages).",
+          "stromligning_sell_electricity_tax": "Sensor mit der Stromsteuer. Sie wird bei der Berechnung des Verkaufspreises abgezogen.",
+          "stromligning_sell_nettariff": "Sensor mit dem Netztarif von Energinet. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_systemtariff": "Sensor mit dem Systemtarif. Er wird vom Verkaufspreis abgezogen und als Verkaufskosten noch einmal abgezogen.",
+          "stromligning_sell_surcharge": "Aufschlag des Anbieters auf den Spotpreis. Er wird bei der Berechnung des Verkaufspreises abgezogen."
         },
         "data": {
           "stromligning_sell_distribution": "Übertragungstarif",
@@ -882,7 +882,7 @@
           "stromligning_sell_surcharge": "Aufschlag des Anbieters",
           "stromligning_sell_systemtariff": "Systemtarif"
         },
-        "description": "Beim Verkaufen werden Tarife und Steuern vom Preis abgezogen und Übertragungs-/Systemtarif und Verkaufsgebühr addiert. Lass ein Feld leer, um 0 zu nutzen.\n\n⚠️ Für diese Seite wurden keine Strømligning-Sensoren gefunden. Richte zuerst die Strømligning-Integration ein.",
+        "description": "Beim Verkaufen werden die im Preis enthaltenen Tarife, Steuern und der Aufschlag des Anbieters abgezogen und danach die Kosten des Verkaufs: die Verkaufsgebühr sowie noch einmal der Netztarif von Energinet und der Systemtarif. Lass ein Feld leer, um 0 zu nutzen.\n\n⚠️ Für diese Seite wurden keine Strømligning-Sensoren gefunden. Richte zuerst die Strømligning-Integration ein.",
         "title": "Strømligning - Tarife beim Verkaufen"
       },
       "price_fees": {

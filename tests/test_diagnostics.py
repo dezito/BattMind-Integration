@@ -13,7 +13,7 @@ from .conftest import CONSUMPTION, PREFIX, PRICE
 
 async def test_diagnostics_are_anonymised(hass: HomeAssistant, loaded_entry) -> None:
     hass.config.location_name = "Sommerhuset Bakkebo"
-    hass.states.async_set("person.thomas", "home", {"friendly_name": "Thomas Sloth"})
+    hass.states.async_set("person.mira", "home", {"friendly_name": "Mira Testsen"})
 
     data = await async_get_config_entry_diagnostics(hass, loaded_entry)
     text = json.dumps(data)
@@ -22,5 +22,5 @@ async def test_diagnostics_are_anonymised(hass: HomeAssistant, loaded_entry) -> 
     assert data["jobs"] and data["engine"]["plan"] is not None
     assert data["databases"] == "<only in the debug export>"
     assert data["config"]["home"]["entity_ids"]["power_consumption_entity_id"] == "sensor.power_consumption"
-    for secret in (CONSUMPTION, PRICE, "Thomas", "Sloth", "Bakkebo"):
+    for secret in (CONSUMPTION, PRICE, "Mira", "Testsen", "Bakkebo"):
         assert secret not in text, secret

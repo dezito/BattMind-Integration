@@ -2916,8 +2916,10 @@ views:
               {% if r.get('sell_cost_unknown_hours') %}
               <ha-alert alert-type="warning">@@what_if_sell_cost_unknown@@: {{ r.sell_cost_unknown_hours }}</ha-alert>
               {% endif %}
-              {% if not r.assumptions.get('sell_price_history_available') %}
-              <ha-alert alert-type="warning">@@what_if_sell_history@@</ha-alert>
+              {% if r.assumptions.get('fixed_sell_price') and r.assumptions.get('sell_history_missing_hours') %}
+              <ha-alert alert-type="warning">@@what_if_sell_history_hours@@: {{ r.assumptions.sell_history_missing_hours }}. @@what_if_sell_history_fixed@@</ha-alert>
+              {% elif not r.assumptions.get('sell_price_history_available') %}
+              <ha-alert alert-type="warning">{% if 'fixed_sell_price' in r.assumptions %}@@what_if_sell_history@@{% else %}@@what_if_sell_history_unknown@@{% endif %}</ha-alert>
               {% endif %}
 
               ### @@what_if_scenario_section@@

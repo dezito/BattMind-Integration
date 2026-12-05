@@ -872,6 +872,10 @@ electricity supplier charges for selling. Formula:
   price is higher than what a sale pays). Energi Data Service does not: its tariffs attribute is not recorded (its
   `_unrecorded_attributes`), so the buy history cannot be turned into a sell price and the what-if keeps reporting that the sell
   price history is not available.
+- A fixed solar sell price with no sell price history for an hour's price source values that hour's sales at the fixed
+  price (user decision: keep the figures and warn), too high while the spot price is above 0. The what-if counts those
+  hours (`sell_history_missing_hours` and `fixed_sell_price` in the result's assumptions) and warns with the main
+  result. Results saved before the count get a neutral warning.
 - The country of the prices (`price_country`, stored as `prices.country`, default `"DK"`: an entry, backup or import from before it
   is Danish, no migration) is chosen next to the language on the General page of the options and, in the config flow, on its
   own `country` page right before the price provider page (the country first, then the providers), not on the price provider
@@ -967,6 +971,8 @@ electricity supplier charges for selling. Formula:
   matters: URL before e-mail, IPv4 before IPv6. Not covered: phone numbers and coordinates in free text, `device_id`
   values, lowercase VINs, MACs without separators, `token=...` in free text, a shortened IPv6 address of only two
   groups of digits.
+- Any logged-in user may download a debug file, also through the signed link of the notification; only creating it
+  needs an admin (user decision). The gaps in free text are accepted (user decision).
 - Besides the coordinator data the export holds `blueprints` (the bundled
   blueprint's automations from `automations.yaml`, read only, with inputs and
   automation state; the installed blueprint files with their content only
@@ -1070,6 +1076,19 @@ for timers. When calling the test venv's Python directly, put
 `../ha-dev/windows` (shims) on `PYTHONPATH`. Test the PyScript import with
 `../ha-dev/dev.ps1 import-legacy` before adding the integration.
 
+Home Assistant version for tests (user decision): tests always run against the
+newest released Home Assistant Core, not the production installation's version
+and not the `hacs.json` minimum (that minimum is a separate decision).
+`requirements_test.txt` pins `pytest-homeassistant` (the test package Home
+Assistant publishes from core; its version equals the Core version, e.g.
+`pytest-homeassistant==2026.12.0`) and `home-assistant-frontend` to the exact
+version that Core release pins (`homeassistant/components/frontend/manifest.json`
+at the release tag). The old `pytest-homeassistant-custom-component` is no
+longer maintained; do not use it. When a newer Core release exists, bump both
+pins in Cable Juice Planner, BattMind and Degree Dealer together (they share the
+`ha-dev` test venv), run each full suite once, and fix or report what fails. If
+you notice the pins lag the newest release, say so and propose the bump.
+
 Keep test runs short (user decision). While fixing, run only the test files
 that cover the change; the Windows runner picks the number of workers (`'-n' '0'`
 only for debugging or one small file). After a failure rerun only what failed,
@@ -1114,6 +1133,10 @@ changes to integration metadata, translations, or HACS structure. Do not claim
 a check passed unless it was actually run. Ruff runs in CI for errors only
 (`F` and `E9`, pinned version). Don't introduce a formatter, more rules or
 automatic rewrites; follow the existing style.
+
+Versioned GitHub actions are pinned to a commit SHA with the version in a comment; Dependabot
+(`.github/dependabot.yml`, weekly, to `develop`) updates them. `hacs/action@main` and
+`home-assistant/actions/hassfest@master` deliberately follow the newest, and CI has no type checker (user decision).
 
 ## Before finishing a change
 

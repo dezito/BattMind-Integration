@@ -17,7 +17,7 @@ from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.battmind import (
     WHAT_IF_SCHEMA,
@@ -594,6 +594,14 @@ async def test_what_if_service_returns_simulation_without_changing_options(
     # An override equal to the configured value is not a change.
     assert f"**{coordinator.t('ui.what_if.minimum_level')}**" not in same_improvement
     assert coordinator.t("ui.what_if.bill_difference") not in same_improvement
+    # a fixed solar sell price without sell history: the sales of those hours are valued too high, and the notification says so
+    no_history = _what_if_notification(
+        coordinator,
+        {**simulation, "assumptions": {**simulation["assumptions"], "sell_price_history_available": False, "fixed_sell_price": True, "sell_history_missing_hours": 30}},
+        {},
+    )
+    assert coordinator.t("ui.what_if.sell_history_fixed", hours=30) in no_history
+    assert coordinator.t("ui.what_if.sell_history_fixed", hours=30) not in notification
     # all requested data found: no missing data or estimate
     assert coordinator.t("ui.what_if.estimate_note") not in notification
     assert "ui.what_if" not in notification

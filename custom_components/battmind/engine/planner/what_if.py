@@ -686,6 +686,8 @@ class WhatIf:
         positive_is_charging = home["invert_powerwall_watt_flow_entity_id"]
         hours = []
         planner_sell = {}  # the sell price per hour the planner sees
+        # hours from a price source without sell history: a sale there is valued at the fixed price, but the spot price is unknown
+        sell_history_missing_hours = 0
         for ts in timestamps:
             battery = flow.get(ts, 0.0)
             charging = max(battery if positive_is_charging else -battery, 0.0)
@@ -727,6 +729,7 @@ class WhatIf:
                 )
                 sell_value = self.sell_value(sell_price)
             else:
+                sell_history_missing_hours += 1
                 sell_value = self.sell_value(0.0)
             can_sell = hour_sell_history or self.config["solar"]["production_price"] != -1.0
             timestamp = datetime.datetime.fromtimestamp(ts, tz).replace(tzinfo=None)
@@ -1039,6 +1042,9 @@ class WhatIf:
                 **self._what_if_assumptions(cfg, scenario_settings, start_level),
                 "sell_price_history_available": sell_price_history_available,
                 "sell_price_from_buy_sensor": sell_from_buy_sensor,
+                # the scenario cannot change the fixed solar sell price (_CONFIG_OVERRIDES), so it is the same on both sides
+                "sell_history_missing_hours": sell_history_missing_hours,
+                "fixed_sell_price": self.config["solar"]["production_price"] != -1.0,
             },
             "current_assumptions": self._what_if_assumptions(current_cfg, current_settings, current_start_level),
             "data_sources": data_sources,

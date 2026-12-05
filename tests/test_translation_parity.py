@@ -106,6 +106,11 @@ def test_translations_have_the_same_keys_as_strings_json() -> None:
         assert keys == strings, f"{name}: missing {sorted(strings - keys)[:10]}, extra {sorted(keys - strings)[:10]}"
 
 
+def test_strings_json_has_the_same_values_as_english() -> None:
+    """strings.json is the source of en.json: the two must not differ in a value either (Home Assistant reads translations/)."""
+    assert _load(COMPONENT / "strings.json") == _load(COMPONENT / "translations" / "en.json")
+
+
 def test_translations_have_the_same_placeholders_as_english() -> None:
     # en.json is compared with its source strings.json, every other language with en.json.
     strings = _load(COMPONENT / "strings.json")

@@ -5,8 +5,8 @@ import asyncio
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
-from pytest_homeassistant_custom_component.common import async_mock_service
+from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import async_mock_service
 
 from custom_components.battmind.management.notifier import PushNotifier, clean_state
 

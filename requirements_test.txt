@@ -1,6 +1,6 @@
-# Same Home Assistant version as the production installation (2026.10.x, Python 3.14)
-pytest-homeassistant-custom-component==0.13.373
+# Always the newest released Home Assistant Core (see AGENTS.md, Tests); this pin: 2026.12.0, Python >= 3.14.2
+pytest-homeassistant==2026.12.0
 # the integration depends on frontend + lovelace (sidebar dashboard)
-home-assistant-frontend==20260930.4
+home-assistant-frontend==20261125.4
 # same version as the ruff job in .github/workflows/tests.yml
 ruff==0.17.6

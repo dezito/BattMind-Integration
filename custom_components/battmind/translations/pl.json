@@ -210,9 +210,9 @@
           "stromligning_buy_current_price": "Strømligning aktualna cena zakupu",
           "stromligning_buy_tomorrow_available": "Strømligning ceny zakupu na jutro dostępne",
           "stromligning_buy_forecasts": "Strømligning prognozy cen zakupu",
-          "stromligning_sell_current_price": "Strømligning aktualna cena sprzedaży",
-          "stromligning_sell_tomorrow_available": "Strømligning ceny sprzedaży na jutro",
-          "stromligning_sell_forecasts": "Strømligning prognozy cen sprzedaży"
+          "stromligning_sell_current_price": "Aktualna cena Strømligning bez VAT dla sprzedaży (np. 15-minutowy czujnik ex_vat). Włącza stronę taryf.",
+          "stromligning_sell_tomorrow_available": "Encja Strømligning ’tomorrow available’ dla ceny sprzedaży.",
+          "stromligning_sell_forecasts": "Czujnik prognoz Strømligning dla ceny sprzedaży."
         },
         "data": {
           "stromligning_buy_current_price": "Cena zakupu",
@@ -230,9 +230,9 @@
           "stromligning_buy_current_price": "Strømligning aktualna cena zakupu",
           "stromligning_buy_tomorrow_available": "Strømligning ceny zakupu na jutro dostępne",
           "stromligning_buy_forecasts": "Strømligning prognozy cen zakupu",
-          "stromligning_sell_current_price": "Strømligning aktualna cena sprzedaży",
-          "stromligning_sell_tomorrow_available": "Strømligning ceny sprzedaży na jutro",
-          "stromligning_sell_forecasts": "Strømligning prognozy cen sprzedaży"
+          "stromligning_sell_current_price": "Aktualna cena Strømligning bez VAT dla sprzedaży (np. 15-minutowy czujnik ex_vat). Włącza stronę taryf.",
+          "stromligning_sell_tomorrow_available": "Encja Strømligning ’tomorrow available’ dla ceny sprzedaży.",
+          "stromligning_sell_forecasts": "Czujnik prognoz Strømligning dla ceny sprzedaży."
         },
         "data": {
           "stromligning_buy_current_price": "Cena zakupu",
@@ -250,9 +250,9 @@
           "stromligning_buy_current_price": "Strømligning aktualna cena zakupu",
           "stromligning_buy_tomorrow_available": "Strømligning ceny zakupu na jutro dostępne",
           "stromligning_buy_forecasts": "Strømligning prognozy cen zakupu",
-          "stromligning_sell_current_price": "Strømligning aktualna cena sprzedaży",
-          "stromligning_sell_tomorrow_available": "Strømligning ceny sprzedaży na jutro",
-          "stromligning_sell_forecasts": "Strømligning prognozy cen sprzedaży"
+          "stromligning_sell_current_price": "Aktualna cena Strømligning bez VAT dla sprzedaży (np. 15-minutowy czujnik ex_vat). Włącza stronę taryf.",
+          "stromligning_sell_tomorrow_available": "Encja Strømligning ’tomorrow available’ dla ceny sprzedaży.",
+          "stromligning_sell_forecasts": "Czujnik prognoz Strømligning dla ceny sprzedaży."
         },
         "data": {
           "stromligning_buy_current_price": "Cena zakupu",
@@ -267,11 +267,11 @@
       },
       "prices_stromligning_tariffs": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning sprzedaż taryfa dystrybucyjna",
-          "stromligning_sell_electricity_tax": "Strømligning sprzedaż podatek od energii elektrycznej",
-          "stromligning_sell_nettariff": "Strømligning sprzedaż taryfa sieciowa",
-          "stromligning_sell_systemtariff": "Strømligning sprzedaż taryfa systemowa",
-          "stromligning_sell_surcharge": "Strømligning sprzedaż dopłata do ceny spot"
+          "stromligning_sell_distribution": "Czujnik taryfy przesyłowej (dystrybucyjnej) operatora sieci dla każdego okresu. Taryfa jest odejmowana przy obliczaniu ceny sprzedaży (dni bez taryfy używają tej samej pory z ostatniego znanego dnia).",
+          "stromligning_sell_electricity_tax": "Czujnik podatku od energii. Podatek jest odejmowany przy obliczaniu ceny sprzedaży.",
+          "stromligning_sell_nettariff": "Czujnik taryfy sieciowej Energinet. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_systemtariff": "Czujnik taryfy systemowej. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_surcharge": "Marża dostawcy doliczana do ceny spot. Jest odejmowana przy obliczaniu ceny sprzedaży."
         },
         "data": {
           "stromligning_sell_distribution": "Taryfa przesyłowa",
@@ -280,16 +280,16 @@
           "stromligning_sell_surcharge": "Marża dostawcy",
           "stromligning_sell_systemtariff": "Taryfa systemowa"
         },
-        "description": "Przy sprzedaży taryfy i podatki są odejmowane od ceny, a taryfa przesyłowa/systemowa i opłata za sprzedaż są dodawane. Zostaw pole puste, aby użyć 0.\n\nCzujniki taryf mogą być wyłączone w Strømligning i wtedy nie można ich tu wybrać: najpierw włącz je w **Ustawienia → Urządzenia i usługi → Encje** (*Pokaż wyłączone encje*).\n\n⚠️ Wyłączone czujniki Strømligning, których nie można tu wybrać: {stromligning_disabled}",
+        "description": "Przy sprzedaży od ceny odejmowane są zawarte w niej taryfy, podatki i marża dostawcy, a następnie koszty sprzedaży: opłata za sprzedaż oraz jeszcze raz taryfa sieciowa Energinet i taryfa systemowa. Zostaw pole puste, aby użyć 0.\n\nCzujniki taryf mogą być wyłączone w Strømligning i wtedy nie można ich tu wybrać: najpierw włącz je w **Ustawienia → Urządzenia i usługi → Encje** (*Pokaż wyłączone encje*).\n\n⚠️ Wyłączone czujniki Strømligning, których nie można tu wybrać: {stromligning_disabled}",
         "title": "Strømligning - taryfy przy sprzedaży"
       },
       "prices_stromligning_tariffs_ready": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning sprzedaż taryfa dystrybucyjna",
-          "stromligning_sell_electricity_tax": "Strømligning sprzedaż podatek od energii elektrycznej",
-          "stromligning_sell_nettariff": "Strømligning sprzedaż taryfa sieciowa",
-          "stromligning_sell_systemtariff": "Strømligning sprzedaż taryfa systemowa",
-          "stromligning_sell_surcharge": "Strømligning sprzedaż dopłata do ceny spot"
+          "stromligning_sell_distribution": "Czujnik taryfy przesyłowej (dystrybucyjnej) operatora sieci dla każdego okresu. Taryfa jest odejmowana przy obliczaniu ceny sprzedaży (dni bez taryfy używają tej samej pory z ostatniego znanego dnia).",
+          "stromligning_sell_electricity_tax": "Czujnik podatku od energii. Podatek jest odejmowany przy obliczaniu ceny sprzedaży.",
+          "stromligning_sell_nettariff": "Czujnik taryfy sieciowej Energinet. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_systemtariff": "Czujnik taryfy systemowej. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_surcharge": "Marża dostawcy doliczana do ceny spot. Jest odejmowana przy obliczaniu ceny sprzedaży."
         },
         "data": {
           "stromligning_sell_distribution": "Taryfa przesyłowa",
@@ -298,16 +298,16 @@
           "stromligning_sell_surcharge": "Marża dostawcy",
           "stromligning_sell_systemtariff": "Taryfa systemowa"
         },
-        "description": "Przy sprzedaży taryfy i podatki są odejmowane od ceny, a taryfa przesyłowa/systemowa i opłata za sprzedaż są dodawane. Zostaw pole puste, aby użyć 0.\n\n✅ Wszystkie czujniki Strømligning, które można wybrać na tej stronie, są włączone.",
+        "description": "Przy sprzedaży od ceny odejmowane są zawarte w niej taryfy, podatki i marża dostawcy, a następnie koszty sprzedaży: opłata za sprzedaż oraz jeszcze raz taryfa sieciowa Energinet i taryfa systemowa. Zostaw pole puste, aby użyć 0.\n\n✅ Wszystkie czujniki Strømligning, które można wybrać na tej stronie, są włączone.",
         "title": "Strømligning - taryfy przy sprzedaży"
       },
       "prices_stromligning_tariffs_missing": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning sprzedaż taryfa dystrybucyjna",
-          "stromligning_sell_electricity_tax": "Strømligning sprzedaż podatek od energii elektrycznej",
-          "stromligning_sell_nettariff": "Strømligning sprzedaż taryfa sieciowa",
-          "stromligning_sell_systemtariff": "Strømligning sprzedaż taryfa systemowa",
-          "stromligning_sell_surcharge": "Strømligning sprzedaż dopłata do ceny spot"
+          "stromligning_sell_distribution": "Czujnik taryfy przesyłowej (dystrybucyjnej) operatora sieci dla każdego okresu. Taryfa jest odejmowana przy obliczaniu ceny sprzedaży (dni bez taryfy używają tej samej pory z ostatniego znanego dnia).",
+          "stromligning_sell_electricity_tax": "Czujnik podatku od energii. Podatek jest odejmowany przy obliczaniu ceny sprzedaży.",
+          "stromligning_sell_nettariff": "Czujnik taryfy sieciowej Energinet. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_systemtariff": "Czujnik taryfy systemowej. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_surcharge": "Marża dostawcy doliczana do ceny spot. Jest odejmowana przy obliczaniu ceny sprzedaży."
         },
         "data": {
           "stromligning_sell_distribution": "Taryfa przesyłowa",
@@ -316,7 +316,7 @@
           "stromligning_sell_surcharge": "Marża dostawcy",
           "stromligning_sell_systemtariff": "Taryfa systemowa"
         },
-        "description": "Przy sprzedaży taryfy i podatki są odejmowane od ceny, a taryfa przesyłowa/systemowa i opłata za sprzedaż są dodawane. Zostaw pole puste, aby użyć 0.\n\n⚠️ Nie znaleziono czujników Strømligning dla tej strony. Najpierw skonfiguruj integrację Strømligning.",
+        "description": "Przy sprzedaży od ceny odejmowane są zawarte w niej taryfy, podatki i marża dostawcy, a następnie koszty sprzedaży: opłata za sprzedaż oraz jeszcze raz taryfa sieciowa Energinet i taryfa systemowa. Zostaw pole puste, aby użyć 0.\n\n⚠️ Nie znaleziono czujników Strømligning dla tej strony. Najpierw skonfiguruj integrację Strømligning.",
         "title": "Strømligning - taryfy przy sprzedaży"
       },
       "price_fees": {
@@ -776,9 +776,9 @@
           "stromligning_buy_current_price": "Strømligning aktualna cena zakupu",
           "stromligning_buy_tomorrow_available": "Strømligning ceny zakupu na jutro dostępne",
           "stromligning_buy_forecasts": "Strømligning prognozy cen zakupu",
-          "stromligning_sell_current_price": "Strømligning aktualna cena sprzedaży",
-          "stromligning_sell_tomorrow_available": "Strømligning ceny sprzedaży na jutro",
-          "stromligning_sell_forecasts": "Strømligning prognozy cen sprzedaży"
+          "stromligning_sell_current_price": "Aktualna cena Strømligning bez VAT dla sprzedaży (np. 15-minutowy czujnik ex_vat). Włącza stronę taryf.",
+          "stromligning_sell_tomorrow_available": "Encja Strømligning ’tomorrow available’ dla ceny sprzedaży.",
+          "stromligning_sell_forecasts": "Czujnik prognoz Strømligning dla ceny sprzedaży."
         },
         "data": {
           "stromligning_buy_current_price": "Cena zakupu",
@@ -796,9 +796,9 @@
           "stromligning_buy_current_price": "Strømligning aktualna cena zakupu",
           "stromligning_buy_tomorrow_available": "Strømligning ceny zakupu na jutro dostępne",
           "stromligning_buy_forecasts": "Strømligning prognozy cen zakupu",
-          "stromligning_sell_current_price": "Strømligning aktualna cena sprzedaży",
-          "stromligning_sell_tomorrow_available": "Strømligning ceny sprzedaży na jutro",
-          "stromligning_sell_forecasts": "Strømligning prognozy cen sprzedaży"
+          "stromligning_sell_current_price": "Aktualna cena Strømligning bez VAT dla sprzedaży (np. 15-minutowy czujnik ex_vat). Włącza stronę taryf.",
+          "stromligning_sell_tomorrow_available": "Encja Strømligning ’tomorrow available’ dla ceny sprzedaży.",
+          "stromligning_sell_forecasts": "Czujnik prognoz Strømligning dla ceny sprzedaży."
         },
         "data": {
           "stromligning_buy_current_price": "Cena zakupu",
@@ -816,9 +816,9 @@
           "stromligning_buy_current_price": "Strømligning aktualna cena zakupu",
           "stromligning_buy_tomorrow_available": "Strømligning ceny zakupu na jutro dostępne",
           "stromligning_buy_forecasts": "Strømligning prognozy cen zakupu",
-          "stromligning_sell_current_price": "Strømligning aktualna cena sprzedaży",
-          "stromligning_sell_tomorrow_available": "Strømligning ceny sprzedaży na jutro",
-          "stromligning_sell_forecasts": "Strømligning prognozy cen sprzedaży"
+          "stromligning_sell_current_price": "Aktualna cena Strømligning bez VAT dla sprzedaży (np. 15-minutowy czujnik ex_vat). Włącza stronę taryf.",
+          "stromligning_sell_tomorrow_available": "Encja Strømligning ’tomorrow available’ dla ceny sprzedaży.",
+          "stromligning_sell_forecasts": "Czujnik prognoz Strømligning dla ceny sprzedaży."
         },
         "data": {
           "stromligning_buy_current_price": "Cena zakupu",
@@ -833,11 +833,11 @@
       },
       "prices_stromligning_tariffs": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning sprzedaż taryfa dystrybucyjna",
-          "stromligning_sell_electricity_tax": "Strømligning sprzedaż podatek od energii elektrycznej",
-          "stromligning_sell_nettariff": "Strømligning sprzedaż taryfa sieciowa",
-          "stromligning_sell_systemtariff": "Strømligning sprzedaż taryfa systemowa",
-          "stromligning_sell_surcharge": "Strømligning sprzedaż dopłata do ceny spot"
+          "stromligning_sell_distribution": "Czujnik taryfy przesyłowej (dystrybucyjnej) operatora sieci dla każdego okresu. Taryfa jest odejmowana przy obliczaniu ceny sprzedaży (dni bez taryfy używają tej samej pory z ostatniego znanego dnia).",
+          "stromligning_sell_electricity_tax": "Czujnik podatku od energii. Podatek jest odejmowany przy obliczaniu ceny sprzedaży.",
+          "stromligning_sell_nettariff": "Czujnik taryfy sieciowej Energinet. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_systemtariff": "Czujnik taryfy systemowej. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_surcharge": "Marża dostawcy doliczana do ceny spot. Jest odejmowana przy obliczaniu ceny sprzedaży."
         },
         "data": {
           "stromligning_sell_distribution": "Taryfa przesyłowa",
@@ -846,16 +846,16 @@
           "stromligning_sell_surcharge": "Marża dostawcy",
           "stromligning_sell_systemtariff": "Taryfa systemowa"
         },
-        "description": "Przy sprzedaży taryfy i podatki są odejmowane od ceny, a taryfa przesyłowa/systemowa i opłata za sprzedaż są dodawane. Zostaw pole puste, aby użyć 0.\n\nCzujniki taryf mogą być wyłączone w Strømligning i wtedy nie można ich tu wybrać: najpierw włącz je w **Ustawienia → Urządzenia i usługi → Encje** (*Pokaż wyłączone encje*).\n\n⚠️ Wyłączone czujniki Strømligning, których nie można tu wybrać: {stromligning_disabled}",
+        "description": "Przy sprzedaży od ceny odejmowane są zawarte w niej taryfy, podatki i marża dostawcy, a następnie koszty sprzedaży: opłata za sprzedaż oraz jeszcze raz taryfa sieciowa Energinet i taryfa systemowa. Zostaw pole puste, aby użyć 0.\n\nCzujniki taryf mogą być wyłączone w Strømligning i wtedy nie można ich tu wybrać: najpierw włącz je w **Ustawienia → Urządzenia i usługi → Encje** (*Pokaż wyłączone encje*).\n\n⚠️ Wyłączone czujniki Strømligning, których nie można tu wybrać: {stromligning_disabled}",
         "title": "Strømligning - taryfy przy sprzedaży"
       },
       "prices_stromligning_tariffs_ready": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning sprzedaż taryfa dystrybucyjna",
-          "stromligning_sell_electricity_tax": "Strømligning sprzedaż podatek od energii elektrycznej",
-          "stromligning_sell_nettariff": "Strømligning sprzedaż taryfa sieciowa",
-          "stromligning_sell_systemtariff": "Strømligning sprzedaż taryfa systemowa",
-          "stromligning_sell_surcharge": "Strømligning sprzedaż dopłata do ceny spot"
+          "stromligning_sell_distribution": "Czujnik taryfy przesyłowej (dystrybucyjnej) operatora sieci dla każdego okresu. Taryfa jest odejmowana przy obliczaniu ceny sprzedaży (dni bez taryfy używają tej samej pory z ostatniego znanego dnia).",
+          "stromligning_sell_electricity_tax": "Czujnik podatku od energii. Podatek jest odejmowany przy obliczaniu ceny sprzedaży.",
+          "stromligning_sell_nettariff": "Czujnik taryfy sieciowej Energinet. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_systemtariff": "Czujnik taryfy systemowej. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_surcharge": "Marża dostawcy doliczana do ceny spot. Jest odejmowana przy obliczaniu ceny sprzedaży."
         },
         "data": {
           "stromligning_sell_distribution": "Taryfa przesyłowa",
@@ -864,16 +864,16 @@
           "stromligning_sell_surcharge": "Marża dostawcy",
           "stromligning_sell_systemtariff": "Taryfa systemowa"
         },
-        "description": "Przy sprzedaży taryfy i podatki są odejmowane od ceny, a taryfa przesyłowa/systemowa i opłata za sprzedaż są dodawane. Zostaw pole puste, aby użyć 0.\n\n✅ Wszystkie czujniki Strømligning, które można wybrać na tej stronie, są włączone.",
+        "description": "Przy sprzedaży od ceny odejmowane są zawarte w niej taryfy, podatki i marża dostawcy, a następnie koszty sprzedaży: opłata za sprzedaż oraz jeszcze raz taryfa sieciowa Energinet i taryfa systemowa. Zostaw pole puste, aby użyć 0.\n\n✅ Wszystkie czujniki Strømligning, które można wybrać na tej stronie, są włączone.",
         "title": "Strømligning - taryfy przy sprzedaży"
       },
       "prices_stromligning_tariffs_missing": {
         "data_description": {
-          "stromligning_sell_distribution": "Strømligning sprzedaż taryfa dystrybucyjna",
-          "stromligning_sell_electricity_tax": "Strømligning sprzedaż podatek od energii elektrycznej",
-          "stromligning_sell_nettariff": "Strømligning sprzedaż taryfa sieciowa",
-          "stromligning_sell_systemtariff": "Strømligning sprzedaż taryfa systemowa",
-          "stromligning_sell_surcharge": "Strømligning sprzedaż dopłata do ceny spot"
+          "stromligning_sell_distribution": "Czujnik taryfy przesyłowej (dystrybucyjnej) operatora sieci dla każdego okresu. Taryfa jest odejmowana przy obliczaniu ceny sprzedaży (dni bez taryfy używają tej samej pory z ostatniego znanego dnia).",
+          "stromligning_sell_electricity_tax": "Czujnik podatku od energii. Podatek jest odejmowany przy obliczaniu ceny sprzedaży.",
+          "stromligning_sell_nettariff": "Czujnik taryfy sieciowej Energinet. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_systemtariff": "Czujnik taryfy systemowej. Taryfa jest odejmowana od ceny sprzedaży i jeszcze raz jako koszt sprzedaży.",
+          "stromligning_sell_surcharge": "Marża dostawcy doliczana do ceny spot. Jest odejmowana przy obliczaniu ceny sprzedaży."
         },
         "data": {
           "stromligning_sell_distribution": "Taryfa przesyłowa",
@@ -882,7 +882,7 @@
           "stromligning_sell_surcharge": "Marża dostawcy",
           "stromligning_sell_systemtariff": "Taryfa systemowa"
         },
-        "description": "Przy sprzedaży taryfy i podatki są odejmowane od ceny, a taryfa przesyłowa/systemowa i opłata za sprzedaż są dodawane. Zostaw pole puste, aby użyć 0.\n\n⚠️ Nie znaleziono czujników Strømligning dla tej strony. Najpierw skonfiguruj integrację Strømligning.",
+        "description": "Przy sprzedaży od ceny odejmowane są zawarte w niej taryfy, podatki i marża dostawcy, a następnie koszty sprzedaży: opłata za sprzedaż oraz jeszcze raz taryfa sieciowa Energinet i taryfa systemowa. Zostaw pole puste, aby użyć 0.\n\n⚠️ Nie znaleziono czujników Strømligning dla tej strony. Najpierw skonfiguruj integrację Strømligning.",
         "title": "Strømligning - taryfy przy sprzedaży"
       },
       "price_fees": {

@@ -9,7 +9,7 @@ import pytest
 from homeassistant.components.energy.data import async_get_manager
 from homeassistant.core import HomeAssistant
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.battmind.const import DOMAIN
 from custom_components.battmind.flow.energy_prefs import BATTERY_POWER, SOLAR_POWER, async_energy_suggestions

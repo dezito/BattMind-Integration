@@ -111,7 +111,7 @@ async def test_other_version_creates_repair(hass: HomeAssistant, reloads: tuple[
         flow = await async_create_fix_flow(hass, issue_id, issue.data)
         flow.hass = hass
         flow.handler = DOMAIN
-        flow.issue_id = issue_id
+        flow.context = {"issue_id": issue_id}  # what the repairs flow manager sets
         flow.flow_id = "test"
         result = await flow.async_step_init()
         assert result["type"] is FlowResultType.FORM

@@ -79,6 +79,8 @@ docs/development/                        Contributor and agent reference (this f
 .github/workflows/validate.yml           CI: hassfest and HACS validation
 .github/workflows/release.yml            Attaches battmind.zip to published releases
 .github/workflows/release-notes.yml      Draft release with notes written by Claude
+.github/dependabot.yml                   Weekly pull requests (to develop) for newer pinned actions
+SECURITY.md                              How to report a vulnerability privately
 pytest.ini / requirements_test.txt       Pytest configuration and pinned test deps
 ```
 
