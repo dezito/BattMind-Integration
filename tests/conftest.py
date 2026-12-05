@@ -39,6 +39,14 @@ MOCK_OPTIONS: dict[str, Any] = {
 }
 
 
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Every test gets its own empty config directory. The plugin's shared tests/testing_config does not exist in this
+    checkout, and the config flow lists the config directory (find_legacy_sources): a missing directory failed the tests
+    that reach the flow, and only passed where another test had made it."""
+    return hass_tmp_config_dir
+
+
 def price_rows(day: datetime.date, base: float) -> list[dict[str, Any]]:
     """24 hourly Energi Data Service rows: cheap at night, expensive at 17-20."""
     tz = dt_util.get_default_time_zone()
@@ -155,5 +163,8 @@ async def loaded_entry(hass: HomeAssistant, mock_entry: MockConfigEntry) -> Asyn
     assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     yield mock_entry
+    # a test that ends on a saved options flow leaves the reload of the update listener running (NOT_LOADED or
+    # SETUP_IN_PROGRESS): wait for it, or the state check below skips the unload and the reloaded entry's timers linger
+    await hass.async_block_till_done(wait_background_tasks=True)
     if mock_entry.state is ConfigEntryState.LOADED:
         await async_unload_and_join(hass, mock_entry)

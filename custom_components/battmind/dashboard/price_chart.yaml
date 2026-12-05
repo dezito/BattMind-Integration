@@ -8,7 +8,7 @@
       card:
         type: horizontal-stack
         cards:
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: '# @@price_provider@@ @@is_down@@ <font color=red>!!!</font>'
           - show_name: true
             show_icon: true
@@ -30,7 +30,7 @@
           entity: sensor.price_chart_provider
           state_not: unavailable
       card:
-        type: custom:config-template-card
+        type: custom:battmind-template-card
         variables:
           today_prices: |
             const adapt = (states, mode) => {
@@ -100,97 +100,17 @@
         entities:
           - sensor.battmind_powerwall_action
         card:
-          type: custom:apexcharts-card
+          type: custom:battmind-chart-card
           apex_config:
             chart:
-              events:
-                mounted: |
-                  EVAL:function(chart) {
-                    // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
-                    // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
-                    // A failure must never reach the card: it would stay without data.
-                    try {
-                      const globals = chart.w.globals;
-                      chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
-                        title.setAttribute('y', globals.translateY - 14);
-                        title.removeAttribute('transform');
-                        const box = title.getBBox();
-                        const matrix = title.getCTM();
-                        const left = box.x + (matrix ? matrix.e : 0);
-                        let shift = 0;
-                        if (left < 4) shift = 4 - left;
-                        if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
-                        if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
-                      });
-                    } catch (error) {
-                      console.warn('axis names', error);
-                    }
-                  }
-                updated: |
-                  EVAL:function(chart) {
-                    // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
-                    // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
-                    // A failure must never reach the card: it would stay without data.
-                    try {
-                      const globals = chart.w.globals;
-                      chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
-                        title.setAttribute('y', globals.translateY - 14);
-                        title.removeAttribute('transform');
-                        const box = title.getBBox();
-                        const matrix = title.getCTM();
-                        const left = box.x + (matrix ? matrix.e : 0);
-                        let shift = 0;
-                        if (left < 4) shift = 4 - left;
-                        if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
-                        if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
-                      });
-                    } catch (error) {
-                      console.warn('axis names', error);
-                    }
-                  }
               height: 300px
-            xaxis:
-              tooltip:
-                enabled: false
             tooltip:
-              shared: true
-              intersect: false
-              followCursor: true
-              fixed:
-                enabled: false
-              x:
-                show: true
               enabledOnSeries:
                 - 0
                 - 1
                 - 2
                 - 4
                 - 5
-              custom: |
-                EVAL:function({ series, dataPointIndex, w }) {
-                  const indices = [0, 1, 2, 4, 5];
-                  const xValues = w.globals.seriesX[0] || [];
-                  const time = xValues[dataPointIndex];
-                  const title = Number.isFinite(time)
-                    ? new Date(time).toLocaleString(undefined, {
-                        weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-                      })
-                    : '';
-                  const rows = indices.map(index => {
-                    const values = series[index] || [];
-                    const value = values[dataPointIndex];
-                    const valid = value !== null && value !== undefined && Number.isFinite(Number(value));
-                    const suffix = index < 2 ? ' @@valuta@@' : index === 2 ? ' kWh' : '';
-                    const decimals = index < 3 ? 2 : 0;
-                    const shown = valid ? Number(value).toFixed(decimals) + suffix : '-';
-                    const color = w.globals.colors[index] || '#888';
-                    const name = w.globals.seriesNames[index] || '';
-                    return '<div style="display:flex;align-items:center;gap:8px;padding:3px 10px;">' +
-                      '<span style="width:10px;height:10px;border-radius:50%;background:' + color + ';"></span>' +
-                      '<span>' + name + ':</span><strong style="margin-left:auto;">' + shown + '</strong></div>';
-                  }).join('');
-                  return '<div class="apexcharts-tooltip-title" style="padding:6px 10px;">' + title + '</div>' + rows;
-                }
             stroke:
               curve: stepline
             markers:
@@ -198,10 +118,8 @@
           all_series_config:
             unit: kWh
             extend_to: false
-            fill_raw: zero
             show:
               legend_value: false
-              offset_in_name: false
           experimental:
             color_threshold: true
             brush: true
@@ -210,7 +128,6 @@
           header:
             title: '${vars.total_hours ? ("@@price_chart_title@@ 🔵" + vars.min_price.toFixed(2) + " 🟢" + vars.mean_price.toFixed(2) + " 🟣" + vars.max_price.toFixed(2)) : "@@price_chart_title@@"}'
             show: true
-            standard_format: false
             show_states: false
             colorize_states: true
           now:
@@ -219,33 +136,30 @@
           graph_span: ${total_span +"h"}
           span:
             start: day
+            # without today's past prices the chart starts at the first price
+            trim_to: price
           yaxis:
             - id: price
               apex_config:
                 title:
                   text: '@@axis_price@@'
-                  rotate: -90
-                  style:
-                    fontSize: 12px
-                    fontWeight: 700
             - id: solar
               apex_config:
                 title:
                   text: 'kWh'
-                  rotate: -90
-                  style:
-                    fontSize: 12px
-                    fontWeight: 700
               opposite: true
               decimals: 1
               max: ~6.0
               min: 0
+            - id: zone
+              min: 0
+              max: 1
+              show: false
             - id: state
               min: 0
               max: 1
               show: false
           show:
-            loading: true
             last_updated: true
           series:
             - entity: sensor.price_chart_provider
@@ -306,8 +220,6 @@
                 - value: ${vars.price11}
                   color: '#C800C8'
               opacity: 0.75
-              show:
-                in_brush: true
             - entity: sensor.price_chart_provider
               yaxis_id: price
               type: area
@@ -341,8 +253,6 @@
                 func: avg
                 duration: 15min
               opacity: 0.75
-              show:
-                in_brush: true
             - entity: sensor.price_chart_provider
               yaxis_id: solar
               type: area
@@ -383,10 +293,8 @@
               group_by:
                 func: avg
                 duration: 15min
-              show:
-                in_brush: true
             - entity: sensor.price_chart_provider
-              yaxis_id: price
+              yaxis_id: zone
               type: area
               name: '@@forecast@@'
               unit: ''
@@ -427,16 +335,8 @@
                   if (eds.raw_forecast) rows = rows.concat(eds.raw_forecast);
                   if (eds.raw_tomorrow) rows = rows.concat(eds.raw_tomorrow);
 
-                  // Max price to fill "the full height": the highest price above 0, else the lowest one (the area fills from 0), so the
-                  // zone never stretches the price axis; 1 when every price is 0
-                  var high = 0, low = 0;
-                  for (var i = 0; i < rows.length; i++) {
-                    var p = Number(rows[i] && rows[i].value) / (String(eds.unit_of_measurement || '').toLowerCase().endsWith('mwh') ? 1000 : 1);
-                    if (isNaN(p)) continue;
-                    if (p > high) high = p;
-                    if (p < low) low = p;
-                  }
-                  var maxP = high > 0 ? high : (low < 0 ? low : 1);
+                  // the zone has its own hidden axis 0..1: 1 is the full height of the chart, whatever the prices (also below 0)
+                  var full = 1;
 
                   // Unique times, sorted
                   var map = {};
@@ -452,8 +352,8 @@
                   // Fail-safe: without times, make 2 points so the card doesn't hang
                   if (!times.length) {
                     return [
-                      [new Date(start), maxP],
-                      [new Date(start + 3600000), maxP]
+                      [new Date(start), full],
+                      [new Date(start + 3600000), full]
                     ];
                   }
 
@@ -461,7 +361,7 @@
                   var out = [];
                   for (var k = 0; k < times.length; k++) {
                     var tt = times[k];
-                    out.push([new Date(tt), (tt >= start) ? maxP : 0]);
+                    out.push([new Date(tt), (tt >= start) ? full : 0]);
                   }
                   return out;
 
@@ -473,7 +373,6 @@
                 func: avg
                 duration: 15min
               show:
-                in_brush: false
                 legend_value: false
             - entity: sensor.battmind_powerwall_action
               yaxis_id: state
@@ -507,7 +406,6 @@
                   return [time, hours.has(hour.getTime()) ? 1 : 0];
                 });
               show:
-                in_brush: false
                 legend_value: false
             - entity: sensor.battmind_powerwall_action
               yaxis_id: state
@@ -541,7 +439,6 @@
                   return [time, hours.has(hour.getTime()) ? 1 : 0];
                 });
               show:
-                in_brush: false
                 legend_value: false
   grid_options:
     columns: full

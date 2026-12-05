@@ -55,6 +55,8 @@ ISSUE_POWER_WITHOUT_UNIT = "power_without_unit"
 ISSUE_BATTERY_FRACTION = "battery_level_fraction"
 ISSUE_PRICE_UNIT = "price_unit_scale"
 ISSUE_CONSUMPTION_FROZEN = "consumption_frozen"
+# the saved copy of the sidebar dashboard still names old cards (dashboard_build.py)
+ISSUE_OLD_CARDS = "dashboard_old_cards"
 HEALTH_ISSUES = (
     ISSUE_ENTITIES_MISSING,
     ISSUE_ENTITY_UNITS,
@@ -178,7 +180,7 @@ def remove_dependency_issues(hass: HomeAssistant, entry_id: str) -> None:
 def remove_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Delete all repairs of a config entry (it was removed)."""
     remove_dependency_issues(hass, entry_id)
-    for issue in HEALTH_ISSUES:
+    for issue in (*HEALTH_ISSUES, ISSUE_OLD_CARDS):
         ir.async_delete_issue(hass, DOMAIN, f"{entry_id}_{issue}")
 
 

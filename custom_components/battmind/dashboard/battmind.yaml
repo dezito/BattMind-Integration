@@ -4,7 +4,8 @@ views:
     sections:
       - type: grid
         cards:
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            price_unit: '@@valuta@@'
             graph_span: '@@forecast_span@@'
             experimental:
               brush: true
@@ -29,34 +30,7 @@ views:
                 show: false
             apex_config:
               tooltip:
-                shared: true
-                intersect: false
-                custom: |
-                  EVAL:function({ series, dataPointIndex, w }) {
-                    const time = w.globals.seriesX?.[0]?.[dataPointIndex];
-                    const title = Number.isFinite(time)
-                      ? new Date(time).toLocaleString(undefined, {
-                          weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-                        })
-                      : '';
-                    const hidden = new Set(w.globals.collapsedSeriesIndices || []);
-                    const rows = series.map((values, index) => {
-                      if (hidden.has(index)) return '';
-                      const value = values[dataPointIndex];
-                      const valid = value !== null && value !== undefined && Number.isFinite(Number(value));
-                      const shown = !valid ? '-' : index === 0 ? `${Number(value).toFixed(0)} %` : Number(value).toFixed(0);
-                      return `<div style="display:flex;align-items:center;gap:8px;padding:3px 10px;">
-                        <span style="width:10px;height:10px;border-radius:50%;background:${w.globals.colors[index]};"></span>
-                        <span>${w.globals.seriesNames[index]}:</span><strong style="margin-left:auto;">${shown}</strong>
-                      </div>`;
-                    }).join('');
-                    return `<div class="apexcharts-tooltip-title" style="padding:6px 10px;">${title}</div>${rows}`;
-                  }
-                followCursor: true
-                fixed:
-                  enabled: false
                 x:
-                  show: true
                   format: ddd dd/MM HH:mm
               stroke:
                 curve: smooth
@@ -85,7 +59,6 @@ views:
                 stroke_width: 2
                 float_precision: 0
                 show:
-                  in_brush: true
                   legend_value: false
                   in_header: true
               - entity: sensor.battmind_powerwall_action
@@ -113,7 +86,6 @@ views:
                 stroke_width: 1
                 float_precision: 0
                 show:
-                  in_brush: false
                   legend_value: false
               - entity: sensor.battmind_powerwall_action
                 name: '@@force_discharge@@'
@@ -141,7 +113,6 @@ views:
                 float_precision: 0
                 show:
                   hidden_by_default: false
-                  in_brush: false
                   legend_value: false
               - entity: sensor.battmind_powerwall_action
                 name: '@@discharge@@'
@@ -176,7 +147,6 @@ views:
                 float_precision: 0
                 show:
                   hidden_by_default: true
-                  in_brush: false
                   legend_value: false
               - entity: sensor.battmind_powerwall_action
                 name: '@@solar_only@@'
@@ -204,7 +174,6 @@ views:
                 float_precision: 0
                 show:
                   hidden_by_default: false
-                  in_brush: false
                   legend_value: false
             grid_options:
               columns: 60
@@ -213,91 +182,7 @@ views:
         column_span: 2
       - type: grid
         cards:
-          - type: custom:mushroom-entity-card
-            entity: sensor.battmind_current_charging_rule
-            primary_info: state
-            secondary_info: none
-            icon_type: none
-            card_mod:
-              style:
-                mushroom-state-info$: |
-                  .container {
-                   --card-primary-font-size: 20px;
-                   align-items: center;
-                  padding-bottom: 10px !important;
-                  padding-top: 10px !important;
-                  }
-                  .primary {
-                    text-align: center !important;
-                    white-space: pre-wrap !important;
-                  }
-            grid_options:
-              columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
-            content: '{{ states.sensor.battmind_charging_history.attributes.history }}'
-            grid_options:
-              columns: full
-          - type: vertical-stack
-            cards:
-              - type: markdown
-                card_mod:
-                  style:
-                    .: |
-                      ha-card {
-                        --markdown-table-border-color: transparent
-                      }
-                    ha-markdown$: |
-                      table, th, td {
-                        border: none !important;
-                      }
-                      table {
-                        border-collapse: collapse;
-                      }
-                      table tbody tr:not(:only-child):nth-child(odd) td {
-                        background: rgba(127, 127, 127, 0.08);
-                      }
-                      td details details:not(:only-of-type):nth-of-type(odd) {
-                        background: rgba(127, 127, 127, 0.1);
-                        border-radius: 4px;
-                      }
-                      h4 {
-                        margin-top: 28px;
-                        padding-top: 14px;
-                        border-top: 1px solid var(--divider-color);
-                      }
-                content: '{{ states.sensor.battmind_overview.attributes.overview }}'
-                view_layout:
-                  position: sidebar
-            view_layout:
-              position: sidebar
-      - type: grid
-        cards:
-          - type: heading
-            heading: '@@section_status@@'
-            icon: mdi:home-battery
-          - type: entities
-            state_color: true
-            show_header_toggle: false
+          - type: custom:battmind-status-card
             entities:
               - entity: sensor.powerwall_charge
                 name:
@@ -309,9 +194,6 @@ views:
                 name:
                   type: entity
               - entity: sensor.solar_power_production
-                name:
-                  type: entity
-              - entity: sensor.battmind_kwh_charged_by_solar
                 name:
                   type: entity
               - entity: sensor.stromligning_current_price_vat
@@ -344,29 +226,52 @@ views:
               - entity: sensor.battmind_analysis
                 name:
                   type: entity
+            live:
+              soc: sensor.powerwall_charge
+              battery_power: sensor.powerwall_battery_now
+              home_power: sensor.house_power_consumption
+              solar_power: sensor.solar_power_production
+            price_unit: '@@valuta@@'
             grid_options:
               columns: full
-          - type: markdown
+          - type: vertical-stack
+            cards:
+              - type: custom:battmind-markdown-card
+                sections: true
+                content: '{{ states.sensor.battmind_overview.attributes.overview }}'
+                view_layout:
+                  position: sidebar
+            view_layout:
+              position: sidebar
+      - type: grid
+        cards:
+          - type: custom:battmind-markdown-card
+            content: '{{ states.sensor.battmind_charging_history.attributes.history }}'
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
             content: >-
               {{ states.sensor.battmind_emoji_description.attributes.description
               }}
-            view_layout:
-              position: sidebar
+            grid_options:
+              columns: full
         column_span: 1
     max_columns: 5
     cards: []
     title: '@@view_overview@@'
     dense_section_placement: true
     badges:
-      - type: custom:mushroom-template-badge
-        content: '@@debug_info@@'
+      - type: entity
+        entity: input_boolean.dezito_show_debug_button
+        name: '@@debug_info@@'
         icon: mdi:mushroom
-        color: yellow
+        show_name: true
+        show_state: false
+        show_icon: true
         tap_action:
           action: perform-action
           perform_action: battmind.debug_info
           target: {}
-        label: ''
         visibility:
           - condition: state
             entity: input_boolean.dezito_show_debug_button
@@ -404,22 +309,17 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@group_settings_rules@@'
             heading_style: title
-            card_mod:
-              style: |
-                ha-card {
-                  --ha-heading-card-title-font-size: 22px;
-                  border-bottom: 1px solid var(--divider-color);
-                }
             icon: mdi:format-list-checks
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_profit@@'
+            heading_style: subtitle
             icon: mdi:cash-check
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_profit@@\n\n</details>"
             grid_options:
               columns: full
@@ -449,10 +349,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_charging@@'
+            heading_style: subtitle
             icon: mdi:battery-charging-high
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_charging@@\n\n</details>"
             grid_options:
               columns: full
@@ -479,10 +380,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_charging_other@@'
+            heading_style: subtitle
             icon: mdi:battery-charging-medium
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_charging_other@@\n\n</details>"
             grid_options:
               columns: full
@@ -503,10 +405,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_full_charge@@'
+            heading_style: subtitle
             icon: mdi:battery-heart-variant
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_full_charge@@\n\n</details>"
             grid_options:
               columns: full
@@ -524,10 +427,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_discharging@@'
+            heading_style: subtitle
             icon: mdi:battery-arrow-down
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_discharging@@\n\n</details>"
             grid_options:
               columns: full
@@ -555,10 +459,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_selling@@'
+            heading_style: subtitle
             icon: mdi:transmission-tower-export
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_selling@@\n\n</details>"
             grid_options:
               columns: full
@@ -582,10 +487,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_solar@@'
+            heading_style: subtitle
             icon: mdi:solar-power-variant
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_solar@@\n\n</details>"
             grid_options:
               columns: full
@@ -605,22 +511,17 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@group_settings_control@@'
             heading_style: title
-            card_mod:
-              style: |
-                ha-card {
-                  --ha-heading-card-title-font-size: 22px;
-                  border-bottom: 1px solid var(--divider-color);
-                }
             icon: mdi:tune-variant
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_control@@'
+            heading_style: subtitle
             icon: mdi:tune-variant
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_control@@\n\n</details>"
             grid_options:
               columns: full
@@ -635,10 +536,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_forecast_settings@@'
+            heading_style: subtitle
             icon: mdi:crystal-ball
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_forecast_settings@@\n\n</details>"
             grid_options:
               columns: full
@@ -662,10 +564,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_battery@@'
+            heading_style: subtitle
             icon: mdi:battery-heart-variant
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_battery@@\n\n</details>"
             grid_options:
               columns: full
@@ -686,10 +589,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_storm@@'
+            heading_style: subtitle
             icon: mdi:weather-hurricane
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_storm@@\n\n</details>"
             grid_options:
               columns: full
@@ -735,22 +639,17 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@group_settings_checks@@'
             heading_style: title
-            card_mod:
-              style: |
-                ha-card {
-                  --ha-heading-card-title-font-size: 22px;
-                  border-bottom: 1px solid var(--divider-color);
-                }
             icon: mdi:clipboard-check-outline
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_automation_test@@'
+            heading_style: subtitle
             icon: mdi:test-tube
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_automation_test@@\n\n</details>"
             grid_options:
               columns: full
@@ -765,7 +664,7 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: |-
               {% set result = state_attr('sensor.battmind_automation_test', 'markdown') or '' %}
               {% if result %}<details{% if is_state('sensor.battmind_automation_test', 'running') %} open{% endif %}><summary>@@test_result_show@@</summary>
@@ -777,14 +676,15 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_price_check@@'
+            heading_style: subtitle
             icon: mdi:cash-check
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_price_check@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: |-
               {% set check = state_attr('sensor.battmind_powerwall_action', 'price_check') or {} %}
               {% set providers = check.get('providers') or {} %}
@@ -823,14 +723,15 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_solar_check@@'
+            heading_style: subtitle
             icon: mdi:solar-power-variant-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_solar_check@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: |-
               {% set check = state_attr('sensor.battmind_powerwall_action', 'solar_check') or {} %}
               {% set sources = {'solcast_solar': 'Solcast PV Forecast', 'forecast_solar': 'Forecast.Solar', 'helios_forecast': 'Helios Forecast'} %}
@@ -866,11 +767,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_problem@@'
             heading_style: subtitle
             icon: mdi:bug-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@help_problem@@\n\n</details>"
             grid_options:
               columns: full
@@ -887,62 +788,39 @@ views:
     title: '@@view_analysis@@'
     max_columns: 4
     badges:
-      - type: custom:mushroom-template-badge
-        content: '@@recalc_history@@'
+      - type: entity
+        entity: sensor.battmind_analysis
+        name: '@@recalc_history@@'
         icon: mdi:database-sync
-        color: yellow
+        show_name: true
+        show_state: false
+        show_icon: true
         tap_action:
           action: perform-action
           perform_action: battmind.recalc_charging_history_today
           target: {}
-        label: ''
     sections:
       # group: group_results (a full-width heading; removed with the group when no section of it is left)
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@group_results@@'
             heading_style: title
-            card_mod:
-              style: |
-                ha-card {
-                  --ha-heading-card-title-font-size: 22px;
-                  border-bottom: 1px solid var(--divider-color);
-                }
             icon: mdi:chart-box-outline
       # economy per month (engine/analysis: the charging history per month)
       - type: grid
         column_span: 3
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_economy@@'
+            heading_style: subtitle
             icon: mdi:cash-multiple
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@economy_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% set a = states.sensor.battmind_analysis.attributes %}
@@ -960,7 +838,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@economy_energy_title@@'
@@ -982,9 +861,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 260px
               dataLabels:
@@ -1005,7 +881,8 @@ views:
                   return (entity.attributes.months || []).map(m => [new Date(m.month + '-15T12:00:00').getTime(), m.charged_solar]);
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@economy_prices_title@@'
@@ -1026,9 +903,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 260px
               markers:
@@ -1058,34 +932,15 @@ views:
       - type: grid
         column_span: 1
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_rules@@'
+            heading_style: subtitle
             icon: mdi:format-list-checks
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@rules_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% set rules = states.sensor.battmind_analysis.attributes.rules or [] %}
@@ -1113,34 +968,15 @@ views:
             grid_options:
               columns: full
           # hindsight score
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_score@@'
+            heading_style: subtitle
             icon: mdi:target
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@score_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% set a = states.sensor.battmind_analysis.attributes %}
@@ -1183,34 +1019,15 @@ views:
       - type: grid
         column_span: 2
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_cycles@@'
+            heading_style: subtitle
             icon: mdi:battery-sync
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@cycles_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% set a = states.sensor.battmind_analysis.attributes %}
@@ -1227,7 +1044,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@cycles_savings_title@@'
@@ -1248,9 +1066,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 240px
               dataLabels:
@@ -1271,43 +1086,36 @@ views:
                   return (entity.attributes.months || []).map(m => [new Date(m.month + '-15T12:00:00').getTime(), m.savings_sale]);
               - entity: sensor.battmind_analysis
                 name: '@@wear@@'
+                effects: false  # a cost: its highest month is no best month
                 color: '#e34948'
                 data_generator: |
                   return (entity.attributes.months || []).map(m => [new Date(m.month + '-15T12:00:00').getTime(), -m.wear]);
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@calendar_explain@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: custom:battmind-calendar-card
+            entity: sensor.battmind_analysis
+            attribute: scores
+            value_key: saved
+            unit: ' @@valuta@@'
             grid_options:
               columns: full
       # where the house got its energy from
       - type: grid
         column_span: 2
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_sufficiency@@'
+            heading_style: subtitle
             icon: mdi:home-lightning-bolt-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@sufficiency_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro p(v) %}{{ (v * 100) | round(0) | int ~ ' %' if v is number else '–' }}{% endmacro %}
               {% set a = states.sensor.battmind_analysis.attributes %}
@@ -1326,7 +1134,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@sufficiency_title@@'
@@ -1348,9 +1157,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 260px
               dataLabels:
@@ -1380,28 +1186,23 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@group_plan@@'
             heading_style: title
-            card_mod:
-              style: |
-                ha-card {
-                  --ha-heading-card-title-font-size: 22px;
-                  border-bottom: 1px solid var(--divider-color);
-                }
             icon: mdi:clipboard-check-outline
       # planned against actual
       - type: grid
         column_span: 3
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_planned@@'
+            heading_style: subtitle
             icon: mdi:calendar-check
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@planned_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: |-
               {% set plans = states.sensor.battmind_analysis.attributes.plans or [] %}
               {% if plans -%}
@@ -1411,7 +1212,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@planned_title@@'
@@ -1432,9 +1234,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 260px
               dataLabels:
@@ -1466,34 +1265,15 @@ views:
       - type: grid
         column_span: 1
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_expensive@@'
+            heading_style: subtitle
             icon: mdi:battery-alert-variant-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@expensive_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% set a = states.sensor.battmind_analysis.attributes %}
               {% set e = a.expensive_30 or {} %}
@@ -1514,24 +1294,19 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@group_forecasts@@'
             heading_style: title
-            card_mod:
-              style: |
-                ha-card {
-                  --ha-heading-card-title-font-size: 22px;
-                  border-bottom: 1px solid var(--divider-color);
-                }
             icon: mdi:chart-timeline-variant
       # the consumption forecast per forecast type
       - type: grid
         column_span: 2
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_forecast@@'
+            heading_style: subtitle
             icon: mdi:chart-timeline-variant
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@forecast_explain@@\n\n</details>"
             grid_options:
               columns: full
@@ -1547,27 +1322,7 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% set f = states.sensor.battmind_analysis.attributes.forecast or {} %}
@@ -1602,7 +1357,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@forecast_title@@'
@@ -1624,9 +1380,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 240px
               markers:
@@ -1651,14 +1404,16 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@consumption_forecast@@'
+            heading_style: subtitle
             icon: mdi:home-lightning-bolt
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@consumption_forecast_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@consumption_forecast@@'
@@ -1675,60 +1430,9 @@ views:
               label: '@@now@@'
             apex_config:
               tooltip:
-                shared: true
-                intersect: false
-                followCursor: true
-                fixed:
-                  enabled: false
                 x:
-                  show: true
                   format: ddd dd/MM HH:mm
               chart:
-                events:
-                  mounted: |
-                    EVAL:function(chart) {
-                      // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
-                      // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
-                      // A failure must never reach the card: it would stay without data.
-                      try {
-                        const globals = chart.w.globals;
-                        chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
-                          title.setAttribute('y', globals.translateY - 14);
-                          title.removeAttribute('transform');
-                          const box = title.getBBox();
-                          const matrix = title.getCTM();
-                          const left = box.x + (matrix ? matrix.e : 0);
-                          let shift = 0;
-                          if (left < 4) shift = 4 - left;
-                          if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
-                          if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
-                        });
-                      } catch (error) {
-                        console.warn('axis names', error);
-                      }
-                    }
-                  updated: |
-                    EVAL:function(chart) {
-                      // The axis names stand level just above the plot, whatever its height, and stay inside the card. rotate -90 in the
-                      // options only keeps ApexCharts from reserving the width of the word beside the axis; the rotation is removed here.
-                      // A failure must never reach the card: it would stay without data.
-                      try {
-                        const globals = chart.w.globals;
-                        chart.el.querySelectorAll('.apexcharts-yaxis-title-text').forEach(function(title) {
-                          title.setAttribute('y', globals.translateY - 14);
-                          title.removeAttribute('transform');
-                          const box = title.getBBox();
-                          const matrix = title.getCTM();
-                          const left = box.x + (matrix ? matrix.e : 0);
-                          let shift = 0;
-                          if (left < 4) shift = 4 - left;
-                          if (left + box.width > globals.svgWidth - 4) shift = globals.svgWidth - 4 - left - box.width;
-                          if (shift) title.setAttribute('x', Number(title.getAttribute('x')) + shift);
-                        });
-                      } catch (error) {
-                        console.warn('axis names', error);
-                      }
-                    }
                 height: 340px
               dataLabels:
                 enabled: false
@@ -1758,10 +1462,6 @@ views:
                 apex_config:
                   title:
                     text: '@@axis_consumption@@'
-                    rotate: -90
-                    style:
-                      fontSize: 12px
-                      fontWeight: 700
                   tickAmount: 10
               - id: sum
                 opposite: true
@@ -1770,10 +1470,6 @@ views:
                 apex_config:
                   title:
                     text: '@@axis_total@@'
-                    rotate: -90
-                    style:
-                      fontSize: 12px
-                      fontWeight: 700
                   tickAmount: 10
             all_series_config:
               type: line
@@ -1782,8 +1478,6 @@ views:
               curve: smooth
               yaxis_id: type
               unit: kWh
-              show:
-                in_brush: true
             series:
               - name: Avg
                 entity: sensor.battmind_powerwall_action
@@ -1898,34 +1592,15 @@ views:
       - type: grid
         column_span: 2
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_solar_forecast@@'
+            heading_style: subtitle
             icon: mdi:solar-power-variant-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@solar_forecast_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% set s = states.sensor.battmind_analysis.attributes.solar_forecast or {} %}
@@ -1942,7 +1617,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@solar_forecast_title@@'
@@ -1962,27 +1638,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
-                custom: |
-                  EVAL:function({ series, dataPointIndex, w }) {
-                    const time = w.globals.seriesX[0][dataPointIndex];
-                    const title = new Date(time).toLocaleDateString(undefined, {
-                      weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric'
-                    });
-                    const rows = series.map((values, index) => {
-                      const value = values[dataPointIndex];
-                      const shown = value === null || value === undefined || !Number.isFinite(Number(value))
-                        ? '-'
-                        : `${Number(value).toFixed(1)} kWh`;
-                      return `<div style="display:flex;align-items:center;gap:8px;padding:3px 10px;">
-                        <span style="width:10px;height:10px;border-radius:50%;background:${w.globals.colors[index]};"></span>
-                        <span>${w.globals.seriesNames[index]}:</span><strong style="margin-left:auto;">${shown}</strong>
-                      </div>`;
-                    }).join('');
-                    return `<div class="apexcharts-tooltip-title" style="padding:6px 10px;">${title}</div>${rows}`;
-                  }
               chart:
                 height: 240px
               dataLabels:
@@ -2011,10 +1666,11 @@ views:
       - type: grid
         column_span: 2
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_price_forecast@@'
+            heading_style: subtitle
             icon: mdi:chart-bell-curve-cumulative
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@price_forecast_explain@@\n\n</details>"
             grid_options:
               columns: full
@@ -2027,27 +1683,7 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% macro p(v) %}{{ (v * 100) | round(0) | int ~ ' %' if v is number else '–' }}{% endmacro %}
@@ -2074,7 +1710,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@price_forecast_title@@'
@@ -2097,9 +1734,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 260px
             series:
@@ -2161,7 +1795,8 @@ views:
                   return hours.map(h => [new Date(h.t + ':00:00').getTime(), h.corrected !== null && h.corrected !== undefined ? h.corrected : null]);
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@price_forecast_error_title@@'
@@ -2184,9 +1819,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 240px
               markers:
@@ -2233,48 +1865,23 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@group_battery@@'
             heading_style: title
-            card_mod:
-              style: |
-                ha-card {
-                  --ha-heading-card-title-font-size: 22px;
-                  border-bottom: 1px solid var(--divider-color);
-                }
             icon: mdi:battery-heart-variant
       # measured round trip loss
       - type: grid
         column_span: 2
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_loss@@'
+            heading_style: subtitle
             icon: mdi:battery-arrow-down-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@loss_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro p(v) %}{{ (v * 100) | round(1) ~ ' %' if v is number else '–' }}{% endmacro %}
               {% set a = states.sensor.battmind_analysis.attributes %}
@@ -2293,7 +1900,8 @@ views:
               {%- endif %}
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@loss_title@@'
@@ -2315,9 +1923,6 @@ views:
                 legend_value: false
                 in_header: false
             apex_config:
-              tooltip:
-                shared: true
-                intersect: false
               chart:
                 height: 240px
               markers:
@@ -2343,10 +1948,11 @@ views:
       - type: grid
         column_span: 2
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_efficiency_curve@@'
+            heading_style: subtitle
             icon: mdi:chart-bell-curve
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@efficiency_curve_explain@@\n\n</details>"
             grid_options:
               columns: full
@@ -2359,7 +1965,7 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: markdown
+          - type: custom:battmind-markdown-card
             visibility:
               - condition: state
                 entity: switch.battmind_enhance_battery_efficiency
@@ -2367,11 +1973,15 @@ views:
             content: '<ha-alert alert-type="warning">@@efficiency_curve_off@@</ha-alert>'
             grid_options:
               columns: full
-          - type: custom:apexcharts-card
+          - type: custom:battmind-chart-card
+            analysis: true
             header:
               show: true
               title: '@@efficiency_curve_title@@'
               show_states: false
+            live:
+              soc: sensor.powerwall_charge
+              battery_power: sensor.powerwall_battery_now
             graph_span: 24h
             span:
               end: minute
@@ -2396,8 +2006,6 @@ views:
               markers:
                 size: 5
               tooltip:
-                shared: true
-                intersect: false
                 x:
                   formatter: |
                     EVAL:function(value) {
@@ -2445,27 +2053,7 @@ views:
                     .map(p => [start.getTime() + (p.power / 10000) * range, p.efficiency]);
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
-                  td details details:not(:only-of-type):nth-of-type(odd) {
-                    background: rgba(127, 127, 127, 0.1);
-                    border-radius: 4px;
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% set e = states.sensor.battmind_analysis.attributes.efficiency_curves or {} %}
               {% macro status(e, direction) -%}
@@ -2489,7 +2077,7 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: markdown
+          - type: custom:battmind-markdown-card
             visibility:
               - condition: state
                 entity: switch.battmind_learn_battery_capacity
@@ -2497,23 +2085,7 @@ views:
             content: '<ha-alert alert-type="info">@@capacity_off@@</ha-alert>'
             grid_options:
               columns: full
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% set c = states.sensor.battmind_analysis.attributes.battery_capacity or {} %}
               {% set up = c.charging or {} %}
@@ -2539,14 +2111,15 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_history@@'
+            heading_style: subtitle
             icon: mdi:chart-line
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@history_explain@@\n\n</details>"
             grid_options:
               columns: full
-          - type: history-graph
+          - type: custom:battmind-chart-card
             title: '@@history_title@@'
             hours_to_show: 48
             entities:
@@ -2558,7 +2131,7 @@ views:
             grid_options:
               columns: 24
               rows: auto
-          - type: history-graph
+          - type: custom:battmind-chart-card
             hours_to_show: 168
             entities:
               - entity: sensor.battmind_kwh_charged_by_solar
@@ -2577,10 +2150,11 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_what_if@@'
+            heading_style: subtitle
             icon: mdi:flask-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "@@what_if_baseline_note@@\n\n<details><summary>@@read_more@@</summary>\n\n@@what_if_dashboard_help@@\n\n@@what_if_form_explain@@\n\n@@what_if_inputs_explain@@\n\n</details>"
             grid_options:
               columns: full
@@ -2641,10 +2215,11 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@what_if_rule_edit_title@@'
+            heading_style: subtitle
             icon: mdi:tune-variant
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "<details><summary>@@read_more@@</summary>\n\n@@what_if_rules_explain@@\n\n</details>"
             grid_options:
               columns: full
@@ -2656,8 +2231,9 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_control@@'
+            heading_style: subtitle
             icon: mdi:tune-variant
           - type: entities
             show_header_toggle: false
@@ -2667,8 +2243,9 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_battery@@'
+            heading_style: subtitle
             icon: mdi:battery-heart-variant
           - type: entities
             show_header_toggle: false
@@ -2678,8 +2255,9 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_profit@@'
+            heading_style: subtitle
             icon: mdi:cash-check
           - type: entities
             show_header_toggle: false
@@ -2703,8 +2281,9 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_charging@@'
+            heading_style: subtitle
             icon: mdi:battery-charging-high
           - type: entities
             show_header_toggle: false
@@ -2726,8 +2305,9 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_charging_other@@'
+            heading_style: subtitle
             icon: mdi:battery-charging-medium
           - type: entities
             show_header_toggle: false
@@ -2743,8 +2323,9 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_solar@@'
+            heading_style: subtitle
             icon: mdi:solar-power-variant
           - type: entities
             show_header_toggle: false
@@ -2759,8 +2340,9 @@ views:
               columns: full
       - type: grid
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_discharging@@'
+            heading_style: subtitle
             icon: mdi:battery-arrow-down
           - type: entities
             show_header_toggle: false
@@ -2783,8 +2365,9 @@ views:
                   type: entity
             grid_options:
               columns: full
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_selling@@'
+            heading_style: subtitle
             icon: mdi:transmission-tower-export
           - type: entities
             show_header_toggle: false
@@ -2815,7 +2398,7 @@ views:
                 entity: sensor.battmind_what_if_status
                 state: stopping
         cards:
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: |-
               {% set status = states.sensor.battmind_what_if_status %}
               {% set p = status.attributes.get('progress') if status else none %}
@@ -2825,33 +2408,23 @@ views:
               {% endif %}
             grid_options:
               columns: full
-          # the bar: the sensor is the time left in the card (1 second = 1 %), inverted, so the bar and the text are the percent
-          - type: custom:timer-bar-card
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@what_if_progress_explain@@\n\n</details>"
+            grid_options:
+              columns: full
+          # the progress of the simulation: the sensor's state is the percent done, shown while it runs or stops
+          - type: custom:battmind-progress-card
             entity: sensor.battmind_what_if_progress
             state_attribute: status
             active_state:
               - running
               - stopping
-            duration:
-              fixed: 100
-              units: seconds
-            remain_time:
-              state: true
-              units: seconds
-            invert: true
-            format: '%s %'
-            layout: hide_name
-            bar_height: 12px
-            bar_foreground: var(--primary-color)
-            bar_background: var(--divider-color)
-            tap_action:
-              action: none
             grid_options:
               columns: full
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@what_if_results@@'
             heading_style: title
             icon: mdi:chart-tree
@@ -2859,23 +2432,7 @@ views:
         column_span: 2
         cards:
           # status, scenario compared with current and the monthly table
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro %}
               {% macro cap(x) -%}{{ '%.1f' | format(x) }} kWh{%- endmacro %}
@@ -2997,7 +2554,7 @@ views:
                 entity: binary_sensor.battmind_what_if_has_months
                 state: 'on'
             card:
-              type: custom:config-template-card
+              type: custom:battmind-template-card
               entities:
                 - sensor.battmind_what_if
               variables:
@@ -3016,7 +2573,7 @@ views:
               grid_options:
                 columns: full
               card:
-                type: custom:apexcharts-card
+                type: custom:battmind-chart-card
                 header:
                   show: false
                 graph_span: ${vars.span_days + "d"}
@@ -3034,9 +2591,6 @@ views:
                     legend_value: false
                     in_header: false
                 apex_config:
-                  tooltip:
-                    shared: true
-                    intersect: false
                   chart:
                     height: 280px
                   dataLabels:
@@ -3084,23 +2638,7 @@ views:
             card:
               type: vertical-stack
               cards:
-                - type: markdown
-                  card_mod:
-                    style:
-                      .: |
-                        ha-card {
-                          --markdown-table-border-color: transparent
-                        }
-                      ha-markdown$: |
-                        table, th, td {
-                          border: none !important;
-                        }
-                        table {
-                          border-collapse: collapse;
-                        }
-                        table tbody tr:not(:only-child):nth-child(odd) td {
-                          background: rgba(127, 127, 127, 0.08);
-                        }
+                - type: custom:battmind-markdown-card
                   content: |-
                     {% macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro %}
                     {% macro years(x) -%}{{ ('%.2f' | format(x) ~ ' @@what_if_module_years@@') if x is number else '–' }}{%- endmacro %}
@@ -3220,7 +2758,7 @@ views:
                     @@what_if_module_payback_missing@@
                     {% endif %}
                     {%- endif %}
-                - type: custom:config-template-card
+                - type: custom:battmind-template-card
                   entities:
                     - sensor.battmind_what_if
                   variables:
@@ -3237,7 +2775,7 @@ views:
                         };
                       })()
                   card:
-                    type: custom:apexcharts-card
+                    type: custom:battmind-chart-card
                     header:
                       show: false
                     graph_span: ${vars.chart.days + "d"}
@@ -3255,23 +2793,7 @@ views:
                         in_header: false
                     apex_config: ${vars.chart.apex}
                     series: ${vars.chart.series}
-                - type: markdown
-                  card_mod:
-                    style:
-                      .: |
-                        ha-card {
-                          --markdown-table-border-color: transparent
-                        }
-                      ha-markdown$: |
-                        table, th, td {
-                          border: none !important;
-                        }
-                        table {
-                          border-collapse: collapse;
-                        }
-                        table tbody tr:not(:only-child):nth-child(odd) td {
-                          background: rgba(127, 127, 127, 0.08);
-                        }
+                - type: custom:battmind-markdown-card
                   content: |-
                     {% macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro %}
                     {% set sensor = states.sensor.battmind_what_if %}
@@ -3296,7 +2818,7 @@ views:
                       entity: binary_sensor.battmind_what_if_has_months
                       state: 'on'
                   card:
-                    type: custom:config-template-card
+                    type: custom:battmind-template-card
                     entities:
                       - sensor.battmind_what_if
                     variables:
@@ -3326,7 +2848,7 @@ views:
                           }));
                         })()
                     card:
-                      type: custom:apexcharts-card
+                      type: custom:battmind-chart-card
                       header:
                         show: true
                         title: '@@what_if_module_monthly_modules_title@@'
@@ -3346,9 +2868,6 @@ views:
                           legend_value: false
                           in_header: false
                       apex_config:
-                        tooltip:
-                          shared: true
-                          intersect: false
                         chart:
                           height: 420px
                         dataLabels:
@@ -3375,23 +2894,7 @@ views:
             card:
               type: vertical-stack
               cards:
-                - type: markdown
-                  card_mod:
-                    style:
-                      .: |
-                        ha-card {
-                          --markdown-table-border-color: transparent
-                        }
-                      ha-markdown$: |
-                        table, th, td {
-                          border: none !important;
-                        }
-                        table {
-                          border-collapse: collapse;
-                        }
-                        table tbody tr:not(:only-child):nth-child(odd) td {
-                          background: rgba(127, 127, 127, 0.08);
-                        }
+                - type: custom:battmind-markdown-card
                   content: |-
                     {% macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro %}
                     {% macro perkwh(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta_kwh@@') if x is number else '–' }}{%- endmacro %}
@@ -3420,7 +2923,7 @@ views:
                     {% endif %}
                     {%- endif %}
                     {%- endif %}
-                - type: custom:config-template-card
+                - type: custom:battmind-template-card
                   entities:
                     - sensor.battmind_what_if
                   variables:
@@ -3437,7 +2940,7 @@ views:
                         };
                       })()
                   card:
-                    type: custom:apexcharts-card
+                    type: custom:battmind-chart-card
                     header:
                       show: false
                     graph_span: ${vars.chart.days + "d"}
@@ -3455,23 +2958,7 @@ views:
                         in_header: false
                     apex_config: ${vars.chart.apex}
                     series: ${vars.chart.series}
-                - type: markdown
-                  card_mod:
-                    style:
-                      .: |
-                        ha-card {
-                          --markdown-table-border-color: transparent
-                        }
-                      ha-markdown$: |
-                        table, th, td {
-                          border: none !important;
-                        }
-                        table {
-                          border-collapse: collapse;
-                        }
-                        table tbody tr:not(:only-child):nth-child(odd) td {
-                          background: rgba(127, 127, 127, 0.08);
-                        }
+                - type: custom:battmind-markdown-card
                   content: |-
                     {% set sensor = states.sensor.battmind_what_if %}
                     {% set a = sensor.attributes if sensor else {} %}
@@ -3488,7 +2975,7 @@ views:
                     @@what_if_interval_color_legend@@
                     {% endif %}
                     {%- endif %}
-                - type: custom:config-template-card
+                - type: custom:battmind-template-card
                   entities:
                     - sensor.battmind_what_if
                   variables:
@@ -3505,7 +2992,7 @@ views:
                         };
                       })()
                   card:
-                    type: custom:apexcharts-card
+                    type: custom:battmind-chart-card
                     header:
                       show: false
                     graph_span: ${vars.chart.days + "d"}
@@ -3523,23 +3010,7 @@ views:
                         in_header: false
                     apex_config: ${vars.chart.apex}
                     series: ${vars.chart.series}
-                - type: markdown
-                  card_mod:
-                    style:
-                      .: |
-                        ha-card {
-                          --markdown-table-border-color: transparent
-                        }
-                      ha-markdown$: |
-                        table, th, td {
-                          border: none !important;
-                        }
-                        table {
-                          border-collapse: collapse;
-                        }
-                        table tbody tr:not(:only-child):nth-child(odd) td {
-                          background: rgba(127, 127, 127, 0.08);
-                        }
+                - type: custom:battmind-markdown-card
                   content: |-
                     {% macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro %}
                     {% macro cap(x) -%}{{ '%.1f' | format(x) }} kWh{%- endmacro %}
@@ -3565,7 +3036,7 @@ views:
                       entity: binary_sensor.battmind_what_if_has_months
                       state: 'on'
                   card:
-                    type: custom:config-template-card
+                    type: custom:battmind-template-card
                     entities:
                       - sensor.battmind_what_if
                     variables:
@@ -3595,7 +3066,7 @@ views:
                           }));
                         })()
                     card:
-                      type: custom:apexcharts-card
+                      type: custom:battmind-chart-card
                       header:
                         show: true
                         title: '@@what_if_module_monthly_range_title@@'
@@ -3615,9 +3086,6 @@ views:
                           legend_value: false
                           in_header: false
                       apex_config:
-                        tooltip:
-                          shared: true
-                          intersect: false
                         chart:
                           height: 420px
                         dataLabels:
@@ -3636,23 +3104,7 @@ views:
             state_not: unknown
         cards:
           # the rules and settings used by Current and the scenario
-          - type: markdown
-            card_mod:
-              style:
-                .: |
-                  ha-card {
-                    --markdown-table-border-color: transparent
-                  }
-                ha-markdown$: |
-                  table, th, td {
-                    border: none !important;
-                  }
-                  table {
-                    border-collapse: collapse;
-                  }
-                  table tbody tr:not(:only-child):nth-child(odd) td {
-                    background: rgba(127, 127, 127, 0.08);
-                  }
+          - type: custom:battmind-markdown-card
             content: |-
               {% set sensor = states.sensor.battmind_what_if %}
               {% set a = sensor.attributes if sensor else {} %}
@@ -3683,10 +3135,11 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: heading
+          - type: custom:battmind-heading-card
             heading: '@@section_what_if@@'
+            heading_style: subtitle
             icon: mdi:flask-outline
-          - type: markdown
+          - type: custom:battmind-markdown-card
             content: "@@what_if_explain@@\n\n[@@what_if_open@@](/config/tools/action?service=battmind.what_if)"
             grid_options:
               columns: full

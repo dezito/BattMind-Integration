@@ -141,12 +141,6 @@ The main entities and services are listed in [Entities and services](docs/refere
     [Meteorologisk institutt](https://www.home-assistant.io/integrations/met/),
     [AccuWeather](https://www.home-assistant.io/integrations/accuweather/) or
     [OpenWeather](https://www.home-assistant.io/integrations/openweathermap/)
-- For the dashboard (install these HACS frontend cards): [ApexCharts Card](https://github.com/RomRider/apexcharts-card),
-  [Mushroom](https://github.com/piitaya/lovelace-mushroom),
-  [Config Template Card](https://github.com/iantrich/config-template-card),
-  [Timer Bar Card](https://github.com/rianadon/timer-bar-card) and
-  [card-mod](https://github.com/thomasloven/lovelace-card-mod) (only styling). If Home Assistant can't find
-  some of them, a persistent notification lists them with links
 
 ---
 
@@ -189,7 +183,7 @@ Everything can be changed afterwards under **Configure** on the integration, and
 With **Dashboard in the sidebar** enabled (default), each instance gets its own dashboard,
 e.g. `/battmind-dashboard`, with four views:
 
-- **Overview:** battery level forecast, prices, current rule and action, status, charging history and the plan
+- **Overview:** battery level forecast, prices, status, charging history and the plan
 - **Settings:** the planners and their limits, grouped, each with a "Read more"
 - **Analysis:** what the battery earns and how well BattMind plans
 - **What-if:** run the what-if simulator and view the last saved calculation

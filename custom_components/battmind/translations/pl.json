@@ -441,7 +441,7 @@
         "data_description": {
           "cron_interval": "Interwał między sprawdzaniem statusu a wykonywaniem funkcji",
           "enable_diagnostic_file_log": "Zapisuje szczegółowy log do pliku battmind_{prefix}.log w folderze konfiguracji (2 MB na plik, 3 rotowane pliki). Do diagnozowania problemów.",
-          "dashboard": "Dodaje do paska bocznego gotowy dashboard BattMind z planem, cenami, historią i wszystkimi ustawieniami tej instancji. Wymaga kart HACS apexcharts-card, mushroom, config-template-card, timer-bar-card i card-mod (opcjonalnie). Powiadomienie wymienia brakujące karty.",
+          "dashboard": "Dodaje do paska bocznego gotowy dashboard BattMind z planem, cenami, historią i wszystkimi ustawieniami tej instancji. Karty są dostarczane z BattMind: karty HACS nie są potrzebne.",
           "days_to_predict": "Liczba dni (łącznie z dzisiaj), które obejmuje plan ładowania, prognoza zużycia i prognoza słoneczna. Więcej dni daje lepsze decyzje o magazynowaniu energii, ale kosztuje więcej CPU i zależy od prognoz cen."
         },
         "data": {
@@ -1039,7 +1039,7 @@
         "data_description": {
           "cron_interval": "Interwał między sprawdzaniem statusu a wykonywaniem funkcji",
           "enable_diagnostic_file_log": "Zapisuje szczegółowy log do pliku battmind_{prefix}.log w folderze konfiguracji (2 MB na plik, 3 rotowane pliki). Do diagnozowania problemów.",
-          "dashboard": "Dodaje do paska bocznego gotowy dashboard BattMind z planem, cenami, historią i wszystkimi ustawieniami tej instancji. Wymaga kart HACS apexcharts-card, mushroom, config-template-card, timer-bar-card i card-mod (opcjonalnie). Powiadomienie wymienia brakujące karty.",
+          "dashboard": "Dodaje do paska bocznego gotowy dashboard BattMind z planem, cenami, historią i wszystkimi ustawieniami tej instancji. Karty są dostarczane z BattMind: karty HACS nie są potrzebne.",
           "days_to_predict": "Liczba dni (łącznie z dzisiaj), które obejmuje plan ładowania, prognoza zużycia i prognoza słoneczna. Więcej dni daje lepsze decyzje o magazynowaniu energii, ale kosztuje więcej CPU i zależy od prognoz cen."
         },
         "data": {
@@ -1635,6 +1635,10 @@
     }
   },
   "issues": {
+    "dashboard_old_cards": {
+      "title": "Zapisany dashboard BattMind ({prefix}) używa starych kart",
+      "description": "Zapisany w interfejsie dashboard nadal używa ApexCharts, Config Template albo Timer Bar. BattMind rysuje teraz swój dashboard własnymi kartami, a zapisana kopia ich nie dostaje. Naciśnij **Resetuj pulpit** w BattMind, aby użyć wygenerowanego dashboardu, albo zamień te karty w swojej kopii samodzielnie. Naprawa znika, gdy kopia ich już nie używa."
+    },
     "blueprint_update": {
       "title": "Nowa wersja blueprintu {name}",
       "fix_flow": {
