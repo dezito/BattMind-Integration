@@ -12,7 +12,11 @@ At setup it is rewritten for this config entry:
 * a group heading of the analysis or settings view left without sections below it is removed (``_drop_empty_groups``)
 * ``@@key@@`` placeholders -> ``dashboard.key`` of texts/<language>.json (BattMind's language),
   ``@@forecast_span@@`` -> days_to_predict - 0.5 days,
-  ``@@valuta@@`` / ``@@valuta_kwh@@`` -> the currency of Home Assistant
+  ``@@valuta@@`` / ``@@valuta_kwh@@`` -> the currency of Home Assistant (also the status card's ``price_unit``)
+* the status card's ``battery_power_invert`` -> the battery's sign setting (``invert_powerwall_watt_flow_entity_id``);
+  its ``live`` sensors are the template's battery level, battery power, house consumption and solar production sensors,
+  mapped like any other entity (a sensor that is not configured is left out)
+* the debug tab (``custom:battmind-effects``) is a view only while ``input_boolean.dezito_show_debug_button`` exists
 
 The result is written to .storage and served as a Lovelace dashboard that can be edited in
 the UI: once the user saves it, the saved copy is shown instead of the generated one until
@@ -23,7 +27,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -37,6 +40,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.json import cached_json_fragment, json_fragment
 from homeassistant.helpers.storage import Store
 
@@ -44,11 +48,16 @@ from ..const import DOMAIN, dashboard_icon, normalize_language, unsupported_acti
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..prices import price_chart_provider_name, price_dashboard_entities
-from .dashboard_cards import async_update_card_notification, async_watch_card_resources
+from .dependency_checks import ISSUE_OLD_CARDS
 
 _LOGGER = logging.getLogger(__name__)
 
 TEMPLATE = Path(__file__).parent.parent / "dashboard" / "battmind.yaml"
+# the bundled cards (frontend/battmind-cards.js) and Home Assistant's own heading and markdown cards
+HEADING_TYPES = ("heading", "custom:battmind-heading-card")
+MARKDOWN_TYPES = ("markdown", "custom:battmind-markdown-card")
+STATUS_CARD = "custom:battmind-status-card"
+DEBUG_VIEW = {"title": "Effekter", "path": "effekter", "icon": "mdi:creation", "strategy": {"type": "custom:battmind-effects"}}
 
 _INCLUDE = re.compile(r"^(?P<indent> *)# @include (?P<name>\S+) *$", re.MULTILINE)
 _OWN_ENTITY = re.compile(r"\b(sensor|binary_sensor|switch|number|select|text|button)\.battmind_")
@@ -93,12 +102,16 @@ def custom_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
 class BattMindDashboard(lovelace_dashboard.LovelaceYAML):
     """The generated YAML file, but editable: the frontend only offers editing in storage mode."""
 
-    def __init__(self, hass: HomeAssistant, url_path: str, config: dict[str, Any], store: Store[dict[str, Any]], custom: dict[str, Any] | None, entry_id: str) -> None:
+    def __init__(
+        self, hass: HomeAssistant, url_path: str, config: dict[str, Any], store: Store[dict[str, Any]], custom: dict[str, Any] | None,
+        entry_id: str, prefix: str,
+    ) -> None:
         super().__init__(hass, url_path, config)
         self._store = store
         self._custom = custom
         self._custom_json: json_fragment | None = None
         self._entry_id = entry_id
+        self._prefix = prefix
 
     @property
     def mode(self) -> str:
@@ -140,6 +153,7 @@ class BattMindDashboard(lovelace_dashboard.LovelaceYAML):
         self._custom = config
         self._custom_json = None
         await self._store.async_save({"config": config})
+        _set_old_cards_issue(self.hass, self._entry_id, self._prefix, _uses_old_cards(config))
         self._config_updated()
 
     async def async_delete(self) -> None:
@@ -147,6 +161,7 @@ class BattMindDashboard(lovelace_dashboard.LovelaceYAML):
         self._custom = None
         self._custom_json = None
         await self._store.async_remove()
+        _set_old_cards_issue(self.hass, self._entry_id, self._prefix, False)
         self._config_updated()
 
 
@@ -193,6 +208,9 @@ def external_entities(config: dict[str, Any], forecast_platform: str | None = No
 
 
 DEBUG_BUTTON_SWITCH = "input_boolean.dezito_show_debug_button"
+# the cards the generated dashboard used before it had its own: a saved copy that still names one needs the repair
+# (ISSUE_OLD_CARDS); a card the user added (Mushroom, card-mod) is not one of them
+OLD_CARD_MARKERS = ("custom:apexcharts-card", "custom:config-template-card", "custom:timer-bar-card")
 
 
 # settings only used by the rules of an action: hidden with the rule switches when the action is unsupported
@@ -231,12 +249,12 @@ def _tidy(items: list[Any]) -> list[Any]:
     """After a removal (_GAP): no divider at the ends or twice in a row, and no heading left with only its help text."""
     groups: list[list[Any]] = []
     for item in items:
-        if not groups or _is_type(item, "heading"):
+        if not groups or _is_type(item, *HEADING_TYPES):
             groups.append([])
         groups[-1].append(item)
     result: list[Any] = []
     for group in groups:
-        if _is_type(group[0], "heading") and _GAP in group and all(item is _GAP or _is_type(item, "heading", "markdown") for item in group):
+        if _is_type(group[0], *HEADING_TYPES) and _GAP in group and all(item is _GAP or _is_type(item, *HEADING_TYPES, *MARKDOWN_TYPES) for item in group):
             continue
         for item in group:
             if item is _GAP:
@@ -283,7 +301,7 @@ def _is_group_heading(item: Any) -> bool:
     return (
         isinstance(item, dict) and item.get("type") == "grid" and item.get("column_span") == 4
         and isinstance(cards, list) and len(cards) == 1 and isinstance(cards[0], dict)
-        and cards[0].get("type") == "heading" and cards[0].get("heading_style") == "title"
+        and _is_type(cards[0], *HEADING_TYPES) and cards[0].get("heading_style") == "title"
     )
 
 
@@ -293,7 +311,7 @@ def _starts_history(item: Any) -> bool:
     if not isinstance(item, dict) or item.get("type") != "grid":
         return False
     cards = [card for card in item.get("cards") or () if isinstance(card, dict)]
-    headings = [card for card in cards if card.get("type") == "heading"]
+    headings = [card for card in cards if _is_type(card, *HEADING_TYPES)]
     return not headings or any(card.get("icon") == "mdi:chart-line" for card in headings)
 
 
@@ -328,7 +346,7 @@ def _drop_block(node: Any, heading: str) -> Any:
     if node.get("type") == "grid" and isinstance(cards, list):
         kept, dropping = [], False
         for card in cards:
-            if isinstance(card, dict) and card.get("type") == "heading":
+            if _is_type(card, *HEADING_TYPES):
                 dropping = card.get("heading") == heading
             if not dropping:
                 kept.append(card)
@@ -336,6 +354,32 @@ def _drop_block(node: Any, heading: str) -> Any:
             return _DROP  # a section that held only that block goes with it
         node["cards"] = kept
     return node
+
+
+def _drop_missing_live(node: Any, missing: set[str]) -> None:
+    """A card's live sensor that is not configured is left out (the card then decides from its rows, or shows no marker)."""
+    if isinstance(node, list):
+        for item in node:
+            _drop_missing_live(item, missing)
+    elif isinstance(node, dict):
+        live = node.get("live")
+        if isinstance(live, dict):
+            for key in [key for key, value in live.items() if value in missing]:
+                del live[key]
+        for value in node.values():
+            _drop_missing_live(value, missing)
+
+
+def _set_status_options(node: Any, invert: bool) -> None:
+    """The status cards read the battery power with the sign of the battery setting (battery_power_invert)."""
+    if isinstance(node, list):
+        for item in node:
+            _set_status_options(item, invert)
+    elif isinstance(node, dict):
+        if node.get("type") == STATUS_CARD:
+            node["battery_power_invert"] = invert
+        for value in node.values():
+            _set_status_options(value, invert)
 
 
 def _translate(node: Any, texts: dict[str, str]) -> Any:
@@ -376,6 +420,7 @@ def render_dashboard(
     template = yaml.safe_load(template_text())
     if not config["solar"]["entity_ids"]["forecast_entity_id"]:
         template = _drop_block(template, "@@section_solar_check@@")
+    _set_status_options(template, bool(config["home"]["invert_powerwall_watt_flow_entity_id"]))
     texts = load_texts(normalize_language(config.get("language")), currency)
     # the link to the price provider report fills them in
     texts["dashboard.report_version"] = json.loads((Path(__file__).parent.parent / "manifest.json").read_text(encoding="utf-8"))["version"]
@@ -388,11 +433,15 @@ def render_dashboard(
         # the buy prices of the chart have it off (price_chart_rows); without a refund the label does not name one
         texts["dashboard.incl_taxes"] = texts["dashboard.incl_taxes_less_refund"]
     template = _translate(template, texts)
+    # the debug tab exists while its switch does (the same test as the debug badge's)
+    if existing is not None and DEBUG_BUTTON_SWITCH in existing:
+        template["views"].append(deepcopy(DEBUG_VIEW))
     missing = {source for source, target in mapping.items() if not target}
     if existing is not None and DEBUG_BUTTON_SWITCH not in existing:
         missing.add(DEBUG_BUTTON_SWITCH)
     # the rules the battery can't run (unsupported_actions) are off, so their switches and settings are hidden
     missing |= unsupported_entities(config)
+    _drop_missing_live(template, missing)
     content = yaml.dump(_drop_empty_groups(_prune(template, missing)), Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
 
     replace = {source: target for source, target in mapping.items() if target and source != target}
@@ -412,12 +461,38 @@ def _write_if_changed(path: Path, content: str) -> bool:
     return True
 
 
+def old_cards_issue(entry_id: str) -> str:
+    return f"{entry_id}_{ISSUE_OLD_CARDS}"
+
+
+def _uses_old_cards(config: dict[str, Any]) -> bool:
+    """Whether a saved copy of the dashboard still names a third-party card the bundled cards replace (OLD_CARD_MARKERS)."""
+    text = json.dumps(config, ensure_ascii=False)
+    return any(marker in text for marker in OLD_CARD_MARKERS)
+
+
+@callback
+def _set_old_cards_issue(hass: HomeAssistant, entry_id: str, prefix: str, present: bool) -> None:
+    """The repair while the saved copy uses the old cards; gone otherwise (a definite answer only: never on a failed read)."""
+    if not present:
+        ir.async_delete_issue(hass, DOMAIN, old_cards_issue(entry_id))
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        old_cards_issue(entry_id),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_OLD_CARDS,
+        translation_placeholders={"prefix": prefix},
+    )
+
+
 async def async_setup_dashboard(
     hass: HomeAssistant,
     entry: ConfigEntry,
     config: dict[str, Any],
     prefix: str,
-    translate: Callable[..., str] | None = None,
 ) -> None:
     """Render the dashboard and add it to the sidebar until the entry unloads."""
     lovelace = hass.data.get(LOVELACE_DATA)
@@ -449,6 +524,7 @@ async def async_setup_dashboard(
 
     store = custom_store(hass, entry.entry_id)
     stored = await store.async_load()
+    _set_old_cards_issue(hass, entry.entry_id, prefix, bool(stored) and _uses_old_cards(stored["config"]))
     title = "BattMind" if prefix == "battmind" else f"BattMind ({prefix})"
     icon = dashboard_icon(config.get("dashboard_icon"))
     battmind_dashboard = BattMindDashboard(
@@ -458,6 +534,7 @@ async def async_setup_dashboard(
         store,
         stored["config"] if stored else None,
         entry.entry_id,
+        prefix,
     )
     lovelace.dashboards[url_path] = battmind_dashboard
     frontend.async_register_built_in_panel(
@@ -480,17 +557,15 @@ async def async_setup_dashboard(
 
     entry.async_on_unload(_remove)
 
-    if translate is not None:
-        # with the coordinator's ``t`` a persistent notification lists the HACS cards that are missing
-        try:
-            await async_update_card_notification(hass, translate)
-            async_watch_card_resources(hass, entry, translate)
-        except Exception:  # noqa: BLE001 - the card check must never keep the dashboard from working
-            _LOGGER.exception("Could not check the dashboard cards")
+
+def clear_old_cards_issue(hass: HomeAssistant, entry_id: str, prefix: str) -> None:
+    """No dashboard is shown for the entry (the option is off): the old-cards repair goes."""
+    _set_old_cards_issue(hass, entry_id, prefix, False)
 
 
 async def async_reset_dashboard(hass: HomeAssistant, prefix: str) -> None:
-    """Drop the user's edits: the generated dashboard is shown again."""
+    """Drop the user's edits: the generated dashboard is shown again, and the old-cards repair goes with the saved copy
+    (BattMindDashboard.async_delete). Without the dashboard (another one holds its URL) the copy stays, and so does the repair."""
     lovelace = hass.data.get(LOVELACE_DATA)
     dashboard = lovelace.dashboards.get(dashboard_url(prefix)) if lovelace else None
     if isinstance(dashboard, BattMindDashboard):
@@ -500,3 +575,4 @@ async def async_reset_dashboard(hass: HomeAssistant, prefix: str) -> None:
 async def async_remove_dashboard_file(hass: HomeAssistant, entry_id: str) -> None:
     await hass.async_add_executor_job(dashboard_file(hass, entry_id).unlink, True)
     await custom_store(hass, entry_id).async_remove()
+    ir.async_delete_issue(hass, DOMAIN, old_cards_issue(entry_id))

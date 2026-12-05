@@ -21,9 +21,7 @@ Optional, but recommended with solar panels:
   [Helios Forecast](https://github.com/ReikanYsora/Helios-Forecast)
 - a weather integration with `weather.get_forecasts` (Met.no, AccuWeather, OpenWeather …)
 
-For the dashboard you need the HACS frontend cards `apexcharts-card`, `mushroom`, `config-template-card`, `timer-bar-card`
-and `card-mod`. If Home Assistant can't find some of them, a notification lists the missing ones with links to install
-them (see [the cards are missing](faq-troubleshooting.md#the-dashboard-shows-errors-or-a-notification-says-cards-are-missing)).
+The dashboard needs no extra HACS card: its cards come with the integration.
 
 > [!TIP]
 > Before you start, find out how your inverter is controlled: which entities or services set forced charging,

@@ -1,6 +1,8 @@
 """The generated dashboard: every language, every setting, entity names without the device name."""
 from __future__ import annotations
 
+import re
+
 import pytest
 import yaml
 
@@ -64,11 +66,11 @@ def test_the_analysis_sections_are_grouped_under_full_width_headings(language: s
     groups: list[tuple[str, list[str]]] = []
     for section in analysis["sections"]:
         cards = section["cards"]
-        if len(cards) == 1 and cards[0]["type"] == "heading" and cards[0].get("heading_style") == "title":
+        if len(cards) == 1 and cards[0]["type"] in ("heading", "custom:battmind-heading-card") and cards[0].get("heading_style") == "title":
             assert section["column_span"] == 4
             groups.append((cards[0]["heading"], []))
             continue
-        headings = [card["heading"] for card in cards if card["type"] == "heading"]  # a section can hold several
+        headings = [card["heading"] for card in cards if card["type"] in ("heading", "custom:battmind-heading-card")]  # a section can hold several
         assert headings
         if headings == [texts["dashboard.section_history"]]:
             groups.append(("history", []))  # the History has its own heading and ends the last group
@@ -88,7 +90,7 @@ def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
     view = yaml.safe_load(template_text())
     analysis = next(item for item in (view["views"] if isinstance(view, dict) else view) if item["path"] == "analysis")
     layout = [
-        (part.get("column_span", 1), [card["heading"].strip("@").removeprefix("section_") for card in part["cards"] if card["type"] == "heading"])
+        (part.get("column_span", 1), [card["heading"].strip("@").removeprefix("section_") for card in part["cards"] if card["type"] in ("heading", "custom:battmind-heading-card")])
         for part in analysis["sections"]
     ]
     assert layout == [
@@ -110,7 +112,7 @@ def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
         (2, ["efficiency_curve"]),
         (4, ["history"]),
     ]
-    graphs = [card["grid_options"] for card in analysis["sections"][-1]["cards"] if card["type"] == "history-graph"]
+    graphs = [card["grid_options"] for card in analysis["sections"][-1]["cards"] if card["type"] == "custom:battmind-chart-card"]
     assert graphs == [{"columns": 24, "rows": "auto"}, {"columns": 24}]  # 24 of the section's 48 columns each
 
 
@@ -153,7 +155,7 @@ def _what_if_entities(view: dict) -> set[str]:
     """Every entity the view shows: entity rows, chart series and visibility conditions."""
     entities = {node["entity"] for node in walk(view) if isinstance(node.get("entity"), str)}
     for node in walk(view):
-        if node.get("type") == "custom:config-template-card":
+        if node.get("type") == "custom:battmind-template-card":
             entities |= set(node.get("entities", ()))
     return entities
 
@@ -225,7 +227,7 @@ def test_what_if_read_more_covers_the_entities_shown_beneath_it(language: str) -
     assert names["text.what_if_exclude_sell_hours"].removeprefix(prefix) in rules_help
     assert names["button.reset_what_if_settings"].removeprefix(prefix) in rules_help
     view = _what_if_view(language)
-    markdown = [node["content"] for node in walk(view) if node.get("type") == "markdown"]
+    markdown = [node["content"] for node in walk(view) if node.get("type") in ("markdown", "custom:battmind-markdown-card")]
     assert any(inputs_help in content for content in markdown)
     assert any(rules_help in content for content in markdown)
 
@@ -250,7 +252,7 @@ def _entities_by_heading(view: dict) -> dict[str, set[str]]:
     for section in view["sections"]:
         heading = None
         for card in section.get("cards", ()):
-            if card.get("type") == "heading":
+            if card.get("type") in ("heading", "custom:battmind-heading-card"):
                 heading = card["heading"]
             elif card.get("type") == "entities" and heading:
                 for row in card["entities"]:
@@ -274,7 +276,7 @@ def test_what_if_rules_are_in_the_sections_of_the_settings_view() -> None:
 
 def test_what_if_rule_sections_leave_no_orphan_heading_when_their_rules_are_unsupported() -> None:
     """A section whose rules the battery cannot run is removed with its heading."""
-    headings = lambda view: [card["heading"] for section in view["sections"] for card in section.get("cards", ()) if card.get("type") == "heading"]  # noqa: E731
+    headings = lambda view: [card["heading"] for section in view["sections"] for card in section.get("cards", ()) if card.get("type") in ("heading", "custom:battmind-heading-card")]  # noqa: E731
     full = headings(_what_if_view("en"))
     reduced = headings(_what_if_view("en", unsupported_actions=["grid_charging"]))
     charging = ("Charging: cheapest hours", "Charging: other rules")
@@ -293,30 +295,29 @@ def test_what_if_view_has_the_layout_of_the_dev_environment() -> None:
     assert view["max_columns"] == 4 and view["dense_section_placement"] is True
     sections = view["sections"]
     assert [section.get("column_span", 1) for section in sections] == [4, 1, 1, 1, 1, 4, 4, 2, 2, 2, 2, 4]
-    assert [card["type"] for card in sections[0]["cards"]] == ["heading", "markdown"]
+    assert [card["type"] for card in sections[0]["cards"]] == ["custom:battmind-heading-card", "custom:battmind-markdown-card"]
     inputs = sections[1]["cards"][0]
     assert inputs["type"] == "entities" and inputs["entities"][0]["entity"] == "number.battmind_what_if_history_days"
     # the rules: the explanation and the reset button, then the sections of the settings view
-    assert [card["type"] for card in sections[2]["cards"][:3]] == ["heading", "markdown", "entities"]
-    headings = lambda section: [card["heading"] for card in section["cards"] if card["type"] == "heading"]  # noqa: E731
+    assert [card["type"] for card in sections[2]["cards"][:3]] == ["custom:battmind-heading-card", "custom:battmind-markdown-card", "entities"]
+    headings = lambda section: [card["heading"] for card in section["cards"] if card["type"] in ("heading", "custom:battmind-heading-card")]  # noqa: E731
     assert headings(sections[2])[1:] == ["Control", "Battery", "Profit requirements (all rules)"]
     assert headings(sections[3]) == ["Charging: cheapest hours", "Charging: other rules", "Solar"] and headings(sections[4]) == ["Discharging", "Selling"]
     # the progress of a running simulation (below the Selling section), then the heading above the results
     progress = sections[5]
-    message, bar = progress["cards"]
-    assert message["type"] == "markdown" and "progress" in message["content"]
-    # the timer bar card: the sensor is the time left (1 second = 1 %) of 100 seconds, inverted, shown as "42 %"
-    assert bar["type"] == "custom:timer-bar-card" and bar["entity"] == "sensor.battmind_what_if_progress"
+    message, read_more, bar = progress["cards"]
+    assert message["type"] == "custom:battmind-markdown-card" and "progress" in message["content"]
+    assert read_more["type"] == "custom:battmind-markdown-card" and "<details>" in read_more["content"]  # its Read more covers the bar
+    # the progress card: the sensor's state is the percent done, read while the simulation runs or stops
+    assert bar["type"] == "custom:battmind-progress-card" and bar["entity"] == "sensor.battmind_what_if_progress"
     assert (bar["state_attribute"], bar["active_state"]) == ("status", ["running", "stopping"])
-    assert bar["duration"] == {"fixed": 100, "units": "seconds"} and bar["remain_time"] == {"state": True, "units": "seconds"}
-    assert bar["invert"] is True and bar["format"] == "%s %"
     assert {c["entity"] for cond in progress["visibility"] for c in cond["conditions"]} == {"sensor.battmind_what_if_status"}
     assert {c["state"] for cond in progress["visibility"] for c in cond["conditions"]} == {"running", "stopping"}
-    assert [card["type"] for card in sections[6]["cards"]] == ["heading"] and sections[6]["cards"][0]["heading"] == "Results"
+    assert [card["type"] for card in sections[6]["cards"]] == ["custom:battmind-heading-card"] and sections[6]["cards"][0]["heading"] == "Results"
 
     # the status and the result with the monthly chart, then the module comparison, the capacity interval and the rules table
     result = sections[7]["cards"]
-    assert [card["type"] for card in result] == ["markdown", "conditional"]
+    assert [card["type"] for card in result] == ["custom:battmind-markdown-card", "conditional"]
     assert "█" not in result[0]["content"]  # the bar is in its own card
     assert "sensor.battmind_what_if_status" in result[0]["content"] and result[0]["grid_options"]["columns"] == "full"
 
@@ -338,7 +339,7 @@ def test_the_charts_of_the_range_and_the_modules_are_higher() -> None:
     """The monthly charts under the range and the module tables are 50 % higher than the others, the payback chart 100 %."""
     texts = load_texts("en")
     titles = {texts["dashboard.what_if_module_monthly_range_title"], texts["dashboard.what_if_module_monthly_modules_title"]}
-    charts = [node for node in walk(_what_if_view("en")) if node.get("type") == "custom:apexcharts-card" and isinstance(node.get("header"), dict)]
+    charts = [node for node in walk(_what_if_view("en")) if node.get("type") == "custom:battmind-chart-card" and isinstance(node.get("header"), dict)]
     halves = [node for node in charts if " ".join(str(node["header"].get("title", "")).split()) in titles]
     assert len(halves) == 2
     assert {node["apex_config"]["chart"]["height"] for node in halves} == {"420px"}
@@ -346,7 +347,7 @@ def test_the_charts_of_the_range_and_the_modules_are_higher() -> None:
     from custom_components.battmind.engine.planner.what_if_charts import CHART_HEIGHT, PAYBACK_HEIGHT
 
     assert (CHART_HEIGHT, PAYBACK_HEIGHT) == ("280px", "560px")
-    others = [node for node in walk(_what_if_view("en")) if node.get("type") == "custom:apexcharts-card" and node not in halves]
+    others = [node for node in walk(_what_if_view("en")) if node.get("type") == "custom:battmind-chart-card" and node not in halves]
     assert all(node["apex_config"] == "${vars.chart.apex}" or node["apex_config"]["chart"]["height"] == "280px" for node in others)
 
 
@@ -356,7 +357,7 @@ def test_what_if_page_shows_money_with_two_decimals_and_kwh_with_one() -> None:
         if isinstance(node.get("content"), str) and "{% macro" in node["content"]:
             assert "kWh{%- endmacro" not in node["content"].replace("'%.1f' | format(x) }} kWh{%- endmacro", "")
             assert "'%g'" not in node["content"]
-    charts = [node for node in walk(view) if node.get("type") == "custom:apexcharts-card"]
+    charts = [node for node in walk(view) if node.get("type") == "custom:battmind-chart-card"]
     assert charts
     for chart in charts:  # every chart of the page is in the currency (or the currency per kWh)
         assert chart["yaxis"] == [{"decimals": 2}] and chart["all_series_config"]["float_precision"] == 2
@@ -365,7 +366,7 @@ def test_what_if_page_shows_money_with_two_decimals_and_kwh_with_one() -> None:
 @pytest.mark.parametrize("language", list(LANGUAGES))
 def test_the_colour_notes_of_the_charts_are_only_shown_when_the_chart_is_coloured(language: str) -> None:
     texts = load_texts(language)
-    markdown = [node["content"] for node in walk(_what_if_view(language)) if node.get("type") == "markdown" and "content" in node]
+    markdown = [node["content"] for node in walk(_what_if_view(language)) if node.get("type") in ("markdown", "custom:battmind-markdown-card") and "content" in node]
     for flag, key in (("rg.profit_chart.gradient", "what_if_chart_growth_legend"), ("rg.interval_chart.gradient", "what_if_interval_color_legend")):
         note = texts[f"dashboard.{key}"]
         card = next(content for content in markdown if note in content)
@@ -444,7 +445,7 @@ def test_every_setting_is_on_the_settings_view() -> None:
 
 def test_settings_read_more_covers_the_displayed_rules() -> None:
     settings_view = yaml.safe_load(rendered("da"))["views"][1]
-    help_texts = [node["content"] for node in walk(settings_view) if node.get("type") == "markdown"]
+    help_texts = [node["content"] for node in walk(settings_view) if node.get("type") in ("markdown", "custom:battmind-markdown-card")]
     profit_help = next(text for text in help_texts if "Min. profit per kWh" in text)
     charging_help = next(text for text in help_texts if "Billigste timer" in text)
 
@@ -526,8 +527,10 @@ def test_own_entity_rows_show_the_entity_name() -> None:
             continue
         if "data_generator" in node or str(node.get("type", "")).startswith("custom:") or node.get("condition"):
             continue  # apexcharts series / custom cards / visibility conditions are not entity rows
-        if entity == "button.house_enforce_planning":
-            assert node.get("name") == "Force planning"  # badges: the entity name as text
+        if "tap_action" in node:  # badges: the name is text
+            assert isinstance(node.get("name"), str) and node["name"], entity
+            if entity == "button.house_enforce_planning":
+                assert node.get("name") == "Force planning"
             continue
         assert node.get("name") == {"type": "entity"}, entity
 
@@ -537,7 +540,7 @@ def _price_charts(**options) -> list[str]:
     # (the series of a what-if chart is a template string, those charts have no price axis)
     return [
         node["series"][0]["entity"] for node in walk(content)
-        if node.get("type") == "custom:apexcharts-card" and isinstance(node["series"], list)
+        if node.get("type") == "custom:battmind-chart-card" and isinstance(node.get("series"), list)
         and node["series"][0].get("yaxis_id") == "price"
     ]
 
@@ -580,28 +583,28 @@ def test_an_include_is_indented_like_its_marker_and_a_missing_file_raises(tmp_pa
         expand_includes("k:\n    # @include missing.yaml\n", tmp_path)
 
 
-def test_every_chart_has_a_shared_non_intersecting_tooltip() -> None:
+def test_every_chart_has_only_the_tooltip_options_the_card_reads() -> None:
+    """The card reads tooltip.enabledOnSeries and the x format; the other tooltip options of ApexCharts are not written."""
     content = yaml.safe_load(rendered("en"))
-    charts = [node for node in walk(content) if node.get("type") == "custom:apexcharts-card"]
+    charts = [node for node in walk(content) if node.get("type") == "custom:battmind-chart-card"]
     assert charts
     for chart in charts:
+        if "apex_config" not in chart:
+            continue
         if isinstance(chart["apex_config"], str):
             # the options come from the what-if result (what_if_charts.py, tested in test_what_if_charts.py)
             assert chart["apex_config"].startswith("${vars.")
             continue
-        tooltip = chart["apex_config"]["tooltip"]
-        assert tooltip["shared"] is True
-        assert tooltip["intersect"] is False
+        tooltip = chart["apex_config"].get("tooltip") or {}
+        assert set(tooltip) <= {"enabledOnSeries", "x"}, tooltip
+        assert set(tooltip.get("x") or {}) <= {"format", "formatter"}, tooltip
 
 
 def test_overview_plan_chart_series_share_the_battery_flow_hours() -> None:
     overview = yaml.safe_load(rendered("en"))["views"][0]
-    chart = next(node for node in walk(overview) if node.get("type") == "custom:apexcharts-card" and len(node.get("series", [])) == 5)
+    chart = next(node for node in walk(overview) if node.get("type") == "custom:battmind-chart-card" and len(node.get("series", [])) == 5)
     assert "enabledOnSeries" not in chart["apex_config"]["tooltip"]
-    custom_tooltip = chart["apex_config"]["tooltip"]["custom"]
-    assert "series.map((values, index)" in custom_tooltip
-    assert "collapsedSeriesIndices" in custom_tooltip
-    assert "values[dataPointIndex]" in custom_tooltip
+    assert chart["apex_config"]["tooltip"]["x"]["format"] == "ddd dd/MM HH:mm"  # the options the card reads
     for series in chart["series"]:
         generator = series["data_generator"]
         assert "const flow = entity.attributes.battery_level_flow || [];" in generator
@@ -611,8 +614,6 @@ def test_overview_plan_chart_series_share_the_battery_flow_hours() -> None:
     assert chart["series"][0]["curve"] == "straight"
     assert chart["series"][0]["opacity"] == 0.25
     assert chart["series"][1]["opacity"] == 0.6
-    assert chart["series"][0]["show"]["in_brush"] is True
-    assert all(series["show"]["in_brush"] is False for series in chart["series"][1:])
     assert [series.get("show", {}).get("hidden_by_default", False) for series in chart["series"]] == [False, False, False, True, False]
 
 
@@ -621,21 +622,15 @@ def test_price_overview_shows_the_battery_plan() -> None:
         content = yaml.safe_load(render_dashboard(build_config({**OPTIONS, **options, "language": "en"}), "battmind"))
         chart = next(
             node for node in walk(content)
-            if node.get("type") == "custom:apexcharts-card" and node.get("series", [{}])[0].get("yaxis_id") == "price"
+            if node.get("type") == "custom:battmind-chart-card" and node.get("series", [{}])[0].get("yaxis_id") == "price"
         )
         actions = [series for series in chart["series"] if series.get("yaxis_id") == "state"]
-        assert chart["apex_config"]["stroke"]["curve"] == "stepline"
+        assert chart["apex_config"]["stroke"]["curve"] == "stepline"  # the bands are hour blocks
         assert [series["name"] for series in actions] == ["Charge", "Force discharge"]
         assert all(series["type"] == "area" and series["curve"] == "stepline" for series in actions)
         assert all("_timestamps" in series["data_generator"] and "group_by" not in series for series in actions)
         assert all(not series.get("show", {}).get("hidden_by_default", False) for series in actions)
-        assert all(series["show"]["in_brush"] is False for series in actions)
         assert chart["apex_config"]["tooltip"]["enabledOnSeries"] == [0, 1, 2, 4, 5]
-        assert chart["apex_config"]["tooltip"]["followCursor"] is True
-        assert chart["apex_config"]["tooltip"]["fixed"]["enabled"] is False
-        custom = chart["apex_config"]["tooltip"]["custom"]
-        assert "const indices = [0, 1, 2, 4, 5];" in custom
-        assert custom.strip().endswith("}")
         for index in (0, 1, 2, 4, 5):
             generator = chart["series"][index]["data_generator"]
             assert "const times = [...new Set(" in generator
@@ -644,13 +639,27 @@ def test_price_overview_shows_the_battery_plan() -> None:
 
 def test_overview_does_not_show_raw_powerwall_action_card() -> None:
     overview = yaml.safe_load(rendered("en"))["views"][0]
-    cards = [node for node in walk(overview) if node.get("type") == "custom:mushroom-entity-card"]
-    assert all(card.get("entity") != "sensor.battmind_powerwall_action" for card in cards)
+    assert not any(node.get("entity") == "sensor.battmind_powerwall_action" for node in walk(overview) if "data_generator" not in node)
+    assert "sensor.battmind_current_charging_rule" not in yaml.safe_dump(overview)  # its card is gone, the status card is in its place
+
+
+def test_the_price_chart_plan_series_sit_on_a_hidden_on_off_axis() -> None:
+    """The charge and force-discharge bands are on a hidden 0..1 axis: the card shows them as on or off, as hour blocks."""
+    content = yaml.safe_load(render_dashboard(build_config({**OPTIONS, "language": "en"}), "battmind"))
+    chart = next(
+        node for node in walk(content)
+        if node.get("type") == "custom:battmind-chart-card" and node.get("series", [{}])[0].get("yaxis_id") == "price"
+    )
+    assert [axis for axis in chart["yaxis"] if axis["id"] == "state"] == [{"id": "state", "min": 0, "max": 1, "show": False}]
+    bands = [series for series in chart["series"] if series.get("yaxis_id") == "state"]
+    assert [series["name"] for series in bands] == ["Charge", "Force discharge"]
+    assert all(series["type"] == "area" for series in bands)
+    assert chart["apex_config"]["stroke"]["curve"] == "stepline"
 
 
 def test_price_forecast_chart_series_share_the_same_hours() -> None:
     content = yaml.safe_load(rendered("en"))
-    chart = next(node for node in walk(content) if node.get("type") == "custom:apexcharts-card" and node.get("graph_span") == "6d")
+    chart = next(node for node in walk(content) if node.get("type") == "custom:battmind-chart-card" and node.get("graph_span") == "6d")
     assert chart["span"] == {"start": "day", "offset": "-2d"}
     assert len(chart["series"]) == 9
     for series in chart["series"]:
@@ -664,7 +673,7 @@ def test_price_forecast_analysis_matches_the_cjp_dashboard() -> None:
     content = yaml.safe_load(rendered("en"))
     cards = [
         node for node in walk(content)
-        if node.get("type") == "markdown" and "| Days ahead |" in node.get("content", "")
+        if node.get("type") in ("markdown", "custom:battmind-markdown-card") and "| Days ahead |" in node.get("content", "")
     ]
     assert len(cards) == 1
     table = cards[0]["content"]
@@ -677,7 +686,7 @@ def test_efficiency_curve_chart_keeps_points_inside_its_time_window() -> None:
     content = yaml.safe_load(rendered("en"))
     chart = next(
         node for node in walk(content)
-        if node.get("type") == "custom:apexcharts-card"
+        if node.get("type") == "custom:battmind-chart-card"
         and node.get("header", {}).get("title") == "Efficiency by power"
     )
     assert chart["graph_span"] == "24h"
@@ -698,7 +707,7 @@ def test_efficiency_status_table_follows_the_published_sources() -> None:
     content = yaml.safe_load(rendered("en"))
     table = next(
         node["content"] for node in walk(content)
-        if node.get("type") == "markdown" and "efficiency_curves" in str(node.get("content", ""))
+        if node.get("type") in ("markdown", "custom:battmind-markdown-card") and "efficiency_curves" in str(node.get("content", ""))
     )
     assert "| | Curve used | | |" in table
     assert "configured{% elif source == 'measured' %}measured{% else %}none yet: round-trip loss" in table
@@ -709,14 +718,11 @@ def test_solar_forecast_chart_series_share_the_same_days() -> None:
     content = yaml.safe_load(rendered("en"))
     chart = next(
         node for node in walk(content)
-        if node.get("type") == "custom:apexcharts-card"
+        if node.get("type") == "custom:battmind-chart-card"
         and node.get("series", [{}])[0].get("type") == "column"
         and "entity.attributes.plans" in node.get("series", [{}])[0].get("data_generator", "")
     )
     assert len(chart["series"]) == 2
-    custom_tooltip = chart["apex_config"]["tooltip"]["custom"]
-    assert "w.globals.seriesNames[index]" in custom_tooltip
-    assert "values[dataPointIndex]" in custom_tooltip
     for series in chart["series"]:
         generator = series["data_generator"]
         assert "const days = entity.attributes.plans || [];" in generator
@@ -728,7 +734,7 @@ def test_consumption_forecast_is_aligned_and_visually_distinguishes_totals() -> 
     content = yaml.safe_load(rendered("en"))
     chart = next(
         node for node in walk(content)
-        if node.get("type") == "custom:apexcharts-card" and node.get("header", {}).get("title") == "Consumption forecast"
+        if node.get("type") == "custom:battmind-chart-card" and node.get("header", {}).get("title") == "Consumption forecast"
     )
     assert len(chart["series"]) == 6
     assert chart["apex_config"]["stroke"]["dashArray"] == [0, 0, 0, 6, 6, 6]
@@ -795,9 +801,8 @@ async def test_sidebar_dashboard_can_be_edited_and_reset(
 
 def _status_entities(**options) -> list[str]:
     content = yaml.safe_load(render_dashboard(build_config({**OPTIONS, **options}), "battmind"))
-    cards = next(node["cards"] for node in walk(content) if any(card.get("heading") == "Status" for card in node.get("cards", [])))
-    index = next(i for i, card in enumerate(cards) if card.get("heading") == "Status")
-    return [row["entity"] for row in cards[index + 1]["entities"]]
+    status = next(node for node in walk(content) if node.get("type") == "custom:battmind-status-card")
+    return [row["entity"] for row in status["entities"]]
 
 
 def test_status_section_shows_the_configured_entities() -> None:
@@ -828,7 +833,7 @@ def _settings_rows(unsupported: list[str]) -> tuple[list[str], list[str]]:
     """Headings and entity rows of the settings view."""
     content = yaml.safe_load(render_dashboard(build_config({**OPTIONS, "language": "en", "unsupported_actions": unsupported}), "battmind"))
     view = content["views"][1]
-    headings = [node["heading"] for node in walk(view) if node.get("type") == "heading"]
+    headings = [node["heading"] for node in walk(view) if node.get("type") in ("heading", "custom:battmind-heading-card")]
     rows = [row for node in walk(view) if node.get("type") == "entities" for row in node["entities"]]
     return headings, [row["entity"] for row in rows if "entity" in row]
 
@@ -902,7 +907,8 @@ def test_a_group_heading_never_stands_alone() -> None:
     from custom_components.battmind.management.dashboard_build import _drop_empty_groups
 
     history = _section("History", "mdi:chart-line")
-    graphs = {"type": "grid", "cards": [{"type": "history-graph"}]}  # (a History whose heading was dropped as empty)
+    history["cards"][0]["type"] = "custom:battmind-heading-card"  # the bundled heading, as the template has it
+    graphs = {"type": "grid", "cards": [{"type": "custom:battmind-chart-card"}]}  # (a History whose heading was dropped as empty)
     sections = [_group("A"), _section("a1"), _group("B"), _group("C"), _section("c1"), _group("D"), history, _group("E")]
     kept = _drop_empty_groups({"views": [{"path": "analysis", "sections": sections}]})["views"][0]["sections"]
     assert [s["cards"][0]["heading"] for s in kept] == ["A", "a1", "C", "c1", "History"]
@@ -922,7 +928,7 @@ def _settings_groups(**options) -> list[tuple[str, list[str]]]:
     assert "dense_section_placement" not in view  # dense placement pulls a section into a gap above its group heading
     groups: list[tuple[str, list[str]]] = []
     for section in view["sections"]:
-        headings = [card for card in section["cards"] if card["type"] == "heading"]
+        headings = [card for card in section["cards"] if card["type"] in ("heading", "custom:battmind-heading-card")]
         if section.get("column_span") == 4 and len(section["cards"]) == 1 and headings[0].get("heading_style") == "title":
             groups.append((headings[0]["heading"], []))
         else:
@@ -950,3 +956,11 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     # a topic is in exactly one group
     every = [heading for _, headings in _settings_groups() for heading in headings]
     assert len(every) == len(set(every))
+
+
+@pytest.mark.parametrize("language", list(LANGUAGES))
+def test_every_read_more_body_is_markdown(language: str) -> None:
+    """A blank line after </summary>: without it the body is part of the HTML block and its markdown is not rendered."""
+    contents = [node["content"] for node in walk(yaml.safe_load(rendered(language))) if isinstance(node.get("content"), str)]
+    assert any("</summary>" in content for content in contents)
+    assert [content[:80] for content in contents if re.search(r"</summary>\n(?!\n)", content)] == []

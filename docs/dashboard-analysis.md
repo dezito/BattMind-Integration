@@ -5,32 +5,26 @@ With **Dashboard in the sidebar** on (default), each BattMind instance gets its 
 forecast you don't use are removed. You choose the **Sidebar icon** of each instance when you add it (default
 `mdi:home-battery`) and can change it under **Configure → General**.
 
-It needs these HACS frontend cards: [ApexCharts Card](https://github.com/RomRider/apexcharts-card),
-[Mushroom](https://github.com/piitaya/lovelace-mushroom),
-[Config Template Card](https://github.com/iantrich/config-template-card),
-[Timer Bar Card](https://github.com/rianadon/timer-bar-card) and
-[card-mod](https://github.com/thomasloven/lovelace-card-mod) (only for styling). If Home Assistant can't find
-some of them, a persistent notification lists the missing cards with links to them, see
-[the cards are missing](faq-troubleshooting.md#the-dashboard-shows-errors-or-a-notification-says-cards-are-missing).
-With card-mod, tables on the overview and analysis pages have no visible row or column borders, and every other table row is slightly shaded, starting with the first
-row (not in a table with a single row), also inside a group of hours.
+The dashboard needs no extra HACS card: its charts, tables, headings, status and progress cards come with the
+integration, and the rest is Home Assistant's own cards and badges. Tables on the overview and analysis pages have no
+visible row or column borders, and every other table row is slightly shaded, starting with the first row (not in a
+table with a single row), also inside a group of hours.
 
 ## Overview
 
 | Card | Shows |
 |---|---|
-| **Battery level forecast** | the forecast battery level for the plan, with the planned 🟢 charging, 🟡 discharging, 🔴 stop (solar only) and forced discharge |
+| **Battery level forecast** | the forecast battery level for the plan, with the planned 🟢 charging, 🟡 discharging, 🔴 stop (solar only) and forced discharge. Under it, the plan boxes: the next charge or sale (with its start and hours), the highest level and the cheapest three hours of the real prices with their price per kWh (none when only forecast prices lie ahead) |
 | **Electricity prices** | the buy price incl. taxes less the *Refund*, the sell price, the price forecast and the solar forecast (drawn only for Solcast). The title shows 🔵 lowest, 🟢 average and 🟣 highest price. A warning with a restart button appears if the price integration is down |
-| **Current rule and action** | `sensor.<prefix>_current_charging_rule` and the action, incl. the battery's power right now |
-| **Charging history** | each charge and discharge with its rule, kWh and price, and totals per month |
-| **Overview** | the key figures of the period, the plan per day (the hours of the day as squares, and a row per stretch of hours with its reason and the battery level; click a row to see the numbers), the full bill of the period (with the card_mod add-on installed, each day starts with a line) without/with the battery (with [Cable Juice Planner](cookbook.md#together-with-cable-juice-planner-ev) also the cars' planned charging and the bill incl. the cars), and the solar forecast per day, with a sentence about the sun for today and tomorrow (see [The sun in words](#the-sun-in-words)) |
-| **Status** | above the emoji explanation: the battery level and power, house consumption, solar production and kWh charged by solar, the current buy price and `sensor.<prefix>_analysis` (savings this month). Rows whose entity is not configured are left out |
+| **Charging history** | each charge and discharge with its rule, kWh and price, and totals per month, with the emoji explanation below it |
+| **Overview** | the key figures of the period, the plan per day (the hours of the day as squares, and a row per stretch of hours with its reason and the battery level; click a row to see the numbers), the full bill of the period (each day starts with a line) without/with the battery (with [Cable Juice Planner](cookbook.md#together-with-cable-juice-planner-ev) also the cars' planned charging and the bill incl. the cars), and the solar forecast per day, with a sentence about the sun for today and tomorrow (see [The sun in words](#the-sun-in-words)) |
+| **Status** | the battery level as a gauge with its power, and the house consumption, solar production, current buy price and `sensor.<prefix>_analysis` as values beside it; tiles for the savings today, this week and this month, and the next charge or sale. Rows whose entity is not configured are left out |
 
 | Battery level forecast | Electricity prices |
 | --- | --- |
 | ![Battery level forecast with the planned charging and discharging](images/home-battery-soc-forecast.png) | ![Electricity prices with sell price, price forecast and solar forecast](images/electricity-prices-per-hour.png) |
 
-At the top: **Force planning** recalculates the plan now. The sidebar has the emoji explanation – see [Emojis](emojis.md).
+At the top: **Force planning** recalculates the plan now. Below the charging history is the emoji explanation – see [Emojis](emojis.md).
 
 ### The sun in words
 
@@ -248,6 +242,10 @@ jump; the 30 day figure adds saved and possible over all days.
 
 One cycle = discharged kWh equal to the battery size. **Wear** = wear per kWh × charged kWh. Use it to
 check the wear you set against the battery's guarantee (e.g. 6000 cycles).
+
+Under the monthly savings chart a **calendar** shows the saved value of the hindsight score for the last 14 days:
+one square per day, a column per week with Monday first, the total and the best day below. Days scored by an older
+model are faded and are not counted in the total or the best day.
 
 <details markdown="1">
 <summary>Screenshot</summary>
@@ -550,8 +548,8 @@ The required battery level until the next charge (48 hours) and kWh charged by s
 
 ### What-if simulator
 
-The **What-if** tab runs the [What-if simulator](what-if-simulator.md) from entities and standard cards
-(no custom card). A short note on current versus scenario and a **Read more** explain the controls. The
+The **What-if** tab runs the [What-if simulator](what-if-simulator.md) from entities and the integration's
+cards. A short note on current versus scenario and a **Read more** explain the controls. The
 controls come first: the inputs, and the scenario rules in the same sections as on the Settings tab
 (Control, Profit requirements, Charging, Discharging, Selling and Solar). Under the **Results** heading
 follow the status and result with the monthly chart, the module comparison, the capacity interval and the
@@ -582,10 +580,8 @@ historical result. Focus on the difference between current and scenario; it too 
   are not shown, and a rule that needs an action the battery cannot run is never a scenario value.
 - **Progress:** while a simulation runs, a section between the Selling section and the **Results** heading
   shows the message (loading phases, the real simulation progress and a remaining-time estimate once
-  enough progress has been measured) and a bar of [Timer Bar Card](https://github.com/rianadon/timer-bar-card)
-  (HACS, required for this card) that follows the *What-if progress* sensor. The sensor is 0 when nothing runs
-  and 1 to 100 while it runs (1 while the history loads, because that card takes 0 as finished); the card
-  reads it as 100 seconds with the percent as the time left, inverted, and shows "42 %".
+  enough progress has been measured) and a bar that follows the *What-if progress* sensor: the sensor is the
+  percent done (0 when nothing runs, 1 to 100 while it runs), and the bar shows it with its own *Read more*.
 - **Result:** a status line while it runs, stopping, failed or stopped, the completion time and selected
   values, the simulated period, warnings for missing hours, estimated or unavailable tariffs, unknown
   selling costs and missing sell prices, a summary of the Current and Scenario profit and their
@@ -603,7 +599,7 @@ historical result. Focus on the difference between current and scenario; it too 
   module comparison add the same monthly view for up to six sizes or module counts (gain versus zero extra
   modules). These charts are only shown when the last result has them (three binary sensors tell the
   dashboard).
-- **Charts:** all charts are charts of ApexCharts Card, so the values show when you hover over them. The
+- **Charts:** all charts are the integration's own chart card, drawn in the style of ApexCharts Card, so the values show when you hover over them. The
   profit by battery size, the profit per added kWh and the payback charts do not have a time axis: BattMind
   places each battery size (or year) on one day of the chart and replaces the axis and tooltip labels, so
   the chart shows sizes and years. Currency is shown with two decimals and kWh with one decimal on the whole

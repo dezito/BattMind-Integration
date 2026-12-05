@@ -34,8 +34,8 @@ from .management.backup import BACKUP_DIR, async_export, async_import
 from .management.blueprint_install import async_install_blueprints
 from .coordinator import BattMindCoordinator
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
-from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard
-from .management.dashboard_cards import async_dismiss_card_notification
+from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, clear_old_cards_issue
+from .management.frontend import async_load_cards, async_unload_cards
 from .management.dependency_checks import remove_issues
 from .management.action_store import async_remove_action_store
 from .management.health_checks import async_remove_health_store
@@ -591,16 +591,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> 
     # the last saved what-if result is shown by the what-if sensor, also after a restart
     await coordinator.async_load_what_if_result()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # registered before the cards are loaded: Home Assistant also runs it when a later setup step fails
+    entry.async_on_unload(lambda: async_unload_cards(hass, entry.entry_id))
+    # the dashboard cards are for every dashboard, not only the generated one: independent of the dashboard option
+    await async_load_cards(hass, entry.entry_id)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     if coordinator.config.get("dashboard"):
         await _async_run_after_home_assistant_started(
             hass,
             entry,
-            lambda: async_setup_dashboard(hass, entry, coordinator.config, coordinator.prefix, coordinator.t),
+            lambda: async_setup_dashboard(hass, entry, coordinator.config, coordinator.prefix),
             f"battmind_{coordinator.prefix}_dashboard_startup",
         )
     else:
-        async_dismiss_card_notification(hass, entry)
+        clear_old_cards_issue(hass, entry.entry_id, coordinator.prefix)
     coordinator.async_start()
     return True
 
@@ -615,15 +619,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
         entry.runtime_data.stop_what_ifs()
         await entry.runtime_data.what_if_store.close()
         await entry.runtime_data.async_unload()
-        # the panel goes away with the entry; a reload creates the notification again if cards are still missing
-        async_dismiss_card_notification(hass, entry)
     return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> None:
     from .management.storage import BattMindStorage
 
-    async_dismiss_card_notification(hass, entry)
     remove_issues(hass, entry.entry_id)
     try:
         await async_remove_health_store(hass, entry.entry_id)

@@ -206,8 +206,8 @@ def _solar_card(language: str = "en") -> str:
 
 
 def test_the_section_is_only_there_with_a_forecast() -> None:
-    with_forecast = [card.get("heading") for card in _settings_cards(SOLCAST) if card.get("type") == "heading"]
-    without = [card.get("heading") for card in _settings_cards("") if card.get("type") == "heading"]
+    with_forecast = [card.get("heading") for card in _settings_cards(SOLCAST) if card.get("type") in ("heading", "custom:battmind-heading-card")]
+    without = [card.get("heading") for card in _settings_cards("") if card.get("type") in ("heading", "custom:battmind-heading-card")]
     assert "Solar forecast check" in with_forecast and "Solar forecast check" not in without
     assert [heading for heading in with_forecast if heading != "Solar forecast check"][-2:] == without[-2:]  # the rest stays
     assert not any("solar_check" in card.get("content", "") for card in _settings_cards(""))

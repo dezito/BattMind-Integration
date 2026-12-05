@@ -1,0 +1,6 @@
+{
+  "name": "em-chart-cards-tests",
+  "private": true,
+  "type": "commonjs",
+  "description": "Stops Node's package.json lookup here, so the tests also run from a network share. Run them with run_tests.ps1."
+}

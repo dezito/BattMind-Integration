@@ -466,7 +466,7 @@ def test_the_price_chart_shows_the_prices_of_the_plan_for_7_days_through_one_ada
 
     def find(node):
         if isinstance(node, dict):
-            if node.get("type") == "custom:config-template-card":
+            if node.get("type") == "custom:battmind-template-card":
                 cards.append(node)
             for value in node.values():
                 find(value)
@@ -504,7 +504,7 @@ def test_every_price_integration_gets_the_one_price_chart_with_its_own_restart_c
     content = _rendered(**{cls.buy_key: entity})
     assert "price_chart_provider" not in content and "@@" not in content
     nodes = list(_dicts(yaml.safe_load(content)))
-    assert len([n for n in nodes if n.get("type") == "custom:config-template-card" and "adapt(" in str(n)]) == 1
+    assert len([n for n in nodes if n.get("type") == "custom:battmind-template-card" and "adapt(" in str(n)]) == 1
     stacks = [n for n in nodes if n.get("type") == "vertical-stack" and "adapt(" in str(n) and n["cards"][0].get("type") == "conditional"]
     assert len(stacks) == 1
     down, up = stacks[0]["cards"]
@@ -547,7 +547,14 @@ def test_the_title_the_colour_steps_and_the_forecast_zone_of_the_price_chart_hol
     assert "vars.min_price.toFixed(2)" in title and "vars.max_price.toFixed(2)" in title
     assert "lowest_price" not in title and "highest_price" not in title  # the steps of the colours are no prices
     zone = next(text for text in _strings(chart) if "forecast_zone" in text)
-    assert "var maxP = high > 0 ? high : (low < 0 ? low : 1);" in zone and "maxP = 10" not in zone
+    assert "var full = 1;" in zone and "maxP" not in zone
+    # the zone's own hidden axis 0..1: the zone fills the full height (on the price axis it stopped below the rounded top)
+    chart_card = card["card"]
+    series = next(item for item in chart_card["series"] if "forecast_zone" in str(item.get("data_generator", "")))
+    axis = next(item for item in chart_card["yaxis"] if item["id"] == series["yaxis_id"])
+    assert (series["yaxis_id"], axis.get("min"), axis.get("max"), axis.get("show")) == ("zone", 0, 1, False)
+    # without today's past prices the chart starts at the first price, not at midnight
+    assert chart_card["span"] == {"start": "day", "trim_to": "price"}
 
 
 def test_the_overview_status_lists_the_buy_sensor_of_the_configured_provider_and_no_other() -> None:

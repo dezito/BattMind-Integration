@@ -40,9 +40,11 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   └── chart_rows.py                    The prices of the plan per price period for the price chart of every provider (the same file in both repositories)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
 │   ├── health_checks.py                 HealthWatcher: the health repairs of an entry (sensors, units, value scale, prices, plan, frozen consumption)
+│   ├── frontend.py                      The dashboard cards: served from a static path, one extra module URL for all entries (hash in the URL), removed with the last entry
 │   ├── value_checks.py                  Pure checks of sensor values in the wrong scale (shared with Cable Juice Planner)
 │   ├── action_store.py                  The last published action, kept over restarts so a forced mode can still be ended (own store `.action`)
 │   └── notifier.py                      Push notifications to the chosen notify services: conditions, debounce, once, daily summary (own store `.notices`)
+├── frontend/                            The dashboard cards (`battmind-cards.js`): one JavaScript module, no build step; served and loaded by `management/frontend.py`
 ├── utils/                               Shared codecs, formatting, and calculations
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with Cable Juice Planner)
 │   ├── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
@@ -71,6 +73,10 @@ tests/                                   Pytest suite
 ├── test_config_flow.py / test_init.py           Setup and lifecycle
 ├── test_backup.py / test_debug_export.py        Persistence and export
 ├── test_dashboard.py / test_blueprint_*.py       Dashboard and blueprint behavior
+├── test_frontend_cards.py               The dashboard cards: one URL for all entries, the file served, the card file's regions, element names and text tables per language
+├── test_frontend_js.py                  Runs the JavaScript tests in `tests/frontend/` with Node (skipped without Node; `CARDS_JS_RUNTIME`)
+├── test_frontend_shared.py              The shared regions, `tests/frontend/` and `dashboard-cards.md` equal the sibling repository's (when checked out)
+├── frontend/                            JavaScript tests of the dashboard cards (the same folder in both repositories; `README.md` there)
 ├── fixtures/                            Legacy PyScript config for the import tests
 └── debug_replay.py                      Debug/replay helper
 

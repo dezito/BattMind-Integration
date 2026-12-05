@@ -61,6 +61,16 @@ test requirements in the active environment:
 python -m pip install -r requirements_test.txt
 ```
 
+## JavaScript tests of the dashboard cards
+
+`tests/frontend/` holds the JavaScript tests of the bundled cards (`custom_components/<domain>/frontend/<prefix>-cards.js`);
+the folder is the same in BattMind and Cable Juice Planner. `tests/test_frontend_js.py` runs every `*_test.js` with Node
+(on the GitHub runner Node is installed). Without Node the tests are skipped; set `CARDS_JS_RUNTIME` to a Node executable,
+or to an Electron one such as VS Code's `Code.exe` (run as Node), to run them anyway. `tests/frontend/run_tests.ps1` runs
+the same scripts on Windows and prints their output (`-ShowOutput`, or a test name to run only that one).
+`tests/test_frontend_shared.py` compares the shared regions of the cards file, `tests/frontend/` and
+`docs/development/dashboard-cards.md` with the sibling repository when it is checked out next to this one.
+
 ## GitHub Actions
 
 `.github/workflows/tests.yml` runs the whole suite on every push and pull request on a Linux runner with

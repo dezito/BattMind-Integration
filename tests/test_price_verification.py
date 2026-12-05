@@ -275,7 +275,7 @@ def _settings_card(language: str, marker: str) -> str:
         card["content"]
         for part in view["sections"]
         for card in part["cards"]
-        if card.get("type") == "markdown" and marker in card.get("content", "")
+        if card.get("type") in ("markdown", "custom:battmind-markdown-card") and marker in card.get("content", "")
     ]
     assert len(found) == 1, (language, marker, found)
     return found[0]

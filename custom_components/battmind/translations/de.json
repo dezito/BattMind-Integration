@@ -441,7 +441,7 @@
         "data_description": {
           "cron_interval": "Intervall zwischen Statusprüfungen und Funktionsausführungen",
           "enable_diagnostic_file_log": "Schreibt ein detailliertes Protokoll in battmind_{prefix}.log im Konfigurationsordner (2 MB pro Datei, 3 rotierte Dateien). Zur Fehlersuche.",
-          "dashboard": "Fügt der Seitenleiste ein fertiges BattMind-Dashboard mit Plan, Preisen, Verlauf und allen Einstellungen dieser Instanz hinzu. Braucht die HACS-Karten apexcharts-card, mushroom, config-template-card, timer-bar-card und card-mod (optional). Eine Benachrichtigung listet fehlende Karten auf.",
+          "dashboard": "Fügt der Seitenleiste ein fertiges BattMind-Dashboard mit Plan, Preisen, Verlauf und allen Einstellungen dieser Instanz hinzu. Die Karten kommen mit BattMind: HACS-Karten werden nicht gebraucht.",
           "days_to_predict": "Anzahl der Tage (inkl. heute), die Ladeplan, Verbrauchs- und Solarprognose abdecken. Mehr Tage geben bessere Entscheidungen über das Speichern von Energie, kosten aber mehr CPU und hängen von Preisprognosen ab."
         },
         "data": {
@@ -1039,7 +1039,7 @@
         "data_description": {
           "cron_interval": "Intervall zwischen Statusprüfungen und Funktionsausführungen",
           "enable_diagnostic_file_log": "Schreibt ein detailliertes Protokoll in battmind_{prefix}.log im Konfigurationsordner (2 MB pro Datei, 3 rotierte Dateien). Zur Fehlersuche.",
-          "dashboard": "Fügt der Seitenleiste ein fertiges BattMind-Dashboard mit Plan, Preisen, Verlauf und allen Einstellungen dieser Instanz hinzu. Braucht die HACS-Karten apexcharts-card, mushroom, config-template-card, timer-bar-card und card-mod (optional). Eine Benachrichtigung listet fehlende Karten auf.",
+          "dashboard": "Fügt der Seitenleiste ein fertiges BattMind-Dashboard mit Plan, Preisen, Verlauf und allen Einstellungen dieser Instanz hinzu. Die Karten kommen mit BattMind: HACS-Karten werden nicht gebraucht.",
           "days_to_predict": "Anzahl der Tage (inkl. heute), die Ladeplan, Verbrauchs- und Solarprognose abdecken. Mehr Tage geben bessere Entscheidungen über das Speichern von Energie, kosten aber mehr CPU und hängen von Preisprognosen ab."
         },
         "data": {
@@ -1635,6 +1635,10 @@
     }
   },
   "issues": {
+    "dashboard_old_cards": {
+      "title": "Das gespeicherte BattMind-Dashboard ({prefix}) verwendet alte Karten",
+      "description": "Das in der Oberfläche gespeicherte Dashboard verwendet noch ApexCharts, Config Template oder Timer Bar. BattMind zeichnet sein Dashboard jetzt mit eigenen Karten, eine gespeicherte Kopie bekommt sie nicht. Drücke **Dashboard zurücksetzen** bei BattMind, um das erzeugte Dashboard zu verwenden, oder ersetze die Karten in deiner Kopie selbst. Die Reparatur verschwindet, wenn die Kopie sie nicht mehr verwendet."
+    },
     "blueprint_update": {
       "title": "Neue Version des Blueprints {name}",
       "fix_flow": {

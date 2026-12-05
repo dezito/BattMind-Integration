@@ -1,0 +1,120 @@
+# Dashboard cards (bundled frontend)
+
+Plan and reference for moving the generated dashboard off third-party Lovelace cards and onto cards that ship inside
+the integration. BattMind and Cable Juice Planner follow the same plan; this file is the same in both repositories
+except for the names in the examples.
+
+## Decisions (user)
+
+- The dashboard depends on no third-party card: ApexCharts, Config Template, Mushroom, Timer Bar and card-mod are
+  all replaced. The generated dashboard uses only the integration's own cards and Home Assistant's built-in cards and
+  badges, and no `card_mod` styling.
+- The cards ship inside the integration and are available whenever it is installed. They are never published as a
+  separate HACS or marketplace card, and the integration never writes Lovelace resources.
+- BattMind and Cable Juice Planner each have their own copy of the cards (`battmind-*` and `cjp-*` elements), even
+  where they do the same. The copies look and behave the same: general changes are made in both repositories in the
+  same change; only integration-specific parts differ.
+- The overview has no separate card for `sensor.<prefix>_current_charging_rule`. The status card takes its place, and
+  the charging history (`sensor.<prefix>_charging_history`) takes the status card's old place.
+- Headings have two levels in both dashboards: a group heading is `heading_style: title` (a span 4 section of its own),
+  every section heading `heading_style: subtitle`.
+- The overview has a Read more only where it had one before the port.
+- A debug tab with every effect and state on demo data is added only when `input_boolean.dezito_show_debug_button`
+  exists; its content shows while the boolean is on.
+- A user's saved copy of the dashboard is not rewritten. When the generated dashboard changes card types and the user
+  has a saved copy, a repair tells them to reset the dashboard to get the new cards.
+- The card tests (JavaScript) live in the repository (`tests/frontend/`, the same folder in both).
+
+## Architecture
+
+- File: `custom_components/<domain>/frontend/<prefix>-cards.js` (`battmind-cards.js`, `cjp-cards.js`), one file without a build step. The release zip
+  already contains every file under `custom_components/<domain>/`.
+- Loading: the integration serves the file with `hass.http.async_register_static_paths` and loads it on every page
+  with `frontend.add_extra_js_url`. It registers once per Home Assistant instance (Cable Juice Planner has one entry
+  per car; guard in `hass.data`) and removes the URL when the last entry unloads. The URL carries a hash of the file
+  content, so a new release is not served from the browser cache.
+- Elements (BattMind): `battmind-chart-card` (apexcharts-card compatible config and history-graph style config),
+  `battmind-template-card` (config-template-card compatible), `battmind-status-card`, `battmind-calendar-card`,
+  `battmind-demo-card` and `battmind-effects-panel` (the debug tab), and the view strategy
+  `ll-strategy-view-battmind-effects`, and `battmind-markdown-card`, `battmind-heading-card` and
+  `battmind-progress-card`. Cable Juice Planner has the same set with the `cjp-` prefix, without the calendar (the progress
+  card is registered too, as shared code, but its dashboard has no progress bar).
+- Global names (the `window` helper object, `window.customCards` entries, the localStorage key for the demo toggles)
+  carry the integration prefix. The synced-cursor window event `em-cursor` is shared on purpose, so charts of both
+  integrations on one page follow each other; its detail format is identical in both files.
+- Shared code sits between `/* ---- shared ---- */` and `/* ---- end shared ---- */`. Integration-specific code (status
+  tiles and insights, calendar, demo scenarios, element names) is outside those regions.
+- Live values come from the card config that the dashboard builder writes from the config entry, not from guessing:
+  the "you are here" markers (`live` on the charts, both) and BattMind's status card (`live`: battery level, battery
+  power, house consumption, solar production; a sensor that is not configured is left out). Cable Juice Planner's
+  status card gets `hero` while the simulation is on; otherwise its rows' units and names decide.
+- Analysis charts carry `analysis: true` in the template; the analysis-only effects need it.
+- In-card texts are tables inside the JavaScript, in every dashboard language (`da`, `de`, `en`, `pl`, `uk`; Cable
+  Juice Planner also `en-GB`, which falls back to `en`). A Python test checks that every table has the same keys in
+  every language.
+- The cheapest-hours plan box (under the plan chart) uses real prices only and takes its price unit from the card config (`price_unit`, BattMind) or from a
+  price sensor with a currency unit on the card (Cable Juice Planner). The cards never read Home Assistant's currency
+  themselves; the dashboard builder writes the unit into the card config (phase 3), and BattMind's `price_unit` text
+  follows Home Assistant's currency like the rest of its dashboard.
+- Day, week and month boundaries (the savings tiles, the calendar) use Home Assistant's time zone
+  (`hass.config.time_zone`). The plan box times and the chart axes still use the browser's time zone, as the
+  apexcharts cards did.
+- The debug tab (effect labels, demo view, demo entity names) is Danish only: it is shown only while the developer's
+  `input_boolean.dezito_show_debug_button` is on.
+
+## Replacements
+
+| Today | Replacement |
+|---|---|
+| `custom:apexcharts-card` | `<domain>-chart-card` (same config format) |
+| `custom:config-template-card` | `<domain>-template-card` (same config format) |
+| status `entities` card | `<domain>-status-card` |
+| `history-graph` | `<domain>-chart-card` with the history-graph config |
+| Mushroom entity card with the current charging rule | removed (decision above) |
+| Mushroom template badges (debug info, recalculate history) | Home Assistant's built-in entity badge with the same tap action and visibility |
+| Timer Bar (BattMind's what-if progress) | `battmind-progress-card` (Cable Juice Planner has no progress bar) |
+| card-mod on markdown cards | `<domain>-markdown-card` (same markdown; the table and section styles move into its CSS) |
+| card-mod on heading cards | `<domain>-heading-card` |
+
+With no third-party card left, the missing-card check (`management/dashboard_cards.py`), its notification and texts, and
+the card requirements in README and `docs/getting-started.md` are removed. A saved copy of the dashboard that still uses
+a card type of the old generated dashboard (ApexCharts, Config Template, Timer Bar) gets a repair: raised from the saved
+copy, re-evaluated when the copy is saved, cleared by a reset, a clean copy, turning the dashboard option off or removing
+the entry. A user's own other cards (for example Mushroom or card-mod) do not raise it.
+
+## Status
+
+- Done in both integrations: phases 1 to 5 (the card file with the shared regions and every element above, the loading
+  in Python, the template and builder, the read-more texts in every language, the removed card requirements and the
+  saved-copy repair) with their Python tests, and phase 6 (the JavaScript tests in `tests/frontend/`, run by
+  `tests/test_frontend_js.py`; `tests/test_frontend_shared.py` compares the shared parts with the sibling repository).
+- Done: phase 7 (HA-dev: the generated dashboards use only the bundled and built-in cards, the debug tab shows with
+  its boolean, the price chart check passes, no errors or blocking calls in the log; checked in the browser) and
+  phase 8 (docs, the final reviews and their fixes, the full suites and Ruff). The migration is finished: the
+  dashboards no longer use any third-party card.
+
+## Phases
+
+Both integrations follow the same phases; the status above says where they stand. Cable Juice Planner's
+`feature/charger-units` branch also changes the dashboard template and texts: the two meet at its merge.
+
+1. Card file: the cards without the mockup's mirror strategy and without the other integration's parts; shared
+   regions marked; the demo and effects code kept for the debug tab.
+2. Python: static path and extra JS URL, single registration with several entries, cleanup on unload; tests.
+3. Template and builder: card types swapped, `card_mod` removed, built-in badges, `analysis: true` on the analysis
+   charts, the calendar after the monthly savings (BattMind), the charging-rule card removed and the status card and
+   history moved, the debug view when the boolean exists, live sensors in the card config. `price_chart.yaml` is shared
+   through `# @include`; change it in both repositories together and keep `expand_includes()` in sync.
+4. Texts: the "Read more" texts of every changed section, in every language (the overview keeps a Read more only where it had
+   one before the port).
+5. Card requirements: the missing-card check, its repair and texts, README and getting-started; the repair for a saved
+   dashboard copy that still uses the old card types.
+6. Tests: the rendered dashboard contains only the integration's own cards and built-in types (no `card_mod`, no
+   `mushroom-`, `timer-bar-`, `apexcharts-` or `config-template-`); every `custom:` type used is defined in the bundled
+   JavaScript; the debug view only with the boolean; in-card text keys per language; the JavaScript tests in
+   `tests/frontend/`, run by a pytest wrapper with Node (skipped with a reason when Node is missing; the GitHub runner
+   has Node), plus a check that the shared regions match the sibling repository's copy when it is available.
+7. HA-dev: apply and check the dashboard, read the log for blocking calls, update the card install list in
+   `ha-dev/devcontainer/start.sh`.
+8. Docs, reviewer, the full test suite once, Ruff.
+9. The same for Cable Juice Planner.

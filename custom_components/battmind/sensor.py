@@ -198,9 +198,9 @@ class BattMindWhatIfStatusSensor(BattMindUpdatingEntity, SensorEntity):
 class BattMindWhatIfProgressSensor(BattMindUpdatingEntity, SensorEntity):
     """How far the running what-if simulation is, in percent.
 
-    0 when none is running. While one runs it is at least 1, also while the history loads and no percent is known yet:
-    the timer bar card of the dashboard takes the value as the time left and treats 0 as finished. The attribute
-    status is the status of the simulation (the card reads it to know that the bar is active).
+    0 when none is running. While one runs it is at least 1, also while the history loads and no percent is known yet,
+    so the progress card of the dashboard shows it as running. The attribute status is the status of the simulation
+    (the card reads it to know that the bar is active).
     """
 
     _attr_native_unit_of_measurement = PERCENTAGE

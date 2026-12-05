@@ -382,8 +382,8 @@ def test_every_chart_generator_is_complete_javascript() -> None:
     assert len(generators) >= 5
     assert all(_balanced(js) for js in generators)
     zone = next(js for js in generators if "forecast_zone" in js)
-    # the forecast zone starts at the first forecast row of the plan's prices (none without one) and is as high as the highest price
-    for part in ("var start", "raw_forecast[0].start", "var rows", "rows[i].value", "var maxP", "rows[j].start", "return out;", "if (!(eds.raw_forecast || []).length) return [];"):
+    # the forecast zone starts at the first forecast row of the plan's prices (none without one) and fills the chart's height (1 on its own hidden 0..1 axis)
+    for part in ("var start", "raw_forecast[0].start", "var rows", "var full = 1", "rows[j].start", "return out;", "if (!(eds.raw_forecast || []).length) return [];"):
         assert part in zone, part
 
 

@@ -407,7 +407,7 @@ async def test_the_progress_sensor_is_zero_when_idle_and_at_least_one_while_it_r
         await hass.async_block_till_done()
 
     assert progress().state == "0.0" and progress().attributes["status"] == "idle"
-    # loading the history: no percent is known yet, and 0 would be "finished" for the timer bar card
+    # loading the history: no percent is known yet, and 0 would be the idle value (the progress card shows it as not running)
     await publish(status="running", progress={"phase": "history", "message": "Loading", "seconds": 3})
     assert progress().state == "1.0" and progress().attributes["status"] == "running"
     await publish(progress={"percent": 0, "message": "start"})
@@ -1080,7 +1080,7 @@ def _what_if_markdown(coordinator) -> list[str]:
             for item in node:
                 yield from walk(item)
 
-    return [node["content"] for node in walk(view) if node.get("type") == "markdown" and "content" in node]
+    return [node["content"] for node in walk(view) if node.get("type") in ("markdown", "custom:battmind-markdown-card") and "content" in node]
 
 
 def _render(hass, content: str) -> str:
@@ -1174,7 +1174,7 @@ async def test_the_markdown_cards_render_the_published_result_and_status(hass, l
     await asyncio.wait_for(started.wait(), 5)
     await hass.async_block_till_done()
     rendered = "\n".join(_render(hass, content) for content in cards)
-    assert "█" not in rendered  # the bar is a timer bar card of the sensor
+    assert "█" not in rendered  # the bar is the progress card of the sensor
     # the progress sensor rises with the simulation and the card shows its message (the loading phase or the replay)
     progress = hass.states.get(f"sensor.{PREFIX}_what_if_progress")
     assert progress.state == "42.0" and progress.attributes["status"] == "running"

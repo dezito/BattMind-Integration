@@ -143,7 +143,7 @@ def storm_section(option: str) -> list[dict] | None:
 def test_the_dashboard_has_the_storm_section_only_with_the_option() -> None:
     assert storm_section("") is None  # no heading, no Read more, no rows
     cards = storm_section(ENTITY)
-    assert [card["type"] for card in cards] == ["heading", "markdown", "entities"]
+    assert [card["type"] for card in cards] == ["custom:battmind-heading-card", "custom:battmind-markdown-card", "entities"]
     assert "Read more" in cards[1]["content"] and "Storm warning" in cards[1]["content"]
     rows = cards[2]["entities"]
     assert {row["entity"] for row in rows if "entity" in row} == {"sensor.battmind_storm_warning", "number.battmind_storm_cover_hours"}

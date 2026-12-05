@@ -406,6 +406,32 @@ private agent memory). Update or remove a note when it stops being true.
   own row (in the repeated autumn hour the second replaces the first). The solar kWh sensor counts each hour once
   (`_solar_kwh_hour`), also when every `hour_end` attempt fails.
 
+### Dashboard cards (bundled frontend)
+- The dashboard uses the integration's own cards in `custom_components/<domain>/frontend/<prefix>-cards.js`
+  (`battmind-cards.js` / `cjp-cards.js`, `battmind-*` / `cjp-*` elements). They ship inside the integration and
+  are loaded with `frontend.add_extra_js_url`; never publish them as a separate HACS/marketplace card and never write
+  Lovelace resources (user decision).
+- BattMind and Cable Juice Planner each have their own copy (user decision). They must look and behave the same:
+  general changes (style, effects, chart engine, tooltip, zoom, bug fixes, in-card texts) are made in both
+  repositories in the same change, inside the `/* ---- shared ---- */` regions. Only integration-specific parts
+  (status tiles, insights, calendar, demo scenarios, element names) differ. The other copy lives in the sibling
+  repository; compare the shared regions before finishing.
+- The overview has no separate card for `sensor.<prefix>_current_charging_rule`: the status card sits in its place
+  and the charging history (`sensor.<prefix>_charging_history`) where the status section was (user decision).
+- The overview has a Read more only where it had one before the port (BattMind's overview has none, and no Status
+  heading). Headings have two levels in both dashboards: a group heading is `heading_style: title`, every section
+  heading `heading_style: subtitle` (user decisions).
+- The debug tab (effects and states with demo data) is added only when `input_boolean.dezito_show_debug_button`
+  exists; its content shows while the boolean is on. Its texts (effect labels, demo view, demo entity names) may be
+  Danish only; every other in-card text comes in every dashboard language.
+- The generated dashboard uses only the integration's own cards and Home Assistant's built-in cards and badges:
+  no third-party cards (Mushroom, Timer Bar, card-mod, ApexCharts, Config Template) and no `card_mod` styling
+  (user decision).
+- `tests/test_frontend_shared.py` compares the shared regions, `tests/frontend/` and
+  `docs/development/dashboard-cards.md` with the sibling repository when it is checked out; `tests/test_frontend_js.py`
+  runs the JavaScript tests (Node, or `CARDS_JS_RUNTIME`). Run both before finishing a change to the cards.
+- Details: `docs/development/dashboard-cards.md`.
+
 ### HACS default-catalog review
 
 Points a HACS reviewer raised; check every change against them.
@@ -941,7 +967,7 @@ electricity supplier charges for selling. Formula:
   price period (15 minutes or an hour) for 7 days, real and forecast in one list. The sell price in it has `sell_fee` off already, so a
   chart never takes it off again (a test checks that the chart has no placeholder); it is `null` where the plan has none (a sell price from the
   price history is one), never the buy price or 0. The forecast zone starts at the first forecast period and is empty without one.
-  It is as high as the highest price above 0, else as deep as the lowest price (1 when every price is 0). Prices may be
+  It sits on its own hidden 0..1 axis with the value 1, so it fills the chart's full height whatever the prices. Prices may be
   0 or negative: the title shows the true lowest, mean and highest price; only the ends of the colour scale are 5 % in
   from them, never past the mean. A chart's
   card lists the plan entity in `entities` (an empty list never re-renders the card, so the chart would stay as it was at

@@ -1,6 +1,6 @@
 """Chart configurations for the what-if view: the charts whose x-axis is not a time.
 
-The chart card of the dashboard (apexcharts-card) always draws a time axis. A battery size or a number of years is
+The chart card of the dashboard (battmind-chart-card) always draws a time axis. A battery size or a number of years is
 therefore drawn as a number of days: the first point is at day 1 (the window starts at day 0 and the card shows
 `span: start: day`, so a tick is a midnight, i.e. a whole day), and the labels of the axis and of the tooltip turn the
 day back into the size or the years. This keeps the hover tooltip of the card: the values are shown when the mouse is
@@ -8,10 +8,10 @@ over a point.
 
 The view holds the finished pieces, so the card only plugs them in:
 
-  {"days": the length of the window (graph_span), "series": [apexcharts-card series without entity],
+  {"days": the length of the window (graph_span), "series": [chart card series without entity],
    "apex_config": the options of the chart}
 
-The strings of the formatters and of the data are JavaScript (apexcharts-card evaluates "EVAL:" options and
+The strings of the formatters and of the data are JavaScript (the chart card evaluates "EVAL:" options and
 data_generator); they only use the JSON of the values and no template literals.
 """
 from __future__ import annotations
@@ -91,7 +91,7 @@ def gradient_color(ratio: float) -> str:
 def _gradient(kind: str, stops: list[dict[str, Any]]) -> dict[str, Any]:
     """The options that colour the line of the (only) series.
 
-    A line series is painted from `fill` by the chart card (apexcharts), the stroke options are for other series types:
+    A line series is painted from `fill` by the chart card, the stroke options are for other series types:
     both are set, do not remove one of them.
     """
     gradient = {"type": kind, "colorStops": [stops], "opacityFrom": 1, "opacityTo": 1}

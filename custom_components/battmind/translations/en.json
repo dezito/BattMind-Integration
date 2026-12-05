@@ -500,7 +500,7 @@
         "data_description": {
           "days_to_predict": "Number of days (incl. today) the charging plan, the consumption prediction and the solar prediction cover. More days give better decisions about storing energy, but cost more CPU and depend on price forecasts.",
           "cron_interval": "Minutes between each check of the plan. The plan is only recalculated when prices, battery level or settings changed.",
-          "dashboard": "Adds a ready-made BattMind dashboard to the sidebar with the plan, prices, history and all settings for this instance. Needs the HACS cards apexcharts-card, mushroom, config-template-card, timer-bar-card and card-mod (optional). A notification lists missing cards.",
+          "dashboard": "Adds a ready-made BattMind dashboard to the sidebar with the plan, prices, history and all settings for this instance. Its cards come with BattMind: no HACS cards are needed.",
           "enable_diagnostic_file_log": "Write a detailed log to battmind_{prefix}.log in the config folder (2 MB per file, 3 rotations). For troubleshooting."
         }
       },
@@ -1094,7 +1094,7 @@
         "data_description": {
           "days_to_predict": "Number of days (incl. today) the charging plan, the consumption prediction and the solar prediction cover. More days give better decisions about storing energy, but cost more CPU and depend on price forecasts.",
           "cron_interval": "Minutes between each check of the plan. The plan is only recalculated when prices, battery level or settings changed.",
-          "dashboard": "Adds a ready-made BattMind dashboard to the sidebar with the plan, prices, history and all settings for this instance. Needs the HACS cards apexcharts-card, mushroom, config-template-card, timer-bar-card and card-mod (optional). A notification lists missing cards.",
+          "dashboard": "Adds a ready-made BattMind dashboard to the sidebar with the plan, prices, history and all settings for this instance. Its cards come with BattMind: no HACS cards are needed.",
           "enable_diagnostic_file_log": "Write a detailed log to battmind_{prefix}.log in the config folder (2 MB per file, 3 rotations). For troubleshooting."
         }
       },
@@ -1816,6 +1816,10 @@
     }
   },
   "issues": {
+    "dashboard_old_cards": {
+      "title": "The saved BattMind dashboard ({prefix}) uses old cards",
+      "description": "The dashboard you saved in the UI still uses ApexCharts, Config Template or Timer Bar. BattMind now draws its dashboard with its own cards, and a saved copy does not get them. Press **Reset dashboard** on BattMind to use the generated dashboard, or replace those cards in your copy yourself. The repair goes away when the copy no longer uses them."
+    },
     "blueprint_update": {
       "title": "New version of the blueprint {name}",
       "fix_flow": {
