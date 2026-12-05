@@ -111,7 +111,7 @@ class CoordinatorWhatIf:
                         raise vol.Invalid(f"what_if_{key} has no value")
                     data[key] = float(value)
         cost = inputs.get("what_if_current_battery_cost")
-        if inputs.get("what_if_modules") and cost is not None and float(cost) > 0:
+        if cost is not None and float(cost) > 0:
             data["current_battery_cost"] = float(cost)
         standby = inputs.get("what_if_standby_power")
         if standby is not None and float(standby) > 0:
@@ -261,6 +261,8 @@ class CoordinatorWhatIf:
                 kwargs["module_comparison"] = module_comparison
             if data.get("standby_power"):
                 kwargs["standby_power"] = data["standby_power"]
+            if module_comparison is None and data.get("current_battery_cost"):
+                kwargs["current_battery_cost"] = float(data["current_battery_cost"])
             job.check()
             result = await self.async_what_if(
                 overrides, data["history_days"], lambda info: self._what_if_progress(job, info), **kwargs

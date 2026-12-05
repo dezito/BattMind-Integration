@@ -408,10 +408,11 @@ where its standby consumption dominates. The month table shows how many days wer
 The power sensor should measure on the AC side, between the inverter and the house. A sensor on the battery
 (DC) side does not see the inverter's conversion, so the measured loss is too low.
 
-**Used now** is the loss BattMind plans with: the configured one, or the measured one after 6 full cycles if
-*loss from history* is on. The configured one is also used while the loss can't be measured: without a
-reading of the battery level, or when more came out of the battery than went in. When efficiency curves are
-configured, **Used now** is their combined loss at the configured maximum charge/discharge power.
+**Used now** is the loss BattMind plans with: the configured one, or, if *loss from history* is on, the measured
+one of this page (the total of all recorded days) once the days it counts have charged 6 full cycles. The configured
+one is also used while the loss can't be measured: without enough such days, or when more came out of the battery
+than went in. When efficiency curves are configured, **Used now** is their combined loss at the configured maximum
+charge/discharge power.
 
 If the measured loss is far from the configured one, check the battery power sensor (and its sign) before
 changing the loss.
@@ -563,10 +564,10 @@ Current is an estimate assuming the current setup throughout the historical peri
 historical result. Focus on the difference between current and scenario; it too is an estimate.
 
 - **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, *Battery standby power* (optional, W: added
-  to the bill of every setup with a battery), *Share expected in practice* (optional, %), the switch **Compare a range of battery
+  to the bill of every setup with a battery), *Share expected in practice* (optional, %), *Price of current battery* (optional:
+  what your current battery cost in total, with inverter and installation), the switch **Compare a range of battery
   sizes** with *From*, *To* and *Step*, and the switch **Compare battery modules** with *Module capacity*,
-  *Price per module*, *Price of current battery* (optional: what your current battery cost in total, with
-  inverter and installation) and *Additional modules*. The two switches decide whether the range and the module
+  *Price per module* and *Additional modules*. The two switches decide whether the range and the module
   entities are used; a range has at most 12 sizes. The switch **Run simulation** starts a calculation (one at a time) when it is
   turned on and requests cancellation when it is turned off, and the status entity shows *idle*, *running*, *stopping*,
   *stopped* or *failed*. Only these entities and the scenario entities below are used by a new
@@ -590,10 +591,11 @@ historical result. Focus on the difference between current and scenario; it too 
   selling costs and missing sell prices, a summary of the Current and Scenario profit and their
   difference, and a table of profit and net bill. The calculated bill includes wear, an entered standby
   consumption and the value of the energy remaining in the battery; battery purchase cost and fixed fees are
-  excluded. Below the table: the standby energy and cost (or that it is not included), the round-trip loss
+  excluded. The payback of the module comparison does not deduct wear (see below). Below the table: the standby energy and cost (or that it is not included), the round-trip loss
   each column used, and the full cycles and kWh out of the battery (AC side) per year. With a share expected
   in practice also the gain, and in the module comparison the whole battery's payback, with that share: a
-  rough estimate next to the unchanged figures. The result is
+  rough estimate next to the unchanged figures. The share of the gain is taken after wear; the payback takes
+  it of the saving before wear, and is marked with ⚠️ when the expected gain after wear is below 0. The result is
   historical hindsight, not a forecast.
 - **Months:** for periods longer than three months, a table and a bar chart show the gain per calendar
   month for Current, Scenario and the difference, so you can see when in the year it pays most. Bold marks
@@ -623,13 +625,19 @@ historical result. Focus on the difference between current and scenario; it too 
   again. The table shows the configured control mode; an optimizer that does not converge can fall back
   to rules for individual planning windows.
 
+Without the module comparison, an entered *Price of current battery* adds a short block under the results:
+what the current battery saves per year against no battery before wear, when it has paid for itself, and with a
+share expected in practice that time too. It needs the same history and prices as the module comparison's yearly
+figures and warns (⚠️) when the saving does not cover the wear, on the same terms as described for the module
+comparison below.
+
 The optional module comparison shows historical gains alongside annual estimates and simple payback when
 sufficient history and selling data are available. Missing hours can be estimated from the same or
 nearest reference months; missing seasons increase uncertainty. It answers two different questions, and
 the section keeps them apart:
 
 - **What does the last added module earn on its own?** This is what matters when deciding whether to
-  buy more: the module's price divided by the extra yearly gain it adds on top of the previous size
+  buy more: the module's price divided by the extra yearly saving it adds on top of the previous size
   ("module alone" columns of the table, and the last-module time in the graph legend).
 - **What does the whole battery earn against no battery at all?** The current battery plus the added
   modules, priced together, against having no home battery ("whole battery" columns, and the total time in
@@ -638,12 +646,27 @@ the section keeps them apart:
   (the summary says so only then, and not with an entered price of the current battery). Without an entered price of the current battery it only answers how long
   the whole battery would take to pay back if bought today.
 
+**Payback is calculated from the saving before wear.** The wear setting is the battery price spread over the
+energy the battery can deliver in its lifetime, so deducting it from the yearly saving and then dividing the
+purchase price by the rest would count the price twice. The "per year" columns, the payback times, the
+summary and the chart of the module comparison therefore add the wear back; the historical gain column, the
+main table, the ranges, the months and every bill still include wear, and wear still decides in the
+simulation when the battery is used. Compare the payback with the warranty. When the yearly saving does not
+cover the wear (the gain after wear is below 0), the payback is longer than the price divided by the yearly wear
+at the wear cost used in the simulation (a what-if override counts). That is the battery lifetime when the wear
+cost was set from the same price; with a higher payback price, for example with inverter and installation, the
+mark can be missing, and with a lower one it can show too early, so compare with the warranty. Such times are marked with ⚠️ in the table, and the
+summary says so for the current battery and the first extra module. With a wear setting well below price / lifetime energy, for example the default, this rarely shows.
+A larger battery can also deliver fewer kWh and so wear less; the saving before wear is then smaller than the
+gain after wear, and a module with a small gain can show no payback. A saved result from an older version keeps
+the saving after wear and asks for a new run.
+
 A short plain-language summary fills in the numbers of the run: the current battery's price, yearly
 saving and payback; what the first extra module costs, earns and pays back on its own; and the whole
 battery's payback with a reminder to use the module-alone time when considering buying more. A sentence
 is left out unless every number in it is known (never replaced by 0). The table has one row per battery
-size, with the historical gain from the previous size, then the module-alone columns (extra yearly gain,
-module price, simple payback) and the whole-battery columns (total price, saving per year against no
+size, with the historical gain from the previous size, then the module-alone columns (extra yearly saving
+before wear, module price, simple payback) and the whole-battery columns (total price, saving per year before wear against no
 battery, payback). The whole-battery columns are "—" when the current battery's price or the yearly bills
 are unknown. The current battery is priced at the same price per kWh as a module, unless *Price of current
 battery* is above 0 (it also needs a current battery and a module price above 0); the summary and the note under the chart say
@@ -652,7 +675,7 @@ which one is used.
 The payback chart shows the accumulated cost over time at a constant yearly bill. A grey dashed line is
 without a battery: it starts at 0 and rises with the whole estimated yearly bill. The current battery and
 each extra module count have one line each: it starts at the purchase price (the current battery plus the
-added modules) and rises with the yearly bill with that setup. The legend names each line with its battery
+added modules) and rises with the yearly bill with that setup, without wear. The legend names each line with its battery
 size in kWh: the current battery has one time; each extra module count has the whole battery's time
 ("total", where its line crosses the grey line) and the last module on its own (where its line crosses the
 line before it, the table's simple payback; with a strict one-year window the chart can be slightly

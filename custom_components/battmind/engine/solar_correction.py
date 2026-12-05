@@ -32,7 +32,8 @@ class SolarCorrection:
     """The engine part of the solar forecast correction."""
 
     def solar_correction_db(self) -> dict:
-        """analysis_db["solar_correction"]: {"source", "pairs": {hour: {"raw", "meas", "skip"?, "limit"?}}, "pending": {hour: raw kWh}}."""
+        """analysis_db["solar_correction"]: {"source", "pairs": {hour: {"raw", "meas", "skip"?, "limit"?}}, "pending": {hour: raw kWh},
+        "reading"}."""
         data = self.analysis_db.get("solar_correction")
         if not isinstance(data, dict):
             data = self.analysis_db["solar_correction"] = clean_solar_correction(None)

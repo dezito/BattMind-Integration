@@ -110,9 +110,10 @@ Solcast gives the production per hour in the `detailedHourly` attribute of its d
 Forecast are read from the forecast they give the Energy dashboard (energy per period, keyed by time), turned into
 the same hourly rows:
 
-- Helios Forecast keys a value by the **start** of its hour, Forecast.Solar by the **end** of its period (the sunrise,
-  the whole hours and the sunset). A Forecast.Solar value therefore counts in the hour before its key; its first value
-  has no known start and is not used.
+- Helios Forecast keys a value by the **start** of its hour. Forecast.Solar (its periods run between the sunrise, the
+  whole hours and the sunset) keys a value by the **end** of its period before Home Assistant 2026.11 and by the
+  **start** from 2026.11; BattMind reads it the way your Home Assistant gives it. The first value (before 2026.11) or
+  the last one (from 2026.11) has no known start or end and is not used.
 - The energy of a period is spread over the time it covers and added up per hour of the Home Assistant time zone. On
   the day the clocks go back, the hour that occurs twice gets the energy of both; the hour skipped in spring gets none.
 - Only hours the forecast covers completely are used. A missing hour, a value that is not a number or is negative,

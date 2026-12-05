@@ -16,6 +16,7 @@ from .test_planner_rules import OFF, realistic_snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 0))
 YESTERDAY_23 = datetime.datetime.combine(DAY - datetime.timedelta(days=1), datetime.time(23))
+LAST_HOUR = NOW - datetime.timedelta(hours=1)  # the newest hour that has charged: at 12:00 the running one has not yet
 WEAR = 0.10
 
 
@@ -69,7 +70,7 @@ def test_the_price_history_is_read_at_the_clock_hour_not_at_the_hours_gone_back(
 
 
 def test_an_hour_without_a_price_is_left_out_of_the_battery_price_never_counted_as_free(monkeypatch) -> None:
-    engine = _engine(monkeypatch, [NOW, YESTERDAY_23], prices={NOW: 2.0})
+    engine = _engine(monkeypatch, [LAST_HOUR, YESTERDAY_23], prices={LAST_HOUR: 2.0})
     price = _run(engine, engine.get_powerwall_kwh_price)
     assert engine.powerwall_price_details["kwh_price_list"] == [2.0]
     assert price == pytest.approx(2.3222, abs=0.0001)  # 2.0 + the loss of 10 % (0.2222) + the wear 0.10
@@ -77,7 +78,7 @@ def test_an_hour_without_a_price_is_left_out_of_the_battery_price_never_counted_
 
 def test_an_hour_without_a_price_still_counts_as_energy_in_the_battery(monkeypatch) -> None:
     """1.5 kWh in the battery: the newest 1 kWh has no price, the one before 2.0. The older one at 9.0 is long used."""
-    hours = [NOW, NOW - datetime.timedelta(hours=1), NOW - datetime.timedelta(hours=2)]
+    hours = [LAST_HOUR, NOW - datetime.timedelta(hours=2), NOW - datetime.timedelta(hours=3)]
     engine = _engine(monkeypatch, hours, prices={hours[1]: 2.0, hours[2]: 9.0})
     minimum = engine.config["solar"]["powerwall_battery_level_min"]
     monkeypatch.setattr(engine, "get_battery_level", lambda *args, **kwargs: minimum + engine.kwh_to_percentage(1.5))
@@ -212,7 +213,7 @@ def test_without_any_price_of_the_last_day_the_highest_known_buy_price_is_used(m
 def test_loss_and_wear_are_counted_once_by_every_user_of_the_battery_price(monkeypatch) -> None:
     """Without a unit price in the charging history the rules and the optimiser start from the estimate and add loss and wear
     themselves, as the booking's price already has them."""
-    engine = _engine(monkeypatch, [NOW], prices={NOW: 2.0})
+    engine = _engine(monkeypatch, [LAST_HOUR], prices={LAST_HOUR: 2.0})
 
     def users() -> tuple:
         ctx = SimpleNamespace(

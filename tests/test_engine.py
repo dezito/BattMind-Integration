@@ -406,11 +406,22 @@ def test_round_trip_loss_in_price_and_battery_level() -> None:
         assert session["battery_level"] == pytest.approx(engine.kwh_to_percentage(session["kWh"]) * 0.8**0.5, abs=0.05)
 
 
-@pytest.mark.parametrize(("charged_kwh", "expected_loss"), [(10.0, 0.1), (59.99, 0.1), (60.0, 0.4)])
-def test_historical_round_trip_loss_is_used_after_six_full_cycles(charged_kwh: float, expected_loss: float) -> None:
-    """The battery holds 10 kWh: six full cycles are 60 kWh charged."""
+def _loss_days(count: int, soc_end: float = 50.0) -> dict:
+    """Closed analysis days before DAY: each charged 10 kWh and gave back 6."""
+    return {(DAY - datetime.timedelta(days=number)).isoformat():
+            {"charged": 10.0, "discharged": 6.0, "soc_start": 50.0, "soc_end": soc_end} for number in range(1, count + 1)}
+
+
+@pytest.mark.parametrize(
+    ("days", "expected_loss"),
+    [(_loss_days(1), 0.1), (_loss_days(5), 0.1), (_loss_days(6), 0.4),
+     (_loss_days(5) | {DAY.isoformat(): {"charged": 10.0, "discharged": 6.0, "soc_start": 50.0, "soc_end": 50.0}}, 0.1)],
+    ids=["one day", "just under", "six cycles", "today is not closed"],
+)
+def test_the_loss_of_the_analysis_days_is_used_after_six_full_cycles(days: dict, expected_loss: float) -> None:
+    """The battery holds 10 kWh: six full cycles are 60 kWh charged on the days the measurement counts."""
     engine = BattMindEngine(build_config(OPTIONS), "test", TEXTS)
-    engine.charging_history_total = {"charged_kwh": charged_kwh, "discharged_kwh": 36.0}
+    engine.analysis_db["days"] = days
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))
 
     loss = engine.run_job(snapshot(now, 5), engine.get_charging_loss)
@@ -418,6 +429,17 @@ def test_historical_round_trip_loss_is_used_after_six_full_cycles(charged_kwh: f
 
     assert loss.value == pytest.approx(expected_loss)
     assert efficiency.value == pytest.approx((1 - expected_loss) ** 0.5)
+
+
+def test_the_measured_loss_counts_a_change_of_the_battery_level_with_the_configured_efficiency() -> None:
+    """Each day ends 10 % fuller: that kWh took 1 / sqrt(0.9) to charge. The efficiency of the loss in use can't be asked
+    for it, as it comes from this loss. Energy that was in the battery before the days is no part of them."""
+    engine = BattMindEngine(build_config(OPTIONS), "test", TEXTS)
+    engine.analysis_db["days"] = _loss_days(7, soc_end=60.0)
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    loss = engine.run_job(snapshot(now, 5), engine.get_charging_loss)
+    assert loss.error is None, loss.error
+    assert loss.value == pytest.approx(1 - 6.0 / (10.0 - 1.0 / 0.9**0.5), abs=0.001)
 
 
 def test_configured_efficiency_curves_override_the_round_trip_loss() -> None:
@@ -662,7 +684,9 @@ def test_the_battery_price_takes_the_refund_off_every_hour_once_also_the_hours_f
         result = engine.run_job(snapshot(now, 100), engine.get_powerwall_kwh_price)
         assert result.error is None, result.error
         hours = engine.powerwall_price_details["kwh_price_list"]
-        assert len(hours) == 48  # today's published hours and, as far as the buffers measure, the days before from the history
+        # today's published hours and, as far as the buffers measure, the days before from the history: not the hour that
+        # starts now, which has charged nothing yet
+        assert len(hours) == 47
         found[refund] = hours
     assert found[1.5] == pytest.approx([price - 1.5 for price in found[0.0]], abs=0.002)
     oldest = DAY - datetime.timedelta(days=2)

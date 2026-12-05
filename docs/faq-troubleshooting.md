@@ -90,6 +90,9 @@ counts as no sun). Usual reasons:
 - Forecast.Solar with several roof planes: one plane listed with the selected one in the Energy dashboard's solar
   source is not loaded. BattMind never uses half a forecast, so it waits for every plane
 - the forecast covers no whole hour yet
+- *the times of the forecast can't be told for this version of Home Assistant*: the Forecast.Solar integration does
+  not give its forecast the way your version of Home Assistant should (for example a custom copy of it), and BattMind
+  would rather use none than one shifted by an hour. Update BattMind, or remove the custom copy
 
 Hours after the end of the forecast (the free plan of Forecast.Solar covers today and tomorrow) are always planned
 from the weather forecast and the history. BattMind does not check how old the forecast is: if the integration stops

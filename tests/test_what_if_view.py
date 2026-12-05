@@ -75,6 +75,7 @@ def test_summary_and_monthly_series_with_the_best_month() -> None:
         "round_trip_loss": {"current": None, "scenario": None, "current_curves": False, "scenario_curves": False},
         "cycles": {"days": 120, "partial_year": True, "current": None, "scenario": None},
         "practice": None,
+        "current_payback": None,
     }
     monthly = result["months"]
     assert monthly["order"] == MONTHS
@@ -500,3 +501,153 @@ def test_the_payback_expected_in_practice_keeps_the_standby_cost_whole() -> None
     assert [row["expected_whole_payback_years"] for row in rows] == [14.29, 16.67, 20.41]
     assert what_if_view._expected_gain(1000.0, 200.0, 80.0) == 760.0
     assert what_if_view._expected_gain(-300.0, 200.0, 80.0) == -300.0  # earns nothing: never made smaller
+
+
+def module_comparison_with_wear(rows: list[tuple[float, float]] | None = None) -> dict:
+    """module_comparison() with the yearly bill and wear of each setup, as a new simulation stores them."""
+    comparison = module_comparison()
+    values = rows or [(1000.0, 100.0), (950.0, 120.0), (930.0, 130.0)]
+    previous = None
+    for row, (bill, wear) in zip(comparison["annual"]["rows"], values):
+        row["annual_bill"]["with"] = bill
+        row["annual_wear"] = wear
+        if previous:
+            gain = previous[0] - bill
+            saving = gain + wear - previous[1]
+            row["marginal_vs_previous"] = {
+                "annual_gain": gain, "payback_years": round(1000.0 / gain, 2) if gain > 0 else None,
+                "annual_saving_before_wear": saving,
+                "payback_before_wear_years": round(1000.0 / saving, 2) if saving > 0 else None,
+            }
+        previous = (bill, wear)
+    return comparison
+
+
+def test_payback_is_calculated_from_the_saving_before_wear() -> None:
+    comparison = module_comparison_with_wear()
+    none, current, first, second = payback_series(comparison, comparison["annual"], translator(), "en")
+
+    assert (none["rate"], current["rate"], first["rate"], second["rate"]) == (1200.0, 900.0, 830.0, 800.0)
+    assert current["total_years"] == pytest.approx(2000 / 300)
+    assert first["years"] == pytest.approx(1000 / 70) and first["total_years"] == pytest.approx(3000 / 370)
+
+    module = view(simulation(module_comparison=comparison), inputs={"practice_share": 80.0})["module"]
+    assert module["payback_basis"] == "before_wear" and not module["has_payback_over_lifetime"]
+    rows = module["rows"]
+    assert (rows[1]["annual_saving"], rows[1]["annual_gain"], rows[1]["payback_years"]) == (70.0, 50.0, 14.29)
+    assert (rows[0]["whole_gain"], rows[0]["whole_payback_years"]) == (300.0, 6.67)
+    assert rows[0]["expected_whole_payback_years"] == 8.33  # 80 % of the saving before wear
+    assert any("do not deduct wear" in sentence for sentence in module["summary"])
+    assert not any("lifetime" in sentence for sentence in module["summary"])
+    assert any("70.00" in sentence for sentence in module["summary"])
+
+
+def test_a_payback_longer_than_the_lifetime_of_the_wear_setting_is_flagged() -> None:
+    # the current battery: saving 400 before wear, -100 after it. The second module: saving 10, gain -5
+    comparison = module_comparison_with_wear([(1300.0, 500.0), (950.0, 120.0), (955.0, 135.0)])
+    module = view(simulation(module_comparison=comparison))["module"]
+    current, first, second = module["rows"]
+
+    assert (current["whole_payback_years"], current["whole_payback_over_lifetime"]) == (5.0, True)
+    assert (second["payback_years"], second["payback_over_lifetime"]) == (100.0, True)
+    assert not first["payback_over_lifetime"] and not first["whole_payback_over_lifetime"]
+    # it wears far less than the current battery: a gain after wear, but nothing saved before it
+    assert (first["annual_gain"], first["annual_saving"], first["payback_years"], first["no_payback"]) == (350.0, -30.0, None, True)
+    assert module["has_payback_over_lifetime"]
+    assert any("current battery" in sentence and "lifetime" in sentence for sentence in module["summary"])
+
+
+def test_a_saved_result_without_yearly_wear_keeps_the_payback_after_wear() -> None:
+    module = view(simulation(module_comparison=module_comparison()))["module"]
+    assert module["payback_basis"] == "after_wear" and not module["has_payback_over_lifetime"]
+    assert module["rows"][1]["annual_saving"] is None and module["rows"][1]["payback_years"] == 20.0
+    assert not any("wear" in sentence for sentence in module["summary"])
+    # one setup without it is enough: the bases are never mixed
+    comparison = module_comparison_with_wear()
+    del comparison["annual"]["rows"][2]["annual_wear"]
+    assert view(simulation(module_comparison=comparison))["module"]["payback_basis"] == "after_wear"
+
+
+def test_the_summary_warns_when_the_first_extra_module_does_not_cover_its_wear() -> None:
+    # the module saves 30 a year before wear and loses 5 after it
+    comparison = module_comparison_with_wear([(1000.0, 100.0), (1005.0, 135.0), (990.0, 140.0)])
+    module = view(simulation(module_comparison=comparison))["module"]
+
+    assert module["rows"][1]["payback_over_lifetime"]
+    warnings = [sentence for sentence in module["summary"] if "lifetime" in sentence]
+    assert len(warnings) == 1 and "extra 5.0 kWh" in warnings[0]
+
+
+@pytest.mark.parametrize(
+    "share, standby, years, flagged",
+    [
+        (100.0, 0.0, 6.67, False),  # as the payback with perfect knowledge
+        (30.0, 0.0, 22.22, False),  # the wear shrinks with the share: 60 is still gained after it
+        (30.0, 100.0, 100.0, True),  # the standby kept whole: 20 saved before wear, 10 lost after it
+        (20.0, 100.0, None, False),  # nothing saved: no payback to compare with a lifetime
+    ],
+)
+def test_the_expected_payback_is_flagged_when_nothing_is_gained_after_wear(share, standby, years, flagged) -> None:
+    extra = {"standby": {"power": 50.0, "kwh": 438.0, "cost": standby}, "period": {"hours": 8760}} if standby else {}
+    sim = simulation(module_comparison=module_comparison_with_wear(), **extra)
+    module = view(sim, inputs={"practice_share": share})["module"]
+    current = module["rows"][0]
+
+    assert current["expected_whole_payback_years"] == years
+    assert current["expected_payback_over_lifetime"] is flagged and not current["whole_payback_over_lifetime"]
+    # with perfect knowledge every setup covers its wear: only the warning of the practice table may show
+    assert not module["has_payback_over_lifetime"]
+    assert module["has_expected_over_lifetime"] is any(row["expected_payback_over_lifetime"] for row in module["rows"])
+
+
+def current_payback(**changes) -> dict:
+    result = {
+        "battery_size": 10.0, "cost": 2000.0, "annual_gain": 200.0, "annual_wear": 100.0,
+        "annual_saving_before_wear": 300.0, "payback_before_wear_years": 6.67, "method": "strict",
+        "status_reason": None, "estimated_hours": 0, "warnings": {},
+    }
+    result.update(changes)
+    return result
+
+
+def payback_view(inputs: dict | None = None, **changes) -> dict:
+    return view(simulation(current_payback=current_payback(**changes)), inputs=inputs)["summary"]["current_payback"]
+
+
+def test_the_payback_of_the_current_battery_on_its_own() -> None:
+    result = payback_view()
+    assert result["status"] is None and result["capacity"] == "10.0"
+    first, wear = result["sentences"]
+    assert "2000.00" in first and "300.00" in first and "do not deduct wear" in wear
+
+    # 80 % of 300 saved before wear
+    assert any("Expected in practice (80 %)" in sentence for sentence in payback_view({"practice_share": 80.0})["sentences"])
+    # more wear than is saved: longer than the lifetime, said once
+    sentences = payback_view({"practice_share": 80.0}, annual_gain=-50.0, annual_wear=350.0)["sentences"]
+    assert len([sentence for sentence in sentences if "lifetime" in sentence]) == 1
+
+
+def test_the_current_battery_without_a_saving_or_a_year_has_no_payback() -> None:
+    none = payback_view({"practice_share": 80.0}, annual_saving_before_wear=-10.0, payback_before_wear_years=None)
+    assert len(none["sentences"]) == 2 and all("nothing is saved" in sentence for sentence in none["sentences"])
+    for reason, status in (("missing_sell_price", "missing_sell_price"), ("partial_year", "estimate_unavailable")):
+        result = payback_view(annual_saving_before_wear=None, payback_before_wear_years=None, status_reason=reason)
+        assert result["status"] == status and result["sentences"] == []
+    assert view(simulation())["summary"]["current_payback"] is None
+
+
+def test_a_current_payback_passing_the_lifetime_only_in_practice_says_so() -> None:
+    sim = simulation(
+        current_payback=current_payback(), standby={"power": 50.0, "kwh": 438.0, "cost": 100.0}, period={"hours": 8760}
+    )
+    sentences = view(sim, inputs={"practice_share": 30.0})["summary"]["current_payback"]["sentences"]
+
+    warnings = [sentence for sentence in sentences if "lifetime" in sentence]
+    assert len(warnings) == 1 and warnings[0].startswith("\u26a0\ufe0f In practice")
+
+
+def test_the_oldest_saved_results_without_a_yearly_estimate_ask_for_a_new_run_too() -> None:
+    module = view(simulation(module_comparison=module_comparison(annual=None)))["module"]
+
+    assert module["rows"][1]["payback_years"] == 16.67  # the payback after wear of the old result
+    assert module["payback_basis"] == "after_wear" and not module["has_payback_over_lifetime"]

@@ -801,3 +801,58 @@ async def test_a_change_of_the_car_must_hold_for_30_seconds(
     await _car(hass, freezer, "7000")
     assert ran == ["ev_charging"]
     await _stop(hass)
+
+
+async def _reload_the_automation(hass: HomeAssistant, ran: list[str]) -> None:
+    """As saving any automation does: the running run ends, and automation_reloaded comes."""
+    await _stop(hass)
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+    ran.clear()
+    hass.bus.async_fire("automation_reloaded")
+    await _settle()
+
+
+async def test_a_reload_without_a_repeat_watches_a_forced_mode_again_without_sending_it(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    await _setup(hass, freezer)  # repeat off
+    _publish(hass, "grid_charging")
+    await _settle()
+    await _reload_the_automation(hass, ran)
+    assert ran == []
+    await _wait(hass, freezer, 20 * 60, step=30)  # BattMind calculates nothing: the plan gets too old
+    assert ran == ["discharge_allowed"]
+    _publish(hass, "grid_charging")
+    await _wait(hass, freezer, 3 * 60, step=30)
+    assert ran == ["discharge_allowed", "grid_charging"]
+    await _stop(hass)
+
+
+@pytest.mark.parametrize("action", ["battery_stopped", "discharge_allowed"])
+async def test_a_reload_without_a_repeat_sends_nothing_for_a_stop_or_normal_operation(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], action: str
+) -> None:
+    await _setup(hass, freezer)  # repeat off
+    _publish(hass, action)
+    await _settle()
+    await _reload_the_automation(hass, ran)
+    await _wait(hass, freezer, 40 * 60, step=30)
+    assert ran == []
+    await _stop(hass)
+
+
+async def test_a_reload_without_a_repeat_leaves_a_run_that_still_sends_alone(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    """Saving another automation reloads only that one, but its automation_reloaded reaches this one too: the commands that
+    are still being sent must not be cut off."""
+    slow = [{"delay": {"seconds": 20}}, {"event": "battmind_test", "event_data": {"action": "grid_charging"}}]
+    await _setup(hass, freezer, grid_charging=slow)
+    _publish(hass, "grid_charging")
+    await _settle()
+    await _wait(hass, freezer, 5)
+    hass.bus.async_fire("automation_reloaded")
+    await _settle()
+    await _wait(hass, freezer, 30)
+    assert ran == ["grid_charging"]
+    await _stop(hass)

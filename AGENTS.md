@@ -153,8 +153,9 @@ Read the relevant documentation before changing behavior. In particular:
   the price of one interval (the first or the last) for a whole hour. Where only an hourly figure exists (the price
   history and its readers), the hour's price is the average over time of its intervals (`hourly_price_averages()`).
   An hour filled from the price history is one :00 entry: its price is the whole hour's.
-  An hour in which an interval lacks a house or battery reading, or whose interval prices are gone (yesterday's hours
-  measured again), is booked as a whole at the hour average.
+  An hour in which an interval lacks a house or battery reading, whose interval prices are gone (yesterday's hours
+  measured again), or in which the battery was active in an interval without a price (user decision), is booked as a
+  whole at the hour average.
 - Keep network and blocking work out of the event loop. Follow the existing
   coordinator/executor lifecycle and ensure workers and resources are cleaned
   up on unload.
@@ -218,6 +219,12 @@ These rules apply to code, tests, documentation, and the dashboard.
 - Clearly distinguish historical hindsight from a realistic forecast. Do not
   present an optimistic backtest result as expected savings, earnings, or
   payback time.
+- What-if payback is calculated from the yearly saving before wear, because the
+  wear cost is the purchase price per lifetime kWh (user decision).
+  `annual_gain` and `payback_years` keep their after-wear meaning, and saved
+  results without `annual_wear` stay on the after-wear basis. In the share
+  expected in practice the wear scales with the share, and an expected payback
+  is flagged when the expected gain after wear is below 0.
 - Add regression tests for bugs found (write the test first and confirm it
   fails without the fix) and for scenarios with missing or incomplete data.
 - Use Home Assistant data for validation when an environment is available and
@@ -340,6 +347,10 @@ private agent memory). Update or remove a note when it stops being true.
   taper, capacity) and the capacity summary's reference stay on the configured size, so the measuring never feeds on
   itself; the what-if has no measurements and uses the configured or scenario size. The size is in `plan_inputs_hash`.
   Do not add another reader of `analysis_db["capacity"]`; new code uses `battery_size_used()` or `percentage_to_kwh()`.
+- With *loss from history*, `get_charging_loss()` uses the analysis page's measurement (`measured_loss_days()` and
+  `period_loss()`) once the counted days have charged `LOSS_MEASURE_MIN_CYCLES` battery sizes, else the configured loss
+  (user decision). The level change is counted with the efficiency curve or the configured loss, never with the loss in
+  use, which would recurse. Malformed days are skipped.
 - Push notifications (`management/notifier.py`, option `notify_list` and the `notify_*` categories) only inform. A source reports a
   condition as True (holds), False (explicitly over) or None (not evaluated this time: nothing changes); unknown or missing data
   is never False, and None never sends "resolved" (`notice_ready` too: None is "not clear", e.g. an inconsistent capacity, neither
@@ -367,6 +378,9 @@ private agent memory). Update or remove a note when it stops being true.
   blueprint's `min_version` is the `hacs.json` minimum: the loop was not checked with the older script variable rules.
   It waits with a `wait_template`, not a template trigger: a trigger never fires for a change that came while the
   commands were still being sent.
+- With a repeat interval of 0, a start or reload resumes watching a forced mode only when no run is alive
+  (`this.attributes.current == 0`). It sends nothing in that first round unless the action is already stale, and never
+  lifts `battery_stopped`.
 - Failing calculation (user decision): after 2 failures in a row a forced mode (`CONTROLLABLE_ACTIONS`) becomes
   `discharge_allowed`, or `battery_stopped` when the temperature is unsafe or unknown (`end_forced_action()`).
   `battery_stopped` and a published automation test hold are left alone; releasing a storm hold this way is accepted.
@@ -690,7 +704,9 @@ Keep these invariants when touching any planner rule:
   bites before the battery is full, negative prices.
   The factor is the
   measured over the forecast kWh of the last 14 days, between 0.5 and 1.5, with at least 7 days, 20 hours and 10 kWh, else exactly
-  1.0. It multiplies `pv_estimate` before the house consumption is taken off. A new forecast source starts the data again. The
+  1.0. It multiplies `pv_estimate` before the house consumption is taken off. A new forecast source starts the data again.
+  Data of Forecast.Solar stored without `reading` (`SOLAR_CORRECTION_READING`) is dropped once on Home Assistant 2026.11
+  or later (user decision: it may have been measured against hours read one early). The
   what-if replay and the score keep the forecast as it is; with the switch off the plan, the hash and the attributes are as before,
   and the attribute `solar_correction` is emptied once when it is turned off.
 
@@ -708,7 +724,9 @@ Keep these invariants when touching any planner rule:
 - Solar forecast sources: `forecast_entity_id` accepts Solcast (read from `detailedHourly`) or a sensor of Forecast.Solar
   or Helios Forecast, read through the HA energy platform (`async_get_solar_forecast`) and normalised by
   `utils/solar_forecast.py` into Solcast-shaped hourly rows in `snapshot.solcast`.
-  - `KEY_SEMANTICS` lists the supported integrations: Helios keys are hour starts, Forecast.Solar keys are period ends.
+  - `KEY_SEMANTICS` lists the supported integrations: Helios keys are hour starts. Forecast.Solar keys are period ends
+    before Home Assistant 2026.11 and period starts from 2026.11 (`next`); `key_semantics()` picks by the version and the
+    platform's `energy_by_period_start`, and gives no rows when the two disagree.
     Missing, invalid, partial or out-of-window hours are left out, never 0. Forecast.Solar planes are summed via the
     Energy dashboard prefs only for hours all planes cover.
   - `utils/solar_forecast.py` and `tests/test_solar_forecast.py` are byte-identical with Cable Juice Planner; change

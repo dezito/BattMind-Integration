@@ -9,6 +9,7 @@ import asyncio
 import datetime
 import importlib.util
 import math
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -64,6 +65,13 @@ SUMMER = datetime.date(2026, 6, 10)
 NEXT = SUMMER + datetime.timedelta(days=1)
 
 
+@pytest.fixture(autouse=True)
+def home_assistant_before_2026_11(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Forecast.Solar of the tests keys by the end of a period, whatever Home Assistant runs them."""
+    monkeypatch.setattr(solar_forecast, "MAJOR_VERSION", 2026)
+    monkeypatch.setattr(solar_forecast, "MINOR_VERSION", 10)
+
+
 def test_the_key_semantics_are_known_only_for_the_two_integrations() -> None:
     assert solar_forecast.KEY_SEMANTICS == {"forecast_solar": "end", "helios_forecast": "start"}
     with pytest.raises(ValueError):
@@ -112,6 +120,63 @@ def test_forecast_solar_keys_end_their_period() -> None:
     assert max(found) == hour(NEXT, 5)
 
 
+# what the Forecast.Solar API gives: the energy of each period under its END, from the sunrise (0) to the sunset
+API_WH_PERIOD = {
+    datetime.datetime.combine(day, datetime.time(hour_, minute), tzinfo=UTC): wh
+    for day in (SUMMER, NEXT)
+    for (hour_, minute), wh in {(2, 25): 0, **{(value, 0): 100 * value for value in range(3, 20)}, (19, 50): 50}.items()
+}
+
+
+def _no_midnight_zero(moment: datetime.datetime, wh: float) -> bool:
+    return wh != 0 or (moment.hour, moment.minute, moment.second) != (0, 0, 0)
+
+
+def ha_before_2026_11(wh_period: dict) -> dict[str, float]:
+    """The wh_hours of Home Assistant's forecast_solar/energy.py up to 2026.10."""
+    return {moment.isoformat(): wh for moment, wh in wh_period.items() if _no_midnight_zero(moment, wh)}
+
+
+def ha_from_2026_11(wh_period: dict) -> dict[str, float]:
+    """The wh_hours since 2026.11 (energy_by_period_start): every value moves to the key before it."""
+    return {start.isoformat(): wh_period[end] for start, end in pairwise(sorted(wh_period)) if _no_midnight_zero(end, wh_period[end])}
+
+
+def test_both_forecast_solar_formats_give_the_same_hours() -> None:
+    """Home Assistant 2026.11 moved the keys from the end to the start of a period: the same forecast, the same rows."""
+    before = by_hour(rows_from_wh_hours([ha_before_2026_11(API_WH_PERIOD)], "end", CPH))
+    after = by_hour(rows_from_wh_hours([ha_from_2026_11(API_WH_PERIOD)], "next", CPH))
+    assert after == before
+    # (11:00, 12:00] UTC has 1200 Wh and is the local hour 13
+    assert after[hour(SUMMER, 13)] == 1.2 and after[hour(NEXT, 13)] == 1.2
+    # the night is a real 0
+    assert after[hour(SUMMER, 23)] == 0 and after[hour(NEXT, 2)] == 0
+
+
+def test_the_midnight_zero_of_home_assistants_own_test_leaves_its_hours_out() -> None:
+    """The input of test_energy_solar_forecast_filters_midnight_utc_zeros in Home Assistant: the zero at 00:00 starts a
+    new API day, the energy of 23:00-00:00 is missing, not zero."""
+    day = datetime.date(2026, 3, 25)
+    after_day = datetime.date(2026, 3, 26)
+
+    def at(date: datetime.date, hour_: int, minute: int = 0, second: int = 0) -> datetime.datetime:
+        return datetime.datetime.combine(date, datetime.time(hour_, minute, second), tzinfo=UTC)
+
+    wh_period = {at(day, 20, 2, 38): 0, at(day, 21): 123, at(day, 22): 346, at(day, 23): 502, at(after_day, 0): 0, at(after_day, 1): 718, at(after_day, 2): 766}
+    wh_hours = ha_from_2026_11(wh_period)
+    assert list(wh_hours.values()) == [123, 346, 502, 718, 766]
+    # 22:00 -> 00:00 holds the 502 Wh of (22:00, 23:00] only: neither hour is covered; the last key has no known end
+    assert by_hour(rows_from_wh_hours([wh_hours], "next", UTC)) == {hour(day, 21): 0.346, hour(after_day, 0): 0.718}
+
+
+def test_next_keys_cover_up_to_the_next_key() -> None:
+    data = {local(SUMMER, 9): 1000, local(SUMMER, 10): 2000, local(SUMMER, 11): 3000, local(SUMMER, 13): 500, local(SUMMER, 14): 999}
+    # 11:00 -> 13:00 is longer than the usual gap and has energy: a key is missing. The last key has no known end.
+    assert by_hour(rows_from_wh_hours([data], "next", CPH)) == {hour(SUMMER, 9): 1.0, hour(SUMMER, 10): 2.0, hour(SUMMER, 13): 0.5}
+    # a key that can't be read leaves the periods next to it unknown
+    assert rows_from_wh_hours([{**data, "2026-06-10T12:00:00": 1}], "next", CPH) == []
+
+
 def test_a_missing_end_key_leaves_its_hours_out() -> None:
     """Without the 12:00 key the 13:00 value covers (11:00, 13:00] in the keys, but only its own hour in fact: spreading
     it would halve two hours. A long period without energy (the night) is a real 0."""
@@ -151,13 +216,16 @@ def test_the_last_period_of_a_day_that_ends_mid_hour_is_dropped() -> None:
     assert by_hour(rows_from_wh_hours([data], "end", CPH)) == {hour(SUMMER, 19): 0.4, hour(SUMMER, 20): 0.2}
 
 
-@pytest.mark.parametrize("semantics", ["start", "end"])
+@pytest.mark.parametrize("semantics", ["start", "end", "next"])
 def test_quarter_hours_are_summed_per_hour(semantics: str) -> None:
     keys = [utc(SUMMER, 10, minute) for minute in (0, 15, 30, 45)] + [utc(SUMMER, 11)]
     data = dict(zip(keys, [100, 200, 300, 400, 500]))
     found = by_hour(rows_from_wh_hours([data], semantics, CPH))
     if semantics == "start":
         # every key covers its own quarter: 10:00-11:15 UTC, so only the UTC hour 10 (local 12) is whole
+        assert found == {hour(SUMMER, 12): 1.0}
+    elif semantics == "next":
+        # the last key only ends the last quarter: [10:00, 11:00) UTC = 100 + 200 + 300 + 400
         assert found == {hour(SUMMER, 12): 1.0}
     else:
         # the first key only starts the first quarter: (10:00, 11:00] UTC = 200 + 300 + 400 + 500
@@ -174,6 +242,8 @@ def test_the_clocks_going_back_sum_both_hours() -> None:
     assert rows[1]["period_start"].utcoffset() == datetime.timedelta(hours=2)  # the first 02:00
     # end keys (Forecast.Solar): the periods ending 01:00 and 02:00 UTC are both 02:00 local
     assert by_hour(rows_from_wh_hours([data], "end", CPH)) == {hour(day, 1): 0.2, hour(day, 2): 0.7, hour(day, 3): 0.5}
+    # next keys (Forecast.Solar from Home Assistant 2026.11): as start keys, but the last key only ends a period
+    assert by_hour(rows_from_wh_hours([data], "next", CPH)) == {hour(day, 1): 0.1, hour(day, 2): 0.5, hour(day, 3): 0.4}
 
 
 def test_the_clocks_going_forward_leave_out_the_hour_that_does_not_exist() -> None:
@@ -242,12 +312,15 @@ def test_two_entries_are_summed_only_where_both_cover_the_hour() -> None:
     west = {local(SUMMER, hour_): 10 * hour_ for hour_ in range(6, 12)}
     found = by_hour(rows_from_wh_hours([east, west], "end", CPH))
     assert found == {hour(SUMMER, hour_): round((100 + 10) * (hour_ + 1) / 1000, 4) for hour_ in range(6, 11)}
+    found = by_hour(rows_from_wh_hours([east, west], "next", CPH))
+    assert found == {hour(SUMMER, hour_): round((100 + 10) * hour_ / 1000, 4) for hour_ in range(6, 11)}
 
 
 @pytest.mark.parametrize("data", [[], [{}], [None], [{utc(SUMMER, 10): 100}], [{utc(SUMMER, 10): 100}, {}]])
 def test_no_data_gives_no_rows(data) -> None:
     assert rows_from_wh_hours(data, "start", CPH) == []
     assert rows_from_wh_hours(data, "end", CPH) == []
+    assert rows_from_wh_hours(data, "next", CPH) == []
 
 
 # ---------------------------------------------------------------------------------------------------------------- #
@@ -272,7 +345,7 @@ def forecast_entry(hass: HomeAssistant, domain: str, sensor: str, state: ConfigE
     return entry, entity.entity_id
 
 
-def energy_platform(hass: HomeAssistant, domain: str, forecasts: dict) -> list[str]:
+def energy_platform(hass: HomeAssistant, domain: str, forecasts: dict, **attributes) -> list[str]:
     """A fake energy platform that answers from forecasts (entry id -> answer, or an exception to raise)."""
     calls: list[str] = []
 
@@ -286,7 +359,7 @@ def energy_platform(hass: HomeAssistant, domain: str, forecasts: dict) -> list[s
         return answer
 
     mock_integration(hass, MockModule(domain))
-    mock_platform(hass, f"{domain}.energy", SimpleNamespace(async_get_solar_forecast=async_get_solar_forecast))
+    mock_platform(hass, f"{domain}.energy", SimpleNamespace(async_get_solar_forecast=async_get_solar_forecast, **attributes))
     return calls
 
 
@@ -329,6 +402,32 @@ async def test_an_integration_without_energy_platform_or_another_integration(has
     assert rows == [] and problem
     rows, problem = await solar_forecast.async_solar_forecast_rows(hass, "sensor.not_registered", CPH)
     assert rows == [] and problem
+
+
+@pytest.mark.parametrize(
+    ("minor", "has_start_keys", "expected"),
+    [
+        (10, False, [0.2, 0.3]),  # end keys: the value of a key is the hour before it
+        (11, True, [0.1, 0.2]),  # start keys: the value of a key is the hour after it
+        (12, True, [0.1, 0.2]),
+        (11, False, None),  # Home Assistant and its Forecast.Solar disagree: no forecast rather than a shifted one
+        (10, True, None),
+    ],
+)
+async def test_forecast_solar_is_read_as_its_home_assistant_keys_it(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, minor: int, has_start_keys: bool, expected: list[float] | None
+) -> None:
+    monkeypatch.setattr(solar_forecast, "MINOR_VERSION", minor)
+    entry, entity_id = forecast_entry(hass, FORECAST_SOLAR, "energy_production_today")
+    wh_hours = {local(SOON, 10): 100, local(SOON, 11): 200, local(SOON, 12): 300}
+    attributes = {"energy_by_period_start": lambda wh_period: wh_period} if has_start_keys else {}
+    energy_platform(hass, FORECAST_SOLAR, {entry.entry_id: {"wh_hours": wh_hours}}, **attributes)
+    rows, problem = await solar_forecast.async_solar_forecast_rows(hass, entity_id, CPH)
+    if expected is None:
+        assert rows == [] and problem
+    else:
+        assert problem is None
+        assert by_hour(rows) == {hour(SOON, 10): expected[0], hour(SOON, 11): expected[1]}
 
 
 def energy_prefs(*forecast_lists: list[str] | None):

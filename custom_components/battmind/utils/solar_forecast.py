@@ -4,16 +4,25 @@ The same file is in BattMind and Cable Juice Planner: change both together, with
 
 An integration that gives the Energy dashboard of Home Assistant a solar forecast has an ``energy`` platform with
 ``async_get_solar_forecast(hass, config_entry_id)``, which returns ``{"wh_hours": {ISO timestamp: Wh}}`` or None.
-What a timestamp means differs per integration (KEY_SEMANTICS), so only the integrations listed there are read:
+What a timestamp means differs per integration (KEY_SEMANTICS, key_semantics()), so only the integrations listed there
+are read:
 
 * ``start``: the value is the energy of the period that starts at the key (Helios Forecast: whole UTC hours). A key
   covers [key, key + step), step being the smallest gap between two keys; a longer gap is not covered. An hour the
   source itself summed from only part of its points looks whole here and can't be told apart (it is too low).
-* ``end``: the value is the energy of the period that ends at the key, (previous key, key] (Forecast.Solar: the
-  sunrise, the whole hours and the sunset; the night is one period from the sunset to the next sunrise, as Home
-  Assistant leaves out the 0 at midnight). The first key has no known start, so its value is not used. A period
-  longer than the usual gap between the keys (a key is missing) is not covered when it has energy; one with 0 Wh (the
-  night) is. A key that can't be read leaves the periods next to it unknown, so such data gives no rows at all.
+* ``end``: the value is the energy of the period that ends at the key, (previous key, key] (Forecast.Solar before Home
+  Assistant 2026.11: the sunrise, the whole hours and the sunset; the night is one period from the sunset to the next
+  sunrise, as Home Assistant leaves out a 0 at midnight). The first key has no known start, so its value is not used.
+* ``next``: the value is the energy from the key to the next key (Forecast.Solar from Home Assistant 2026.11, which
+  moved every value to the key before it). The last key has no known end, so its value is not used.
+
+With ``end`` and ``next`` a period longer than the usual gap between the keys (a key is missing) is not covered when it
+has energy; one with 0 Wh (the night) is. A key that can't be read leaves the periods next to it unknown, so such data
+gives no rows at all.
+
+Which of the two Forecast.Solar gives is told by the version of Home Assistant and by its energy platform (it has
+``energy_by_period_start`` from 2026.11). When the two disagree there are no rows: a forecast shifted by an hour is
+worse than none.
 
 Keys outside ``window`` (the async helper: a day back to 16 days ahead) are left out, as if the data began or ended
 there.
@@ -38,14 +47,18 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
 _LOGGER = logging.getLogger(__name__)
 
-# integration (the platform of the selected sensor) -> what a key of its wh_hours means
+# integration (the platform of the selected sensor) -> what a key of its wh_hours means. Forecast.Solar changed with Home
+# Assistant 2026.11: read it through key_semantics().
 KEY_SEMANTICS: dict[str, str] = {"forecast_solar": "end", "helios_forecast": "start"}
+# the first Home Assistant whose Forecast.Solar keys a value by the start of its period
+FORECAST_SOLAR_BY_START_VERSION = (2026, 11)
 # seconds for the answers of all config entries together (the caller may hold up other work meanwhile)
 FETCH_TIMEOUT = 10
 # the keys async_solar_forecast_rows reads, from now: longer than any plan (7 days) and any forecast seen (7 days)
@@ -57,6 +70,21 @@ _SLOT = datetime.timedelta(minutes=15)
 # more than a local hour can last (two hours when the clocks go back), so every slot of a covered hour is counted
 _MARGIN = datetime.timedelta(hours=3)
 _EPOCH = datetime.datetime(2000, 1, 1, tzinfo=datetime.UTC)
+
+
+def forecast_solar_keys_by_start() -> bool:
+    """This Home Assistant keys the Forecast.Solar forecast by the start of a period."""
+    return (MAJOR_VERSION, MINOR_VERSION) >= FORECAST_SOLAR_BY_START_VERSION
+
+
+def key_semantics(domain: str, platform: Any) -> str | None:
+    """What a key of the integration's wh_hours means (platform: its energy platform), None when that can't be told."""
+    if domain != "forecast_solar":
+        return KEY_SEMANTICS[domain]
+    by_start = hasattr(platform, "energy_by_period_start")
+    if by_start != forecast_solar_keys_by_start():
+        return None
+    return "next" if by_start else KEY_SEMANTICS[domain]
 
 
 def _instant(key: Any) -> datetime.datetime | None:
@@ -104,8 +132,8 @@ def _periods(wh_hours: Mapping[Any, Any], semantics: str, window: Window | None 
     for key, value in wh_hours.items():
         moment = _instant(key)
         if moment is None:
-            if semantics == "end":
-                return []  # the period that ends there and the one after it are unknown
+            if semantics != "start":
+                return []  # the periods next to it are unknown
             continue
         if window is not None and not window[0] <= moment <= window[1]:
             continue  # as if the data began or ended at the window
@@ -127,7 +155,7 @@ def _periods(wh_hours: Mapping[Any, Any], semantics: str, window: Window | None 
     usual = _usual_gap([later - earlier for earlier, later in zip(keys, keys[1:])] or [datetime.timedelta(0)])
     periods: list[Period] = []
     for begin, end in zip(keys, keys[1:]):
-        wh = energy(end)
+        wh = energy(begin if semantics == "next" else end)
         if wh and end - begin > usual:
             wh = None  # a key is missing: the energy of this value covers only its own (unknown) part of the period
         periods.append((begin, end, wh))
@@ -174,11 +202,11 @@ def rows_from_wh_hours(
 ) -> list[dict[str, Any]]:
     """The hourly rows of the wh_hours of one or more config entries (see the module docstring), oldest first.
 
-    semantics: "start" or "end" (KEY_SEMANTICS); tz: the time zone of Home Assistant; window: (first, last) aware moment
+    semantics: "start", "end" or "next" (key_semantics()); tz: the time zone of Home Assistant; window: (first, last) aware moment
     of the keys to read, None for every key (the work grows with the time between the first and the last key).
     Pure: no Home Assistant objects.
     """
-    if semantics not in ("start", "end"):
+    if semantics not in ("start", "end", "next"):
         raise ValueError(f"Unknown key semantics {semantics!r}")
     total: dict[datetime.datetime, float] | None = None
     for wh_hours in wh_hours_list:
@@ -232,16 +260,14 @@ async def _async_entry_ids(hass: HomeAssistant, domain: str, selected: str) -> t
     return entry_ids, None
 
 
-async def _async_forecast_function(hass: HomeAssistant, domain: str) -> Any:
-    """async_get_solar_forecast of the integration's energy platform, None when it has none."""
+async def _async_energy_platform(hass: HomeAssistant, domain: str) -> Any:
+    """The integration's energy platform, None when it has none."""
     try:
         integration = await async_get_integration(hass, domain)
-        platform = await integration.async_get_platform("energy")
+        return await integration.async_get_platform("energy")
     except (IntegrationNotFound, ImportError) as err:
         _LOGGER.debug("%s has no energy platform: %s", domain, err)
         return None
-    function = getattr(platform, "async_get_solar_forecast", None)
-    return function if callable(function) else None
 
 
 async def async_solar_forecast_rows(
@@ -261,9 +287,13 @@ async def async_solar_forecast_rows(
     entry_ids, problem = await _async_entry_ids(hass, domain, entry.config_entry_id)
     if problem:
         return [], problem
-    fetch = await _async_forecast_function(hass, domain)
-    if fetch is None:
+    platform = await _async_energy_platform(hass, domain)
+    fetch = getattr(platform, "async_get_solar_forecast", None)
+    if not callable(fetch):
         return [], "the integration has no solar forecast for the Energy dashboard"
+    semantics = key_semantics(domain, platform)
+    if semantics is None:
+        return [], "the times of the forecast can't be told for this version of Home Assistant"
     forecasts = []
     try:
         async with asyncio.timeout(timeout):
@@ -280,7 +310,7 @@ async def async_solar_forecast_rows(
         return [], f"the forecast failed ({type(err).__name__})"
     now = datetime.datetime.now(datetime.UTC)
     try:
-        rows = rows_from_wh_hours(forecasts, KEY_SEMANTICS[domain], tz, (now - READ_BACK, now + READ_AHEAD))
+        rows = rows_from_wh_hours(forecasts, semantics, tz, (now - READ_BACK, now + READ_AHEAD))
     except Exception as err:  # noqa: BLE001 - a plan must never fail on the data of another integration
         _LOGGER.debug("The solar forecast of %s could not be read", domain, exc_info=True)
         return [], f"the forecast could not be read ({type(err).__name__})"

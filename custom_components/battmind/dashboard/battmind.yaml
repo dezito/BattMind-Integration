@@ -2601,6 +2601,9 @@ views:
               - entity: number.battmind_what_if_practice_share
                 name:
                   type: entity
+              - entity: number.battmind_what_if_current_battery_cost
+                name:
+                  type: entity
               - type: divider
               - entity: switch.battmind_what_if_range
                 name:
@@ -2622,9 +2625,6 @@ views:
                 name:
                   type: entity
               - entity: number.battmind_what_if_module_price
-                name:
-                  type: entity
-              - entity: number.battmind_what_if_current_battery_cost
                 name:
                   type: entity
               - entity: number.battmind_what_if_module_count
@@ -2953,6 +2953,25 @@ views:
 
               **@@what_if_cycles_year@@**: @@what_if_current@@ {{ (cy.current.cycles ~ ' (' ~ cy.current.kwh ~ ' kWh)') if cy.current else '–' }} &middot; @@what_if_scenario@@ {{ (cy.scenario.cycles ~ ' (' ~ cy.scenario.kwh ~ ' kWh)') if cy.scenario else '–' }}<br>@@what_if_cycles_note@@{% if cy.partial_year %} @@what_if_cycles_partial@@: {{ cy.days }}.{% endif %}
               {% endif %}
+              {% set pb = v.summary.get('current_payback') %}
+              {% if pb %}
+
+              **@@what_if_current_payback_title@@ ({{ pb.capacity }} kWh)**
+
+              {% if pb.status == 'missing_sell_price' %}<ha-alert alert-type="warning">@@what_if_module_missing_sell_price@@</ha-alert>
+              {% elif pb.status == 'missing_sell_cost' %}<ha-alert alert-type="warning">@@what_if_module_missing_sell_cost@@</ha-alert>
+              {% elif pb.status %}<ha-alert alert-type="warning">@@what_if_module_estimate_unavailable@@</ha-alert>
+              {% else %}
+              {% for sentence in pb.sentences -%}
+              {{ sentence }}
+
+              {% endfor %}
+              {%- if pb.estimated %}@@what_if_module_estimate_note@@ @@what_if_module_estimated_hours@@: {{ pb.estimated_hours }}.{% endif %}
+              {%- if pb.warnings.raw_current_sell_cost_hours > 0 %}<br>@@what_if_module_current_cost_warning@@ ({{ pb.warnings.raw_current_sell_cost_hours }}){% endif %}
+              {%- if pb.warnings.tariff_estimated_hours > 0 %}<br>@@what_if_module_tariff_warning@@ ({{ pb.warnings.tariff_estimated_hours }}){% endif %}
+              {%- if pb.warnings.dst_replay_resets > 0 %}<br>@@what_if_module_dst_warning@@ ({{ pb.warnings.dst_replay_resets }}){% endif %}
+              {% endif %}
+              {% endif %}
               {% set mo = v.months %}
               {% if mo %}
 
@@ -3148,14 +3167,25 @@ views:
                     {% endfor %}
                     {%- endif %}
 
-                    | @@what_if_module_added@@ / @@what_if_module_capacity@@ | @@what_if_module_incremental_gain@@ | {{ '@@what_if_module_estimated_annual_gain@@' if m.method == 'estimated' else '@@what_if_module_annualized_gain@@' }} | @@what_if_module_price@@ | @@what_if_module_payback@@ | @@what_if_module_whole_cost@@ | @@what_if_module_whole_gain@@ | @@what_if_module_whole_payback@@ |
+                    | @@what_if_module_added@@ / @@what_if_module_capacity@@ | @@what_if_module_incremental_gain@@ | {{ '@@what_if_module_annual_saving@@' if m.get('payback_basis') == 'before_wear' else ('@@what_if_module_estimated_annual_gain@@' if m.method == 'estimated' else '@@what_if_module_annualized_gain@@') }} | @@what_if_module_price@@ | @@what_if_module_payback@@ | @@what_if_module_whole_cost@@ | {{ '@@what_if_module_whole_saving@@' if m.get('payback_basis') == 'before_wear' else '@@what_if_module_whole_gain@@' }} | @@what_if_module_whole_payback@@ |
                     |:---|---:|---:|---:|---:|---:|---:|---:|
                     {% for row in m.rows -%}
-                    | {{ row.added_modules }} &middot; {{ cap(row.battery_size) }} | {{ money(row.incremental_gain) }} | {{ money(row.annual_gain) }} | {{ money(row.module_price) }} | {{ years(row.payback_years) }} | {{ money(row.whole_cost) }} | {{ money(row.whole_gain) }} | {{ years(row.whole_payback_years) }} |
+                    | {{ row.added_modules }} &middot; {{ cap(row.battery_size) }} | {{ money(row.incremental_gain) }} | {{ money(row.annual_saving if m.get('payback_basis') == 'before_wear' else row.annual_gain) }} | {{ money(row.module_price) }} | {{ years(row.payback_years) }}{{ ' ⚠️' if row.get('payback_over_lifetime') else '' }} | {{ money(row.whole_cost) }} | {{ money(row.whole_gain) }} | {{ years(row.whole_payback_years) }}{{ ' ⚠️' if row.get('whole_payback_over_lifetime') else '' }} |
                     {% endfor %}
                     {% if m.has_no_payback %}
 
                     @@what_if_module_no_payback@@
+                    {% endif %}
+                    {% if m.get('has_payback_over_lifetime') %}
+
+                    @@what_if_module_wear_warning@@
+                    {% endif %}
+                    {% if m.get('payback_basis') == 'before_wear' %}
+
+                    @@what_if_module_wear_note@@
+                    {% elif m.get('payback_basis') == 'after_wear' %}
+
+                    <ha-alert alert-type="info">@@what_if_module_wear_old@@</ha-alert>
                     {% endif %}
                     {% if m.get('practice_share') %}
 
@@ -3164,8 +3194,12 @@ views:
                     | @@what_if_module_added@@ / @@what_if_module_capacity@@ | @@what_if_module_whole_payback@@ | @@what_if_practice_title@@ |
                     |:---|---:|---:|
                     {% for row in m.rows if row.whole_cost is not none -%}
-                    | {{ row.added_modules }} &middot; {{ cap(row.battery_size) }} | {{ years(row.whole_payback_years) }} | {{ years(row.expected_whole_payback_years) }} |
+                    | {{ row.added_modules }} &middot; {{ cap(row.battery_size) }} | {{ years(row.whole_payback_years) }}{{ ' ⚠️' if row.get('whole_payback_over_lifetime') else '' }} | {{ years(row.expected_whole_payback_years) }}{{ ' ⚠️' if row.get('expected_payback_over_lifetime') else '' }} |
                     {% endfor %}
+                    {% if m.get('has_expected_over_lifetime') %}
+
+                    @@what_if_expected_wear_warning@@
+                    {% endif %}
                     {% endif %}
 
                     @@what_if_module_estimate_details@@

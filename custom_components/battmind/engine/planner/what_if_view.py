@@ -228,9 +228,35 @@ def _entered_current_cost(comparison: dict) -> float | None:
     return values[0] if all(_finite(value) and value > 0 for value in values) else None
 
 
+def _wear_excluded(annual: dict) -> bool:
+    """True when every setup with a yearly bill has a yearly wear: payback is then calculated from the saving before
+    wear, because the purchase price already is what the wear stands for. An older saved result has no yearly wear and
+    keeps the saving after wear."""
+    rows = [row for row in annual.get("rows") or [] if _finite((row.get("annual_bill") or {}).get("with"))]
+    return bool(rows) and all(_finite(row.get("annual_wear")) for row in rows)
+
+
+def _marginal(annual_row: dict, excluded: bool) -> dict:
+    """The yearly saving and payback of the last added module on its own, on the basis of the payback."""
+    marginal = annual_row.get("marginal_vs_previous") or {}
+    if not excluded:
+        return marginal
+    return {
+        "annual_gain": marginal.get("annual_saving_before_wear"),
+        "payback_years": marginal.get("payback_before_wear_years"),
+    }
+
+
+def _over_lifetime(years: float | None, gain_after_wear: float | None) -> bool:
+    """A payback before wear is longer than the lifetime the wear setting implies (price / yearly wear) exactly when
+    the gain after wear is below 0."""
+    return _finite(years) and years > 0 and _finite(gain_after_wear) and gain_after_wear < 0
+
+
 def payback_series(comparison: dict, annual: dict, t: Translate, language: str) -> list[dict] | None:
     """One result per setup against no battery (price, yearly saving, payback), or None when the numbers are unknown.
 
+    The yearly bill is without wear when every setup has a yearly wear (_wear_excluded()).
     The accumulated cost over time at a constant yearly bill is ``start + rate * years``. The dashed "without battery"
     line starts at 0 and rises with the whole yearly bill. The current battery and every +N modules start at the
     purchase price (current battery price plus the added modules) and rise with the yearly bill of that setup.
@@ -271,6 +297,7 @@ def payback_series(comparison: dict, annual: dict, t: Translate, language: str) 
         "modules": -1, "dashed": True, "label": t("dashboard.what_if_module_payback_none"),
         "capacity": 0, "extra": module_capacity, "start": 0.0, "rate": without, "years": None, "total_years": None,
     }
+    excluded = _wear_excluded(annual)
     setups = []
     for row in usable:
         if row["module_count"] > 0 or has_current_battery:
@@ -282,7 +309,8 @@ def payback_series(comparison: dict, annual: dict, t: Translate, language: str) 
                 "capacity": base_capacity + row["module_count"] * module_capacity,
                 "extra": module_capacity,
                 "start": current_cost + row["cumulative_cost"],
-                "rate": row["annual_bill"]["with"],
+                "rate": row["annual_bill"]["with"] - (row["annual_wear"] if excluded else 0.0),
+                "gain_after_wear": without - row["annual_bill"]["with"],
                 "years": None,
                 "total_years": None,
             })
@@ -361,6 +389,7 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
     def line(modules: int) -> dict | None:
         return next((item for item in lines or [] if item["modules"] == modules), None)
 
+    excluded = _wear_excluded(annual)
     current = line(0)
     if current and current["total_years"] is not None:
         sentences.append(t(
@@ -370,7 +399,8 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
             gain=money_text(lines[0]["rate"] - current["rate"]), currency=currency,
             time=duration_text(current["total_years"], t),
         ))
-    step = next((row.get("marginal_vs_previous") for row in annual["rows"] if row.get("module_count") == 1), None)
+    added_row = next((row for row in annual["rows"] if row.get("module_count") == 1), None)
+    step = _marginal(added_row, excluded) if added_row else None
     base_capacity = comparison.get("base_capacity")
     module_capacity, module_price = comparison.get("module_capacity"), comparison.get("module_price")
     if (
@@ -404,6 +434,17 @@ def module_summary(annual: dict, comparison: dict, lines: list[dict] | None, t: 
             capacity=capacity_text(first["capacity"]), time=duration_text(first["total_years"], t),
         ))
     if sentences:
+        if excluded:
+            if current and _over_lifetime(current["total_years"], current["gain_after_wear"]):
+                sentences.append(t(
+                    "dashboard.what_if_module_summary_lifetime_current", capacity=capacity_text(current["capacity"])
+                ))
+            after_wear = ((added_row or {}).get("marginal_vs_previous") or {}).get("annual_gain")
+            if step and _over_lifetime(step.get("payback_years"), after_wear) and _finite(module_capacity):
+                sentences.append(t(
+                    "dashboard.what_if_module_summary_lifetime_added", extra=capacity_text(module_capacity)
+                ))
+            sentences.append(t("dashboard.what_if_module_summary_wear"))
         sentences.append(t("dashboard.what_if_module_summary_advice"))
     return sentences
 
@@ -435,6 +476,60 @@ def _annual_standby(simulation: dict) -> float:
     return cost * 8760 / hours if _finite(cost) and _finite(hours) and hours > 0 else 0.0
 
 
+def _current_payback_view(simulation: dict, share: float | None, t: Translate) -> dict | None:
+    """The payback of the current battery without the module comparison, None without an entered price."""
+    data = simulation.get("current_payback")
+    if not data:
+        return None
+    saving, gain, cost = data.get("annual_saving_before_wear"), data.get("annual_gain"), data.get("cost")
+    status = None
+    if not _finite(saving) or not _finite(cost):
+        reason = data.get("status_reason")
+        status = reason if reason in ("missing_sell_price", "missing_sell_cost") else "estimate_unavailable"
+    capacity = capacity_text(data["battery_size"])
+    result = {
+        "capacity": capacity,
+        "status": status,
+        "estimated": data.get("method") == "estimated",
+        "estimated_hours": data.get("estimated_hours"),
+        "warnings": {key: (data.get("warnings") or {}).get(key) or 0 for key in (
+            "dst_replay_resets", "tariff_estimated_hours", "raw_current_sell_cost_hours",
+        )},
+        "sentences": [],
+    }
+    if status:
+        return result
+    sentences = result["sentences"]
+    years = data.get("payback_before_wear_years")
+    if _finite(years):
+        sentences.append(t(
+            "dashboard.what_if_module_summary_current_entered", capacity=capacity, price=money_text(cost),
+            gain=money_text(saving), currency=t("ui.common.valuta"), time=duration_text(years, t),
+        ))
+        sentences.append(t("dashboard.what_if_module_summary_wear"))
+    else:
+        sentences.append(t("dashboard.what_if_module_graph_no_payback"))
+    over = _over_lifetime(years, gain)
+    if over:
+        sentences.append(t("dashboard.what_if_module_summary_lifetime_current", capacity=capacity))
+    if share is not None:
+        standby = _annual_standby(simulation)
+        expected = _expected_gain(saving, standby, share)
+        expected_years = cost / expected if expected > 0 else None
+        if expected_years is None:
+            sentences.append(
+                f"{t('dashboard.what_if_practice_title')} ({round(share)} %): {t('dashboard.what_if_module_graph_no_payback')}"
+            )
+        else:
+            sentences.append(t(
+                "dashboard.what_if_current_payback_expected", share=round(share), time=duration_text(expected_years, t)
+            ))
+        # as in the module table: the share applies to the wear too
+        if not over and _over_lifetime(expected_years, _expected_gain(gain, standby, share)):
+            sentences.append(t("dashboard.what_if_expected_wear_warning"))
+    return result
+
+
 def _module_view(
     simulation: dict, months: dict | None, t: Translate, language: str, share: float | None = None
 ) -> dict | None:
@@ -457,12 +552,14 @@ def _module_view(
     estimated = (annual or {}).get("method") == "estimated"
     provenance = (annual or {}).get("provenance") or {}
     lines = payback_series(comparison, annual, t, language) if has_annual else None
+    excluded = has_annual and _wear_excluded(annual)
 
     rows = []
     has_no_payback = False
     for row in comparison["rows"]:
         annual_row = next((item for item in annual["rows"] if item.get("module_count") == row["added_modules"]), None) if has_annual else None
-        marginal = (annual_row or {}).get("marginal_vs_previous") or {}
+        marginal = _marginal(annual_row or {}, excluded)
+        after_wear = ((annual_row or {}).get("marginal_vs_previous") or {}).get("annual_gain")
         gain = marginal.get("annual_gain") if has_annual else row.get("annualized_incremental_gain")
         years = marginal.get("payback_years") if has_annual else row.get("payback_years")
         no_payback = row["added_modules"] > 0 and annualization_available and not _finite(years)
@@ -474,7 +571,8 @@ def _module_view(
             "added_modules": row["added_modules"],
             "battery_size": row["battery_size"],
             "incremental_gain": _round(row.get("incremental_gain")),
-            "annual_gain": _round(gain) if annualization_available else None,
+            "annual_gain": _round(after_wear if excluded else gain) if annualization_available else None,
+            "annual_saving": _round(gain) if excluded else None,
             "module_price": _round(row.get("module_price")),
             "payback_years": _round(years) if row["added_modules"] > 0 and annualization_available else None,
             "no_payback": no_payback,
@@ -482,10 +580,17 @@ def _module_view(
             "whole_gain": _round(lines[0]["rate"] - line["rate"]) if line else None,
             "whole_payback_years": _round(whole_years) if line else None,
             "whole_no_payback": whole_no_payback,
+            "payback_over_lifetime": excluded and row["added_modules"] > 0 and _over_lifetime(years, after_wear),
+            "whole_payback_over_lifetime": bool(excluded and line and _over_lifetime(whole_years, line.get("gain_after_wear"))),
         })
         if share is not None and line:
             gain = _expected_gain(lines[0]["rate"] - line["rate"], _annual_standby(simulation), share)
             rows[-1]["expected_whole_payback_years"] = _round(line["start"] / gain) if gain > 0 else None
+            # the share applies to the wear too, so the lifetime is passed when the gain expected after wear is below 0
+            rows[-1]["expected_payback_over_lifetime"] = bool(excluded and _over_lifetime(
+                rows[-1]["expected_whole_payback_years"],
+                _expected_gain(line["gain_after_wear"], _annual_standby(simulation), share),
+            ))
 
     monthly = None
     baseline = next((row for row in comparison["rows"] if row["added_modules"] == 0), None)
@@ -519,6 +624,14 @@ def _module_view(
         "summary": module_summary(annual, comparison, lines, t, language) if has_annual else [],
         "rows": rows,
         "has_no_payback": has_no_payback,
+        "payback_basis": ("before_wear" if excluded else "after_wear") if annualization_available else None,
+        "has_payback_over_lifetime": any(
+            row["payback_over_lifetime"] or row["whole_payback_over_lifetime"] for row in rows
+        ),
+        # only in practice: the payback with perfect knowledge above it is within the lifetime
+        "has_expected_over_lifetime": any(
+            row.get("expected_payback_over_lifetime") and not row["whole_payback_over_lifetime"] for row in rows
+        ),
         "payback_missing": has_annual and lines is None,
         "current_price_entered": bool(lines) and _entered_current_cost(comparison) is not None,
         "practice_share": share if lines else None,
@@ -717,6 +830,7 @@ def build_view(
             "round_trip_loss": _round_trip_view(simulation),
             "cycles": _cycles_view(simulation),
             "practice": _practice_view(simulation, share),
+            "current_payback": _current_payback_view(simulation, share, t),
         },
         "months": months,
         "range": _range_view(simulation, months, t),

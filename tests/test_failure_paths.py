@@ -105,13 +105,14 @@ def test_a_retry_with_another_forecast_leaves_one_solar_row_of_the_hour(monkeypa
 
 
 @pytest.mark.parametrize(
-    ("discharged", "level"), [(72.0, "5"), (36.0, "unavailable")], ids=["more came out than went in", "no battery level"]
+    ("count", "discharged", "level"), [(6, 12.0, 50.0), (6, 6.0, None)], ids=["more came out than went in", "no level of the days"]
 )
-def test_a_loss_that_can_not_be_measured_is_the_configured_one(discharged: float, level: str) -> None:
+def test_a_loss_that_can_not_be_measured_is_the_configured_one(count: int, discharged: float, level: float | None) -> None:
     engine = BattMindEngine(build_config(OPTIONS), "test", TEXTS)
-    engine.charging_history_total = {"charged_kwh": 60.0, "discharged_kwh": discharged}  # six full cycles
+    engine.analysis_db["days"] = {
+        (NOW.date() - datetime.timedelta(days=number)).isoformat():
+        {"charged": 10.0, "discharged": discharged, "soc_start": level, "soc_end": level} for number in range(1, count + 1)}
     snap = snapshot(NOW, 5)
-    snap.entity_states["sensor.battery_level"] = level
     assert engine.run_job(snap, engine.get_charging_loss).value == pytest.approx(0.1)
     assert engine.run_job(snap, engine.charging_efficiency).value == pytest.approx(0.9**0.5)
 
@@ -187,3 +188,14 @@ def test_an_unsafe_temperature_stops_the_battery_also_while_the_calculation_fail
     states = {"sensor.battery_temperature": temperature}
     _calculate(engine, 5, states)
     assert _calculate(engine, 10, states).states["powerwall_action"] == "battery_stopped"
+
+
+def test_a_malformed_analysis_day_is_left_out_of_the_measured_loss() -> None:
+    """From a restored or imported database: it must not stop the calculations."""
+    engine = BattMindEngine(build_config(OPTIONS), "test", TEXTS)
+    good = {"charged": 10.0, "discharged": 6.0, "soc_start": 50.0, "soc_end": 50.0}
+    engine.analysis_db["days"] = {(NOW.date() - datetime.timedelta(days=number)).isoformat(): good for number in range(1, 7)}
+    engine.analysis_db["days"].update({"2026-01-01": None, "2026-01-02": "x", 5: good})
+    loss = engine.run_job(snapshot(NOW, 5), engine.get_charging_loss)
+    assert loss.error is None, loss.error
+    assert loss.value == pytest.approx(0.4)

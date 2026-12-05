@@ -18,11 +18,13 @@ import pytest
 from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine
 from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.utils import solar_forecast
 from custom_components.battmind.utils.solar_correction import (
     SOLAR_CORRECTION_DAYS,
     SOLAR_CORRECTION_HIGH,
     SOLAR_CORRECTION_LOW,
     SOLAR_CORRECTION_MIN_HOUR_KWH,
+    SOLAR_CORRECTION_READING,
     clean_solar_correction,
     skip_reason,
     solar_factor,
@@ -384,7 +386,36 @@ def test_an_old_backup_without_the_data_and_a_broken_one_load() -> None:
     engine = started_engine(datetime.datetime.combine(DAY, datetime.time(3, 30)), 50, options=SOLAR_OPTIONS)
     for database in ({"hours": {}}, {"solar_correction": "broken"}, {"solar_correction": {"pairs": [1], "pending": "x", "source": 3}}):
         engine.load_analysis_db(database)
-        assert engine.analysis_db["solar_correction"] == {"source": None, "pairs": {}, "pending": {}}
+        assert engine.analysis_db["solar_correction"] == {"source": None, "pairs": {}, "pending": {}, "reading": SOLAR_CORRECTION_READING}
+
+
+@pytest.mark.parametrize(
+    ("minor", "source", "reading", "kept"),
+    [
+        (11, "forecast_solar", None, False),  # measured against a forecast read one hour early
+        (12, "forecast_solar", None, False),
+        (10, "forecast_solar", None, True),  # Home Assistant before 2026.11 was read right
+        (11, "forecast_solar", SOLAR_CORRECTION_READING, True),
+        (11, "solcast_solar", None, True),
+        (11, "helios_forecast", None, True),
+    ],
+)
+def test_hours_measured_against_shifted_forecast_solar_keys_are_dropped_once(
+    monkeypatch: pytest.MonkeyPatch, minor: int, source: str, reading: int | None, kept: bool
+) -> None:
+    monkeypatch.setattr(solar_forecast, "MAJOR_VERSION", 2026)
+    monkeypatch.setattr(solar_forecast, "MINOR_VERSION", minor)
+    engine = engine_with()
+    database = {"source": source, "pairs": pairs(0.8), "pending": {key(12): 1.0}, **({"reading": reading} if reading else {})}
+    engine.load_analysis_db({"solar_correction": database})
+    data = engine.analysis_db["solar_correction"]
+    assert (data["pairs"] == pairs(0.8), data["pending"] == {key(12): 1.0}) == (kept, kept)
+    assert (data["pairs"] == {}, data["pending"] == {}) == (not kept, not kept)
+    assert data["source"] == source and data["reading"] == SOLAR_CORRECTION_READING
+    # what is stored from now on stays, also after Home Assistant is upgraded
+    monkeypatch.setattr(solar_forecast, "MINOR_VERSION", 11)
+    engine.load_analysis_db({"solar_correction": {**data, "pairs": pairs(0.9)}})
+    assert engine.analysis_db["solar_correction"]["pairs"] == pairs(0.9)
 
 
 # --- the plan ---------------------------------------------------------------------------------------------------------------------

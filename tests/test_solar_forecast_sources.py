@@ -29,6 +29,13 @@ HELIOS_SENSOR = "sensor.helios_forecast_power_now"
 SOLCAST_BASE = "sensor.solcast_pv_forecast_forecast"
 
 
+@pytest.fixture(autouse=True)
+def home_assistant_before_2026_11(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake Forecast.Solar platforms here key by the end of a period, whatever Home Assistant runs the tests."""
+    monkeypatch.setattr(solar_forecast, "MAJOR_VERSION", 2026)
+    monkeypatch.setattr(solar_forecast, "MINOR_VERSION", 10)
+
+
 @pytest.fixture
 def config_dir(hass: HomeAssistant, tmp_path: Path) -> Path:
     hass.config.config_dir = str(tmp_path)
