@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
 from custom_components.battmind.const import DOMAIN, CONF_ENTITY_PREFIX, build_config
 from custom_components.battmind.coordinator.coordinator import BattMindCoordinator
@@ -422,7 +422,9 @@ async def test_a_cleared_list_stays_cleared(hass: HomeAssistant, loaded_entry) -
 async def test_a_failing_hour_end_is_pushed_after_three_tries_and_over_when_it_works(hass: HomeAssistant, hass_storage) -> None:
     calls = async_mock_service(hass, "notify", SERVICE)
     set_source_states(hass)
-    entry = _push_entry()
+    # without the daily summary: the second hour end runs the real job, which offers it from the summary hour on, so a run in
+    # the evening would send a third push
+    entry = _push_entry(notify_summary=False)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)

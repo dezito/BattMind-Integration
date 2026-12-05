@@ -227,6 +227,8 @@ def _what_if_notification(coordinator: BattMindCoordinator, simulation: dict, ov
         lines.append(coordinator.t("ui.what_if.tariff_unavailable", hours=tariff_unavailable_hours))
     if simulation.get("sell_cost_unknown_hours"):
         lines.append(coordinator.t("ui.what_if.sell_cost_unknown", hours=simulation["sell_cost_unknown_hours"]))
+    if scenario.get("fixed_sell_price") and scenario.get("sell_history_missing_hours"):
+        lines.append(coordinator.t("ui.what_if.sell_history_fixed", hours=scenario["sell_history_missing_hours"]))
     lines.extend((control_mode, ""))
     lines.extend((coordinator.t("dashboard.what_if_baseline_note"), ""))
     if setting_rows:

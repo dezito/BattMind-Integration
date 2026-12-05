@@ -1,0 +1,12 @@
+# Pull requests against develop for newer versions of the GitHub actions pinned in the workflows (the commit and its
+# version comment are updated together). GitHub reads this file from the default branch only.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

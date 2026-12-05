@@ -327,6 +327,7 @@ class Pricing:
         min_battery_kwh = self.percentage_to_kwh(solar["powerwall_battery_level_min"])
         kwh = max(self.percentage_to_kwh(self.get_battery_level()) - min_battery_kwh, min_battery_kwh)
         timestamp = reset_time_to_hour(self.now())
+        self.powerwall_price_details = {}  # the details describe the price of this calculation, never an older one
         try:
             charged_kwh, total_cost, kwh_prices, _ = self._measured_charges(timestamp, lambda content: content > kwh, until=self.now())
         except Exception as err:  # noqa: BLE001
@@ -341,7 +342,7 @@ class Pricing:
             self._job_cache["battery_unit_price"] = price
             return price
 
-        if charged_kwh:
+        if sum(charged_kwh) > 0.0:
             self.powerwall_price_details = {
                 "powerwall_kwh": charged_kwh,
                 "powerwall_total_cost": total_cost,

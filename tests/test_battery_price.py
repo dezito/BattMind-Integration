@@ -444,3 +444,41 @@ def test_every_rule_plans_without_errors_with_hours_without_a_price(optimizer_co
     settings = {key: True for key in SWITCH_SETTINGS if key in OFF or key.endswith("_planner")}
     engine = _plan_short_of_prices({**settings, "optimizer_control": optimizer_control}, refund=3.0)
     assert any(row["price"] is None for row in engine.plan[1]["hour_cost_prediction"][engine.forecast_type].values())
+
+
+def test_the_price_details_follow_the_price_in_use_when_the_estimate_falls_back(monkeypatch) -> None:
+    """A price measured earlier in the job's run is shown in the details; when a later calculation has no measured charge
+    (here the readings fail and the sell price is the fallback), the details must not keep describing the old price."""
+    engine = _engine(monkeypatch, [LAST_HOUR], prices={LAST_HOUR: 2.0})
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(2.0)
+    assert engine.powerwall_price_details["kwh_price_list"] == [2.0]
+
+    def broken(_start, _end):
+        raise RuntimeError("no readings")
+
+    monkeypatch.setattr(engine, "power_values", broken)
+    monkeypatch.setattr(engine, "_current_sell_price", lambda: 1.0)
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(1.0)
+    assert engine.powerwall_price_details == {}
+
+
+def test_the_price_details_are_cleared_when_nothing_was_charged_any_more(monkeypatch) -> None:
+    engine = _engine(monkeypatch, [LAST_HOUR], prices={LAST_HOUR: 2.0})
+    _run(engine, engine.battery_unit_price)
+    assert engine.powerwall_price_details["kwh_price_list"] == [2.0]
+
+    monkeypatch.setattr(engine, "power_values", _charging([]))
+    monkeypatch.setattr(engine, "get_grid_prices", lambda update_prices=False: {NOW + datetime.timedelta(hours=1): 3.0})
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(3.0)
+    assert engine.powerwall_price_details == {}
+
+
+def test_a_charge_that_rounds_to_nothing_gives_no_price_details(monkeypatch) -> None:
+    """0.4 W for an hour is 0.000 kWh: nothing was measured, and details with a price of 0 must not stand next to the
+    price in use."""
+    engine = _engine(monkeypatch, [LAST_HOUR], prices={LAST_HOUR: 2.0})
+    full = _charging([LAST_HOUR])
+    monkeypatch.setattr(engine, "power_values", lambda start, end: {
+        **full(start, end), "powerwall_charging_consumption": full(start, end)["powerwall_charging_consumption"] * 0.0004})
+    assert _run(engine, engine.battery_unit_price) == pytest.approx(2.0)  # the cheapest hours: no charge was measured
+    assert engine.powerwall_price_details == {}

@@ -11,7 +11,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN, default_options
 from custom_components.battmind.coordinator import lifecycle

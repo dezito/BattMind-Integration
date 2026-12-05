@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.battmind.const import DOMAIN
 from custom_components.battmind.management.debug_export import DEBUG_DIR, KEEP_FILES, Redactor, async_debug_data, jsonable
@@ -39,9 +39,9 @@ def _read(path: Path) -> tuple[dict, str]:
 
 async def test_export_is_anonymised(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
     hass.config.location_name = "Sommerhuset Bakkebo"
-    hass.states.async_set("person.thomas", "home", {"friendly_name": "Thomas Sloth", "latitude": 55.6761, "longitude": 12.5683})
+    hass.states.async_set("person.mira", "home", {"friendly_name": "Mira Testsen", "latitude": 55.6761, "longitude": 12.5683})
     logging.getLogger("custom_components.battmind.engine").warning(
-        "Thomas Sloth at 192.168.1.20 (thomas@example.com, https://example.com/x) has %s", CONSUMPTION
+        "Mira Testsen at 192.168.1.20 (mira@example.com, https://example.com/x) has %s", CONSUMPTION
     )
 
     response = await hass.services.async_call(DOMAIN, "export_debug", {}, blocking=True, return_response=True)
@@ -54,7 +54,7 @@ async def test_export_is_anonymised(hass: HomeAssistant, config_dir: Path, loade
     assert data["jobs"] and data["snapshots"] and data["engine"]["plan"] is not None
     assert set(data["databases"]) >= {"charging_history", "power_values"}
     # other integrations' entities are named after their config key, own entities are kept
-    for secret in (CONSUMPTION, PRICE, "Thomas", "Sloth", "Bakkebo", "192.168.1.20", "example.com"):
+    for secret in (CONSUMPTION, PRICE, "Mira", "Testsen", "Bakkebo", "192.168.1.20", "example.com"):
         assert secret not in text, secret
     assert "sensor.power_consumption" in text
     assert data["config"]["home"]["entity_ids"]["power_consumption_entity_id"] == "sensor.power_consumption"
@@ -71,7 +71,7 @@ async def test_export_is_anonymised(hass: HomeAssistant, config_dir: Path, loade
 
 AUTOMATIONS = """
 - id: '1700000000000'
-  alias: Thomas battery
+  alias: Mira battery
   use_blueprint:
     path: battmind/battery_control.yaml
     input:
@@ -79,7 +79,7 @@ AUTOMATIONS = """
       grid_charging:
         - action: number.set_value
           target:
-            entity_id: number.thomas_wallbox_current
+            entity_id: number.mira_wallbox_current
           data:
             value: 16
         - action: goodwe.set_parameter
@@ -87,7 +87,7 @@ AUTOMATIONS = """
             device_id: {device_id}
         - action: notify.mobile_app_pixel_x
           data:
-            message: "{{{{ states('sensor.thomas_inverter_soc') }}}}"
+            message: "{{{{ states('sensor.mira_inverter_soc') }}}}"
 - id: '1700000000001'
   alias: Other blueprint
   use_blueprint:
@@ -120,18 +120,18 @@ async def test_export_does_not_hold_the_notify_services_of_the_push_notification
 
 async def test_export_has_blueprint_automations_and_integrations(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
     """The blueprint automations with their inputs, the devices and the integrations they use, anonymised."""
-    hass.states.async_set("person.thomas", "home", {"friendly_name": "Thomas Sloth"})
-    wallbox = MockConfigEntry(domain="wallbox", title="Thomas' Wallbox")
+    hass.states.async_set("person.mira", "home", {"friendly_name": "Mira Testsen"})
+    wallbox = MockConfigEntry(domain="wallbox", title="Mira's Wallbox")
     wallbox.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=wallbox.entry_id, identifiers={("wallbox", "WB123456")}, name="Thomas lader",
+        config_entry_id=wallbox.entry_id, identifiers={("wallbox", "WB123456")}, name="Mira lader",
         manufacturer="Wallbox", model="Pulsar Plus", sw_version="6.2.1", serial_number="WB123456",
     )
     ent_reg = er.async_get(hass)
-    ent_reg.async_get_or_create("number", "wallbox", "WB123456_current", suggested_object_id="thomas_wallbox_current", device_id=device.id, config_entry=wallbox)
-    hass.states.async_set("number.thomas_wallbox_current", "16", {"unit_of_measurement": "A"})
-    ent_reg.async_get_or_create("automation", "automation", "1700000000000", suggested_object_id="thomas_battery")
-    hass.states.async_set("automation.thomas_battery", "on", {"last_triggered": None, "current": 0})
+    ent_reg.async_get_or_create("number", "wallbox", "WB123456_current", suggested_object_id="mira_wallbox_current", device_id=device.id, config_entry=wallbox)
+    hass.states.async_set("number.mira_wallbox_current", "16", {"unit_of_measurement": "A"})
+    ent_reg.async_get_or_create("automation", "automation", "1700000000000", suggested_object_id="mira_battery")
+    hass.states.async_set("automation.mira_battery", "on", {"last_triggered": None, "current": 0})
     hass.services.async_register("number", "set_value", lambda call: None)
     action_sensor = next(
         entry.entity_id for entry in er.async_entries_for_config_entry(ent_reg, loaded_entry.entry_id) if entry.entity_id.endswith("_powerwall_action")
@@ -141,7 +141,7 @@ async def test_export_has_blueprint_automations_and_integrations(hass: HomeAssis
     response = await hass.services.async_call(DOMAIN, "export_debug", {}, blocking=True, return_response=True)
     data, text = _read(config_dir.parent / response["files"][PREFIX])
 
-    for secret in ("Thomas", "thomas", "WB123456", "mobile_app"):
+    for secret in ("Mira", "mira", "WB123456", "mobile_app"):
         assert secret not in text, secret
     assert data["blueprints"]["files"]["battmind/battery_control.yaml"] == {"installed": True, "bundled": True, "up_to_date": True}
     [automation] = data["blueprints"]["automations"]
@@ -180,7 +180,7 @@ PLACE_AUTOMATION = """
     input:
       grid_charging:
         - condition: state
-          entity_id: device_tracker.thomas_car
+          entity_id: device_tracker.mira_car
           state: Hos Mormor Testvej
         - condition: state
           entity_id: person.test
@@ -195,7 +195,7 @@ async def test_export_holds_no_place_name(hass: HomeAssistant, config_dir: Path,
     workplace or an address."""
     hass.states.async_set("zone.granny", "0", {"friendly_name": "Hos Mormor Testvej"})
     hass.states.async_set("zone.club", "0", {"friendly_name": "Klubhuset Nord"})
-    hass.states.async_set("device_tracker.thomas_car", "Hos Mormor Testvej")
+    hass.states.async_set("device_tracker.mira_car", "Hos Mormor Testvej")
     hass.states.async_set("device_tracker.phone", "Sommerland")  # a place of the tracker's own, no zone
     hass.states.async_set("person.test", "Klubhuset Nord", {"friendly_name": "Anna Hansen"})
     Path(hass.config.path("automations.yaml")).write_text(PLACE_AUTOMATION, encoding="utf-8")
@@ -285,13 +285,13 @@ async def test_replay_adds_temperature_defaults_to_old_export(hass: HomeAssistan
 def test_redactor_aliases() -> None:
     config = {
         "solar": {"entity_ids": {"forecast_entity_id": "sensor.solcast_home_forecast_today"}},
-        "home": {"entity_ids": {"ignore_consumption_from_entity_ids": ["sensor.thomas_car", "switch.pool"]}},
+        "home": {"entity_ids": {"ignore_consumption_from_entity_ids": ["sensor.mira_car", "switch.pool"]}},
     }
-    redactor = Redactor("bm", config, ["Thomas"])
+    redactor = Redactor("bm", config, ["Mira"])
     assert redactor.text("sensor.solcast_home_forecast_day_3") == "sensor.forecast_day_3"
-    assert redactor.text("sensor.thomas_car, switch.pool") == "sensor.ignore_consumption_from_1, switch.ignore_consumption_from_2"
+    assert redactor.text("sensor.mira_car, switch.pool") == "sensor.ignore_consumption_from_1, switch.ignore_consumption_from_2"
     assert redactor.text("sensor.bm_overview custom_components/battmind/sensor.py") == "sensor.bm_overview custom_components/battmind/sensor.py"
     assert redactor.text("sensor.unknown_thing") == "sensor.entity_4"
-    assert redactor.value({"latitude": 55.6761, "elevation": 37, "api_key": "abc", "friendly_name": "Thomas"}) == {
+    assert redactor.value({"latitude": 55.6761, "elevation": 37, "api_key": "abc", "friendly_name": "Mira"}) == {
         "latitude": 56, "elevation": 0, "api_key": "<redacted>", "friendly_name": "<redacted>"
     }

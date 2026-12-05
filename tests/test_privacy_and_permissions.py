@@ -9,7 +9,7 @@ import pytest
 
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import Unauthorized
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.battmind.const import DOMAIN
 from custom_components.battmind.management.backup import BACKUP_DIR

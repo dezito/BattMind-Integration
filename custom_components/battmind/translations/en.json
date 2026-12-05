@@ -318,7 +318,7 @@
       },
       "prices_stromligning_tariffs": {
         "title": "Strømligning - tariffs for selling",
-        "description": "When selling, tariffs and taxes are removed from the price and the transmission/system tariff and sell fee are added. Leave a field empty to use 0.\n\nThe tariff sensors may be disabled in Strømligning, and then they can't be selected here: enable them first under **Settings → Devices & services → Entities** (*Show disabled entities*).\n\n⚠️ Disabled Strømligning sensors, which can't be chosen here: {stromligning_disabled}",
+        "description": "When selling, the tariffs, taxes and supplier surcharge in the price are subtracted, and then what selling costs: the sell fee plus Energinet's net tariff and the system tariff once more. Leave a field empty to use 0.\n\nThe tariff sensors may be disabled in Strømligning, and then they can't be selected here: enable them first under **Settings → Devices & services → Entities** (*Show disabled entities*).\n\n⚠️ Disabled Strømligning sensors, which can't be chosen here: {stromligning_disabled}",
         "data": {
           "stromligning_sell_distribution": "Transmission tariff",
           "stromligning_sell_electricity_tax": "Electricity tax",
@@ -336,7 +336,7 @@
       },
       "prices_stromligning_tariffs_ready": {
         "title": "Strømligning - tariffs for selling",
-        "description": "When selling, tariffs and taxes are removed from the price and the transmission/system tariff and sell fee are added. Leave a field empty to use 0.\n\n✅ All the Strømligning sensors that can be chosen on this page are enabled.",
+        "description": "When selling, the tariffs, taxes and supplier surcharge in the price are subtracted, and then what selling costs: the sell fee plus Energinet's net tariff and the system tariff once more. Leave a field empty to use 0.\n\n✅ All the Strømligning sensors that can be chosen on this page are enabled.",
         "data": {
           "stromligning_sell_distribution": "Transmission tariff",
           "stromligning_sell_electricity_tax": "Electricity tax",
@@ -354,7 +354,7 @@
       },
       "prices_stromligning_tariffs_missing": {
         "title": "Strømligning - tariffs for selling",
-        "description": "When selling, tariffs and taxes are removed from the price and the transmission/system tariff and sell fee are added. Leave a field empty to use 0.\n\n⚠️ No Strømligning sensors for this page were found. Set up the Strømligning integration first.",
+        "description": "When selling, the tariffs, taxes and supplier surcharge in the price are subtracted, and then what selling costs: the sell fee plus Energinet's net tariff and the system tariff once more. Leave a field empty to use 0.\n\n⚠️ No Strømligning sensors for this page were found. Set up the Strømligning integration first.",
         "data": {
           "stromligning_sell_distribution": "Transmission tariff",
           "stromligning_sell_electricity_tax": "Electricity tax",
@@ -880,7 +880,7 @@
       },
       "prices_stromligning_tariffs": {
         "title": "Strømligning - tariffs for selling",
-        "description": "When selling, tariffs and taxes are removed from the price and the transmission/system tariff and sell fee are added. Leave a field empty to use 0.\n\nThe tariff sensors may be disabled in Strømligning, and then they can't be selected here: enable them first under **Settings → Devices & services → Entities** (*Show disabled entities*).\n\n⚠️ Disabled Strømligning sensors, which can't be chosen here: {stromligning_disabled}",
+        "description": "When selling, the tariffs, taxes and supplier surcharge in the price are subtracted, and then what selling costs: the sell fee plus Energinet's net tariff and the system tariff once more. Leave a field empty to use 0.\n\nThe tariff sensors may be disabled in Strømligning, and then they can't be selected here: enable them first under **Settings → Devices & services → Entities** (*Show disabled entities*).\n\n⚠️ Disabled Strømligning sensors, which can't be chosen here: {stromligning_disabled}",
         "data": {
           "stromligning_sell_distribution": "Transmission tariff",
           "stromligning_sell_electricity_tax": "Electricity tax",
@@ -898,7 +898,7 @@
       },
       "prices_stromligning_tariffs_ready": {
         "title": "Strømligning - tariffs for selling",
-        "description": "When selling, tariffs and taxes are removed from the price and the transmission/system tariff and sell fee are added. Leave a field empty to use 0.\n\n✅ All the Strømligning sensors that can be chosen on this page are enabled.",
+        "description": "When selling, the tariffs, taxes and supplier surcharge in the price are subtracted, and then what selling costs: the sell fee plus Energinet's net tariff and the system tariff once more. Leave a field empty to use 0.\n\n✅ All the Strømligning sensors that can be chosen on this page are enabled.",
         "data": {
           "stromligning_sell_distribution": "Transmission tariff",
           "stromligning_sell_electricity_tax": "Electricity tax",
@@ -916,7 +916,7 @@
       },
       "prices_stromligning_tariffs_missing": {
         "title": "Strømligning - tariffs for selling",
-        "description": "When selling, tariffs and taxes are removed from the price and the transmission/system tariff and sell fee are added. Leave a field empty to use 0.\n\n⚠️ No Strømligning sensors for this page were found. Set up the Strømligning integration first.",
+        "description": "When selling, the tariffs, taxes and supplier surcharge in the price are subtracted, and then what selling costs: the sell fee plus Energinet's net tariff and the system tariff once more. Leave a field empty to use 0.\n\n⚠️ No Strømligning sensors for this page were found. Set up the Strømligning integration first.",
         "data": {
           "stromligning_sell_distribution": "Transmission tariff",
           "stromligning_sell_electricity_tax": "Electricity tax",

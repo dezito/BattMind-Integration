@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from pathlib import Path
 from threading import Event
 from unittest.mock import AsyncMock, patch
 
@@ -1083,6 +1085,33 @@ def _what_if_markdown(coordinator) -> list[str]:
 
 def _render(hass, content: str) -> str:
     return Template(content, hass).async_render(parse_result=False)
+
+
+DA_TEXTS = json.loads((Path(__file__).resolve().parents[1] / "custom_components/battmind/texts/da.json").read_text(encoding="utf-8"))["dashboard"]
+SELL_HISTORY_KEYS = ("what_if_sell_history_fixed", "what_if_sell_history", "what_if_sell_history_unknown")
+
+
+@pytest.mark.parametrize(("assumptions", "shown"), [
+    ({"sell_price_history_available": False, "fixed_sell_price": True, "sell_history_missing_hours": 30}, "what_if_sell_history_fixed"),
+    ({"sell_price_history_available": False, "fixed_sell_price": False, "sell_history_missing_hours": 30}, "what_if_sell_history"),
+    ({"sell_price_history_available": False}, "what_if_sell_history_unknown"),
+    ({"sell_price_history_available": True, "fixed_sell_price": True, "sell_history_missing_hours": 0}, None),
+], ids=["fixed price", "no fixed price", "saved before the count", "sell history"])
+async def test_the_result_warns_where_sales_have_no_sell_history(hass, loaded_entry, assumptions, shown):
+    """The warning goes with the main result: the fixed price case says that sales are too high and counts the hours,
+    the case without a fixed price keeps its zero wording, and a saved result without the count gets the wording that is true either way."""
+    coordinator = loaded_entry.runtime_data
+    sim = simulation()
+    sim["assumptions"] = {**sim["assumptions"], **assumptions}
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value=sim))
+    cards = _what_if_markdown(coordinator)
+    await run(hass)
+    rendered = "\n".join(_render(hass, content) for content in cards)
+    for key in SELL_HISTORY_KEYS:
+        assert (DA_TEXTS[key] in rendered) is (key == shown), key
+    if shown == "what_if_sell_history_fixed":
+        assert f"{DA_TEXTS['what_if_sell_history_hours']}: 30." in rendered
+    assert "None" not in rendered and "Undefined" not in rendered
 
 
 async def test_the_markdown_cards_render_the_published_result_and_status(hass, loaded_entry):
