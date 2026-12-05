@@ -350,7 +350,6 @@ class History(HistoryStorage, HistoryQueries):
         net_kwh = ck_tot - dk_tot
         net_cost = cc_tot - dc_tot
         self.charging_history_total = {"charged_kwh": ck_tot, "discharged_kwh": dk_tot, "balance_kwh": net_kwh}
-        self._job_cache.pop("charging_loss", None)  # the measured loss depends on the totals
 
         spacing_style = "display:inline-block; text-align:center;"
         col_charge = (

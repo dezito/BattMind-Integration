@@ -292,6 +292,8 @@ class Pricing:
         charged_total, cost = 0.0, 0.0
         for start, end, hours, bought, sold in slots:
             data = self.interval_power_values(start, end)
+            if end < start + datetime.timedelta(hours=hours, seconds=-1):  # the running interval, cut off at now
+                hours = (end - start).total_seconds() / 3600.0
             charged = data["powerwall_charging_consumption"] / 1000.0 * hours
             if charged <= 0.0:
                 continue
@@ -326,7 +328,7 @@ class Pricing:
         kwh = max(self.percentage_to_kwh(self.get_battery_level()) - min_battery_kwh, min_battery_kwh)
         timestamp = reset_time_to_hour(self.now())
         try:
-            charged_kwh, total_cost, kwh_prices, _ = self._measured_charges(timestamp, lambda content: content > kwh)
+            charged_kwh, total_cost, kwh_prices, _ = self._measured_charges(timestamp, lambda content: content > kwh, until=self.now())
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("Error getting the battery kWh price: %s", err)
             try:

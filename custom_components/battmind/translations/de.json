@@ -39,7 +39,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Heimspeicher Entladeleistung (Watt)",
           "powerwall_charge_discharge_loss": "Lade-/Entladeverlust in Prozent basierend auf Round-Trip-Effizienz (z.B. 10% Verlust = 0.1)",
-          "use_charge_discharge_loss_from_history": "Verwende tatsächliche Lade- und Entladeverluste basierend auf dem Ladeverlauf anstelle des geschätzten Verlusts in der Konfiguration (wird nach 6 vollen Ladezyklen im Verlauf verwendet)",
+          "use_charge_discharge_loss_from_history": "Stattdessen den auf der Seite Analyse gemessenen Verlust verwenden (sobald die dort gemessenen Tage 6 volle Zyklen geladen haben).",
           "battery_charging_efficiency_curve": "AC-Ladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet).",
           "battery_discharging_efficiency_curve": "AC-Entladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet)."
         },
@@ -605,7 +605,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Heimspeicher Entladeleistung (Watt)",
           "powerwall_charge_discharge_loss": "Lade-/Entladeverlust in Prozent basierend auf Round-Trip-Effizienz (z.B. 10% Verlust = 0.1)",
-          "use_charge_discharge_loss_from_history": "Verwende tatsächliche Lade- und Entladeverluste basierend auf dem Ladeverlauf anstelle des geschätzten Verlusts in der Konfiguration (wird nach 6 vollen Ladezyklen im Verlauf verwendet)",
+          "use_charge_discharge_loss_from_history": "Stattdessen den auf der Seite Analyse gemessenen Verlust verwenden (sobald die dort gemessenen Tage 6 volle Zyklen geladen haben).",
           "battery_charging_efficiency_curve": "AC-Ladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet).",
           "battery_discharging_efficiency_curve": "AC-Entladeleistung in W dem Wirkungsgrad in Prozent zuordnen, z. B. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoliert zwischen den Punkten. Leer lassen, damit BattMind die Kurve selbst misst (bis genügend Messungen vorliegen, wird der Round-Trip-Verlust verwendet)."
         },
@@ -1764,7 +1764,7 @@
         "range_step": {"name": "Schrittweite des Kapazitätsbereichs", "description": "Positive Kapazitätsschrittweite in kWh. Zusammen mit range_start und range_end angeben; es werden höchstens 12 Werte simuliert."},
         "module_capacity": {"name": "Kapazität des Batteriemoduls", "description": "Optionaler Modulvergleich. Zusammen mit module_price angeben; die Kandidaten ergänzen ganze Module zur aktuellen Kapazität."},
         "module_price": {"name": "Preis des Batteriemoduls", "description": "Preis für ein Modul in der konfigurierten Währung; Installation und weitere Kosten sind nicht enthalten. Null ist zulässig."},
-        "current_battery_cost": {"name": "Preis der aktuellen Batterie", "description": "Optional, mit dem Modulvergleich: was die aktuelle Batterie insgesamt gekostet hat, mit Wechselrichter und Installation. Ersetzt den aus dem Modulpreis berechneten Preis. Erfordert einen Modulpreis über 0; 0 bedeutet berechnet."},
+        "current_battery_cost": {"name": "Preis der aktuellen Batterie", "description": "Optional: was die aktuelle Batterie insgesamt gekostet hat, mit Wechselrichter und Installation. Ohne den Modulvergleich ergibt er die Amortisation der aktuellen Batterie; mit ihm ersetzt er den aus dem Modulpreis berechneten Preis (Modulpreis über 0 nötig). 0 bedeutet nicht angegeben."},
         "standby_power": {"name": "Standby-Verbrauch der Batterie", "description": "Optional. Konstante Leistung in W, die das Batteriesystem rund um die Uhr verbraucht. Wird bei jeder Konfiguration mit Batterie zur Rechnung addiert; der Ladeplan berücksichtigt sie nicht. 0 bedeutet nicht berücksichtigt."},
         "practice_share": {"name": "In der Praxis erwarteter Anteil", "description": "Optional. Prozentsatz des simulierten Gewinns, den du in der Praxis erwartest. Wird nur vom What-if-Tab verwendet, der ihn neben dem Ergebnis zeigt; die Antwort bleibt unverändert. 0 bedeutet nicht angegeben."},
         "module_count": {"name": "Zusätzliche Batteriemodule", "description": "Anzahl ganzer Module nach der Vergleichsbasis mit aktueller Kapazität; Standardwert 5, höchstens 12."},

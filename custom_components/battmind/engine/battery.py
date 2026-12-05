@@ -9,6 +9,7 @@ from ..utils.capacity import capacity_summary, used_capacity
 from ..utils.efficiency import EfficiencyCurve, efficiency_at_power, learned_efficiency_curve, parse_efficiency_curve
 from ..utils.helpers import float_or_none
 from ..utils.taper import TaperCaps, charge_energy_kwh, taper_caps
+from .analysis.helpers import LOSS_DAY_MIN_CHARGED, loss_days, period_loss
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ class Battery:
         and the taper measurements, and the what-if (no measurements of its own) always use the configured size.
 
         It must never call charging_efficiency(), discharging_efficiency() or get_charging_loss(): get_charging_loss() calls
-        percentage_to_kwh(), which calls this (measured_efficiency_in_use() only looks at the curves, never at the loss)."""
+        this (measured_efficiency_in_use() only looks at the curves, never at the loss)."""
         if "battery_size" not in self._job_cache:
             configured = float(self.config["solar"]["powerwall_battery_size"])
             size, source = configured, "configured"
@@ -101,24 +102,38 @@ class Battery:
         battery = self.get_battery_level() if battery is None else battery
         return max(round(self.percentage_to_kwh(target_level - battery), 2), 0.0)
 
-    def get_charging_loss(self) -> float:
-        """Round trip loss: configured, or measured after LOSS_MEASURE_MIN_CYCLES full cycles of charging.
+    def measured_loss_days(self) -> tuple[dict[str, tuple[float, float, float]], set[str], float]:
+        """loss_days() of the closed analysis days, what the analysis page and the plan measure the loss from, and the charge
+        efficiency their change of the battery level is counted with: without a curve the one of the configured loss, never of
+        the loss in use, which comes from these days (get_charging_loss() would call itself)."""
+        solar = self.config["solar"]
+        efficiency = math.sqrt(1.0 - min(abs(solar["powerwall_charge_discharge_loss"]), 0.9))
+        days = (getattr(self, "analysis_db", None) or {}).get("days")
+        if not days:
+            return {}, set(), efficiency
+        efficiency = efficiency_at_power(self.charging_efficiency_curve(), self.max_kwh_charging * 1000.0, efficiency)
+        today = self.now().date().isoformat()
+        size = self.battery_size_used()[0]
+        # (a restored or imported database can hold anything: this runs in every calculation)
+        closed = {date: day for date, day in days.items() if isinstance(date, str) and date < today and isinstance(day, dict)}
+        values, outliers = loss_days(closed, size / 100, efficiency, size * LOSS_DAY_MIN_CHARGED)
+        return values, outliers, efficiency
 
-        The configured one also when it can't be measured: without a battery level (never the 100 % fail-safe), or when
-        more came out than went in (a negative loss)."""
+    def get_charging_loss(self) -> float:
+        """Round trip loss: configured, or the one the analysis page measures (measured_loss_days()) once the days it counts
+        have charged LOSS_MEASURE_MIN_CYCLES full cycles.
+
+        The configured one also when it can't be measured: without such days, or when more came out than went in (a
+        negative loss)."""
         if "charging_loss" in self._job_cache:
             return self._job_cache["charging_loss"]
         solar = self.config["solar"]
         loss = solar["powerwall_charge_discharge_loss"]
-        charged_kwh = self.charging_history_total.get("charged_kwh", 0.0)
-        if solar["use_charge_discharge_loss_from_history"] and charged_kwh >= LOSS_MEASURE_MIN_CYCLES * solar["powerwall_battery_size"]:
-            level = self.get_battery_level_or_none()
-            if level is not None:
-                in_battery = self.percentage_to_kwh(level - solar["powerwall_battery_level_min"])
-                discharged_kwh = self.charging_history_total.get("discharged_kwh", 0.0) + in_battery
-                measured = 1 - discharged_kwh / charged_kwh
-                if measured >= 0.0:
-                    loss = measured
+        if solar["use_charge_discharge_loss_from_history"]:
+            values, outliers, efficiency = self.measured_loss_days()
+            measured = period_loss(values, outliers, efficiency, LOSS_MEASURE_MIN_CYCLES * solar["powerwall_battery_size"])
+            if measured is not None and measured >= 0.0:
+                loss = measured
         self._job_cache["charging_loss"] = loss
         return loss
 

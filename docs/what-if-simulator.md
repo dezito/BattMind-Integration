@@ -64,8 +64,8 @@ There are two ways to run a simulation.
 
 **From the dashboard.** The **What-if** tab of the BattMind dashboard has the inputs as entities: the
 history in days, the battery size, the battery's standby power (optional), the share expected in practice (optional), a capacity range (a switch with start, end and step) and a module
-comparison (a switch with module capacity, price and number of modules, and optionally the price of the current
-battery). The rules and settings of the
+comparison (a switch with module capacity, price and number of modules), and optionally the price of the current
+battery. The rules and settings of the
 scenario are one entity each (*current*, *on* or *off* for a rule switch; a number or text that has no
 value until you enter one, which means *current*). Turn on **Run simulation** (the switch
 `switch.<prefix>_what_if_run`) to run one; turning it off cancels it. **Reset to current** (a button) clears
@@ -149,8 +149,10 @@ without the battery are then both higher by its cost.
 **practice_share** (%, optional) is how large a part of the simulated gain you expect in practice: the simulation
 knows consumption and solar production in advance, a plan from forecasts does not. The What-if tab then also
 shows the gain of Current and Scenario, and with the module comparison the payback of the whole battery, with
-that share: of what the battery earns after wear (like the hindsight score), while the standby cost is kept
-whole. A setup that earns nothing in the
+that share: for the gain of what the battery earns after wear (like the hindsight score), for the payback of
+its saving before wear (like the payback next to it), while the standby cost is kept
+whole. The wear is taken to shrink with the share, as it does in the gain, so the expected payback is marked
+with ⚠️ when the expected gain after wear is below 0. A setup that earns nothing in the
 simulation is not changed. It is a rough estimate shown next to the unchanged figures; the simulation, the
 response, the payback graph and the summary sentences do not use it. Your hindsight score under the analysis
 is a guide, but it is measured against the best possible plan, not against this simulation, and it varies
@@ -163,7 +165,14 @@ For an optional module comparison, provide **module_capacity** and **module_pric
 replaces the price of the current battery that is otherwise calculated from the module price per kWh, in the payback
 of the whole battery (table, graph and summary). The payback of a module alone and the simulation do not change. It is
 only used with a current battery and a module price above 0; 0 or left out means calculated. If you needed a new
-inverter anyway, subtract its price. On the dashboard it is used when the module comparison is on.
+inverter anyway, subtract its price.
+
+**Without the module comparison**, **current_battery_cost** above 0 gives the payback of the current battery on
+its own (response key **current_payback**, shown under the results on the What-if tab): **battery_size**,
+**cost**, **annual_gain** (against no battery, after wear), **annual_wear**, **annual_saving_before_wear**,
+**payback_before_wear_years**, **method** (`strict`, `estimated` or `unavailable`), **status_reason**,
+**estimated_hours** and **warnings**. It is the **current** result (current configuration and settings), with the
+same requirements and estimate of missing hours as the module comparison, and needs no extra simulation.
 
 The comparison starts with the
 current battery capacity, then simulates that baseline and each cumulative whole-module increase.
@@ -197,7 +206,8 @@ The separate `module_comparison.annual` result preserves those strict annualizat
 an annual estimate for the marginal-module payback table and the payback graph. Each annual row also
 has `annual_bill` (`without` = estimated yearly bill without a battery, `with` = bill with that module
 count; null when unavailable), which the graph uses as the yearly bill of the grey no-battery line and
-of each setup. It targets the complete 365-day requested window; a shorter
+of each setup. **annual_wear** is the estimated yearly wear of that setup (the replayed wear, with missing
+hours filled like the profit). It targets the complete 365-day requested window; a shorter
 window is never extrapolated as a full year. When strict annualization is unavailable only because
 hours are missing, the result uses monthly estimates (rather than scaling the matched gain) if at
 least half of the 8,760 expected hours are matched and the existing calendar-month reference rule
@@ -212,13 +222,31 @@ does not substitute default settings. The `annual.method` is `strict`, `estimate
 `annual.rows[*].module_count` is the number of added modules.
 `cumulative_cost` and `annual_bill` feed the payback graph (a setup's line starts at the current
 battery price (**current_battery_cost**, else calculated from the module price) plus `cumulative_cost` and rises
-with its `annual_bill.with`); the marginal table uses
-the price of the last added module and `marginal_vs_previous.annual_gain` (its `payback_years`). The
+with its `annual_bill.with` less its `annual_wear`); the marginal table uses
+the price of the last added module and `marginal_vs_previous.annual_saving_before_wear` (its
+`payback_before_wear_years`). The
 graph's time for each extra module count is where its line crosses the line before it. It uses the
 unscaled yearly bills, so it equals that figure for the `estimated` method; with `strict`, whose gains
 are scaled to a full year, the graph and the whole-battery columns (also built from `annual_bill`) can
-be somewhat longer than the table's module payback, never shorter. Payback is simple purchase cost
-divided by positive annual gain; zero or negative gain has no payback.
+be somewhat longer than the table's module payback, never shorter. `payback_years` is simple purchase cost
+divided by positive annual gain (after wear); zero or negative gain has no payback.
+
+**The What-if tab calculates payback from the saving before wear:** the wear setting is the battery price
+spread over its lifetime energy, so a payback of the purchase price must not deduct it too.
+`marginal_vs_previous` and `cumulative_vs_baseline` therefore have **annual_saving_before_wear** (the
+`annual_gain` plus the difference in `annual_wear`) and **payback_before_wear_years** (price divided by that
+saving) beside `annual_gain` and `payback_years`, which keep their meaning (after wear). All of them are null
+when the wear or the yearly result is unknown. When the gain after wear is below 0 (for the added module
+`marginal_vs_previous.annual_gain`, for the whole battery the yearly bill without a battery minus `annual_bill.with`)
+and there is a payback before wear, that time is longer than price / yearly wear at the wear cost used in the
+simulation; the tab marks it.
+That is the battery lifetime only when the wear cost was set from the same price: with a higher payback price
+(for example with inverter and installation) the mark can be missing although the time passes the lifetime, and
+with a lower one it can show too early. In the sensor's `view`, `module.rows[*].annual_gain` stays after wear;
+**annual_saving** and `module.payback_basis` tell what the payback times are calculated from.
+Wear is not removed from the simulation: it still decides when the battery is used. The value of the energy
+left in the battery stays net of wear, a small and cautious remainder. Saved results without `annual_wear`
+are shown with the saving after wear.
 
 The annual estimate's `coverage` reports matched and missing hours and their ratio.
 `provenance.reference_months` maps estimated `YYYY-MM` periods to the calendar month numbers used;
@@ -267,7 +295,8 @@ configurations, as in other simulations.
 | Controller | **optimizer_control** (on: whole period optimisation, off: rules), **use_midnight_battery_level**, **solar_charging**, **enhance_battery_efficiency** |
 | Profit and selling | **min_profit_per_kwh**, **min_total_profit**, **min_sell_kwh**, **usage_reserve**, **exclude_sell_hours** |
 | Shown on the What-if tab only | **practice_share** |
-| Module comparison | **module_capacity**, **module_price**, **module_count**, **current_battery_cost** |
+| Module comparison | **module_capacity**, **module_price**, **module_count** |
+| Payback | **current_battery_cost** |
 | Charging rules | **cheapest_hour_fill_planner**, **cheapest_hour_fill_up**, **cheap_price_periods**, **cheapest_price_rise_threshold**, **cheap_price_period_rise_threshold**, **most_expensive_planner**, **needed_before_max_level_planner**, **negative_price_planner**, **grid_charge_to_sell** |
 | Discharging and selling rules | **only_discharge_on_profit**, **prioritize_discharge_hours_by_energy_cost**, **discharge_before_solar**, **most_profit**, **sell_excess_kwh_available**, **force_powerwall_max_hours_old_discharge**, **powerwall_max_hours_old** |
 | Solar | **optimize_solar_charging** |
@@ -300,12 +329,13 @@ the current value beside the scenario value for each setting you changed.
 | **difference.bill** | scenario bill minus current bill; negative is better |
 | **range** | only when all three capacity interval fields are supplied: entries with exactly **battery_size**, **profit**, **bill**, **difference_profit**, **difference_bill**, and **months** (`YYYY-MM` → that month's battery profit; the values sum to **profit** up to cent rounding), each compared with the current configuration |
 | **module_comparison** | only when module capacity and price are supplied: same-assumption current-capacity baseline plus cumulative whole-module results, actual matched-hour coverage, incremental historical gains, separate module costs, and annualization/payback fields when data suffices; **current_battery_cost** only when it was entered |
+| **current_payback** | only when **current_battery_cost** is above 0, without the module comparison: the payback of the current battery (see above) |
 | **coverage** | only when at least 24 hours of the requested period have no data: requested and missing hours, the hours missing before the first simulated hour and inside the period (**gap_hours**), the entity whose history starts last (**limited_by**) and the requested/simulated hours per month |
 | **estimate** | the rough estimate of the whole requested period (see below), or empty when there is too little data |
 
 Both **current** and **scenario** contain the net result with and without the battery, expected profit,
 charged grid/solar energy, energy delivered to the house, sales, wear, the final battery level and the
-profit, net result with the battery (**bill**) and simulated hours per calendar month (**months**). The
+profit, net result with the battery (**bill**), wear and simulated hours per calendar month (**months**). The
 change of the battery level within a month is valued like the energy left at the end, so the months add
 up to the profit and the net result. The items of the net result with the battery add up to **bill**:
 what is bought, minus what is sold, plus wear, minus the value of the energy left (**energy_value**), plus the

@@ -426,6 +426,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     kwargs["module_comparison"] = module_comparison
                 if call.data.get("standby_power"):
                     kwargs["standby_power"] = call.data["standby_power"]
+                if module_comparison is None and call.data.get("current_battery_cost"):
+                    kwargs["current_battery_cost"] = float(call.data["current_battery_cost"])
                 if kwargs:
                     result = await coordinator.async_what_if(
                         overrides, history_days, _progress, **kwargs

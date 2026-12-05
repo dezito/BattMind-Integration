@@ -262,6 +262,63 @@ def _module_payback(module_price: float, annualized_gain: float | None) -> float
     return round(module_price / annualized_gain, 2)
 
 
+def _current_payback(
+    requested_period: dict | None, tz, timestamps: list[float], current: dict, size: float, cost: float,
+    missing_sell_price: bool, missing_sell_cost: bool,
+) -> dict:
+    """The payback of the current battery at the price the user entered: its yearly saving before wear against no
+    battery, with the same eligibility and estimate of missing hours as the module comparison."""
+    annualization = _module_annualization(
+        timestamps, requested_period, tz, missing_sell_price=missing_sell_price, missing_sell_cost=missing_sell_cost,
+    )
+    annual = _module_annual_estimate(
+        requested_period, tz, timestamps, [(0, size, current["months"], current["profit"])], annualization, 0.0,
+        missing_sell_price=missing_sell_price, missing_sell_cost=missing_sell_cost,
+    )
+    row = annual["rows"][0]
+    bill, wear = row["annual_bill"], row["annual_wear"]
+    gain = None if bill["with"] is None or bill["without"] is None else round(bill["without"] - bill["with"], 2)
+    saving = _saving_before_wear(gain, wear, 0.0)
+    return {
+        "battery_size": size,
+        "cost": cost,
+        "annual_gain": gain,
+        "annual_wear": wear,
+        "annual_saving_before_wear": saving,
+        "payback_before_wear_years": _module_payback(cost, saving),
+        "method": annual["method"],
+        "status_reason": annual["status_reason"],
+        "estimated_hours": annual["provenance"]["estimated_hours"],
+    }
+
+
+def _matched_and_estimated(
+    months: dict[str, dict], key: str, requested: dict[str, int], monthly_hours: dict[str, int],
+    references: dict[str, list[int]],
+) -> tuple[float, float]:
+    """A monthly value of the replayed months, and its estimate for the missing hours from the reference months."""
+    by_month: dict[int, list[float]] = {}
+    for name, month in months.items():
+        entry = by_month.setdefault(int(name[5:]), [0.0, 0])
+        entry[0] += float(month[key])
+        entry[1] += int(month["hours"])
+    matched = sum(float(month[key]) for month in months.values())
+    estimated = 0.0
+    for name, reference in references.items():
+        missing = requested[name] - monthly_hours.get(name, 0)
+        if missing > 0:
+            estimated += missing * sum(by_month[number][0] / by_month[number][1] for number in reference) / len(reference)
+    return matched, estimated
+
+
+def _saving_before_wear(gain: float | None, wear: float | None, reference_wear: float | None) -> float | None:
+    """The gain of a setup over another one with the difference in their wear added back: the purchase price already is
+    what the wear stands for, so a payback does not deduct it too. None when a wear is unknown."""
+    if gain is None or wear is None or reference_wear is None:
+        return None
+    return round(gain + wear - reference_wear, 2)
+
+
 def _module_annual_estimate(
     requested_period: dict | None,
     tz,
@@ -325,39 +382,18 @@ def _module_annual_estimate(
                 method = "estimated"
                 estimated_hours = missing_hours
 
-    reference_profits: list[dict[int, list[float]]] = []
-    if method == "estimated":
-        for _, _, months, _ in cases:
-            reference_profit: dict[int, list[float]] = {}
-            for key, month in months.items():
-                month_number = int(key[5:])
-                value = reference_profit.setdefault(month_number, [0.0, 0])
-                value[0] += float(month["profit"])
-                value[1] += int(month["hours"])
-            reference_profits.append(reference_profit)
-
     annual_profits: list[dict[str, float | None]] = []
     annual_totals: list[float | None] = []
-    for case_index, (_, _, months, strict_profit) in enumerate(cases):
+    annual_wears: list[float | None] = []
+    for _, _, months, strict_profit in cases:
         if method == "strict":
-            matched_profit = float(strict_profit)
-            estimated_profit = 0.0
+            matched_profit, estimated_profit = float(strict_profit), 0.0
         elif method == "estimated":
-            matched_profit = sum(float(month["profit"]) for month in months.values())
-            estimated_profit = 0.0
-            for key, reference in references.items():
-                missing = requested[key] - monthly_hours.get(key, 0)
-                if missing <= 0:
-                    continue
-                reference_profit = reference_profits[case_index]
-                per_hour = sum(
-                    reference_profit[month][0] / reference_profit[month][1]
-                    for month in reference
-                ) / len(reference)
-                estimated_profit += missing * per_hour
+            matched_profit, estimated_profit = _matched_and_estimated(months, "profit", requested, monthly_hours, references)
         else:
             annual_profits.append({"matched": None, "estimated": None, "total": None})
             annual_totals.append(None)
+            annual_wears.append(None)
             continue
         total_profit = matched_profit + estimated_profit
         annual_totals.append(total_profit)
@@ -366,6 +402,11 @@ def _module_annual_estimate(
             "estimated": round(estimated_profit, 2),
             "total": round(total_profit, 2),
         })
+        # a missing wear is not 0: the payback then keeps the saving after wear
+        annual_wears.append(
+            sum(_matched_and_estimated(months, "wear", requested, monthly_hours, references))
+            if all("wear" in month for month in months.values()) else None
+        )
 
     annual_without: float | None = None
     if method in ("strict", "estimated") and cases:
@@ -408,6 +449,9 @@ def _module_annual_estimate(
         else:
             cumulative_gain = marginal_gain = None
         cumulative_cost = round(module_price * module_count, 2)
+        wear = annual_wears[index]
+        cumulative_saving = _saving_before_wear(cumulative_gain, wear, annual_wears[0])
+        marginal_saving = _saving_before_wear(marginal_gain, wear, annual_wears[index - 1]) if index else None
         rows.append({
             "module_count": module_count,
             "annual_profit": annual_profits[index],
@@ -415,14 +459,19 @@ def _module_annual_estimate(
                 "without": None if annual_without is None else round(annual_without, 2),
                 "with": None if annual_without is None or profit is None else round(annual_without - profit, 2),
             },
+            "annual_wear": None if wear is None else round(wear, 2),
             "cumulative_cost": cumulative_cost,
             "cumulative_vs_baseline": {
                 "annual_gain": cumulative_gain,
                 "payback_years": _module_payback(cumulative_cost, cumulative_gain),
+                "annual_saving_before_wear": cumulative_saving,
+                "payback_before_wear_years": _module_payback(cumulative_cost, cumulative_saving),
             },
             "marginal_vs_previous": {
                 "annual_gain": marginal_gain,
                 "payback_years": _module_payback(module_price, marginal_gain),
+                "annual_saving_before_wear": marginal_saving,
+                "payback_before_wear_years": _module_payback(module_price, marginal_saving),
             },
         })
 
@@ -470,6 +519,7 @@ class WhatIf:
     def what_if(
         self, data: dict, overrides: dict, progress=None, capacity_range: list[float] | None = None,
         cancel_check=None, module_comparison: dict | None = None, live: dict | None = None, standby_power: float = 0.0,
+        current_battery_cost: float = 0.0,
     ) -> dict:
         """Compare battery assumptions against historical hourly statistics.
 
@@ -696,6 +746,9 @@ class WhatIf:
         standby_power = float(standby_power or 0.0)
         if not math.isfinite(standby_power) or standby_power < 0:
             raise ValueError("Invalid standby power")
+        current_battery_cost = float(current_battery_cost or 0.0)
+        if not math.isfinite(current_battery_cost) or current_battery_cost < 0:
+            raise ValueError("Invalid current battery cost")
         standby_kwh, standby_cost, standby_months = _standby_use(hours, standby_power)
 
         current_config, current_settings = self._what_if_setup({}, live)
@@ -822,7 +875,10 @@ class WhatIf:
                 "start": summaries[0]["start"].isoformat(),
                 "end": summaries[-1]["end"].isoformat(),
                 "months": {
-                    key: {"hours": month["hours"], "profit": round(month["profit"], 2), "bill": round(month["bill"], 2)}
+                    key: {
+                        "hours": month["hours"], "profit": round(month["profit"], 2), "bill": round(month["bill"], 2),
+                        "wear": round(month["wear"], 2),
+                    }
                     for key, month in sorted(replay["months"].items())
                 },
             }
@@ -940,6 +996,21 @@ class WhatIf:
             # what the user paid for the current battery: only used by the payback of the view
             if module_comparison.get("current_battery_cost") is not None:
                 module_result["current_battery_cost"] = float(module_comparison["current_battery_cost"])
+        # the payback of the current battery on its own: with the module comparison its table has it
+        payback_result = None
+        current_size = calculated[current_case]["config"].battery_size
+        if module_comparison is None and current_battery_cost > 0 and current_size > 0:
+            payback_result = _current_payback(
+                data.get("requested_period"), tz, timestamps, calculated[current_case], current_size, current_battery_cost,
+                missing_sell_price=not sell_price_history_available or sell_from_buy_sensor,
+                missing_sell_cost=raw_unknown_cost_hours > 0,
+            )
+            payback_result["warnings"] = {
+                "dst_replay_resets": _module_dst_resets(timestamps, tz),
+                "tariff_estimated_hours": tariff_estimated_hours,
+                "raw_current_sell_cost_hours": raw_current_cost_hours,
+                "raw_unknown_sell_cost_hours": raw_unknown_cost_hours,
+            }
         current_cfg, cfg = current.pop("config"), summary.pop("config")
         coverage, estimate = self._what_if_coverage(
             data.get("requested_period"), tz, timestamps, hours, required, price_sources, current, summary
@@ -987,6 +1058,8 @@ class WhatIf:
             result["range"] = range_results
         if module_result is not None:
             result["module_comparison"] = module_result
+        if payback_result is not None:
+            result["current_payback"] = payback_result
         return result
 
     @staticmethod

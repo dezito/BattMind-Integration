@@ -2532,6 +2532,7 @@ def test_what_if_estimates_the_requested_period_apart_from_the_simulated_result(
                 "hours": 48,
                 "profit": pytest.approx(simulation[column]["profit"], abs=0.02),
                 "bill": pytest.approx(simulation[column]["with"]["bill"], abs=0.02),
+                "wear": pytest.approx(simulation[column]["with"]["wear"], abs=0.02),
             }
         }
     coverage = simulation["coverage"]
@@ -2910,3 +2911,151 @@ def test_what_if_with_the_rules_in_control_builds_the_overview_without_errors(ca
     assert result.error is None, result.error
     assert result.value["current"]["charged_grid_kwh"] > 0  # there are charge hours to show
     assert [record.getMessage() for record in caplog.records if record.levelname == "ERROR"] == []
+
+
+@pytest.mark.parametrize("hours", [365 * 24, 365 * 24 // 2])
+def test_module_payback_before_wear_adds_the_difference_in_wear_back(hours: int) -> None:
+    period, timestamps, monthly_hours = _annual_estimate_fixture(hours)
+    # per hour: the profit after wear of each setup and its wear
+    cases = []
+    for module_count, (profit, wear) in enumerate([(1.0, 0.25), (1.5, 0.5), (1.25, 1.0)]):
+        months = {
+            key: {"hours": count, "profit": count * profit, "bill": 0.0, "wear": count * wear}
+            for key, count in monthly_hours.items()
+        }
+        cases.append((module_count, float(module_count), months, sum(item["profit"] for item in months.values())))
+    annualization = _module_annualization(timestamps, period, datetime.timezone.utc)
+
+    def estimate(items):
+        return _module_annual_estimate(
+            period, datetime.timezone.utc, timestamps, items, annualization, 10000.0,
+            missing_sell_price=False, missing_sell_cost=False,
+        )
+
+    rows = estimate(cases)["rows"]
+
+    assert [row["annual_wear"] for row in rows] == [2190.0, 4380.0, 8760.0]
+    first, second = rows[1]["marginal_vs_previous"], rows[2]["marginal_vs_previous"]
+    # the gain and its payback keep their meaning: after wear
+    assert (first["annual_gain"], first["payback_years"]) == (4380.0, 2.28)
+    assert (first["annual_saving_before_wear"], first["payback_before_wear_years"]) == (6570.0, 1.52)
+    # a module that does not cover its own wear still saves before wear
+    assert (second["annual_gain"], second["payback_years"]) == (-2190.0, None)
+    assert (second["annual_saving_before_wear"], second["payback_before_wear_years"]) == (2190.0, 4.57)
+    assert rows[2]["cumulative_vs_baseline"]["annual_saving_before_wear"] == 8760.0
+    assert rows[0]["marginal_vs_previous"]["annual_saving_before_wear"] is None
+
+    # a missing wear is never treated as 0
+    for months in (case[2] for case in cases):
+        for month in months.values():
+            del month["wear"]
+    old = estimate(cases)["rows"]
+    assert all(row["annual_wear"] is None for row in old)
+    assert old[1]["marginal_vs_previous"]["annual_saving_before_wear"] is None
+    assert old[1]["marginal_vs_previous"]["payback_before_wear_years"] is None
+
+
+def test_what_if_months_carry_the_wear_of_the_replay(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    data = _what_if_data(engine)
+    estimate, seen = what_if_module._module_annual_estimate, []
+
+    def capture(period, tz, timestamps, cases, *args, **kwargs):
+        seen.extend(cases)
+        return estimate(period, tz, timestamps, cases, *args, **kwargs)
+
+    monkeypatch.setattr(what_if_module, "_module_annual_estimate", capture)
+    result = engine.run_job(
+        realistic_snapshot(now, 40, {"optimizer_control": True}),
+        engine.what_if, deepcopy(data), {"wear_cost_per_kwh": 0.05},
+        module_comparison={"module_capacity": 2.5, "module_price": 1000.0, "module_count": 1},
+    )
+
+    assert result.error is None, result.error
+    months = seen[0][2]  # the current capacity with the same settings as the scenario
+    assert result.value["scenario"]["with"]["wear"] > 0
+    assert sum(month["wear"] for month in months.values()) == pytest.approx(
+        result.value["scenario"]["with"]["wear"], abs=0.01 * (len(months) + 1)
+    )
+
+
+def test_what_if_gives_the_payback_of_the_current_battery_without_extra_simulations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    data = _what_if_data(engine)
+    end = datetime.datetime(2025, 1, 1, tzinfo=datetime.timezone.utc).timestamp()
+    start = end - 365 * 86400
+    data["requested_period"] = {"start": start, "end": end}
+    for key, series in data["stats"].items():
+        data["stats"][key] = [(start + i * 3600, series[i % len(series)][1]) for i in range(365 * 24)]
+    real_replay, replays = what_if_module.replay_history, []
+
+    def short_replay(engine_class, config, prefix, texts, settings, tz, hours, sell, level, progress, cancel_check):
+        replays.append(1)
+        return real_replay(engine_class, config, prefix, texts, settings, tz, hours[:48], sell, level, progress, cancel_check)
+
+    monkeypatch.setattr(what_if_module, "replay_history", short_replay)
+    snap = realistic_snapshot(datetime.datetime.combine(DAY, datetime.time(3, 30)), 40, {"optimizer_control": True})
+
+    def run(**kwargs) -> dict:
+        replays.clear()
+        result = engine.run_job(snap, engine.what_if, deepcopy(data), {"wear_cost_per_kwh": 0.05}, **kwargs)
+        assert result.error is None, result.error
+        return result.value
+
+    plain = run()
+    simulations = len(replays)
+    priced = run(current_battery_cost=30000.0)
+    assert len(replays) == simulations and "current_payback" not in plain
+    assert priced["current"] == plain["current"] and priced["scenario"] == plain["scenario"]
+    payback = priced["current_payback"]
+    current = priced["current"]
+    assert payback["method"] == "strict" and payback["cost"] == 30000.0
+    assert payback["annual_wear"] == pytest.approx(current["with"]["wear"], abs=0.1)
+    assert payback["annual_saving_before_wear"] == pytest.approx(payback["annual_gain"] + payback["annual_wear"], abs=0.01)
+    assert payback["payback_before_wear_years"] == round(30000.0 / payback["annual_saving_before_wear"], 2)
+    # with the module comparison its table has the payback
+    both = run(
+        current_battery_cost=30000.0, module_comparison={"module_capacity": 2.5, "module_price": 1000, "module_count": 1}
+    )
+    assert "current_payback" not in both
+
+    failed = engine.run_job(snap, engine.what_if, deepcopy(data), {}, current_battery_cost=-1.0)
+    assert failed.error is not None
+
+
+@pytest.mark.parametrize(
+    "hours, flags, method, reason",
+    [
+        (365 * 24, {}, "strict", None),
+        (365 * 24 // 2, {}, "estimated", None),
+        (365 * 24, {"missing_sell_price": True}, "unavailable", "missing_sell_price"),
+        (365 * 24, {"missing_sell_cost": True}, "unavailable", "missing_sell_cost"),
+        (365 * 24 // 2 - 1, {}, "unavailable", "insufficient_coverage"),
+    ],
+)
+def test_the_current_payback_follows_the_eligibility_of_the_yearly_figures(hours, flags, method, reason) -> None:
+    period, timestamps, monthly_hours = _annual_estimate_fixture(hours)
+    # per hour: 0.25 gained after wear, 0.05 of wear
+    months = {
+        key: {"hours": count, "profit": count * 0.25, "bill": count * 1.0, "wear": count * 0.05}
+        for key, count in monthly_hours.items()
+    }
+    current = {"months": months, "profit": sum(month["profit"] for month in months.values())}
+
+    payback = what_if_module._current_payback(
+        period, datetime.timezone.utc, timestamps, current, 10.0, 26280.0,
+        **{"missing_sell_price": False, "missing_sell_cost": False, **flags},
+    )
+
+    assert (payback["method"], payback["status_reason"]) == (method, reason)
+    if method == "unavailable":
+        values = ("annual_gain", "annual_wear", "annual_saving_before_wear", "payback_before_wear_years")
+        assert [payback[key] for key in values] == [None] * 4
+    else:
+        # a year of 8760 hours: 2190 after wear, 438 of wear, 26280 / 2628 = 10 years
+        assert (payback["annual_gain"], payback["annual_wear"]) == (2190.0, 438.0)
+        assert (payback["annual_saving_before_wear"], payback["payback_before_wear_years"]) == (2628.0, 10.0)
+        assert payback["estimated_hours"] == 8760 - hours

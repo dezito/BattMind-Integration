@@ -12,7 +12,7 @@ import pytest
 import voluptuous as vol
 import yaml
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.template import Template
 
@@ -199,8 +199,11 @@ async def test_range_modules_and_scenario_overrides_reach_the_simulation(hass, l
     assert hass.states.get(f"binary_sensor.{PREFIX}_what_if_has_modules").state == "on"
 
 
-@pytest.mark.parametrize(("modules", "cost", "sent"), [(True, 30000, True), (True, 0, False), (False, 30000, False)])
-async def test_the_current_battery_cost_is_part_of_the_module_comparison_only(hass, loaded_entry, modules, cost, sent):
+@pytest.mark.parametrize(
+    ("modules", "cost", "in_modules", "alone"),
+    [(True, 30000, 30000.0, None), (True, 0, None, None), (False, 30000, None, 30000.0), (False, 0, None, None)],
+)
+async def test_the_current_battery_cost_goes_to_the_modules_or_alone(hass, loaded_entry, modules, cost, in_modules, alone):
     coordinator = loaded_entry.runtime_data
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value=simulation()))
     await set_number(hass, "what_if_battery_size", 20)
@@ -213,7 +216,8 @@ async def test_the_current_battery_cost_is_part_of_the_module_comparison_only(ha
     call = coordinator.async_what_if.call_args
     # never an override of the scenario
     assert call.args[0] == {"battery_size": 20.0}
-    assert call.kwargs.get("module_comparison", {}).get("current_battery_cost") == (30000.0 if sent else None)
+    assert call.kwargs.get("module_comparison", {}).get("current_battery_cost") == in_modules
+    assert call.kwargs.get("current_battery_cost") == alone
 
 
 @pytest.mark.parametrize(("power", "sent"), [(50, 50.0), (0, None)])
@@ -657,12 +661,10 @@ async def test_service_passes_the_current_battery_cost_to_the_module_comparison(
         patch("custom_components.battmind.persistent_notification.async_create"),
         patch("custom_components.battmind._what_if_notification", return_value="finished"),
     ):
-        # a price alone is not silently ignored
-        with pytest.raises(ServiceValidationError):
-            await hass.services.async_call(DOMAIN, "what_if", data, blocking=True, return_response=True)
-        coordinator.async_what_if.assert_not_called()
-        # 0 is "not entered": on its own it is no module comparison
-        assert what_if_module_options({"current_battery_cost": 0}) is None
+        # a price alone is no module comparison: it asks for the payback of the current battery
+        assert what_if_module_options(data) is None and what_if_module_options({"current_battery_cost": 0}) is None
+        await hass.services.async_call(DOMAIN, "what_if", data, blocking=True, return_response=True)
+        assert coordinator.async_what_if.call_args.kwargs == {"current_battery_cost": 30000.0}
         await hass.services.async_call(
             DOMAIN, "what_if", {**data, "module_capacity": 2.5, "module_price": 1000},
             blocking=True, return_response=True,
@@ -965,11 +967,18 @@ async def test_the_what_if_snapshot_has_the_units_of_every_statistic(hass, loade
     assert snapshot.tz is not None
 
 
+def _measure_a_loss(engine) -> None:
+    """Analysis days that charged enough full cycles for a measured round trip loss of 20 %."""
+    engine.analysis_db["days"].update({
+        (DAY - datetime.timedelta(days=100 + number)).isoformat():
+        {"charged": 30.0, "discharged": 24.0, "soc_start": 50.0, "soc_end": 50.0} for number in range(40)})
+
+
 def test_the_what_if_engine_of_its_own_gets_the_same_setup_as_the_live_engine() -> None:
     """The live round trip loss and measured curves reach the replay: a fresh engine has neither."""
     engine, now, _, _ = _measured_engine()
     engine.config["solar"]["use_charge_discharge_loss_from_history"] = True
-    engine.charging_history_total = {"charged_kwh": 1000.0, "discharged_kwh": 800.0}
+    _measure_a_loss(engine)
     snap = analysis_snapshot(now, 50)
     overrides = {"battery_size": 30.0, "round_trip_loss": 12.0}
     expected = engine.run_job(snap, engine._what_if_setup, overrides).value
@@ -1002,7 +1011,7 @@ def test_the_simulation_gives_the_same_result_on_an_engine_of_its_own(optimizer_
     data = _what_if_data(engine, days=2)
     snap = realistic_snapshot(datetime.datetime.combine(DAY, datetime.time(3, 30)), 40, settings)
     # the live engine has measured values of its own
-    engine.charging_history_total = {"charged_kwh": 1000.0, "discharged_kwh": 800.0}
+    _measure_a_loss(engine)
     engine.config["solar"]["use_charge_discharge_loss_from_history"] = True
 
     old = engine.run_job(snap, engine.what_if, data, {"battery_size": 25.0}, **extra)
@@ -1152,3 +1161,63 @@ async def test_the_markdown_cards_render_the_published_result_and_status(hass, l
     await run(hass)
     rendered = "\n".join(_render(hass, content) for content in cards)
     assert "Sammenligningen kræver Home Assistants historik (Recorder)" in rendered
+
+
+async def test_the_module_table_shows_the_basis_of_the_payback(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    comparison = module_comparison()
+    cards = _what_if_markdown(coordinator)
+
+    async def rendered(sim) -> str:
+        coordinator.async_what_if = AsyncMock(return_value=JobResult(value=sim))
+        await run(hass)
+        return "\n".join(_render(hass, content) for content in cards)
+
+    # an older result: after wear, with a hint to run again
+    text = await rendered(simulation(module_comparison=comparison))
+    assert "tæller to gange" in text and "besparelse pr. år før slid" not in text and "⚠️" not in text
+
+    # a new result: before wear; the current battery does not cover its wear and is flagged
+    comparison = deepcopy(comparison)
+    for row, (bill, wear) in zip(comparison["annual"]["rows"], [(1300.0, 500.0), (950.0, 200.0), (930.0, 210.0)]):
+        row["annual_bill"]["with"] = bill
+        row["annual_wear"] = wear
+    comparison["annual"]["rows"][1]["marginal_vs_previous"].update(
+        annual_gain=350.0, payback_years=2.86, annual_saving_before_wear=50.0, payback_before_wear_years=20.0
+    )
+    await set_number(hass, "what_if_practice_share", 80)
+    text = await rendered(simulation(module_comparison=comparison))
+    assert "ekstra besparelse pr. år før slid" in text and "besparelse pr. år før slid mod intet batteri" in text
+    assert "5.00 år ⚠️" in text and "20.00 år |" in text and "levetid" in text
+    # the current battery does not cover its wear in practice either: 2000 / (80 % of 400)
+    assert "6.25 år ⚠️" in text
+    assert "tæller to gange" not in text and "None" not in text and "Undefined" not in text
+
+
+async def test_the_payback_of_the_current_battery_renders_without_the_module_comparison(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    cards = _what_if_markdown(coordinator)
+
+    async def rendered(payback) -> str:
+        coordinator.async_what_if = AsyncMock(return_value=JobResult(value=simulation(current_payback=payback)))
+        await run(hass)
+        return "\n".join(_render(hass, content) for content in cards)
+
+    payback = {
+        "battery_size": 10.0, "cost": 30000.0, "annual_gain": 2000.0, "annual_wear": 500.0,
+        "annual_saving_before_wear": 2500.0, "payback_before_wear_years": 12.0, "method": "estimated",
+        "status_reason": None, "estimated_hours": 100,
+        "warnings": {"dst_replay_resets": 2, "tariff_estimated_hours": 0, "raw_current_sell_cost_hours": 0},
+    }
+    await set_number(hass, "what_if_practice_share", 80)
+    text = await rendered(payback)
+    for expected in (
+        "Tilbagebetaling for nuværende batteri (10.0 kWh)", "30000.00", "2500.00", "12 år", "15 år",
+        "trækker ikke slid fra", "Estimerede timer: 100.", "antal nulstillinger (2)",
+    ):
+        assert expected in text, expected
+    assert "None" not in text and "Undefined" not in text
+
+    unavailable = {**payback, "annual_saving_before_wear": None, "status_reason": "missing_sell_price"}
+    text = await rendered(unavailable)
+    assert "Historiske salgspriser mangler" in text and "2500.00" not in text

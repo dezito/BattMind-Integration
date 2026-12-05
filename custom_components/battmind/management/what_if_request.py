@@ -131,8 +131,8 @@ def what_if_module_options(data: dict) -> dict | None:
     has_capacity = "module_capacity" in data
     has_price = "module_price" in data
     has_count = "module_count" in data
-    has_cost = data.get("current_battery_cost", 0) != 0  # 0 is not entered, also on its own
-    if not has_capacity and not has_price and not has_count and not has_cost:
+    # a current battery price alone is no module comparison: it gives the payback of the current battery
+    if not has_capacity and not has_price and not has_count:
         return None
     if not has_capacity or not has_price:
         raise ServiceValidationError(

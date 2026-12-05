@@ -8,7 +8,7 @@ from ...const import CHARGING_TYPES, price_decimals, scaled
 from ...utils.capacity import capacity_summary
 from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_steps, parse_efficiency_curve
 from ...utils.taper import band_powers
-from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, LOSS_DAY_MIN_CHARGED, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, loss_days, measured_loss, old_score_figures, score_figures
+from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
 from .reasons import REASON_MAX, REASON_NEAR_SCORE
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,16 +91,10 @@ class AnalysisPublishing:
             month["days"] += 1
 
         # measured round trip loss of the closed days, outliers left out --------
-        charge_efficiency = self.charging_efficiency()
-        loss_values, loss_outliers = loss_days(closed, size / 100, charge_efficiency, size * LOSS_DAY_MIN_CHARGED)
+        loss_values, loss_outliers, charge_efficiency = self.measured_loss_days()
 
         def loss_of(first: str = "", last: str = "9999") -> float | None:
-            """Measured round trip loss of the days first..last: what went in and did not come out."""
-            selected = [value for date, value in loss_values.items() if first <= date <= last and date not in loss_outliers]
-            charged = sum(value[0] for value in selected)
-            if charged < size:
-                return None
-            return measured_loss(charged, sum(value[1] for value in selected), sum(value[2] for value in selected), charge_efficiency)
+            return period_loss(loss_values, loss_outliers, charge_efficiency, size, first, last)
 
         def outliers_of(first: str = "", last: str = "9999") -> int:
             return sum(1 for date in loss_outliers if first <= date <= last)

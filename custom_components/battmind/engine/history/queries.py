@@ -89,10 +89,9 @@ class HistoryQueries:
         if not isinstance(powerwall_kwh_price, (int, float)):
             powerwall_kwh_price = self.get_powerwall_kwh_price()
 
-        if slots:
-            # the prices differ within the hour: the energy of every interval at the price of that interval
-            flows = self._flows_by_interval(slots, powerwall_kwh_price)
-        else:
+        # the prices differ within the hour: the energy of every interval at the price of that interval
+        flows = self._flows_by_interval(slots, powerwall_kwh_price) if slots else None
+        if flows is None:  # else the hour as a whole, also when an interval the battery was active in has no price
             flows = hour_flows(self.power_values(start, end), 1.0, buy_price, sell_price, powerwall_kwh_price)
         home_consumption_kwh = flows["home_consumption_kwh"]
         solar_production_kwh = flows["solar_production_kwh"]
@@ -166,15 +165,16 @@ class HistoryQueries:
             )
         return session_dict
 
-    def _flows_by_interval(self, slots: list[tuple], battery_price: float) -> dict:
+    def _flows_by_interval(self, slots: list[tuple], battery_price: float) -> dict | None:
         """hour_flows() of an hour whose price intervals differ: every interval with its own readings and prices, added up.
-        The prices per kWh are the cost per kWh. An interval in which the battery did something needs both its prices."""
+        The prices per kWh are the cost per kWh. An interval in which the battery did something needs both its prices:
+        None without them, and the hour is booked as a whole at its average (user decision)."""
         totals = dict.fromkeys(FLOW_SUMS, 0.0)
         for start, end, hours, bought, sold in slots:
             data = self.interval_power_values(start, end)
             active = data["powerwall_charging_consumption"] > 0.0 or data["powerwall_discharging_consumption"] > 0.0
             if active and (bought is None or sold is None):
-                raise ValueError(f"Buy or sell price not found for timestamp {start}. buy_price: {bought}, sell_price: {sold}")
+                return None
             flows = hour_flows(
                 data, hours,
                 0.0 if bought is None else self.buy_value(bought), 0.0 if sold is None else self.sell_value(sold), battery_price,

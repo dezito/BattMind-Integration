@@ -202,9 +202,9 @@ def replay_history(
     hours: the actual hours (consumption and solar surplus in kWh, buy price, sell value);
     sell: the sell price per hour the planner sees (hours without a sell price can't sell);
     progress: called with the number of executed hours after every plan.
-    months: the hours, profit and bill with the battery per calendar month ("YYYY-MM"); the change
+    months: the hours, profit, bill with the battery and wear per calendar month ("YYYY-MM"); the change
     of the battery level in a month is valued like the energy left at the end, so the months add up
-    to the profit and the bill of the summaries.
+    to the profit, the bill and the wear of the summaries.
     """
     replay_class = type("ReplayEngine", (ReplayInputs, engine_class), {})
     if cancel_check is not None:
@@ -232,7 +232,9 @@ def replay_history(
                 segment, 0.0, cfg, [FALLBACK_ACTION[0]] * len(segment), 0.0, start_energy_as_cost=True
             ))
             for hour in segment:
-                month = months.setdefault(hour.timestamp.strftime("%Y-%m"), {"hours": 0, "profit": 0.0, "bill": 0.0})
+                month = months.setdefault(
+                    hour.timestamp.strftime("%Y-%m"), {"hours": 0, "profit": 0.0, "bill": 0.0, "wear": 0.0}
+                )
                 month["hours"] += 1
                 month["bill"] += hour.consumption * hour.buy - hour.solar * hour.sell
         if progress is not None:
@@ -266,10 +268,13 @@ def replay_history(
             for hour, (action, limit) in zip(window[:execute], run(now, level, engine.replay_plan, window, sell, execute)):
                 details: dict = {}
                 previous_level = level
-                level, cost, _, _ = step_hour(hour, level, action, cfg, limit, details)
+                level, cost, delivered, _ = step_hour(hour, level, action, cfg, limit, details)
                 stored_value = (level - previous_level) * to_kwh * end_value
-                month = months.setdefault(hour.timestamp.strftime("%Y-%m"), {"hours": 0, "profit": 0.0, "bill": 0.0})
+                month = months.setdefault(
+                    hour.timestamp.strftime("%Y-%m"), {"hours": 0, "profit": 0.0, "bill": 0.0, "wear": 0.0}
+                )
                 month["hours"] += 1
+                month["wear"] += delivered * cfg.wear
                 month["profit"] += hour.consumption * hour.buy - hour.solar * hour.sell - cost + stored_value
                 month["bill"] += cost - stored_value
                 actions.append(action)

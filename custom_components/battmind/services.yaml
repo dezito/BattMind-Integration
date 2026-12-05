@@ -98,7 +98,7 @@ what_if:
           mode: box
     current_battery_cost:
       name: Current battery cost
-      description: Optional, with the module comparison. What the current battery cost in total, with inverter and installation. Replaces the price calculated from the module price. Needs a module price above 0; 0 means calculated.
+      description: "Optional: what the current battery cost in total, with inverter and installation. Without the module comparison it gives the payback of the current battery; with it, it replaces the price calculated from the module price (needs a module price above 0). 0 means not entered."
       selector:
         number:
           min: 0

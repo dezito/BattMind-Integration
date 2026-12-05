@@ -384,9 +384,13 @@ conditions:
     value_template: >-
       {{ action in battmind_actions
          or (fail_safe and not_loaded and trigger.id == 'start' and trigger.platform == 'homeassistant') }}
-  - alias: Started or reloaded - only when the action is repeated, or BattMind is not loaded
+  # without a repeat only a forced mode that no run watches any more (the reload ended it): a run that is alive may still be
+  # sending its commands, and "mode: restart" would cut it off without sending them again
+  - alias: Started or reloaded - only when the action is repeated or no longer watched, or BattMind is not loaded
     condition: template
-    value_template: "{{ trigger.id != 'start' or repeat_seconds | float > 0 or not_loaded }}"
+    value_template: >-
+      {{ trigger.id != 'start' or repeat_seconds | float > 0 or not_loaded
+         or (watched and this.attributes.current | default(0) | int(0) == 0) }}
   - alias: Discharging into the car changed - only matters while the car is charging
     condition: template
     value_template: "{{ trigger.id != 'ev_discharge' or car_charging }}"
@@ -463,6 +467,13 @@ actions:
               {{ watched and states(battmind_action) == action and valid_until > 0 and as_timestamp(now()) > valid_until }}
             run_action: "{{ 'discharge_allowed' if sent_stale else action }}"
         - choose:
+            # without a repeat a start or reload sends nothing: the run only watches what was sent before, which the
+            # reload stopped, until it gets too old
+            - alias: Started or reloaded without a repeat - watch only
+              conditions: >-
+                {{ trigger is defined and trigger.id | default('') == 'start' and repeat_seconds | float <= 0
+                   and repeat.index == 1 and not sent_stale }}
+              sequence: []
             - alias: Stop battery
               conditions: "{{ run_action == 'battery_stopped' }}"
               sequence: !input battery_stopped

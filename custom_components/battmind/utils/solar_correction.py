@@ -24,6 +24,9 @@ SOLAR_CORRECTION_MIN_HOUR_KWH = 0.3  # a forecast hour below this (dawn, dusk) i
 SOLAR_CORRECTION_LOW = 0.5  # the factor is kept between these
 SOLAR_CORRECTION_HIGH = 1.5
 KEY_FORMAT = "%Y-%m-%dT%H"  # an hour in the stored data (naive local time, like the analysis hours)
+# How the forecast was read for the stored hours. Without it, hours of Forecast.Solar may be from Home Assistant 2026.11 or later read
+# one hour early (its keys moved, utils/solar_forecast.py), so there they are dropped once (user decision).
+SOLAR_CORRECTION_READING = 2
 
 
 def skip_reason(measured: bool) -> str | None:
@@ -73,9 +76,10 @@ def solar_factor(pairs: dict, today: datetime.date, export_limited: bool = False
     return result
 
 
-def clean_solar_correction(value) -> dict:
-    """The stored data: {"source", "pairs", "pending"}. An old backup has none and a malformed one is dropped, never guessed. An hour
-    that was left out for a reason this version does not know stays left out."""
+def clean_solar_correction(value, forecast_solar_by_start: bool = False) -> dict:
+    """The stored data: {"source", "pairs", "pending", "reading"}. An old backup has none and a malformed one is dropped, never guessed.
+    An hour that was left out for a reason this version does not know stays left out. forecast_solar_by_start: this Home Assistant keys
+    Forecast.Solar by the start of a period (SOLAR_CORRECTION_READING)."""
     value = value if isinstance(value, dict) else {}
     pairs = {}
     for key, entry in (value.get("pairs") if isinstance(value.get("pairs"), dict) else {}).items():
@@ -89,4 +93,7 @@ def clean_solar_correction(value) -> dict:
             limit = "unknown"
         pairs[key] = {"raw": entry["raw"], "meas": entry["meas"], **({"skip": skip} if skip else {}), **({"limit": limit} if limit else {})}
     pending = {key: raw for key, raw in (value.get("pending") if isinstance(value.get("pending"), dict) else {}).items() if isinstance(key, str) and _number(raw) is not None}
-    return {"source": value["source"] if isinstance(value.get("source"), str) else None, "pairs": pairs, "pending": pending}
+    source = value["source"] if isinstance(value.get("source"), str) else None
+    if forecast_solar_by_start and source == "forecast_solar" and "reading" not in value:
+        pairs, pending = {}, {}
+    return {"source": source, "pairs": pairs, "pending": pending, "reading": SOLAR_CORRECTION_READING}

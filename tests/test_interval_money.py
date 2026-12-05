@@ -169,10 +169,19 @@ def test_an_hourly_price_on_four_quarters_books_the_same_whenever_the_hour_charg
     assert session["charged"]["cost"] == pytest.approx(2.0 * session["charged"]["kWh"], abs=0.002)
 
 
-def test_an_interval_with_energy_and_no_price_is_not_booked_at_another_price(monkeypatch) -> None:
-    engine, snap = _measured(monkeypatch, charge={45: 4000}, buy={0: 1.0, 15: 4.0, 30: 2.0})
+def test_an_interval_with_energy_and_no_price_books_the_hour_at_its_average(monkeypatch) -> None:
+    """The quarter from 12:45 has no price: the hour is booked as a whole at its hour average (hourly_price_averages(): here
+    the mean of the three known quarters), never at one interval's price alone, and the hour is not lost (user decision)."""
+    session = _book(*_measured(monkeypatch, charge={45: 4000}, buy={0: 1.0, 15: 4.0, 30: 2.0}))
+    assert session["prices"]["buy_price"] == pytest.approx(7.0 / 3, abs=0.001)
+    assert session["charged"]["kWh"] == pytest.approx(1.0, abs=0.001)
+    assert session["charged"]["price"] == pytest.approx(7.0 / 3, abs=0.001)
+
+
+def test_an_hour_without_any_price_is_still_not_booked(monkeypatch) -> None:
+    engine, snap = _measured(monkeypatch, charge={45: 4000}, buy={120: 1.0})
     result = engine.run_job(snap, engine.charging_history, HOUR, False, None, 1.0)
-    assert isinstance(result.error, ValueError)
+    assert "price not found" in str(result.error)
 
 
 def test_an_interval_without_energy_needs_no_price(monkeypatch) -> None:
@@ -406,3 +415,26 @@ def test_the_solar_forecast_of_an_hour_is_worth_the_average_of_its_sell_prices(m
     result = engine.run_job(snap, engine.get_solar_kwh_forecast)
     assert result.error is None, result.error
     assert result.value[noon][1] == pytest.approx(HOUR_AVERAGE)
+
+
+def test_the_running_hour_counts_in_the_battery_price_only_up_to_now(monkeypatch) -> None:
+    """5 kW for 6 minutes at 3.0 is 0.5 kWh, not the 5 kWh it would be at the end of the hour: the rest of what the battery
+    holds was charged the hour before, at 0.5."""
+    engine, snap = _measured(monkeypatch, charge={0: 5000}, now=HOUR.replace(minute=6))
+    before = HOUR - datetime.timedelta(hours=1)
+    first = (HOUR - datetime.timedelta(hours=2)).replace(tzinfo=TZ).timestamp()
+    snap.buffers["sensor.battery_power"] = [(first, 0.0), (before.replace(tzinfo=TZ).timestamp(), -5000.0),
+                                            (HOUR.replace(tzinfo=TZ).timestamp(), -5000.0)]
+    prices = {hour + datetime.timedelta(minutes=minute): price for hour, price in ((before, 0.5), (HOUR, 3.0)) for minute in (0, 15, 30, 45)}
+    monkeypatch.setattr(engine, "get_grid_prices", lambda update_prices=False: prices)
+    result = engine.run_job(snap, engine.battery_unit_price)
+    assert result.error is None, result.error
+    assert result.value == pytest.approx((0.5 * 3.0 + 5.0 * 0.5) / 5.5, abs=0.001)
+
+
+def test_the_running_interval_weighs_in_the_battery_price_only_up_to_now(monkeypatch) -> None:
+    """A steady 5 kW until 12:16: 15 minutes at 1.0 and one minute at 4.0, not two whole quarters."""
+    engine, snap = _measured(monkeypatch, charge={0: 5000, 15: 5000}, buy={0: 1.0, 15: 4.0, 30: 4.0, 45: 4.0}, now=HOUR.replace(minute=16))
+    result = engine.run_job(snap, engine.battery_unit_price)
+    assert result.error is None, result.error
+    assert result.value == pytest.approx((15 * 1.0 + 1 * 4.0) / 16, abs=0.005)

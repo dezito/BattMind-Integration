@@ -105,7 +105,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Den højeste effekt batteriet aflader med. Begrænser hvor meget der kan sælges pr. time.",
           "powerwall_charge_discharge_loss": "Tab for en hel op- og afladning som brøkdel: 0,1 = 10 % tab. Lægges oven i prisen på strømmen i batteriet.",
-          "use_charge_discharge_loss_from_history": "Beregn tabet ud fra ladehistorikken i stedet (bruges når der er historik for 6 fulde ladecyklusser).",
+          "use_charge_discharge_loss_from_history": "Brug i stedet det ladetab, der måles på siden Analyse (bruges, når de dage, der måles dér, har opladet 6 fulde cyklusser).",
           "battery_charging_efficiency_curve": "Knyt AC-ladeeffekt i W til virkningsgrad i procent, f.eks. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpolerer mellem punkterne. Lad feltet stå tomt, så måler BattMind selv kurven (round-trip-tabet bruges, indtil der er nok målinger).",
           "battery_discharging_efficiency_curve": "Knyt AC-afladeeffekt i W til virkningsgrad i procent, f.eks. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpolerer mellem punkterne. Lad feltet stå tomt, så måler BattMind selv kurven (round-trip-tabet bruges, indtil der er nok målinger)."
         }
@@ -667,7 +667,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Den højeste effekt batteriet aflader med. Begrænser hvor meget der kan sælges pr. time.",
           "powerwall_charge_discharge_loss": "Tab for en hel op- og afladning som brøkdel: 0,1 = 10 % tab. Lægges oven i prisen på strømmen i batteriet.",
-          "use_charge_discharge_loss_from_history": "Beregn tabet ud fra ladehistorikken i stedet (bruges når der er historik for 6 fulde ladecyklusser).",
+          "use_charge_discharge_loss_from_history": "Brug i stedet det ladetab, der måles på siden Analyse (bruges, når de dage, der måles dér, har opladet 6 fulde cyklusser).",
           "battery_charging_efficiency_curve": "Knyt AC-ladeeffekt i W til virkningsgrad i procent, f.eks. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpolerer mellem punkterne. Lad feltet stå tomt, så måler BattMind selv kurven (round-trip-tabet bruges, indtil der er nok målinger).",
           "battery_discharging_efficiency_curve": "Knyt AC-afladeeffekt i W til virkningsgrad i procent, f.eks. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpolerer mellem punkterne. Lad feltet stå tomt, så måler BattMind selv kurven (round-trip-tabet bruges, indtil der er nok målinger)."
         }
@@ -1278,7 +1278,7 @@
         "range_step": {"name": "Trin i kapacitetsinterval", "description": "Positivt kapacitetstrin i kWh. Angiv det sammen med range_start og range_end; højst 12 værdier simuleres."},
         "module_capacity": {"name": "Batterimodulkapacitet", "description": "Valgfri modulsammenligning. Angiv sammen med module_price; kandidater tilføjer hele moduler til den nuværende kapacitet."},
         "module_price": {"name": "Batterimodulpris", "description": "Pris for ét modul i den konfigurerede valuta; installation og andre omkostninger er ikke medregnet. Nul er tilladt."},
-        "current_battery_cost": {"name": "Pris på nuværende batteri", "description": "Valgfri, sammen med modulsammenligningen: hvad det nuværende batteri har kostet i alt, med inverter og montering. Erstatter prisen beregnet ud fra modulprisen. Kræver en modulpris over 0; 0 betyder beregnet."},
+        "current_battery_cost": {"name": "Pris på nuværende batteri", "description": "Valgfri: hvad det nuværende batteri har kostet i alt, med inverter og montering. Uden modulsammenligningen giver den tilbagebetalingen for det nuværende batteri; med den erstatter den prisen beregnet ud fra modulprisen (kræver en modulpris over 0). 0 betyder ikke angivet."},
         "standby_power": {"name": "Batteriets standbyforbrug", "description": "Valgfri. Den konstante effekt i W, batterianlægget bruger døgnet rundt. Lægges til regningen for hver opsætning med batteri; ladeplanen tager ikke højde for den. 0 betyder ikke regnet med."},
         "practice_share": {"name": "Andel forventet i praksis", "description": "Valgfri. Den procentdel af den simulerede gevinst, du forventer i praksis. Bruges kun af What-if-fanen, som viser den ved siden af resultatet; svaret er uændret. 0 betyder ikke angivet."},
         "module_count": {"name": "Ekstra batterimoduler", "description": "Antal hele moduler efter grundlinjen med nuværende kapacitet; standard er 5, højst 12."},

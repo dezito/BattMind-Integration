@@ -39,7 +39,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Moc rozładowania magazynu (W)",
           "powerwall_charge_discharge_loss": "Straty ładowania/rozładowania (%)",
-          "use_charge_discharge_loss_from_history": "Używaj rzeczywistych strat ładowania i rozładowania na podstawie historii ładowania zamiast szacowanych strat w konfiguracji (używane po 6 pełnych cyklach ładowania w historii)",
+          "use_charge_discharge_loss_from_history": "Zamiast tego używaj straty mierzonej na stronie Analiza (gdy mierzone tam dni naładowały łącznie 6 pełnych cykli).",
           "battery_charging_efficiency_curve": "Przypisz moc ładowania AC w W do sprawności w procentach, np. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu).",
           "battery_discharging_efficiency_curve": "Przypisz moc rozładowania AC w W do sprawności w procentach, np. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu)."
         },
@@ -605,7 +605,7 @@
           "battery_temperature_max": "Stop charging and discharging above this temperature. Use the battery manufacturer limit.",
           "powerwall_discharging_power": "Moc rozładowania magazynu (W)",
           "powerwall_charge_discharge_loss": "Straty ładowania/rozładowania (%)",
-          "use_charge_discharge_loss_from_history": "Używaj rzeczywistych strat ładowania i rozładowania na podstawie historii ładowania zamiast szacowanych strat w konfiguracji (używane po 6 pełnych cyklach ładowania w historii)",
+          "use_charge_discharge_loss_from_history": "Zamiast tego używaj straty mierzonej na stronie Analiza (gdy mierzone tam dni naładowały łącznie 6 pełnych cykli).",
           "battery_charging_efficiency_curve": "Przypisz moc ładowania AC w W do sprawności w procentach, np. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu).",
           "battery_discharging_efficiency_curve": "Przypisz moc rozładowania AC w W do sprawności w procentach, np. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoluje między punktami. Pozostaw puste, aby BattMind sam zmierzył krzywą (do czasu zebrania wystarczającej liczby pomiarów używana jest strata cyklu)."
         },
@@ -1764,7 +1764,7 @@
         "range_step": {"name": "Krok zakresu pojemności", "description": "Dodatni krok pojemności w kWh. Podaj razem z range_start i range_end; symulowanych jest najwyżej 12 wartości."},
         "module_capacity": {"name": "Pojemność modułu baterii", "description": "Opcjonalne porównanie modułów. Podaj razem z module_price; warianty dodają całe moduły do obecnej pojemności."},
         "module_price": {"name": "Cena modułu baterii", "description": "Cena jednego modułu w skonfigurowanej walucie; nie obejmuje montażu ani innych kosztów. Dopuszczalna jest wartość zero."},
-        "current_battery_cost": {"name": "Cena obecnej baterii", "description": "Opcjonalnie, z porównaniem modułów: ile łącznie kosztowała obecna bateria, z falownikiem i montażem. Zastępuje cenę wyliczoną z ceny modułu. Wymaga ceny modułu powyżej 0; 0 oznacza cenę wyliczoną."},
+        "current_battery_cost": {"name": "Cena obecnej baterii", "description": "Opcjonalnie: ile łącznie kosztowała obecna bateria, z falownikiem i montażem. Bez porównania modułów daje okres zwrotu obecnej baterii; z porównaniem zastępuje cenę wyliczoną z ceny modułu (wymaga ceny modułu powyżej 0). 0 oznacza, że nie podano."},
         "standby_power": {"name": "Pobór w gotowości baterii", "description": "Opcjonalnie. Stała moc w W pobierana przez system baterii przez całą dobę. Dodawana do rachunku każdej konfiguracji z baterią; plan ładowania jej nie uwzględnia. 0 oznacza, że nie jest liczona."},
         "practice_share": {"name": "Udział oczekiwany w praktyce", "description": "Opcjonalnie. Procent symulowanego zysku, którego oczekujesz w praktyce. Używany tylko przez kartę What-if, która pokazuje go obok wyniku; odpowiedź się nie zmienia. 0 oznacza, że nie podano."},
         "module_count": {"name": "Dodatkowe moduły baterii", "description": "Liczba całych modułów po wariancie bazowym z obecną pojemnością; domyślnie 5, maksymalnie 12."},

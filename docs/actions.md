@@ -130,7 +130,8 @@ Change it if your inverter needs something else:
 - **0 = off:** only if every command reliably sticks, and the inverter never changes mode on its own.
 
 The repetition starts over every time BattMind changes action, and also when Home Assistant starts or the
-automations are reloaded (not with 0).
+automations are reloaded (not with 0). With 0 nothing is sent then, but the fail-safe below watches a forced mode
+again, so a reload does not stop it.
 
 ### Fail-safe
 

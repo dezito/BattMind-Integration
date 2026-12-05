@@ -592,6 +592,17 @@ def loss_days(days: dict[str, dict], kwh_per_percent: float, charge_efficiency: 
     return values, outliers
 
 
+def period_loss(values: dict[str, tuple[float, float, float]], outliers: set[str], charge_efficiency: float, min_charged: float,
+                first: str = "", last: str = "9999") -> float | None:
+    """Measured round trip loss of the days first..last of loss_days(), the outliers left out: what went in and did not come
+    out. None while they charged less than min_charged."""
+    selected = [value for date, value in values.items() if first <= date <= last and date not in outliers]
+    charged = sum(value[0] for value in selected)
+    if charged < min_charged:
+        return None
+    return measured_loss(charged, sum(value[1] for value in selected), sum(value[2] for value in selected), charge_efficiency)
+
+
 def summarize_day(rows: list[dict], soc_start: float | None, minimum: float) -> dict:
     """The hours of a day (sorted) added up."""
     day = dict.fromkeys(DAY_SUMS, 0.0)
