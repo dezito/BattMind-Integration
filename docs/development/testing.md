@@ -69,6 +69,8 @@ A second job in the same workflow, `ruff`, checks for errors only (`F` and `E9`,
 `--target-version py313`: the Python of the oldest supported Home Assistant), so it also shows on the *Tests* badge.
 Run the command from the workflow locally with that version. Fix findings by hand: an import that looks unused
 can be one the package passes on.
+`requirements_test.txt` pins the same Ruff version, so the shared Windows venv has it. Change it together with the
+`ruff` job and with both in Cable Juice Planner: the two requirements files are installed into that one venv.
 `.github/workflows/validate.yml` (hassfest and HACS validation) is separate and has its own *Validate* badge.
 If a test passes locally but fails there, first compare the Python and Home Assistant versions in
 `requirements_test.txt` with the ones the workflow installs.

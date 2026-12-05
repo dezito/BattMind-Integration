@@ -1120,8 +1120,15 @@ automatic rewrites; follow the existing style.
 1. Review the diff and confirm it contains only intended changes.
 2. Run the focused tests; run the full pytest suite for shared/core behavior
    changes when practical.
-3. Run relevant Home Assistant/HACS validation for metadata or packaging
+3. After the last change, run Ruff as CI does (the `ruff` job in
+   `.github/workflows/tests.yml`), from the repository root with the shared test
+   venv's Python (`docs/development/testing.md`):
+   `python -m ruff check --select F,E9 --target-version py313 .`
+   Do not use `--fix`. `python -m ruff --version` must match the version the
+   workflow pins; if Ruff is missing or differs, say so and do not report the
+   check as passed.
+4. Run relevant Home Assistant/HACS validation for metadata or packaging
    changes, if available.
-4. Check translations, documentation, and compatibility requirements above.
-5. Report which checks ran and their results, and disclose any validation that
+5. Check translations, documentation, and compatibility requirements above.
+6. Report which checks ran and their results, and disclose any validation that
    could not be run.

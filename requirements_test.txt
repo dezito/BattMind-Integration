@@ -2,3 +2,5 @@
 pytest-homeassistant-custom-component==0.13.373
 # the integration depends on frontend + lovelace (sidebar dashboard)
 home-assistant-frontend==20260930.4
+# same version as the ruff job in .github/workflows/tests.yml
+ruff==0.17.6
