@@ -1348,6 +1348,9 @@
   },
   "entity": {
     "switch": {
+      "surplus_battery_first": {
+        "name": "Home battery first in the solar surplus"
+      },
       "automation_test_run": {
         "name": "Test my automation"
       },
@@ -1431,6 +1434,9 @@
       }
     },
     "number": {
+      "price_hours_per_day": {
+        "name": "Cheap and expensive hours per day"
+      },
       "cheap_price_periods": {
         "name": "Cheap price periods"
       },
@@ -1686,6 +1692,12 @@
       }
     },
     "sensor": {
+      "price_now": {
+        "name": "Price of power now"
+      },
+      "flexible_surplus": {
+        "name": "Solar surplus for other consumers"
+      },
       "current_charging_rule": {
         "name": "Current charging rule"
       },
@@ -1757,6 +1769,12 @@
       }
     },
     "binary_sensor": {
+      "cheap_now": {
+        "name": "Cheap hour now"
+      },
+      "expensive_now": {
+        "name": "Expensive hour now"
+      },
       "what_if_has_months": {
         "name": "What-if result has monthly data"
       },

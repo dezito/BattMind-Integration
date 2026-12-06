@@ -366,6 +366,97 @@ What the test does and does not do:
 - The hours of a test are shown as skipped in the check above, with the reason *Test*.
 - The result of the last finished test is kept over a restart.
 
+## Values for other consumers
+
+BattMind publishes four values for your own automations of other consumers, such as a heat pump, a water heater or a
+pool pump. BattMind never switches them itself. The settings are under *Settings → Power for other consumers* on the
+dashboard.
+
+| Entity | Content |
+|---|---|
+| `binary_sensor.<prefix>_cheap_now` | on in the cheapest hours of today, and of tomorrow once its prices are known |
+| `binary_sensor.<prefix>_expensive_now` | on in the most expensive hours of today, and of tomorrow once its prices are known |
+| ↳ `hours`, `known_until` | the chosen hours (their start), and until when the prices are known. The entity follows the clock itself: it changes at the hour without a new calculation, and after `known_until` it is off |
+| ↳ `price`, `threshold`, `rank`, `periods_today` | the buy price of this hour with the refund, the price an hour must be at or under (cheap) or at or over (expensive) to be chosen, this hour's place in that order, and the number of hours today with a price (23 when the clocks go forward, or while the last hour is not known) |
+| ↳ `next_change`, `source`, `reason`, `hours_per_day` | when the state changes next, where the price of now comes from, why nothing is chosen (`off`, `no_prices`, `no_real_prices`, `expired`, `error`), and the number of hours a day that was used |
+| `number.<prefix>_price_hours_per_day` | how many hours a day count as cheap and as expensive (default 3, at most 11; 0 turns both off) |
+| `sensor.<prefix>_price_now` | what a kWh the house uses now costs (currency per kWh; no long-term statistics, as the currency text follows the language) |
+| ↳ `grid_share`, `solar_share`, `battery_share` | the share (%) of the house consumption the grid, the sun and the home battery cover |
+| ↳ `buy_price`, `sell_price`, `battery_price` | the buy price with the refund, what the sun could have been sold for, and the price of the energy in the battery with loss and wear (the last two only when they count) |
+| ↳ `house_kw`, `solar_kw`, `source` | the house consumption and the solar production the shares are of, and where the prices come from (the provider, `database` for a sell price from the price history) |
+| `sensor.<prefix>_flexible_surplus` | kW of sun a consumer can take now without buying power. Negative when the house or the battery already takes more than the sun gives |
+| ↳ `solar_kw`, `house_kw`, `own_meter_chargers_kw`, `battery_reserved_kw`, `battery_first` | what it is made of |
+| `switch.<prefix>_surplus_battery_first` | on (default): the home battery takes what it can charge before the surplus is offered |
+| ↳ `valid_until`, `reason` (both sensors) | until when the value counts, and why there is none (`house_unavailable`, `battery_unavailable`, `charger_unavailable`, `no_solar`, `no_prices`, `no_buy_price`, `no_sell_price`, `error`) |
+
+**Cheap and expensive hours.** The hours are chosen per day on the hourly average of the buy price with the refund, so
+prices per 15 minutes give whole hours. Only real prices count: without the real price of every hour of today both are
+off, never on a forecast or a price from the price database. A day that had all its real prices is remembered for the
+rest of the day, so a provider that drops today's first hour once it is over does not turn them off (not over a restart).
+A provider whose day ends at 23:00 local time, like Octopus Energy, gives the last hour of a day with the next day's
+prices: until then the hours are chosen among the 23 that are known, and the choice can change when the last hour comes.
+The cheap hours are taken from the start of the order by price and the expensive
+ones from its end, with equal prices the earlier hour counted as the cheaper: an hour is never both (at most 11 of each,
+and the shortest day has 23 hours).
+
+**Price now.** Like the kWh price of Cable Juice Planner: the share the sun covers at what it could have been sold for,
+the share the home battery covers at the price of the energy in it, and the rest at the buy price with the refund. The
+shares are of the whole house consumption, every consumer included, so a consumer that starts moves the price towards
+the buy price instead of making it jump. With no consumption it is the price of the next kWh: the sun's when there is a
+surplus, else the buy price.
+
+**Solar surplus.** The solar production minus the house consumption with every consumer in it (also a car, chargers on
+their own meter and the consumers the consumption forecast ignores), minus, with *Home battery first in the solar
+surplus* on, what the battery can charge now. Nothing is kept back for the battery when it is at its max. level or the
+action sent to the inverter does not let it take the sun (`battery_stopped`, `blocked_solar_charge`, `force_discharge`).
+The battery's discharging is never a surplus. A charger on its own meter counts with the power it shows, also when it has
+stopped reporting. When the car and a consumer share the sun, the one that starts first gets it: the other
+sees a smaller surplus. Make your own automation if you want another order.
+
+**When values are missing.** The price and the surplus are averages of the last planning interval (the raw readings,
+not the hourly statistics) and are calculated with the plan. A sensor without a reading, or a price that is not there, gives no value (unknown, with `reason`), never
+a guess: the sun is never free for lack of a sell price. Only the solar sensor is different: many inverters are
+unavailable when there is no sun, so a solar sensor without a number counts as 0 W (the price goes to the buy price, the
+surplus gets smaller). A value counts for three planning intervals (at least 15
+minutes); after that the entity is unavailable until a new calculation, so a calculation that fails never leaves an old
+value standing.
+
+### Blueprints for other consumers
+
+Two more blueprints are installed with the integration (*Settings → Automations & scenes → Blueprints*). Both check
+every 5 minutes and only switch when something has to change; their minimum times count from the last time the
+automation switched, so they also hold over a restart. While their optional *Allowed* entity is off (not when it is
+unavailable), they leave the consumer alone, so you can switch it yourself. A relay or consumer that is unavailable is
+not switched.
+
+**BattMind - relay by price** switches a relay by the cheap and expensive hours, e.g. the potential-free input of a heat
+pump:
+
+| Control | The relay |
+|---|---|
+| Closed when expensive | closed in the expensive hours, only when they last at least *Shortest closing* (default 45 min), at most *Longest closing* (3 h) and then open at least *Shortest rest* (1 h). Never closed below *Coldest outdoor temperature* (−15 °C) or when the optional outdoor sensor has no number |
+| Pulse when cheap | a short pulse (2 s) at the first check in the cheap hours that is allowed: at most *Pulses per day* (one in each part of the day) and *Hours between pulses* apart |
+| SG Ready | two relays: relay 1 (blocked) in the expensive hours with the limits above, relay 2 (boost) in the cheap hours, else both open. They are never closed together: a relay only closes while both have a state and the other reads off within *Wait for a relay* (30 s), else nothing is closed. A closed relay is opened when it should, also when the other is unavailable |
+
+Opening is never held back: in the cold, after the longest closing and when BattMind's hours are unavailable (BattMind
+not running), the relay opens so the heat pump runs normally. An end of the expensive hours that is not known
+(`next_change`) counts as too short to close. Relay 1's closing counts from the earlier of the automation's last switch
+and the relay's own last change, so switching the boost relay does not extend it; the rest counts from when relay 1
+opened, also when something else opened it. A relay closed by hand in the expensive hours counts as closed by the
+automation. After a restart in SG Ready, a switch of relay 2 after relay 1 closed can make relay 1's closing count from
+that later switch. SG Ready checks *Allowed* and the hours again after waiting for the other relay. An outdoor sensor in
+°F is converted.
+
+**BattMind - switch a consumer on solar surplus** turns a switch, an input boolean or a climate entity on when *Solar
+surplus for other consumers* is at least *Turn on at* (about the consumer's power) and off when it is at or below
+*Turn off at* (default 0 kW: as soon as it would take power from the grid). Minimum times on (10 min) and off (5 min),
+an optional time window (also over midnight; the consumer is turned off at its end) and, optionally, also on in the
+cheap hours. Without a surplus number (also without solar panels) the consumer is not turned on, except in the cheap
+hours, and is turned off after its minimum time on, so it never runs on bought power for lack of a reading. Several consumers on the
+same surplus each see what is left after the ones already on, from BattMind's next calculation: give them rising *Turn on
+at* values, so with a slowly growing surplus the most important one starts first. A sudden jump can start several at
+once; the minimum times keep them from switching back and forth.
+
 ## Sensors and attributes
 
 | Entity | Content |

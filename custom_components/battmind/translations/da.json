@@ -1348,6 +1348,9 @@
   },
   "entity": {
     "switch": {
+      "surplus_battery_first": {
+        "name": "Husbatteriet først i soloverskuddet"
+      },
       "automation_test_run": {
         "name": "Test min automation"
       },
@@ -1431,6 +1434,9 @@
       }
     },
     "number": {
+      "price_hours_per_day": {
+        "name": "Billige og dyre timer pr. døgn"
+      },
       "cheap_price_periods": {
         "name": "Billige prisperioder"
       },
@@ -1686,6 +1692,12 @@
       }
     },
     "sensor": {
+      "price_now": {
+        "name": "Pris på strøm nu"
+      },
+      "flexible_surplus": {
+        "name": "Soloverskud til andre forbrugere"
+      },
       "current_charging_rule": {
         "name": "Nuværende lade regel"
       },
@@ -1757,6 +1769,12 @@
       }
     },
     "binary_sensor": {
+      "cheap_now": {
+        "name": "Billig time nu"
+      },
+      "expensive_now": {
+        "name": "Dyr time nu"
+      },
       "what_if_has_months": {
         "name": "What-if-resultatet har månedsdata"
       },

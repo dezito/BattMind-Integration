@@ -1167,6 +1167,9 @@
   },
   "entity": {
     "switch": {
+      "surplus_battery_first": {
+        "name": "Najpierw bateria domowa z nadwyżki słonecznej"
+      },
       "automation_test_run": {
         "name": "Przetestuj moją automatyzację"
       },
@@ -1250,6 +1253,9 @@
       }
     },
     "number": {
+      "price_hours_per_day": {
+        "name": "Tanie i drogie godziny na dobę"
+      },
       "cheap_price_periods": {
         "name": "Tanie okresy cenowe"
       },
@@ -1505,6 +1511,12 @@
       }
     },
     "sensor": {
+      "price_now": {
+        "name": "Cena prądu teraz"
+      },
+      "flexible_surplus": {
+        "name": "Nadwyżka słoneczna dla innych odbiorników"
+      },
       "current_charging_rule": {
         "name": "Aktualna reguła ładowania"
       },
@@ -1576,6 +1588,12 @@
       }
     },
     "binary_sensor": {
+      "cheap_now": {
+        "name": "Tania godzina teraz"
+      },
+      "expensive_now": {
+        "name": "Droga godzina teraz"
+      },
       "what_if_has_months": {
         "name": "Wynik what-if zawiera dane miesięczne"
       },

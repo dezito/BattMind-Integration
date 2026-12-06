@@ -44,9 +44,24 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "forecast_error_reserve": {"default": False},
     # use the consumption forecast type that hit best the last 30 days (engine/analysis)
     "auto_forecast_type": {"default": False},
+    # flexible_surplus (engine/live_values.py): the home battery takes the solar surplus before the user's other consumers
+    "surplus_battery_first": {"default": True},
 }
 
+# the most cheap or dear hours a day (number price_hours_per_day): 11 of each never meet in the 23 hours of the shortest day
+PRICE_HOURS_MAX = 11
+
 NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
+    # the x cheapest and x dearest hours of a day (binary sensors cheap_now / expensive_now, engine/live_values.py); 0 is off. At most
+    # PRICE_HOURS_MAX
+    "price_hours_per_day": {
+        "min": 0,
+        "max": PRICE_HOURS_MAX,
+        "step": 1,
+        "mode": "slider",
+        "unit": None,
+        "default": 3,
+    },
     "cheap_price_periods": {
         "min": 1,
         "max": 10,
@@ -255,3 +270,11 @@ SENSOR_KEYS = (
     # when the battery last reached its max. level (full charge), stored in the analysis database
     "last_full_charge",
 )
+
+# The values for the user's other consumers (engine/live_values.py). They are not part of the plan: their settings are left out of
+# plan_inputs_hash, and the entities enforce how long a value counts themselves (a job that fails never leaves an old value)
+LIVE_SETTINGS = ("price_hours_per_day", "surplus_battery_first")
+# binary sensors: on in the x cheapest / dearest hours of the day, from real prices only
+PRICE_HOURS_KEYS = ("cheap_now", "expensive_now")
+# sensors: the price of the power the house uses now, and the solar surplus a flexible consumer can take (kW)
+LIVE_SENSOR_KEYS = ("price_now", "flexible_surplus")

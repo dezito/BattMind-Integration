@@ -1,12 +1,17 @@
-"""BattMind binary sensors: which parts the last what-if result has."""
+"""BattMind binary sensors: the cheapest and dearest hours of the day, and which parts the last what-if result has."""
 from __future__ import annotations
 
+import datetime
+from typing import Any
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_point_in_time
+from homeassistant.util import dt as dt_util
 
-from .const import WHAT_IF_FLAGS
+from .const import PRICE_HOURS_KEYS, WHAT_IF_FLAGS
 from .coordinator import BattMindCoordinator
 from .entity import BattMindUpdatingEntity
 
@@ -16,7 +21,119 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: BattMindCoordinator = entry.runtime_data
-    async_add_entities(BattMindWhatIfFlag(coordinator, key, part) for key, part in WHAT_IF_FLAGS.items())
+    async_add_entities([
+        *(BattMindPriceHours(coordinator, key) for key in PRICE_HOURS_KEYS),
+        *(BattMindWhatIfFlag(coordinator, key, part) for key, part in WHAT_IF_FLAGS.items()),
+    ])
+
+
+def _local(value: Any) -> datetime.datetime | None:
+    """An ISO time of the engine as naive local time (the repeated autumn hour matches both of its halves), None if unreadable."""
+    moment = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    if moment is None:
+        return None
+    return dt_util.as_local(moment).replace(tzinfo=None) if moment.tzinfo else moment
+
+
+class BattMindPriceHours(BattMindUpdatingEntity, BinarySensorEntity):
+    """On in the x cheapest (cheap_now) or dearest (expensive_now) hours of the day (engine/live_values.py).
+
+    The engine publishes the chosen hours of the days it has real prices for and the end of the last such day (known_until); this
+    entity follows the clock itself, so the state changes at the hour and never stays on because a calculation failed or came
+    late. After known_until, or without hours, it is off.
+    """
+
+    # the hours of two days: not for the recorder
+    _unrecorded_attributes = frozenset({"hours"})
+
+    def __init__(self, coordinator: BattMindCoordinator, key: str) -> None:
+        super().__init__(coordinator, "binary_sensor", key)
+        self._hours: list[datetime.datetime] = []
+        self._known_until: datetime.datetime | None = None
+        self._unsub_timer: CALLBACK_TYPE | None = None
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: the timer set up in async_added_to_hass is not keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._read_published()
+        self._schedule()
+        self.async_on_remove(self._cancel_timer)
+
+    def _read_published(self) -> None:
+        attributes = self.coordinator.attributes.get(self._key) or {}
+        hours = attributes.get("hours")
+        self._hours = sorted(hour for hour in (_local(value) for value in hours) if hour is not None) if isinstance(hours, list) else []
+        self._known_until = _local(attributes.get("known_until"))
+
+    @staticmethod
+    def _now() -> datetime.datetime:
+        return dt_util.now().replace(tzinfo=None)
+
+    def _on_at(self, moment: datetime.datetime) -> bool:
+        if self._known_until is None or moment >= self._known_until:
+            return False
+        return any(hour <= moment < hour + datetime.timedelta(hours=1) for hour in self._hours)
+
+    def _next_change(self, moment: datetime.datetime) -> datetime.datetime | None:
+        """The next hour start or end (or known_until) after moment at which the state changes."""
+        if self._known_until is None or moment >= self._known_until:
+            return None
+        state = self._on_at(moment)
+        edges = sorted({edge for hour in self._hours for edge in (hour, hour + datetime.timedelta(hours=1)) if edge > moment} | {self._known_until})
+        return next((edge for edge in edges if self._on_at(edge) != state), None)
+
+    @callback
+    def _cancel_timer(self) -> None:
+        if self._unsub_timer is not None:
+            self._unsub_timer()
+            self._unsub_timer = None
+
+    @callback
+    def _schedule(self) -> None:
+        """A timer at the next hour start or end: the state follows the clock without a new calculation."""
+        self._cancel_timer()
+        edges = [edge for hour in self._hours for edge in (hour, hour + datetime.timedelta(hours=1))]
+        if self._known_until is not None:
+            edges.append(self._known_until)
+        now = self._now()
+        upcoming = [edge for edge in edges if edge > now]
+        if not upcoming:
+            return
+        # naive local time to an aware one: dt_util picks the first of a repeated hour, which is early enough to update again
+        when = dt_util.as_utc(min(upcoming).replace(tzinfo=dt_util.get_default_time_zone()))
+        self._unsub_timer = async_track_point_in_time(self.hass, self._timer_fired, when)
+
+    @callback
+    def _timer_fired(self, _now: datetime.datetime) -> None:
+        self._unsub_timer = None
+        self.async_write_ha_state()
+        self._schedule()
+
+    @callback
+    def _handle_update(self, key: Any) -> None:
+        if key == self._key:
+            self._read_published()
+            self._schedule()
+            self.async_write_ha_state()
+
+    @property
+    def is_on(self) -> bool:
+        return self._on_at(self._now())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attributes = dict(self.coordinator.attributes.get(self._key) or {})
+        now = self._now()
+        change = self._next_change(now)
+        attributes["next_change"] = change.replace(tzinfo=dt_util.get_default_time_zone()).isoformat(timespec="minutes") if change else None
+        if self._known_until is not None and now >= self._known_until and attributes.get("reason") is None:
+            attributes["reason"] = "expired"
+        return attributes
 
 
 class BattMindWhatIfFlag(BattMindUpdatingEntity, BinarySensorEntity):

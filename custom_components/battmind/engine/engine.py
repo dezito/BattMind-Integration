@@ -37,6 +37,7 @@ from .analysis.analysis import Analysis
 from .automation_test import AutomationTest
 from .energy.energy import Energy
 from .full_charge import FullCharge
+from .live_values import LiveValues
 from .reserve import ForecastReserve
 from .solar_correction import SolarCorrection
 from .storm_warning import StormWarning
@@ -67,7 +68,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -125,6 +126,8 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self._automation_abort: str | None = None
         # the action that last reached the action sensor (the held one during a test)
         self._published_action: str | None = None
+        # the days that had a real price for every hour, kept for the rest of the day (engine/live_values.py)
+        self.live_day_prices: dict = {}
         # the time each published action held per hour, until the hour is judged (engine/analysis/plan_check.py)
         self._plan_tally: dict = {"last": None, "action": None, "hours": {}}
         # the hour in which the battery last ran something else than blocked_solar_charge
