@@ -3,7 +3,7 @@
 **Switch:** *Control the battery with the whole period optimisation* (`switch.<prefix>_optimizer_control`) – on by default.
 
 <p align="center">
-  <img src="../images/settings-control.png" alt="The Control settings: whole period optimisation, battery efficiency, price forecast correction and forecast type" width="380">
+  <img src="../images/settings-control.png" alt="The Plan settings: Control with the whole period optimisation, Forecasts with the forecast type and the price and solar forecast corrections, and Battery with battery efficiency, charging power by battery level and measured capacity" width="760">
 </p>
 
 ## What it does

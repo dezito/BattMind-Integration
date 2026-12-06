@@ -12,6 +12,13 @@ table with a single row), also inside a group of hours.
 
 ## Overview
 
+<details markdown="1">
+<summary>Screenshot of the whole Overview page</summary>
+
+<p align="center"><img src="images/dashboard-overview.png" alt="The whole Overview page of the BattMind dashboard" width="100%"></p>
+
+</details>
+
 | Card | Shows |
 |---|---|
 | **Battery level forecast** | the forecast battery level for the plan, with the planned 🟢 charging, 🟡 discharging, 🔴 stop (solar only) and forced discharge. Under it, the plan boxes: the next charge or sale (with its start and hours), the highest level and the cheapest three hours of the real prices with their price per kWh (none when only forecast prices lie ahead) |
@@ -23,6 +30,10 @@ table with a single row), also inside a group of hours.
 | Battery level forecast | Electricity prices |
 | --- | --- |
 | ![Battery level forecast with the planned charging and discharging](images/home-battery-soc-forecast.png) | ![Electricity prices with sell price, price forecast and solar forecast](images/electricity-prices-per-hour.png) |
+
+| Status | Battery level costs and plan | Charging history |
+| --- | --- | --- |
+| ![The status card with the battery level gauge, power, savings and the next charge](images/overview-status.png) | ![Battery level costs and the charge/discharge plan](images/battery-level-costs-and-plan.png) | ![Charging history](images/charging-history.png) |
 
 At the top: **Force planning** recalculates the plan now. Below the charging history is the emoji explanation – see [Emojis](emojis.md).
 
@@ -48,7 +59,21 @@ sun hour lets the sun fill the battery again. The kWh in the sentence are the fo
 are not capped to the room in the battery, unlike the table above it, which is capped and counts the whole day. A day gets no sentence when there is no sun hour left, when solar
 charging is off in the plan, or when the forecast does not cover all 24 hours of the day (an hour of a value would be a guess).
 
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/excess-solar-production.png" alt="The expected solar surplus per day with the sentences for today and tomorrow" width="380"></p>
+
+</details>
+
 ## Settings
+
+<details markdown="1">
+<summary>Screenshot of the whole Settings page</summary>
+
+<p align="center"><img src="images/dashboard-settings.png" alt="The whole Settings page of the BattMind dashboard" width="100%"></p>
+
+</details>
 
 All settings, in three groups under a heading of their own like the analysis, the most important first, each section with a **Read more**:
 
@@ -73,6 +98,13 @@ A group whose sections are all hidden (for example because the battery cannot ru
 The plan is recalculated 5 seconds after a change.
 
 ## Analysis
+
+<details markdown="1">
+<summary>Screenshot of the whole Analysis page</summary>
+
+<p align="center"><img src="images/dashboard-analysis.png" alt="The whole Analysis page of the BattMind dashboard" width="100%"></p>
+
+</details>
 
 What the battery earns, and how well BattMind plans. Everything is published on `sensor.<prefix>_analysis`.
 
@@ -336,7 +368,7 @@ most accurate.
 <details markdown="1">
 <summary>Screenshot</summary>
 
-<p align="center"><img src="images/consumption-forecast.png" alt="Consumption forecast per hour with the three forecast types" width="100%"></p>
+<p align="center"><img src="images/consumption-forecast.png" alt="Consumption forecast per hour with the three forecast types" width="760"></p>
 
 </details>
 
@@ -546,7 +578,21 @@ measuring itself always use the configured size.
 
 The required battery level until the next charge (48 hours) and kWh charged by solar (7 days).
 
+<details markdown="1">
+<summary>Screenshot</summary>
+
+<p align="center"><img src="images/analysis-history.png" alt="The History section with the battery level history and the kWh charged by solar" width="100%"></p>
+
+</details>
+
 ### What-if simulator
+
+<details markdown="1">
+<summary>Screenshot of the whole What-if page</summary>
+
+<p align="center"><img src="images/dashboard-what-if.png" alt="The whole What-if page of the BattMind dashboard with the inputs, the scenario rules and the results" width="100%"></p>
+
+</details>
 
 The **What-if** tab runs the [What-if simulator](what-if-simulator.md) from entities and the integration's
 cards. A short note on current versus scenario and a **Read more** explain the controls. The

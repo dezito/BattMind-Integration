@@ -75,6 +75,10 @@ trigger a planning run and they are not part of a backup. One simulation runs at
 *stopped*, or *failed* with the reason (for example an invalid range); `sensor.<prefix>_what_if_progress`
 rises from 0 to 100 % while it runs; the result goes to `sensor.<prefix>_what_if` (see below). No persistent notification is created.
 
+<p align="center">
+  <img src="images/what-if-simulator.png" alt="The What-if tab: the inputs, and the scenario rules and settings in the same sections as on the Settings tab" width="100%">
+</p>
+
 **From Developer tools or an automation.** Open **Developer tools → Actions**, select **BattMind: What-if
 simulator**, choose the BattMind config entry and fill only the values you want to replace. Run the action to
 receive a persistent notification with a two-column comparison of the configured values and the what-if
@@ -182,6 +186,10 @@ be fractional, and zero module price is allowed. The module table reports histor
 gain against the same-assumption baseline, the incremental historical gain from the previous module,
 the entered module price and cumulative module cost separately. Each row also has **months**
 (`YYYY-MM` → that month's battery profit) for the dashboard's monthly bar chart.
+
+| Module comparison | Battery size comparison |
+| --- | --- |
+| ![The module comparison on the What-if tab: the summary, the module table and the payback in practice](images/what-if-module-comparison.png) | ![The battery size comparison on the What-if tab with the historical profit by battery size](images/what-if-battery-sizes.png) |
 
 An annualized incremental gain and simple payback require a 365-day rolling requested window, with
 at least 90% of the expected hours matched in **each local calendar-month portion** of that window.
