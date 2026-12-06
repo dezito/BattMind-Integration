@@ -981,6 +981,39 @@ electricity supplier charges for selling. Formula:
   (Strømligning and Energi Data Service have no stubs there, so they are not run).
 - `plan_inputs_hash()` includes the sell prices, so new sell prices replan.
 
+### Values for other consumers
+
+- `engine/live_values.py` publishes `cheap_now`/`expensive_now`, `price_now` and `flexible_surplus` after every
+  `charge_if_needed()`, also when the plan fails; each value has its own try and becomes unknown with `reason` on error.
+  `_unknown()` clears every attribute (the coordinator merges attributes per key).
+- Cheap/expensive hours use only real prices (`real_hour_price()`, with the refund); only a day's last hour may be
+  missing (`MARKET_DAY_EDGE`: a market day that ends at 23:00 local time, like Octopus Energy, gives it with the next day's
+  prices), then the hours are chosen among the known ones. A day that was complete is remembered in `live_day_prices` for
+  the rest of the day (not over a restart). One order (price, hour) for both, the
+  expensive one reversed, so an hour is never both. The binary sensors follow the clock themselves from `hours` and are
+  off after `known_until`.
+- `price_now` and `flexible_surplus` read the raw states of the last planning interval (`interval_power_values()`, never
+  the hourly-statistics blend of `power_values()`). A lost house or battery reading gives unknown, never 0 W; a solar
+  sensor without a number counts as 0 W (the safe side). Own-meter chargers count with what they show, also when stuck.
+  The battery reserve follows the action sent (`_published_action`). Both expire at `valid_until`.
+- `price_now` has no state class: its unit text follows the UI language, so long-term statistics would change unit.
+- Settings in `LIVE_SETTINGS` are left out of `plan_inputs_hash()`: they do not change the plan.
+
+### Bundled blueprints
+
+- Every `blueprints/*.yaml` is installed and exported; `automation_inputs`, `blueprint_automation_lost` and the
+  automation test only look at `battery_control.yaml`. No input of another blueprint may be named `battmind_action`.
+- The "anything to do?" check lives in `conditions:`, so `last_triggered` is the last switch (minimum times hold over a
+  restart, since it is restored) and a check without a change never moves it.
+- Jinja branches render `{{ true }}`/`{{ false }}`: plain `true`/`false` text is a truthy string. A `condition` in a
+  nested `if/then` only stops that sequence; a `wait_template` timeout with `continue_on_timeout: false` aborts the run.
+- `relay_by_price.yaml`: opening a relay never waits on the rest or the other relay; closing needs both relays known and
+  (SG Ready) the other reading off, re-checking Allowed and the hours after the wait. Relay 1's closed time counts from
+  `min(last_triggered, last_changed)`, its rest from `last_changed`. `solar_surplus_switch.yaml`: without a surplus
+  number the consumer is never turned on (except in cheap hours) and is turned off after its minimum time on.
+- Blueprint tests set up the `homeassistant` integration, avoid `async_block_till_done` around delays and waits, and turn
+  the automations off at teardown (the 5-minute check is a timer).
+
 ### Backups
 
 - Backups (`management/backup.py`): `BACKUP_FORMAT` is the format this version writes and reads. Raise it whenever an

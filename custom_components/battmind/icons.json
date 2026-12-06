@@ -54,6 +54,12 @@
       },
       "storm_warning": {
         "default": "mdi:weather-hurricane"
+      },
+      "price_now": {
+        "default": "mdi:cash-clock"
+      },
+      "flexible_surplus": {
+        "default": "mdi:solar-power-variant"
       }
     },
     "switch": {
@@ -140,6 +146,9 @@
       },
       "solar_forecast_correction": {
         "default": "mdi:solar-power-variant"
+      },
+      "surplus_battery_first": {
+        "default": "mdi:home-battery-outline"
       }
     },
     "number": {
@@ -229,6 +238,9 @@
       },
       "storm_cover_hours": {
         "default": "mdi:timer-outline"
+      },
+      "price_hours_per_day": {
+        "default": "mdi:clock-time-four-outline"
       }
     },
     "select": {
@@ -321,6 +333,12 @@
       },
       "what_if_has_modules": {
         "default": "mdi:battery-plus-variant"
+      },
+      "cheap_now": {
+        "default": "mdi:arrow-down-bold-circle-outline"
+      },
+      "expensive_now": {
+        "default": "mdi:arrow-up-bold-circle-outline"
       }
     }
   },

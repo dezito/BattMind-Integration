@@ -67,6 +67,7 @@ The full list is in [Features](docs/features.md).
     for the hours a forecast does not cover
   - So far only Solcast is [confirmed with real data](docs/tested-integrations.md)
 - **[Cost price of the battery's energy](docs/how-it-works.md#the-cost-of-a-kwh-from-the-battery)** including source, loss and wear
+- **[Values for other consumers](docs/actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of power now and the solar surplus, for your own automations or the included blueprints for a relay by price (also SG Ready) and a consumer on the solar surplus
 - **Price providers** (one or more):
   - **Current prices and forecast:**
     - [Energi Data Service](https://github.com/MTrab/energidataservice): tariffs and sell price; the forecast comes

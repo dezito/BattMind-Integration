@@ -1,0 +1,227 @@
+blueprint:
+  name: BattMind - switch a consumer on solar surplus
+  description: >-
+    Turns a consumer on when BattMind's **Solar surplus for other consumers** is
+    big enough, and off again when the sun no longer covers it. For a water
+    heater, a pool pump, a dehumidifier or a heat pump (a switch, an input
+    boolean or a climate entity).
+
+
+    **How it decides:** on at or above *Turn on at*, off at or below *Turn off
+    at*. While the consumer is on, its own power is already taken from the
+    surplus, so *Turn on at* should be about the consumer's power and *Turn off
+    at* lower (0 kW: off as soon as it would take power from the grid; a
+    negative value allows some grid power before it turns off). The minimum
+    on and off times count from the last time this automation switched it, so
+    they also hold over a restart.
+
+
+    **Time window:** outside it the consumer is turned off (also without a
+    surplus reading). The same start and end means the whole day; a window
+    over midnight (e.g. 22:00 to 06:00) works.
+
+
+    **Cheap hours (optional):** the consumer is also on while BattMind's
+    *Cheap hour now* is on, without any surplus.
+
+
+    **Several consumers on the same surplus:** each one sees the surplus that
+    is left after the ones already on, from BattMind's next calculation. Give
+    them rising *Turn on at* values: with a slowly growing surplus the one
+    with the lowest value starts first. A sudden jump can start several at
+    once; the minimum times then keep them from switching back and forth.
+    With *Home battery first in the solar surplus* on (BattMind's settings),
+    the home battery takes what it can charge before any consumer.
+
+
+    **Switching it yourself:** the automation puts the consumer back at the
+    next check (every 5 minutes). To take over, turn the *Allowed* entity
+    off: the automation then leaves the consumer alone.
+
+
+    Without a surplus number (no solar panels, BattMind not running, a sensor
+    lost) the consumer is not turned on, except in the cheap hours, and it is
+    turned off after its minimum time on: it never runs on bought power for
+    lack of a reading.
+  domain: automation
+  author: dezito
+  homeassistant:
+    min_version: "2026.11.0"
+  source_url: https://github.com/dezito/BattMind-Integration/blob/main/custom_components/battmind/blueprints/solar_surplus_switch.yaml
+  input:
+    surplus_sensor:
+      name: Solar surplus
+      description: BattMind's *Solar surplus for other consumers* (kW; a sensor in W is converted).
+      default: sensor.battmind_flexible_surplus
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    consumer:
+      name: Consumer
+      description: >-
+        The switch, input boolean or climate entity to turn on and off. A
+        climate entity counts as on in any mode but *off*.
+      selector:
+        entity:
+          filter:
+            - domain:
+                - switch
+                - input_boolean
+                - climate
+    on_above:
+      name: Turn on at
+      description: Turn on when the surplus is at least this (about the consumer's power).
+      default: 1.0
+      selector:
+        number:
+          min: 0
+          max: 50
+          step: 0.1
+          unit_of_measurement: kW
+          mode: box
+    off_below:
+      name: Turn off at
+      description: >-
+        Turn off when the surplus, with the consumer on, is at or below this.
+        Negative: allow that much grid power before turning off.
+      default: 0.0
+      selector:
+        number:
+          min: -50
+          max: 50
+          step: 0.1
+          unit_of_measurement: kW
+          mode: box
+    min_on:
+      name: Minimum time on
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 240
+          unit_of_measurement: min
+          mode: box
+    min_off:
+      name: Minimum time off
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 240
+          unit_of_measurement: min
+          mode: box
+    window_start:
+      name: Time window from
+      default: "00:00:00"
+      selector:
+        time: {}
+    window_end:
+      name: Time window to
+      description: Off at this time. The same as *from* means the whole day.
+      default: "00:00:00"
+      selector:
+        time: {}
+    cheap_hours:
+      name: Also on in cheap hours
+      description: Optional. E.g. BattMind's `binary_sensor.battmind_cheap_now`.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    allowed:
+      name: Allowed
+      description: >-
+        Optional. While this entity is off, the automation leaves the
+        consumer alone (to switch it yourself). Unavailable counts as allowed.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain:
+                - input_boolean
+                - switch
+                - binary_sensor
+
+# a run only switches: a trigger while it runs is dropped, the next check (every 5 minutes) sees the new state
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input surplus_sensor
+  - trigger: time
+    at: !input window_start
+  - trigger: time
+    at: !input window_end
+  - trigger: time_pattern
+    minutes: "/5"
+  - trigger: template
+    value_template: "{{ cheap_entity != '' and is_state(cheap_entity, 'on') }}"
+  - trigger: template
+    value_template: "{{ cheap_entity != '' and not is_state(cheap_entity, 'on') }}"
+  - trigger: template
+    value_template: "{{ allowed_entity != '' and is_state(allowed_entity, 'on') }}"
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: automation_reloaded
+
+trigger_variables:
+  cheap_entity: !input cheap_hours
+  allowed_entity: !input allowed
+
+variables:
+  consumer: !input consumer
+  surplus_entity: !input surplus_sensor
+  on_above: !input on_above
+  off_below: !input off_below
+  min_on: !input min_on
+  min_off: !input min_off
+  window_start: !input window_start
+  window_end: !input window_end
+  consumer_state: "{{ states(consumer) }}"
+  is_on: "{{ consumer_state != 'off' }}"
+  # only an entity that reads off takes the consumer from the automation (an unavailable one does not)
+  allowed_now: "{{ allowed_entity == '' or not is_state(allowed_entity, 'off') }}"
+  in_window: >-
+    {%- set t = now().strftime('%H:%M:%S') -%}
+    {%- set a = (window_start ~ ':00')[:8] -%}
+    {%- set b = (window_end ~ ':00')[:8] -%}
+    {%- if a == b -%}{{ true }}
+    {%- elif a < b -%}{{ a <= t < b }}
+    {%- else -%}{{ t >= a or t < b }}
+    {%- endif -%}
+  cheap: "{{ cheap_entity != '' and is_state(cheap_entity, 'on') }}"
+  surplus_known: "{{ is_number(states(surplus_entity)) }}"
+  surplus_kw: >-
+    {{ states(surplus_entity) | float(0) / (1000 if state_attr(surplus_entity, 'unit_of_measurement') == 'W' else 1) }}
+  # the last time this automation switched the consumer (every run that passes the conditions switches it once)
+  since_switched: "{{ as_timestamp(now()) - as_timestamp(this.attributes.last_triggered | default(none), 0) }}"
+  want_on: >-
+    {%- if not in_window -%}{{ false }}
+    {%- elif cheap -%}{{ true }}
+    {%- elif not surplus_known -%}{{ false }}
+    {%- elif is_on -%}{{ surplus_kw | float > off_below | float }}
+    {%- else -%}{{ surplus_kw | float >= on_above | float }}
+    {%- endif -%}
+
+conditions:
+  # only when there is something to switch: a check without a change must not move last_triggered
+  - condition: template
+    value_template: >-
+      {{ consumer_state not in ['unavailable', 'unknown'] and allowed_now and want_on != is_on
+         and ((want_on and since_switched >= min_off | float * 60)
+              or (not want_on and (not in_window or since_switched >= min_on | float * 60))) }}
+
+actions:
+  - if: "{{ want_on }}"
+    then:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: "{{ consumer }}"
+    else:
+      - action: homeassistant.turn_off
+        target:
+          entity_id: "{{ consumer }}"

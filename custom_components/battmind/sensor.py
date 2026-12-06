@@ -1,15 +1,28 @@
 """BattMind output sensors."""
 from __future__ import annotations
 
+import datetime
 import math
+from typing import Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import MATCH_ALL, PERCENTAGE, UnitOfEnergy
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import MATCH_ALL, PERCENTAGE, UnitOfEnergy, UnitOfPower
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util import dt as dt_util
 
-from .const import AUTOMATION_TEST_STATUSES, POWERWALL_ACTION_STATES, SENSOR_KEYS, STORM_SENSOR_KEY, STORM_STATUSES, WHAT_IF_STATUSES
+from .const import (
+    AUTOMATION_TEST_STATUSES,
+    LIVE_SENSOR_KEYS,
+    POWERWALL_ACTION_STATES,
+    SENSOR_KEYS,
+    STORM_SENSOR_KEY,
+    STORM_STATUSES,
+    WHAT_IF_STATUSES,
+    price_decimals,
+)
 from .coordinator import BattMindCoordinator
 from .entity import BattMindUpdatingEntity, remove_entity
 
@@ -33,7 +46,93 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         remove_entity(hass, "sensor", coordinator, STORM_SENSOR_KEY)
     entities.extend((BattMindWhatIfSensor(coordinator), BattMindWhatIfStatusSensor(coordinator), BattMindWhatIfProgressSensor(coordinator)))
     entities.append(BattMindAutomationTestSensor(coordinator))
+    entities.extend(BattMindLiveSensor(coordinator, key) for key in LIVE_SENSOR_KEYS)
     async_add_entities(entities)
+
+
+class BattMindLiveSensor(BattMindUpdatingEntity, SensorEntity):
+    """price_now and flexible_surplus (engine/live_values.py): a value of now that counts until its valid_until. After it the
+    entity is unavailable until a new calculation, so a job that fails never leaves an old price or surplus standing. A value
+    the engine could not calculate (a lost sensor, no price) is unknown, with the reason as an attribute."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    # the parts change every calculation: only the value is for the recorder
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
+    def __init__(self, coordinator: BattMindCoordinator, key: str) -> None:
+        super().__init__(coordinator, "sensor", key)
+        self._unsub_timer: CALLBACK_TYPE | None = None
+        if key == "flexible_surplus":
+            self._attr_device_class = SensorDeviceClass.POWER
+            self._attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
+            self._attr_suggested_display_precision = 2
+        else:
+            # the currency of the prices per kWh, like the settings in money ({valuta_kwh}). The text follows the language, so no
+            # long-term statistics: a changed language would change their unit
+            self._attr_native_unit_of_measurement = coordinator.t("ui.common.valuta_kwh")
+            self._attr_state_class = None
+            self._attr_suggested_display_precision = price_decimals(coordinator.config)
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: the timer set up in async_added_to_hass is not keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._schedule()
+        self.async_on_remove(self._cancel_timer)
+
+    def _valid_until(self) -> datetime.datetime | None:
+        value = (self.coordinator.attributes.get(self._key) or {}).get("valid_until")
+        moment = dt_util.parse_datetime(value) if isinstance(value, str) else None
+        return dt_util.as_utc(moment) if moment is not None and moment.tzinfo else None
+
+    @staticmethod
+    def _utcnow() -> datetime.datetime:
+        return dt_util.utcnow()
+
+    def _valid(self) -> bool:
+        until = self._valid_until()
+        return until is not None and self._utcnow() < until
+
+    @callback
+    def _cancel_timer(self) -> None:
+        if self._unsub_timer is not None:
+            self._unsub_timer()
+            self._unsub_timer = None
+
+    @callback
+    def _schedule(self) -> None:
+        self._cancel_timer()
+        until = self._valid_until()
+        if until is not None and self._utcnow() < until:
+            self._unsub_timer = async_track_point_in_time(self.hass, self._expired, until)
+
+    @callback
+    def _expired(self, _now: datetime.datetime) -> None:
+        self._unsub_timer = None
+        self.async_write_ha_state()
+
+    @callback
+    def _handle_update(self, key: Any) -> None:
+        if key == self._key:
+            self._schedule()
+            self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        return self._key in self.coordinator.attributes and self._valid()
+
+    @property
+    def native_value(self):
+        value = self.coordinator.data.get(self._key)
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
+
+    @property
+    def extra_state_attributes(self):
+        return self.coordinator.attributes.get(self._key)
 
 
 class BattMindSensor(BattMindUpdatingEntity, SensorEntity):

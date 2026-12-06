@@ -1167,6 +1167,9 @@
   },
   "entity": {
     "switch": {
+      "surplus_battery_first": {
+        "name": "Hausbatterie zuerst beim Solarüberschuss"
+      },
       "automation_test_run": {
         "name": "Meine Automation testen"
       },
@@ -1250,6 +1253,9 @@
       }
     },
     "number": {
+      "price_hours_per_day": {
+        "name": "Günstige und teure Stunden pro Tag"
+      },
       "cheap_price_periods": {
         "name": "Günstige Preiszeiträume"
       },
@@ -1505,6 +1511,12 @@
       }
     },
     "sensor": {
+      "price_now": {
+        "name": "Strompreis jetzt"
+      },
+      "flexible_surplus": {
+        "name": "Solarüberschuss für andere Verbraucher"
+      },
       "current_charging_rule": {
         "name": "Aktuelle Laderregel"
       },
@@ -1576,6 +1588,12 @@
       }
     },
     "binary_sensor": {
+      "cheap_now": {
+        "name": "Günstige Stunde jetzt"
+      },
+      "expensive_now": {
+        "name": "Teure Stunde jetzt"
+      },
       "what_if_has_months": {
         "name": "What-if-Ergebnis hat Monatsdaten"
       },

@@ -16,6 +16,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   │   └── future/                      Future-period planning rules and context
 │   ├── pricing.py                       Price helpers, incl. `sell_value()`
 │   ├── storm.py / storm_warning.py      Storm warning: pure rules (window, need, level per hour) and the engine part (snapshot alert, floors, status, the rules' fix)
+│   ├── live_values.py                   The values for other consumers: the x cheapest / dearest hours of the day (real prices only), the price of the power used now and the flexible solar surplus (settings left out of the plan hash; the entities enforce how long a value counts)
 │   ├── reserve.py                       The reserve for the house that follows the consumption forecast's error (switch `forecast_error_reserve`): the need of the next 12 hours, the level, `usage_reserve_level()`
 │   ├── solar_correction.py              The solar forecast correction (switch `solar_forecast_correction`, setup option `solar_export_limited`): the hourly measuring, the factor and what is published; the rules are in `utils/solar_correction.py`
 │   ├── full_charge.py                   Full charge: last full charge detection, due state and deadline, requirement for the rules and the optimiser
@@ -53,7 +54,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 ├── select.py / button.py / text.py      Other HA entity platforms
 ├── entity.py / repairs.py               Shared entity base and repair flows
 ├── translations/ texts/                 HA strings and user-facing descriptions
-├── dashboard/ blueprints/               Bundled dashboard and automation blueprint
+├── dashboard/ blueprints/               Bundled dashboard and automation blueprints (battery control, relay by price, solar surplus switch)
 │   └── dashboard/price_chart.yaml       The one price chart, the same for every price integration
 └── manifest.json                        HA integration metadata
 
@@ -61,6 +62,7 @@ tests/                                   Pytest suite
 ├── conftest.py                          Shared fixtures and simulated HA entities
 ├── test_engine.py / test_planner_rules.py  Engine and planning behavior
 ├── test_solar_optimizer.py / test_efficiency.py  Solar and efficiency calculations
+├── test_live_values.py / test_live_entities.py  Values for other consumers: hours from real prices only, DST days, price now shares, surplus and battery reserve, missing data; the entities follow the clock and expire
 ├── test_capacity.py                     Measured capacity bounds (runs, bounds, restart, jumps) and the size the plan counts on (switch, efficiency sources, floor, hash)
 ├── test_notifier.py / test_push_sources.py  Push notifications: states, debounce, delivery, restart; the sources (engine, health checks, start, options)
 ├── test_analysis.py / test_debug_states.py      Analysis and published state

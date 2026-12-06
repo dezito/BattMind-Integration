@@ -7,6 +7,7 @@ import logging
 
 from ..const import (
     ACTION_VALID_INTERVALS, ACTION_VALID_MIN_MINUTES, CHARGING_TYPES, CONTROLLABLE_ACTIONS, EMOJI_DESCRIPTION_GROUPS, LEARNING_MIN_DAYS,
+    LIVE_SETTINGS,
 )
 from ..utils.formatting import active_charging_rules, emoji_parse, emoji_rules
 from ..utils.helpers import float_or_none, limit_dict_size, reset_time_to_hour, start_of_day
@@ -32,7 +33,8 @@ class Planning:
             tuple(self.sell_price_cache.get("prices", {}).items()),
             self.get_battery_level(),
             tuple(self.battery_expenses.items()),
-            tuple(sorted(settings.items())),
+            # not the settings of the values for other consumers (LIVE_SETTINGS): they never change the plan
+            tuple(sorted((key, value) for key, value in settings.items() if key not in LIVE_SETTINGS)),
             ev_charging,  # only shown in the overview (🚗 cars), but it has to follow the cars' plans
             self._snap.storm_alert if self._snap else None,  # a warning that starts, ends or changes level changes the plan
             self.charge_taper(),  # a new measurement can change what the battery takes
@@ -303,4 +305,6 @@ class Planning:
         except Exception as err:  # noqa: BLE001
             _LOGGER.exception("Error running charge_if_needed()")
             self._calculation_failed(err)
+        # the values for the user's other consumers, also after a failed plan (each in its own try, engine/live_values.py)
+        self.publish_live_values()
         return self.last_powerwall_action

@@ -942,13 +942,17 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     groups = dict(_settings_groups())
     assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
     assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Discharging", "Selling", "Solar"]
-    assert groups["Plan settings"] == ["Control", "Forecasts", "Battery"]  # (the storm warning follows when one is chosen)
+    # (the storm warning follows Battery when one is chosen; the values for other consumers are last: they are not part of the plan)
+    assert groups["Plan settings"] == ["Control", "Forecasts", "Battery", "Power for other consumers"]
     assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
     view = yaml.safe_load(rendered("en"))["views"][1]
     shown = _entities_by_heading(view)
     assert shown["Forecasts"] == {"forecast_type", "auto_forecast_type", "price_forecast_correction", "solar_forecast_correction"}
     assert shown["Control"] == {"optimizer_control"}
     assert shown["Battery"] == {"enhance_battery_efficiency", "learn_charge_taper", "learn_battery_capacity"}
+    assert shown["Power for other consumers"] == {
+        "price_hours_per_day", "cheap_now", "expensive_now", "price_now", "surplus_battery_first", "flexible_surplus",
+    }
     assert shown["Solar"] == {"solar_charging", "optimize_solar_charging"}
     assert shown["Charging: full charge"] == {"full_charge_recommended", "last_full_charge"}
     assert shown["Charging: other rules"] == {"most_expensive_planner", "needed_before_max_level_planner", "negative_price_planner"}

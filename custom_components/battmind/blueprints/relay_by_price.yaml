@@ -1,0 +1,364 @@
+blueprint:
+  name: BattMind - relay by price
+  description: >-
+    Switches a relay by BattMind's cheap and expensive hours, e.g. the
+    potential-free input of a heat pump (lower the heating curve, block the
+    auxiliary heater), a hot water boost or SG Ready.
+
+
+    | Control | The relay |
+
+    |:---|:---|
+
+    | Closed when expensive | is closed (on) in BattMind's expensive hours |
+
+    | Pulse when cheap | gets a short pulse in the cheap hours |
+
+    | SG Ready | two relays: *blocked* (relay 1) in expensive hours, *boost* (relay 2) in cheap hours, else normal |
+
+
+    The number of hours is set with BattMind's *Cheap and expensive hours per
+    day*.
+
+
+    **Limits when closed in expensive hours (also relay 1 of SG Ready):** it
+    only closes when the expensive hours last at least *Shortest closing*, it
+    opens after *Longest closing* and then stays open at least *Shortest
+    rest* (also when something else opened it: the rest counts from when it
+    opened). It never closes below *Coldest outdoor temperature*, or when the
+    outdoor sensor has no number. Opening is never held back: in the cold,
+    after the longest closing, and when BattMind's hours are unavailable
+    (BattMind not running) the relay opens, so the heat pump runs normally.
+
+
+    **Pulses:** at the first check in the cheap hours that is allowed: at
+    most *Pulses per day*, one in each part of the day (two: one before and
+    one after noon), and at least *Hours between pulses* apart.
+
+
+    **SG Ready:** the relays are never closed together ("forced on" is never
+    used). Before a relay is closed, the other must read off; if it does not
+    within *Wait for a relay*, nothing is closed. A relay is closed only while
+    both relays have a state; one that reads closed is always opened when it
+    should, also when the other is unavailable.
+
+
+    **Switching it yourself:** the automation puts the relay back at the next
+    check (every 5 minutes). A relay closed by hand in the expensive hours
+    counts as closed by the automation, so the *Longest closing* counts from
+    the earlier of its last switch and the hand closing. To take over, turn the *Allowed* entity off: the
+    automation then leaves the relays alone (an unavailable *Allowed* entity
+    does not). A relay that is unavailable is not switched.
+
+
+    The times count from the last time this automation switched and from the
+    relay's own last change, so they also hold over a restart. After a restart
+    in SG Ready, a switch of relay 2 after relay 1 closed can make relay 1's
+    closing count from that later switch.
+  domain: automation
+  author: dezito
+  homeassistant:
+    min_version: "2026.11.0"
+  source_url: https://github.com/dezito/BattMind-Integration/blob/main/custom_components/battmind/blueprints/relay_by_price.yaml
+  input:
+    relays:
+      name: Relays
+      icon: mdi:electric-switch
+      input:
+        control:
+          name: Control
+          default: closed_when_expensive
+          selector:
+            select:
+              options:
+                - label: Closed when expensive
+                  value: closed_when_expensive
+                - label: Pulse when cheap
+                  value: pulse_when_cheap
+                - label: SG Ready (two relays)
+                  value: sg_ready
+        relay:
+          name: Relay (SG Ready - relay 1, blocked)
+          selector:
+            entity:
+              filter:
+                - domain:
+                    - switch
+                    - input_boolean
+        boost_relay:
+          name: SG Ready - relay 2, boost
+          description: Only for SG Ready.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain:
+                    - switch
+                    - input_boolean
+        allowed:
+          name: Allowed
+          description: >-
+            Optional. While this entity is off, the automation leaves the
+            relays alone (to switch them yourself).
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain:
+                    - input_boolean
+                    - switch
+                    - binary_sensor
+    hours:
+      name: BattMind hours
+      icon: mdi:cash-clock
+      input:
+        expensive_hours:
+          name: Expensive hours
+          default: binary_sensor.battmind_expensive_now
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+        cheap_hours:
+          name: Cheap hours
+          default: binary_sensor.battmind_cheap_now
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+    limits:
+      name: Limits when closed in expensive hours
+      icon: mdi:timer-outline
+      input:
+        min_block:
+          name: Shortest closing
+          description: Only close when the expensive hours last at least this long.
+          default: 45
+          selector:
+            number:
+              min: 0
+              max: 600
+              unit_of_measurement: min
+              mode: box
+        max_block:
+          name: Longest closing
+          default: 180
+          selector:
+            number:
+              min: 5
+              max: 1440
+              unit_of_measurement: min
+              mode: box
+        min_rest:
+          name: Shortest rest
+          description: After it opened, stay open at least this long.
+          default: 60
+          selector:
+            number:
+              min: 0
+              max: 1440
+              unit_of_measurement: min
+              mode: box
+        outdoor_temperature:
+          name: Outdoor temperature
+          description: Optional. Without a number from it, the relay is not closed. A sensor in °F is converted.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: temperature
+        cold_limit:
+          name: Coldest outdoor temperature
+          default: -15
+          selector:
+            number:
+              min: -40
+              max: 20
+              step: 0.5
+              unit_of_measurement: °C
+              mode: box
+    pulses:
+      name: Pulses and SG Ready
+      icon: mdi:pulse
+      input:
+        pulse_seconds:
+          name: Pulse length
+          default: 2
+          selector:
+            number:
+              min: 1
+              max: 60
+              unit_of_measurement: s
+              mode: box
+        pulses_per_day:
+          name: Pulses per day
+          default: 2
+          selector:
+            number:
+              min: 1
+              max: 12
+              mode: box
+        pulse_gap:
+          name: Hours between pulses
+          default: 4
+          selector:
+            number:
+              min: 0
+              max: 24
+              unit_of_measurement: h
+              mode: box
+        relay_wait:
+          name: Wait for a relay (SG Ready)
+          description: How long to wait for the other relay to read off before one is closed.
+          default: 30
+          selector:
+            number:
+              min: 1
+              max: 300
+              unit_of_measurement: s
+              mode: box
+
+# a run switches once: a trigger while it runs (a pulse, the wait of SG Ready) is dropped, the next check sees it
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input expensive_hours
+  - trigger: state
+    entity_id: !input cheap_hours
+  - trigger: time_pattern
+    minutes: "/5"
+  - trigger: template
+    value_template: "{{ allowed_entity != '' and is_state(allowed_entity, 'on') }}"
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: automation_reloaded
+
+trigger_variables:
+  allowed_entity: !input allowed
+
+variables:
+  control: !input control
+  relay: !input relay
+  boost_relay: !input boost_relay
+  expensive_entity: !input expensive_hours
+  cheap_entity: !input cheap_hours
+  min_block: !input min_block
+  max_block: !input max_block
+  min_rest: !input min_rest
+  outdoor_entity: !input outdoor_temperature
+  cold_limit: !input cold_limit
+  pulse_seconds: !input pulse_seconds
+  pulses_per_day: !input pulses_per_day
+  pulse_gap: !input pulse_gap
+  relay_wait: !input relay_wait
+  now_ts: "{{ as_timestamp(now()) }}"
+  # the last time this automation switched (every run that passes the conditions switches)
+  last_switched: "{{ as_timestamp(this.attributes.last_triggered | default(none), 0) }}"
+  since_switched: "{{ now_ts - last_switched }}"
+  relay_changed: "{{ as_timestamp(states[relay].last_changed if states[relay] is not none else none, now_ts) }}"
+  # closed: from the earlier of this automation's last switch and the relay's last change (a switch of the boost relay
+  # does not move it, a restart that resets last_changed does not either). Open: the rest counts from the relay's own last
+  # change, so a relay that came back open (a reboot, by hand) rests too and a restart only makes the rest longer
+  block_since: "{{ now_ts - ([last_switched, relay_changed] | min) }}"
+  rest_since: "{{ now_ts - relay_changed }}"
+  relay_state: "{{ states(relay) }}"
+  boost_state: "{{ states(boost_relay) if boost_relay != '' else 'none' }}"
+  sg_ready: "{{ control == 'sg_ready' and boost_relay != '' }}"
+  # only an entity that reads off takes the relays from the automation (an unavailable one does not)
+  allowed_now: "{{ allowed_entity == '' or not is_state(allowed_entity, 'off') }}"
+  block_on: "{{ relay_state == 'on' }}"
+  boost_on: "{{ sg_ready and boost_state == 'on' }}"
+  expensive: "{{ is_state(expensive_entity, 'on') }}"
+  cheap: "{{ is_state(cheap_entity, 'on') }}"
+  # seconds until the expensive hours end; 0 without a readable next_change (then it is not closed)
+  expensive_left: >-
+    {%- set end = as_timestamp(state_attr(expensive_entity, 'next_change'), none) -%}
+    {{ (end - now_ts) if end is not none else 0 }}
+  warm_enough: >-
+    {%- if outdoor_entity == '' -%}{{ true }}
+    {%- elif not is_number(states(outdoor_entity)) -%}{{ false }}
+    {%- else -%}
+      {%- set t = states(outdoor_entity) | float -%}
+      {%- set celsius = (t - 32) * 5 / 9 if state_attr(outdoor_entity, 'unit_of_measurement') == '°F' else t -%}
+      {{ celsius >= cold_limit | float }}
+    {%- endif -%}
+  want_block: >-
+    {%- if control == 'pulse_when_cheap' or (control == 'sg_ready' and not sg_ready) or not expensive or not warm_enough -%}{{ false }}
+    {%- elif block_on -%}{{ block_since < max_block | float * 60 }}
+    {%- else -%}{{ expensive_left | float >= min_block | float * 60 and rest_since >= min_rest | float * 60 }}
+    {%- endif -%}
+  want_boost: "{{ sg_ready and cheap and not want_block }}"
+  # opening a relay that reads closed is never held back (also not by the other relay being unavailable); closing needs
+  # the relay to read off and, for SG Ready, the other relay to read a state
+  open_block: "{{ block_on and not want_block }}"
+  open_boost: "{{ boost_on and not want_boost }}"
+  close_block: "{{ want_block and relay_state == 'off' and (not sg_ready or boost_state in ['on', 'off']) }}"
+  close_boost: "{{ want_boost and boost_state == 'off' and relay_state in ['on', 'off'] }}"
+  pulse_due: >-
+    {%- if control != 'pulse_when_cheap' or not cheap or relay_state != 'off' -%}{{ false }}
+    {%- elif last_switched == 0 -%}{{ true }}
+    {%- else -%}
+      {%- set part = 24 / (pulses_per_day | int(1)) -%}
+      {%- set same_day = (last_switched | timestamp_custom('%Y-%m-%d', true)) == now().strftime('%Y-%m-%d') -%}
+      {%- set same_part = same_day and ((last_switched | timestamp_custom('%H', true) | int) // part) == (now().hour // part) -%}
+      {{ not same_part and since_switched >= pulse_gap | float * 3600 }}
+    {%- endif -%}
+  needs_change: >-
+    {%- if control == 'pulse_when_cheap' -%}{{ block_on or pulse_due }}
+    {%- else -%}{{ open_block or open_boost or close_block or close_boost }}
+    {%- endif -%}
+
+conditions:
+  # only when there is something to switch: a check without a change must not move last_triggered
+  - condition: template
+    value_template: "{{ allowed_now and needs_change }}"
+
+actions:
+  - choose:
+      - conditions: "{{ control == 'pulse_when_cheap' }}"
+        sequence:
+          # a relay found closed (by hand, or a pulse cut short by a restart) is only opened
+          - if: "{{ pulse_due }}"
+            then:
+              - action: homeassistant.turn_on
+                target:
+                  entity_id: "{{ relay }}"
+              - delay:
+                  seconds: "{{ pulse_seconds | int }}"
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ relay }}"
+    default:
+      - if: "{{ open_block }}"
+        then:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ relay }}"
+      - if: "{{ open_boost }}"
+        then:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ boost_relay }}"
+      - if: "{{ close_block or close_boost }}"
+        then:
+          # SG Ready: the relay that is to close only closes when the other reads off, never both closed
+          - if: "{{ sg_ready }}"
+            then:
+              - wait_template: >-
+                  {{ (not close_block or is_state(boost_relay, 'off')) and (not close_boost or is_state(relay, 'off')) }}
+                timeout:
+                  seconds: "{{ relay_wait | int }}"
+                continue_on_timeout: false
+          # the wait can take a while: close only if it is still allowed and the hours still say so (in this sequence: a
+          # condition only stops the sequence it is in)
+          - condition: template
+            value_template: >-
+              {{ (allowed_entity == '' or not is_state(allowed_entity, 'off'))
+                 and (is_state(expensive_entity, 'on') if close_block else is_state(cheap_entity, 'on')) }}
+          - action: homeassistant.turn_on
+            target:
+              entity_id: "{{ relay if close_block else boost_relay }}"

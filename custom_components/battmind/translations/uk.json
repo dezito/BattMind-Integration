@@ -1167,6 +1167,9 @@
   },
   "entity": {
     "switch": {
+      "surplus_battery_first": {
+        "name": "Спершу домашня батарея із сонячного надлишку"
+      },
       "automation_test_run": {
         "name": "Перевірити мою автоматизацію"
       },
@@ -1250,6 +1253,9 @@
       }
     },
     "number": {
+      "price_hours_per_day": {
+        "name": "Дешеві та дорогі години на добу"
+      },
       "cheap_price_periods": {
         "name": "Дешеві цінові періоди"
       },
@@ -1505,6 +1511,12 @@
       }
     },
     "sensor": {
+      "price_now": {
+        "name": "Ціна електроенергії зараз"
+      },
+      "flexible_surplus": {
+        "name": "Сонячний надлишок для інших споживачів"
+      },
       "current_charging_rule": {
         "name": "Поточне правило заряджання"
       },
@@ -1576,6 +1588,12 @@
       }
     },
     "binary_sensor": {
+      "cheap_now": {
+        "name": "Дешева година зараз"
+      },
+      "expensive_now": {
+        "name": "Дорога година зараз"
+      },
       "what_if_has_months": {
         "name": "Результат what-if має місячні дані"
       },
