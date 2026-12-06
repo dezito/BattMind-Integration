@@ -1,6 +1,7 @@
 // Solar charging on the battery plan curve: the real BattMind template chart and the demo plan, with the demo states.
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file, cardsFile] = process.argv.slice(2);
 const defined = {};
 const el = (extra) => Object.assign({ innerHTML: '', style: {}, offsetWidth: 160, setAttribute() {}, listeners: {}, addEventListener(t, f) { this.listeners[t] = f; }, getBoundingClientRect: () => ({ left: 0, width: 600 }), querySelector: () => null }, extra);
@@ -33,7 +34,7 @@ const check = async (label, cfg) => {
   console.log(`${label}: solar ranges=${ranges} | yellow curve=${/clip-path="url\(#solclip\)" fill="none" style="stroke:#f5c518"/.test(html)} | tint=${/fill:url\(#solg\)/.test(html)} | legend chip=${/class="lgx".*Solopladning/.test(html)} | sun sparks=${(html.match(/fill:(#ffd36a|#f5c518);--rise/g) || []).length} | NaN=${/NaN/.test(html)}`);
   // tooltip over a solar hour
   const n = c.shadowRoot.nodes; let found = '';
-  for (let x = 0; x <= 600 && !found; x += 3) { n['.tip'].innerHTML = ''; n['.plot'].listeners.pointermove({ clientX: x }); if (/Solopladning/.test(n['.tip'].innerHTML)) found = n['.tip'].innerHTML.replace(/<div class="r">/g, ' | ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+  for (let x = 0; x <= 600 && !found; x += 3) { n['.tip'].innerHTML = ''; n['.plot'].listeners.pointermove({ clientX: x }); if (/Solopladning/.test(n['.tip'].innerHTML)) found = htmlText(n['.tip'].innerHTML.replace(/<div class="r">/g, ' | ')).replace(/\s+/g, ' ').trim(); }
   console.log('   tooltip in a solar hour:', found || '(none)');
   const off = new defined[tag('chart-card')](); off.setConfig(Object.assign({}, cfg, { effects: false })); off.hass = hass; await off._regen();
   console.log('   with effects: false → yellow curve still shown:', /stroke:#f5c518/.test(off.shadowRoot.innerHTML), '| sparks:', /--rise/.test(off.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, '')));

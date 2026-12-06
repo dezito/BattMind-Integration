@@ -1,6 +1,7 @@
 // Reproduces the tooltip of the "learned charge power by battery level" chart (CJP #29) with stub DOM elements.
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file, cardsFile] = process.argv.slice(2);
 const defined = {};
 const el = (extra) => Object.assign({ innerHTML: '', style: {}, offsetWidth: 160, setAttribute() {}, listeners: {}, addEventListener(t, f) { this.listeners[t] = f; }, getBoundingClientRect: () => ({ left: 0, width: 600 }), querySelector: () => null }, extra);
@@ -39,7 +40,7 @@ const hass = { states, locale: { language: 'da' }, themes: { darkMode: true } };
   let last = '';
   for (let x = 0; x <= 600; x += 3) {
     n['.tip'].innerHTML = ''; n['.plot'].listeners.pointermove({ clientX: x });
-    const txt = n['.tip'].innerHTML.replace(/<div class="r">/g, ' | ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const txt = htmlText(n['.tip'].innerHTML.replace(/<div class="r">/g, ' | ')).replace(/\s+/g, ' ').trim();
     if (txt && txt !== last) { console.log(`  x=${String(x).padStart(3)}: ${txt}`); last = txt; }
   }
 })();

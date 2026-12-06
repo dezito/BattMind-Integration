@@ -1,6 +1,7 @@
 // Batch 3: the calendar card (demo and edge cases), the strategy inserting it, the synced cursor, shade and event pins.
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file, cardsFile] = process.argv.slice(2);
 const defined = {};
 const listeners = {};
@@ -30,9 +31,9 @@ const strip = (h) => h.replace(/<style>[\s\S]*?<\/style>/, '');
   const cal = new defined[tag('calendar-card')](); cal.setConfig({ entity: 'sensor.battmind_demo_analysis', attribute: 'scores', value_key: 'saved', unit: ' kr' }); cal.hass = hass;
   const ch = strip(cal.shadowRoot.innerHTML);
   console.log('calendar: cells', (ch.match(/class="cal"/g) || []).length, '| red', (ch.match(/#ef4444 \d+%/g) || []).length, '| grey', (ch.match(/var\(--em-line\)/g) || []).length, '| months', [...ch.matchAll(/class="mo">([^<]*)</g)].map((m) => m[1]).join(','), '| weekdays', [...ch.matchAll(/class="wd">([^<]*)</g)].map((m) => m[1]).join(''), '| NaN', /NaN|undefined/.test(ch));
-  console.log('   footer:', (ch.match(/<div class="calf">([\s\S]*?)<span class="lgd">/) || [])[1].replace(/<[^>]+>/g, ''));
+  console.log('   footer:', htmlText((ch.match(/<div class="calf">([\s\S]*?)<span class="lgd">/) || [])[1], ''));
   const first = (ch.match(/<title>([^<]*)<\/title>/) || [])[1]; console.log('   first cell title:', first);
-  const cal2 = new defined[tag('calendar-card')](); cal2.setConfig({ entity: 'sensor.none' }); cal2.hass = hass; console.log('   no data:', strip(cal2.shadowRoot.innerHTML).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  const cal2 = new defined[tag('calendar-card')](); cal2.setConfig({ entity: 'sensor.none' }); cal2.hass = hass; console.log('   no data:', htmlText(strip(cal2.shadowRoot.innerHTML)).replace(/\s+/g, ' ').trim());
   const hasMoreInfo = /hass-more-info/.test(fs.readFileSync(file, 'utf8')); console.log('   registered:', !!defined[tag('calendar-card')], ctx.customCards.some((c) => c.type === 'em-calendar-card'), hasMoreInfo);
   // strategy inserts the calendar after the savings chart on the analysis view only
   const cards = JSON.parse(fs.readFileSync(cardsFile, 'utf8'));

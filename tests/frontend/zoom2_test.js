@@ -2,6 +2,7 @@
 // and no tabs on the same chart outside the analysis page or on other analysis charts.
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file, cardsFile] = process.argv.slice(2);
 const defined = {};
 class HTMLElement {
@@ -34,9 +35,9 @@ const tabs = (h) => [...h.matchAll(/<button data-z="(\d+)" aria-pressed="(true|f
         el._zoom = 864e5; el._pan = 0; el._draw();
         const foot = (el.shadowRoot.innerHTML.match(/<div class="foot"><span>([\s\S]*?)<\/span><span>/) || [])[1] || '';
         const [ws] = el._win, h = el.shadowRoot.innerHTML;
-        console.log(`   1 dag: tabs ${tabs(h)} | window ${foot.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()} | fan ${/class="fan"/.test(h)} | NaN ${/NaN|undefined/.test(h.replace(/<style>[\s\S]*?<\/style>/, ''))}`);
+        console.log(`   1 dag: tabs ${tabs(h)} | window ${htmlText(foot).replace(/\s+/g, ' ').trim()} | fan ${/class="fan"/.test(h)} | NaN ${/NaN|undefined/.test(h.replace(/<style>[\s\S]*?<\/style>/, ''))}`);
         el._pan += 864e5 * 0.5; el._draw();
-        console.log(`   after › : ${((el.shadowRoot.innerHTML.match(/<div class="foot"><span>([\s\S]*?)<\/span><span>/) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`);
+        console.log(`   after › : ${htmlText((el.shadowRoot.innerHTML.match(/<div class="foot"><span>([\s\S]*?)<\/span><span>/) || [])[1] || '').replace(/\s+/g, ' ').trim()}`);
       }
     }
   }

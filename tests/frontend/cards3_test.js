@@ -2,6 +2,7 @@
 // when that fails) and history-graph style configs in the chart card.
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file] = process.argv.slice(2);
 const defined = {};
 class HTMLElement {
@@ -19,7 +20,7 @@ const tag = (s) => Object.keys(defined).find((t) => t.endsWith(`-${s}`) && !t.st
 if (!defined[tag('heading-card')]) { console.log('skipped: no heading card in this file (mockup)'); process.exit(0); }
 let bad = 0;
 const check = (name, ok, extra) => { if (!ok) bad++; console.log(`${name.padEnd(58)} ${ok ? 'ok  ' : 'FAIL'}${extra ? ` ${extra}` : ''}`); };
-const text = (h) => h.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const text = (h) => htmlText(h.replace(/<style>[\s\S]*?<\/style>/, '')).replace(/\s+/g, ' ').trim();
 (async () => {
   // heading
   const hd = new defined[tag('heading-card')](); hd.setConfig({ heading: 'Analyse <b>', icon: 'mdi:chart-line' });
