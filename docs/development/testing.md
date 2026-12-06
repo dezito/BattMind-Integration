@@ -77,7 +77,7 @@ the same scripts on Windows and prints their output (`-ShowOutput`, or a test na
 Python 3.14: it installs `requirements_test.txt` and runs `python -m pytest -q -n auto`, so it uses the same pinned
 dependencies and `pytest.ini` as a local run. The README's *Tests* badge shows the result for `main`.
 A second job in the same workflow, `ruff`, checks for errors only (`F` and `E9`, a pinned Ruff version, with
-`--target-version py313`: the Python of the oldest supported Home Assistant), so it also shows on the *Tests* badge.
+`--target-version py314`: the Python of the oldest supported Home Assistant), so it also shows on the *Tests* badge.
 Run the command from the workflow locally with that version. Fix findings by hand: an import that looks unused
 can be one the package passes on.
 `requirements_test.txt` pins the same Ruff version, so the shared Windows venv has it. Change it together with the

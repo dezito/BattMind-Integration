@@ -2463,8 +2463,28 @@ const defs = [[`${P}-chart-card`, EmChartCard], [`${P}-template-card`, EmTemplat
   [`${P}-effects-panel`, EmEffectsPanel], [`${P}-heading-card`, HeadingCard], [`${P}-markdown-card`, MarkdownCard], [`${P}-progress-card`, ProgressCard],
   [`ll-strategy-view-${P}-effects`, EffectsViewStrategy]].concat(SPEC.elements);
 for (const [tag, cls] of defs) if (!customElements.get(tag)) customElements.define(tag, cls);
+// the card picker's suggestion for an entity (getEntitySuggestion, Home Assistant 2026.6+): only for a sensor of this
+// integration (its entity registry platform); the chart card with the sensor's history for a number, the status card
+// for a battery level or a power
+const ownSensor = (h, id) => {
+  const reg = h && h.entities && h.entities[id], st = h && h.states && h.states[id];
+  return reg && reg.platform === SPEC.domain && st && String(id).startsWith('sensor.') ? st : null;
+};
+const SUGGEST = {
+  [`${P}-chart-card`]: (h, id) => {
+    const st = ownSensor(h, id), num = st && st.state !== '' && isFinite(Number(st.state));
+    return num || (st && (st.attributes || {}).unit_of_measurement !== undefined)
+      ? { config: { type: `custom:${P}-chart-card`, graph_span: '24h', series: [{ entity: id, history: true }] } } : null;
+  },
+  [`${P}-status-card`]: (h, id) => {
+    const st = ownSensor(h, id);
+    return st && (isBatteryPct(st) || isPower(st)) ? { config: { type: `custom:${P}-status-card`, entities: [id] } } : null;
+  },
+};
 window.customCards = window.customCards || [];
-for (const c of SPEC.cards) if (!window.customCards.some((x) => x.type === c.type)) window.customCards.push(c);
+for (const c of SPEC.cards) {
+  if (!window.customCards.some((x) => x.type === c.type)) window.customCards.push(SUGGEST[c.type] ? Object.assign({}, c, { getEntitySuggestion: SUGGEST[c.type] }) : c);
+}
 window[`__${P}Cards`] = { evalVariables, resolveTemplates, fmtDate, parseDur, historyToChart, findIntegration, demoStates: SPEC.demo.states, demoView: SPEC.demo.view, demoHistory: SPEC.demo.history };
 console.info(`%c ${SPEC.label.toUpperCase()} CARDS `, 'background:#2a8cff;color:#fff;font-weight:700');
 /* ---- end shared ---- */

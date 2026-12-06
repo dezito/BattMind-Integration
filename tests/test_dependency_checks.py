@@ -187,7 +187,7 @@ async def test_no_solcast_repair_for_forecast_solar_or_helios(hass: HomeAssistan
     finally:
         watched.stop()
     watcher(hass, entry, [], f"{BASE}_today", days=3).stop()
-    assert issue(hass, entry, ISSUE_SOLCAST)
+    assert issue(hass, entry, ISSUE_SOLCAST).config_entry_id == entry.entry_id  # removed with the entry
 
 
 async def test_the_repair_follows_the_sensors(hass: HomeAssistant) -> None:

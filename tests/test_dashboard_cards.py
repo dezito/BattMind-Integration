@@ -231,6 +231,14 @@ async def test_a_saved_copy_with_old_cards_raises_the_repair(hass: HomeAssistant
     issue = _repair(hass, entry)
     assert issue is not None and issue.translation_key == "dashboard_old_cards"
     assert issue.translation_placeholders == {"prefix": PREFIX}
+    assert issue.config_entry_id == entry.entry_id  # removed with the entry
+
+
+async def test_no_repair_for_an_entry_home_assistant_no_longer_knows(hass: HomeAssistant, tmp_path, mock_entry) -> None:
+    """A check that ends after the entry was removed raises nothing: Home Assistant would never clear that repair."""
+    entry = _entry(mock_entry)  # not added to Home Assistant
+    await _setup_dashboard(hass, tmp_path, entry, OLD_CARD_SAVED)
+    assert _repair(hass, entry) is None
 
 
 @pytest.mark.parametrize("saved", [CLEAN_SAVED, USER_CARDS_SAVED, None], ids=["clean_copy", "own_mushroom_and_card_mod", "no_copy"])

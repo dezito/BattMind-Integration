@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from homeassistant.components.text import TextEntity, TextMode
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -45,6 +45,12 @@ class BattMindText(BattMindEntity, TextEntity, RestoreEntity):
             return ""
         return value if re.fullmatch(self._attr_pattern, value) else None
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         value = None
@@ -73,6 +79,12 @@ class BattMindWhatIfText(BattMindUpdatingEntity, TextEntity, RestoreEntity):
     def __init__(self, coordinator: BattMindCoordinator, key: str, info: dict[str, Any]) -> None:
         super().__init__(coordinator, "text", key)
         self._attr_pattern = info["pattern"]
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

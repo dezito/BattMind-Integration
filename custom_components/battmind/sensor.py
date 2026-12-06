@@ -5,7 +5,7 @@ import math
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import MATCH_ALL, PERCENTAGE, UnitOfEnergy
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
@@ -94,6 +94,12 @@ class BattMindSolarKwhSensor(BattMindUpdatingEntity, RestoreSensor):
     def __init__(self, coordinator: BattMindCoordinator) -> None:
         super().__init__(coordinator, "sensor", "kwh_charged_by_solar")
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         value = self.coordinator.restore_settings.get("sensor.kwh_charged_by_solar")
@@ -122,6 +128,12 @@ class BattMindAutomationTestSensor(BattMindUpdatingEntity, SensorEntity, Restore
 
     def __init__(self, coordinator: BattMindCoordinator) -> None:
         super().__init__(coordinator, "sensor", "automation_test")
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

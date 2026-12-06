@@ -257,6 +257,7 @@ async def test_a_disabled_sensor_is_a_repair_until_it_is_enabled(hass: HomeAssis
 
     found = issue(hass, entry, "entities_missing")
     assert found is not None and not found.is_fixable and found.severity == ir.IssueSeverity.WARNING
+    assert found.config_entry_id == entry.entry_id  # removed with the entry
     assert found.translation_placeholders["prefix"] == PREFIX
     assert found.translation_placeholders["disabled"] == f"- {CONSUMPTION}"
     assert found.translation_placeholders["missing"] == "–"

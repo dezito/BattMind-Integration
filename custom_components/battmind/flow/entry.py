@@ -20,7 +20,11 @@ from .options import BattMindOptionsFlow
 from .schema import CONFIG_FLOW_STEPS, normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, SELECTORS, options_from_legacy
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
-ENERGY_OPTION_KEYS = {"solar_power": "production_entity_id", "battery_power": "powerwall_watt_flow_entity_id"}
+ENERGY_OPTION_KEYS = {
+    "solar_power": "production_entity_id",
+    "battery_power": "powerwall_watt_flow_entity_id",
+    "battery_capacity": "powerwall_battery_size",
+}
 
 
 class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
@@ -79,12 +83,13 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
                 self._prefix = prefix
                 self._options["language"] = user_input.get("language", self._options["language"])
                 self._options["dashboard_icon"] = icon["dashboard_icon"]
-                # pre-filled from the Energy dashboard where the field is still empty: a restored backup or an import replaces
-                # the options below, so their values win. Only the form shows the suggestion (suggested_value), the user decides.
-                for key, entity_id in (await async_energy_suggestions(self.hass, DOMAIN, ENERGY_OPTION_KEYS)).items():
+                # pre-filled from the Energy dashboard where the field is still empty or at its default: a restored backup or
+                # an import replaces the options below, so their values win. The form only shows the value, the user decides.
+                defaults = default_options()
+                for key, value in (await async_energy_suggestions(self.hass, DOMAIN, ENERGY_OPTION_KEYS)).items():
                     option_key = ENERGY_OPTION_KEYS[key]
-                    if not self._options.get(option_key):
-                        self._options[option_key] = entity_id
+                    if not self._options.get(option_key) or self._options[option_key] == defaults.get(option_key):
+                        self._options[option_key] = value
                 self._queue = list(CONFIG_FLOW_STEPS)
                 self._backups = await self.hass.async_add_executor_job(list_backups, backup_dir(self.hass))
                 if self._backups:

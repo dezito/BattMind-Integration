@@ -42,6 +42,10 @@ except for the names in the examples.
 - Global names (the `window` helper object, `window.customCards` entries, the localStorage key for the demo toggles)
   carry the integration prefix. The synced-cursor window event `em-cursor` is shared on purpose, so charts of both
   integrations on one page follow each other; its detail format is identical in both files.
+- Card picker: the chart and status cards' `window.customCards` entries carry `getEntitySuggestion` (Home Assistant
+  2026.6+), so the picker suggests them for an entity: only for a sensor of the integration itself (its entity
+  registry platform), the chart card with the sensor's history for a number or a sensor with a unit, the status card
+  for a battery level or a power. Shared code; the other cards have no suggestion.
 - Shared code sits between `/* ---- shared ---- */` and `/* ---- end shared ---- */`. Integration-specific code (status
   tiles and insights, calendar, demo scenarios, element names) is outside those regions.
 - Live values come from the card config that the dashboard builder writes from the config entry, not from guessing:
