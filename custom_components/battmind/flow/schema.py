@@ -6,6 +6,7 @@ import re
 
 import voluptuous as vol
 
+from homeassistant import data_entry_flow
 from homeassistant.helpers import selector
 
 from ..const import (
@@ -291,6 +292,12 @@ REQUIRED_KEYS = {
 # chosen on the page Push notifications)
 NOT_IMPORTED_OPTIONS = {"notify_list", "notify_problems", "notify_storm", "notify_learning", "notify_summary", "notify_summary_hour"}
 LIST_KEYS = {"ignore_consumption_from_entity_ids", "unsupported_actions", "notify_list"}
+# a field shown only while a field of the same page has a value (Home Assistant 2026.11+); a hidden field is left out of
+# the submitted form and keeps its saved value
+VISIBLE: dict[str, Any] = {
+    "notify_summary_hour": {"field": "notify_summary", "value": True},
+    "storm_min_level": {"field": "storm_warning_entity_id", "operator": "exists"},
+}
 INT_KEYS = {
     "storm_min_level",
     "notify_summary_hour",
@@ -351,13 +358,45 @@ def build_schema(keys: list[str], values: dict[str, Any], currency: str | None =
             schema[vol.Optional(key, default=value)] = field  # not the switch below: bool(3) is True, which the field refuses
         else:
             schema[vol.Optional(key, default=bool(value))] = field
-    return vol.Schema(schema)
+    conditions = _conditions(keys)
+    return vol.Schema(
+        {(_with_visibility(marker, conditions[str(marker)]) if str(marker) in conditions else marker): field for marker, field in schema.items()}
+    )
+
+
+def _conditions(keys: list[str]) -> dict[str, Any]:
+    """The visible conditions of the page's fields whose controlling field is on the same page (on another page the
+    condition would read the controlling field as empty and hide the field)."""
+    return {key: VISIBLE[key] for key in keys if key in VISIBLE and VISIBLE[key]["field"] in keys}
+
+
+def _with_visibility(marker: Any, condition: Any) -> Any:
+    """The same marker with a visible condition (the markers of homeassistant.data_entry_flow take one)."""
+    cls = data_entry_flow.Required if isinstance(marker, vol.Required) else data_entry_flow.Optional
+    return cls(marker.schema, default=marker.default, description=marker.description, visible=condition)
+
+
+def hidden_fields(keys: list[str], user_input: dict[str, Any]) -> set[str]:
+    """The page's fields that Home Assistant hid for this input and left out of it: they keep their saved value. The
+    conditions are evaluated as Home Assistant does (equal to a value, or exists: neither missing nor empty); their
+    controlling fields have no condition of their own."""
+    hidden = set()
+    for key, condition in _conditions(keys).items():
+        value = user_input.get(condition["field"])
+        shown = value not in (None, "") if condition.get("operator") == "exists" else value == condition["value"]
+        if not shown:
+            hidden.add(key)
+    return hidden
 
 
 def normalize_input(keys: list[str], user_input: dict[str, Any]) -> dict[str, Any]:
-    """Convert form values to option values (cleared optional entities become '')."""
+    """Convert form values to option values (cleared optional entities become ''); a hidden field is left out, so its
+    saved value is kept."""
     result: dict[str, Any] = {}
+    hidden = hidden_fields(keys, user_input)
     for key in keys:
+        if key in hidden:
+            continue
         value = user_input.get(key)
         if key in ENTITY_OPTION_KEYS:
             result[key] = value or ""

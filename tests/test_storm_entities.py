@@ -181,7 +181,8 @@ def test_the_storm_page_is_in_the_options_menu_but_not_in_the_first_setup() -> N
 
 def test_the_page_values_are_read_as_an_entity_or_nothing_and_a_whole_level() -> None:
     assert normalize_input(FLOW_STEPS["storm"], {"storm_warning_entity_id": ENTITY, "storm_min_level": 2.0}) == {"storm_warning_entity_id": ENTITY, "storm_min_level": 2}
-    assert normalize_input(FLOW_STEPS["storm"], {"storm_min_level": 4}) == {"storm_warning_entity_id": "", "storm_min_level": 4}  # cleared = off
+    # cleared = off; the level is then hidden (Home Assistant 2026.11+) and left out, so it keeps its saved value
+    assert normalize_input(FLOW_STEPS["storm"], {"storm_min_level": 4}) == {"storm_warning_entity_id": ""}
     assert build_config({**OPTIONS})["home"]["entity_ids"]["storm_warning_entity_id"] == ""  # off by default
     assert build_config({**OPTIONS})["home"]["storm_min_level"] == storm.STORM_DEFAULT_LEVEL
     assert validate_step("storm", {"storm_warning_entity_id": ENTITY, "storm_min_level": 3}) == {}

@@ -1,4 +1,5 @@
-"""Suggestions of the solar and battery power sensors from the Energy dashboard (flow/energy_prefs.py)."""
+"""Suggestions of the solar and battery power sensors and the battery size from the Energy dashboard
+(flow/energy_prefs.py)."""
 from __future__ import annotations
 
 import logging
@@ -12,9 +13,18 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.battmind.const import DOMAIN
-from custom_components.battmind.flow.energy_prefs import BATTERY_POWER, SOLAR_POWER, async_energy_suggestions
+from custom_components.battmind.flow.energy_prefs import (
+    BATTERY_CAPACITY,
+    BATTERY_POWER,
+    SOLAR_POWER,
+    async_energy_suggestions,
+)
 
-OPTION_KEYS = {SOLAR_POWER: "production_entity_id", BATTERY_POWER: "powerwall_watt_flow_entity_id"}
+OPTION_KEYS = {
+    SOLAR_POWER: "production_entity_id",
+    BATTERY_POWER: "powerwall_watt_flow_entity_id",
+    BATTERY_CAPACITY: "powerwall_battery_size",
+}
 SOLAR = "sensor.energy_solar_power"
 BATTERY = "sensor.energy_battery_power"
 GENERATED = "sensor.battery_power_generated"
@@ -267,3 +277,129 @@ async def test_the_generated_sensor_must_have_a_power_unit(hass: HomeAssistant, 
     _sensors(hass, SOLAR)
     hass.states.async_set(generated, "1", {"unit_of_measurement": "kWh"})
     assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {SOLAR_POWER: SOLAR}
+
+
+# Per-direction battery power (Home Assistant 2026.12+): Home Assistant generates one power sensor from the directions.
+DIRECTIONS = {"stat_rate_from_solar": BAT_IN, "stat_rate_to_home": BAT_OUT}
+
+
+@pytest.mark.parametrize("power_config", [DIRECTIONS, {"stat_rate_to_grid": BAT_OUT}], ids=["two_directions", "one_direction"])
+async def test_direction_sensors_use_the_generated_sensor_when_it_exists(hass: HomeAssistant, power_config: dict) -> None:
+    _sensors(hass, SOLAR, GENERATED)
+    result = await _suggest(hass, [_solar(), _battery(power_config=power_config, stat_rate=GENERATED)])
+    assert result == {SOLAR_POWER: SOLAR, BATTERY_POWER: GENERATED}
+
+
+async def test_direction_sensors_without_the_generated_sensor_give_no_battery(hass: HomeAssistant) -> None:
+    _sensors(hass, SOLAR, BAT_IN, BAT_OUT)  # the direction sensors exist, the generated one does not
+    result = await _suggest(hass, [_solar(), _battery(power_config=DIRECTIONS, stat_rate=GENERATED)])
+    assert result == {SOLAR_POWER: SOLAR}
+
+
+async def test_the_sensor_home_assistant_generates_for_the_directions_is_suggested(hass: HomeAssistant, monkeypatch) -> None:
+    battery = {
+        "type": "battery",
+        "stat_energy_from_solar": "sensor.battery_from_solar",
+        "stat_energy_to_home": "sensor.battery_to_home",
+        "power_config": DIRECTIONS,
+    }
+    saved = await _save_like_the_dashboard(hass, monkeypatch, [_solar(), battery])
+    generated = saved["energy_sources"][1]["stat_rate"]
+    assert isinstance(generated, str) and generated.startswith("sensor.") and generated not in (BAT_IN, BAT_OUT)
+    _sensors(hass, SOLAR, generated)
+    assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {SOLAR_POWER: SOLAR, BATTERY_POWER: generated}
+
+
+# The battery size: the usable capacity of the battery source, in kWh.
+CAPACITY = "sensor.battery_usable_capacity"
+
+
+async def test_the_battery_capacity_is_suggested(hass: HomeAssistant) -> None:
+    _sensors(hass, BATTERY)
+    result = await _suggest(hass, [_battery(stat_rate=BATTERY, capacity=13.5)])
+    assert result == {BATTERY_POWER: BATTERY, BATTERY_CAPACITY: 13.5}
+
+
+async def test_the_capacity_saved_by_home_assistant_is_suggested(hass: HomeAssistant, monkeypatch) -> None:
+    await _save_like_the_dashboard(hass, monkeypatch, [_battery(stat_rate=BATTERY, capacity=13.5)])
+    _sensors(hass, BATTERY)
+    assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {BATTERY_POWER: BATTERY, BATTERY_CAPACITY: 13.5}
+
+
+@pytest.mark.parametrize(
+    ("state", "unit", "expected"),
+    [("9.6", "kWh", 9.6), ("13500", "Wh", 13.5), ("0.0135", "MWh", 13.5), ("13.46", "kWh", 13.4), ("13.49", "kWh", 13.4)],
+)
+async def test_the_capacity_sensor_is_read_in_kwh(hass: HomeAssistant, state: str, unit: str, expected: float) -> None:
+    _sensors(hass, BATTERY)
+    hass.states.async_set(CAPACITY, state, {"unit_of_measurement": unit, "device_class": "energy_storage"})
+    result = await _suggest(hass, [_battery(stat_rate=BATTERY, entity_capacity=CAPACITY)])
+    assert result == {BATTERY_POWER: BATTERY, BATTERY_CAPACITY: expected}
+
+
+@pytest.mark.parametrize(
+    ("state", "unit"),
+    [
+        ("unavailable", "kWh"),
+        ("unknown", "kWh"),
+        ("nan", "kWh"),
+        ("13.5", "%"),
+        ("13.5", "W"),
+        ("13.5", None),
+        ("0", "kWh"),
+        ("-5", "kWh"),
+        ("2000", "kWh"),
+    ],
+)
+async def test_a_capacity_sensor_without_a_usable_value_gives_no_capacity(hass: HomeAssistant, state: str, unit: str | None) -> None:
+    _sensors(hass, BATTERY)
+    hass.states.async_set(CAPACITY, state, {} if unit is None else {"unit_of_measurement": unit})
+    result = await _suggest(hass, [_battery(stat_rate=BATTERY, entity_capacity=CAPACITY)])
+    assert result == {BATTERY_POWER: BATTERY}
+
+
+@pytest.mark.parametrize("entity_id", [CAPACITY, "tibber:battery_capacity", 5, None])
+async def test_a_capacity_sensor_that_is_not_an_entity_gives_no_capacity(hass: HomeAssistant, entity_id: Any) -> None:
+    _sensors(hass, BATTERY)  # CAPACITY has no state
+    result = await _suggest(hass, [_battery(stat_rate=BATTERY, entity_capacity=entity_id)])
+    assert result == {BATTERY_POWER: BATTERY}
+
+
+@pytest.mark.parametrize("capacity", [0, -1, 0.04, 1500, True, "13.5", None, float("nan"), float("inf")])
+async def test_a_capacity_out_of_range_or_not_a_number_gives_no_capacity(hass: HomeAssistant, capacity: Any) -> None:
+    _sensors(hass, BATTERY)
+    result = await _suggest(hass, [_battery(stat_rate=BATTERY, capacity=capacity)])
+    assert result == {BATTERY_POWER: BATTERY}
+
+
+async def test_a_capacity_without_a_battery_power_sensor_is_suggested(hass: HomeAssistant) -> None:
+    assert await _suggest(hass, [_battery(capacity=13.5)]) == {BATTERY_CAPACITY: 13.5}
+
+
+async def test_two_batteries_give_no_capacity(hass: HomeAssistant) -> None:
+    _sensors(hass, BATTERY)
+    assert await _suggest(hass, [_battery(stat_rate=BATTERY, capacity=10.0), _battery(capacity=5.0)]) == {}
+
+
+async def test_the_capacity_of_a_battery_another_entry_uses_follows_its_sensor(hass: HomeAssistant) -> None:
+    """With skip_used the size of a battery that another entry uses is left out with its sensor; without, both are given."""
+    _sensors(hass, BATTERY)
+    other = MockConfigEntry(domain=DOMAIN, title="Other", data={}, options={"powerwall_watt_flow_entity_id": BATTERY})
+    other.add_to_hass(hass)
+    sources = [_battery(stat_rate=BATTERY, capacity=13.5)]
+    assert await _suggest(hass, sources) == {}
+    assert await _suggest(hass, sources, skip_used=False) == {BATTERY_POWER: BATTERY, BATTERY_CAPACITY: 13.5}
+
+
+async def test_the_same_size_in_another_entry_does_not_hide_the_capacity(hass: HomeAssistant) -> None:
+    _sensors(hass, BATTERY)
+    other = MockConfigEntry(domain=DOMAIN, title="Other", data={}, options={"powerwall_battery_size": 13.5})
+    other.add_to_hass(hass)
+    assert await _suggest(hass, [_battery(stat_rate=BATTERY, capacity=13.5)]) == {BATTERY_POWER: BATTERY, BATTERY_CAPACITY: 13.5}
+
+
+async def test_no_capacity_without_a_field_for_it(hass: HomeAssistant) -> None:
+    _sensors(hass, BATTERY)
+    await _suggest(hass, [_battery(stat_rate=BATTERY, capacity=13.5)])
+    keys = {BATTERY_POWER: "powerwall_watt_flow_entity_id"}
+    assert await async_energy_suggestions(hass, DOMAIN, keys) == {BATTERY_POWER: BATTERY}

@@ -42,3 +42,4 @@ The script uses `node` when it is installed. Otherwise it runs VS Code's Electro
 | `labels_test.js` | Texts of the trend, projection and heatmap; projection without a clear decline |
 | `dots_test.js` | Line between points only for averaged bands, not for single measurements |
 | `fix3_test.js` | Zoom tabs per chart and language, last year's columns inside the axis, live sensor choice, fitted x axis map |
+| `suggest_test.js` | The card picker's suggestion (`getEntitySuggestion`): chart and status card only for the integration's own sensors, and a config the card accepts |

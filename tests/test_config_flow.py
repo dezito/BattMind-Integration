@@ -402,10 +402,11 @@ async def test_import_legacy_pyscript_config(hass: HomeAssistant, tmp_path: Path
 
 ENERGY_SOLAR = "sensor.energy_solar_power"
 ENERGY_BATTERY = "sensor.energy_battery_power"
+ENERGY_CAPACITY = 9.6  # the battery's usable capacity in the Energy dashboard (kWh)
 
 
 async def _energy_dashboard(hass: HomeAssistant) -> None:
-    """An Energy dashboard with one solar and one battery source, each with a plain power sensor in W."""
+    """An Energy dashboard with one solar and one battery source, each with a plain power sensor in W, and the battery's size."""
     hass.config.components.add("energy")
     for entity_id in (ENERGY_SOLAR, ENERGY_BATTERY):
         hass.states.async_set(entity_id, "1000", {"unit_of_measurement": "W", "device_class": "power"})
@@ -418,6 +419,7 @@ async def _energy_dashboard(hass: HomeAssistant) -> None:
                 "stat_energy_from": "sensor.battery_in",
                 "stat_energy_to": "sensor.battery_out",
                 "stat_rate": ENERGY_BATTERY,
+                "capacity": ENERGY_CAPACITY,
             },
         ],
         "device_consumption": [],
@@ -429,6 +431,14 @@ def _suggested(result, key: str):
     for marker in result["data_schema"].schema:
         if str(marker) == key:
             return (marker.description or {}).get("suggested_value")
+    raise AssertionError(f"{key} is not on the form")
+
+
+def _default(result, key: str):
+    """The default of a field of the form (a required number shows it as its value)."""
+    for marker in result["data_schema"].schema:
+        if str(marker) == key:
+            return marker.default()
     raise AssertionError(f"{key} is not on the form")
 
 
@@ -562,6 +572,30 @@ async def test_a_restored_backup_wins_over_the_energy_dashboard(hass: HomeAssist
     assert result["data"]["restore_backup"] == name
     assert result["options"]["production_entity_id"] == ""
     assert result["options"]["powerwall_watt_flow_entity_id"] == BACKUP_BATTERY
+
+
+async def test_the_energy_dashboard_pre_fills_the_battery_size(hass: HomeAssistant) -> None:
+    await _energy_dashboard(hass)
+    result = await _start(hass)
+    result = await _configure(
+        hass, result, "battery_entities",
+        {"powerwall_battery_level_entity_id": BATTERY_LEVEL, "powerwall_watt_flow_entity_id": ENERGY_BATTERY},
+    )
+    assert result["step_id"] == "battery_specs"
+    assert _default(result, "powerwall_battery_size") == ENERGY_CAPACITY
+
+
+async def test_the_battery_size_of_a_restored_backup_wins_over_the_energy_dashboard(hass: HomeAssistant, tmp_path: Path) -> None:
+    hass.config.config_dir = str(tmp_path)
+    await _energy_dashboard(hass)
+    name = _write_backup(tmp_path, {"powerwall_watt_flow_entity_id": BACKUP_BATTERY, "powerwall_battery_size": 20.0})
+    result = await _configure(hass, await _start(hass), "restore_backup", {"backup": name})
+    result = await _configure(
+        hass, result, "battery_entities",
+        {"powerwall_battery_level_entity_id": BATTERY_LEVEL, "powerwall_watt_flow_entity_id": BACKUP_BATTERY},
+    )
+    assert result["step_id"] == "battery_specs"
+    assert _default(result, "powerwall_battery_size") == 20.0
 
 
 async def test_options_flow_never_changes_the_existing_sensors(hass: HomeAssistant, loaded_entry) -> None:
@@ -709,3 +743,56 @@ async def test_config_flow_rejects_an_invalid_dashboard_icon(hass: HomeAssistant
     # the icon is optional: left out it is the default one
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: "bmflow", "language": "da"})
     assert result["step_id"] == "battery_entities"
+
+
+def _visible(result) -> dict:
+    """The visible conditions of the form's fields (only the fields that have one)."""
+    return {str(marker): marker.visible for marker in result["data_schema"].schema if getattr(marker, "visible", None) is not None}
+
+
+async def _notifications(hass: HomeAssistant, entry):
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "menu_notifications"})
+    assert result["step_id"] == "notifications"
+    return result
+
+
+async def test_the_summary_hour_is_shown_only_with_the_summary(hass: HomeAssistant, loaded_entry) -> None:
+    """Home Assistant 2026.11+ hides the hour while the daily summary is off; a hidden field keeps its saved value."""
+    result = await _notifications(hass, loaded_entry)
+    assert _visible(result) == {"notify_summary_hour": {"field": "notify_summary", "value": True}}
+    hour = loaded_entry.options.get("notify_summary_hour")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form_defaults(result), "notify_summary": False, "notify_summary_hour": 7}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert loaded_entry.options.get("notify_summary_hour") == hour != 7  # hidden: the value sent anyway is not saved
+
+    result = await _notifications(hass, loaded_entry)
+    assert _default(result, "notify_summary_hour") == hour  # the rebuilt marker keeps the saved hour as its default
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form_defaults(result), "notify_summary": True, "notify_summary_hour": 7}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert loaded_entry.options["notify_summary"] is True and loaded_entry.options["notify_summary_hour"] == 7
+
+
+def test_the_storm_level_is_shown_only_with_a_storm_warning() -> None:
+    from custom_components.battmind.const import default_options
+    from custom_components.battmind.flow.schema import build_schema, normalize_input
+
+    keys = ["storm_warning_entity_id", "storm_min_level"]
+    schema = build_schema(keys, default_options())
+    assert {str(m): m.visible for m in schema.schema if getattr(m, "visible", None)} == {
+        "storm_min_level": {"field": "storm_warning_entity_id", "operator": "exists"}
+    }
+    # no warning sensor: the level is left out (it keeps its saved value), the cleared sensor is still saved as empty
+    assert normalize_input(keys, {}) == {"storm_warning_entity_id": ""}
+    assert normalize_input(keys, {"storm_warning_entity_id": "sensor.storm", "storm_min_level": 4.0}) == {
+        "storm_warning_entity_id": "sensor.storm", "storm_min_level": 4,
+    }
+    # on a page without the controlling field the condition is not set: it would read that field as empty
+    assert not any(getattr(m, "visible", None) for m in build_schema(["storm_min_level"], default_options()).schema)
+    assert normalize_input(["storm_min_level"], {"storm_min_level": 2}) == {"storm_min_level": 2}

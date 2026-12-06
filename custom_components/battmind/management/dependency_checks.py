@@ -292,6 +292,7 @@ class DependencyWatcher:
             self.hass,
             DOMAIN,
             issue_id,
+            config_entry_id=self.entry.entry_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=issue,

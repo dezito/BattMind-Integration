@@ -477,10 +477,13 @@ def _set_old_cards_issue(hass: HomeAssistant, entry_id: str, prefix: str, presen
     if not present:
         ir.async_delete_issue(hass, DOMAIN, old_cards_issue(entry_id))
         return
+    if hass.config_entries.async_get_entry(entry_id) is None:
+        return  # the entry is being removed: Home Assistant would never clear a repair raised now
     ir.async_create_issue(
         hass,
         DOMAIN,
         old_cards_issue(entry_id),
+        config_entry_id=entry_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_OLD_CARDS,

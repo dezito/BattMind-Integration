@@ -3,7 +3,7 @@
 # BattMind🤵‍♂️🔋⚡ for Home Assistant
 
 [![Version](https://img.shields.io/github/v/release/dezito/BattMind-Integration?style=flat-square&label=version&color=00B894)](https://github.com/dezito/BattMind-Integration/releases)
-[![Home Assistant 2025.12+](https://img.shields.io/badge/Home%20Assistant-2025.12%2B-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
+[![Home Assistant 2026.11+](https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![Validate](https://img.shields.io/github/actions/workflow/status/dezito/BattMind-Integration/validate.yml?branch=main&style=flat-square&label=validate)](https://github.com/dezito/BattMind-Integration/actions/workflows/validate.yml)
 [![Tests](https://img.shields.io/github/actions/workflow/status/dezito/BattMind-Integration/tests.yml?branch=main&style=flat-square&label=tests)](https://github.com/dezito/BattMind-Integration/actions/workflows/tests.yml)
 [![Last commit](https://img.shields.io/github/last-commit/dezito/BattMind-Integration?style=flat-square)](https://github.com/dezito/BattMind-Integration/commits)
@@ -24,7 +24,11 @@
 - 🔌 **Fits any controllable inverter** – the blueprint lets you map each action to your own inverter integration, so you set up the control yourself, with [ready-made actions](docs/README.md#inverters) for some
 - 🧪 **What-if simulator** – replay the planner on your own history with another battery or other settings
 
+<!-- ha-marketplace:exclude-start -->
+
 [![Open BattMind in the Marketplace in your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dezito&repository=BattMind-Integration&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
 
 **How it works:** prices, solar forecast and consumption → BattMind's plan → `sensor.battmind_powerwall_action` → the
 included blueprint → your inverter. BattMind exposes what the battery should do; your automation applies it to the inverter.
@@ -127,7 +131,7 @@ The main entities and services are listed in [Entities and services](docs/refere
 
 ## Requirements
 
-- Home Assistant **2025.12** or newer with recorder (default)
+- Home Assistant **2026.11** or newer with recorder (default)
 - A sensor for the home battery's **battery level** (%) and **power** (W)
 - A sensor for the **house consumption** (W)
 - Price integration: [Energi Data Service](https://github.com/MTrab/energidataservice), [Strømligning](https://github.com/MTrab/stromligning), [Energy Price Forecast](https://github.com/BackupBaTTerY/energypriceforecast-home-assistant) and/or a spot forecast integration, EPEX Spot, GE-Spot, Octopus Energy or Nord Pool (HACS)
@@ -148,7 +152,11 @@ The main entities and services are listed in [Entities and services](docs/refere
 
 ### HACS (recommended)
 
+<!-- ha-marketplace:exclude-start -->
+
 [![Open BattMind in the Marketplace in your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dezito&repository=BattMind-Integration&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
 
 1. Open **HACS**, search for **BattMind**, install it, and restart Home Assistant.
 2. Add the integration:
@@ -158,6 +166,8 @@ The main entities and services are listed in [Entities and services](docs/refere
    or **Settings → Devices & services → Add integration → BattMind**.
 3. Create the automation that controls the home battery, e.g. with the [blueprint](docs/actions.md#the-blueprint).
 
+<!-- ha-marketplace:exclude-start -->
+
 If **BattMind** does not show up in the HACS search, add it as a custom repository first: **HACS** → ⋮ →
 **Custom repositories** → `https://github.com/dezito/BattMind-Integration` with type **Integration**, then search again.
 
@@ -165,6 +175,8 @@ If **BattMind** does not show up in the HACS search, add it as a custom reposito
 
 Download `battmind.zip` from the [latest release](https://github.com/dezito/BattMind-Integration/releases/latest),
 unpack it into `config/custom_components/battmind` and restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
 
 ---
 
