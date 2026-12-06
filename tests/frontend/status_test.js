@@ -1,6 +1,7 @@
 // Renders em-status-card with states shaped like the live BattMind / CJP status cards and prints what the user would see.
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file] = process.argv.slice(2);
 const defined = {};
 class HTMLElement { attachShadow() { this.shadowRoot = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }; return this.shadowRoot; } dispatchEvent() {} }
@@ -57,7 +58,7 @@ const show = (label, cfg) => {
   console.log(`== ${label}: isStatusCard=${helperOf(ctx).isStatusCard ? helperOf(ctx).isStatusCard(cfg) : '(mockup only)'}`);
   const el = new defined[tag('status-card')](); el.setConfig(cfg); el.hass = hass;
   const html = el.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, '');
-  const text = html.replace(/<svg[\s\S]*?<\/svg>/g, (m) => ` [gauge: ${m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}] `).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = htmlText(html.replace(/<svg[\s\S]*?<\/svg>/g, (m) => ` [gauge: ${htmlText(m).replace(/\s+/g, ' ').trim()}] `)).replace(/\s+/g, ' ').trim();
   console.log(text);
   console.log('clickable:', (html.match(/data-k=/g) || []).length, '| bad:', /NaN|undefined|null/.test(html), '| sunny chip:', html.includes('class="chip sun"'), '| dark class:', html.includes(' dk"'));
 };
@@ -71,7 +72,7 @@ show('CJP status', { type: 'entities', entities: ['sensor.mcqueen_battery_level'
     if (n === 20) cfg = JSON.parse(JSON.stringify(cfg).replace(/sensor\.cjp_(?!tesla)/g, 'sensor.cjp_tesla_'));
     const el = new defined[tag('chart-card')](); el.setConfig(cfg); el.hass = hass; await el._regen();
     const html = el.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, '');
-    const kpi = [...html.matchAll(/<button class="kpi"[\s\S]*?<\/button>/g)].map((m) => m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+    const kpi = [...html.matchAll(/<button class="kpi"[\s\S]*?<\/button>/g)].map((m) => htmlText(m[0]).replace(/\s+/g, ' ').trim());
     console.log(`chart #${n}: label=${(html.match(/class="lbl">([^<]*)/) || [])[1]} | glow=${html.includes('url(#glw)')} | now-dot=${html.includes('class="ping"')} | bad=${/NaN|undefined/.test(html)}`);
     console.log('   plan boxes:', kpi.join(' || ') || '(none)');
   }

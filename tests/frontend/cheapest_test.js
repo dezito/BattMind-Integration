@@ -2,6 +2,7 @@
 // shown as the cheapest hours, and with only forecast prices ahead the box is left out.
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file, cardsFile] = process.argv.slice(2);
 const defined = {};
 class HTMLElement { attachShadow() { this.shadowRoot = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }; return this.shadowRoot; } dispatchEvent() {} }
@@ -37,7 +38,7 @@ const boxes = async (price_chart) => {
     const el = new defined[tag('chart-card')](); el.setConfig(cfg); el.hass = hass; await el._regen();
     const html = el.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, '');
     for (const m of html.matchAll(/<button class="kpi"[\s\S]*?<\/button>/g)) {
-      const text = m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const text = htmlText(m[0]).replace(/\s+/g, ' ').trim();
       if (/Billigste/.test(text)) found.push(text);
     }
   }

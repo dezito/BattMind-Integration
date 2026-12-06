@@ -3,6 +3,7 @@
 // power in mW; without live the card guesses (a Powerwall house or solar sensor would be taken for the battery).
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file] = process.argv.slice(2);
 const defined = {};
 class HTMLElement { attachShadow() { this.shadowRoot = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }; return this.shadowRoot; } dispatchEvent() {} }
@@ -20,8 +21,8 @@ const render = (rows, live) => {
   el.setConfig(Object.assign({ type: `custom:${tag('status-card')}`, insights: false, entities: rows.map((r) => ({ entity: r[0] })) }, live ? { live } : {}));
   el.hass = hass;
   const html = el.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, '');
-  const gauge = ((html.match(/<svg[\s\S]*?<\/svg>/) || [''])[0]).replace(/<[^>]+>/g, ' ');
-  const text = html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const gauge = htmlText((html.match(/<svg[\s\S]*?<\/svg>/) || [''])[0]);
+  const text = htmlText(html.replace(/<svg[\s\S]*?<\/svg>/g, ' ')).replace(/\s+/g, ' ');
   return { html, gauge, text };
 };
 const flow = (power, unit) => [

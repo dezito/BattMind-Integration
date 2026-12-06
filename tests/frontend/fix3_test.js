@@ -2,6 +2,7 @@
 // card, and the fitted x map (a window that does not start at a whole unit).
 const fs = require('fs');
 const vm = require('vm');
+const { htmlText } = require('./html_text');
 const [file, cardsFile] = process.argv.slice(2);
 const defined = {};
 class HTMLElement {
@@ -40,7 +41,7 @@ const render = async (cfg, hs) => { const el = new defined[tag('chart-card')]();
   }
   // a 7-day zoom on a 31-day chart that ends now: the window ends at now
   const h31 = await render({ graph_span: '31d', series: [{ entity: 'sensor.x', type: 'line', data_generator: 'return Array.from({ length: 31 }, (_, i) => [Date.now() - i * 864e5, i]);' }] });
-  h31._zoom = 7 * 864e5; h31._draw(); console.log('31d zoom 7 dage:', (h31.shadowRoot.innerHTML.match(/<div class="foot"><span>([\s\S]*?)<\/span><span>/) || [])[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  h31._zoom = 7 * 864e5; h31._draw(); console.log('31d zoom 7 dage:', htmlText((h31.shadowRoot.innerHTML.match(/<div class="foot"><span>([\s\S]*?)<\/span><span>/) || [])[1]).replace(/\s+/g, ' ').trim());
   // ghost: the month a year ago is larger than this year; the axis must reach it
   const gen = (big) => `const d = new Date(); return Array.from({ length: 24 }, (_, i) => { const m = new Date(d.getFullYear(), d.getMonth() - 23 + i, 15, 12); return [m.getTime(), i === ${big} ? 900 : 100]; });`;
   const g = await render({ analysis: true, graph_span: '400d', span: { end: 'month' }, yaxis: [{ decimals: 0 }], series: [{ entity: 'sensor.x', type: 'column', data_generator: gen(1) }] });

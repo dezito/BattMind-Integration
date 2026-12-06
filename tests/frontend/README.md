@@ -1,7 +1,7 @@
 # JavaScript tests of the dashboard cards
 
 The same folder is in BattMind and Cable Juice Planner (`tests/test_frontend_shared.py` compares them when both are
-checked out). Each `*_test.js` loads the integration's cards file (`custom_components/<domain>/frontend/<prefix>-cards.js`) in a stubbed DOM (no browser) and checks what the cards render. The tests get the card file and `cards.json` as arguments: `node <test> <card file> <cards.json>`.
+checked out). Each `*_test.js` loads the integration's cards file (`custom_components/<domain>/frontend/<prefix>-cards.js`) in a stubbed DOM (no browser) and checks what the cards render. The tests get the card file and `cards.json` as arguments: `node <test> <card file> <cards.json>`. `html_text.js` is the one shared helper: `htmlText()` turns rendered HTML into text for a test's output, removing tags until none is left (a single pass is flagged by CodeQL as incomplete sanitization).
 
 `cards.json` is a fixture: the apexcharts-card configs of both integrations' dashboard templates from before the port (`@@…@@` text keys unresolved), so the chart card is tested against every config shape the dashboards used. `config-template-card` wrappers are kept as `wrapper` so their variables can be evaluated.
 
