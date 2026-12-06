@@ -63,7 +63,7 @@ normal operation run as usual. `sensor.<prefix>_current_charging_rule` shows *Le
 (x/3 days)* while it lasts. With the long-term statistics above this is usually over at the first start.
 
 <p align="center">
-  <img src="images/consumption-forecast.png" alt="Consumption forecast per hour with the average, EMA and trend forecast types" width="100%">
+  <img src="images/consumption-forecast.png" alt="Consumption forecast per hour with the average, EMA and trend forecast types" width="760">
 </p>
 
 ### Solar forecast

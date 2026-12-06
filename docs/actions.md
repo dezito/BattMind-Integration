@@ -283,6 +283,10 @@ what each action asks, run the test: turn on **Test my automation** under *Setti
 `sensor.<prefix>_powerwall_action`, measures what the battery does, and shows the result as a table under the switch
 (the attribute `markdown` of `sensor.<prefix>_automation_test`). Click *Show the test result* to see it; it is open while the test runs.
 
+<p align="center">
+  <img src="images/settings-test-my-automation.png" alt="The Test my automation section with its switch, the status and Show the test result" width="380">
+</p>
+
 The table lists every step from the moment the test starts, so you can see what will be tested and how far it is:
 ⏳ waits, ▶️ is tested now, and a step gets its result (✅, ❌ or 🔧) when it is done. A line above the table counts
 the steps that are done, and when the test ends only the results are left. The steps are tested in the order of the
