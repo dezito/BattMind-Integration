@@ -33,6 +33,10 @@ except for the names in the examples.
   with `frontend.add_extra_js_url`. It registers once per Home Assistant instance (Cable Juice Planner has one entry
   per car; guard in `hass.data`) and removes the URL when the last entry unloads. The URL carries a hash of the file
   content, so a new release is not served from the browser cache.
+- Registry swap: Home Assistant frontends before 20261028 (Core before 2026.11) could run the extra modules before their
+  scoped registry polyfill replaced `window.customElements`, so the elements sat in a registry the dashboard no longer
+  reads (*Custom element doesn't exist*). The shared code watches `window.customElements` for a minute and, when it is
+  swapped, defines every element again in the new registry with the same class, then stops (`tests/frontend/registry_swap_test.js`).
 - Elements (BattMind): `battmind-chart-card` (apexcharts-card compatible config and history-graph style config),
   `battmind-template-card` (config-template-card compatible), `battmind-status-card`, `battmind-calendar-card`,
   `battmind-demo-card` and `battmind-effects-panel` (the debug tab), and the view strategy

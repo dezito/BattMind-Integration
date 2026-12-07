@@ -2463,6 +2463,25 @@ const defs = [[`${P}-chart-card`, EmChartCard], [`${P}-template-card`, EmTemplat
   [`${P}-effects-panel`, EmEffectsPanel], [`${P}-heading-card`, HeadingCard], [`${P}-markdown-card`, MarkdownCard], [`${P}-progress-card`, ProgressCard],
   [`ll-strategy-view-${P}-effects`, EffectsViewStrategy]].concat(SPEC.elements);
 for (const [tag, cls] of defs) if (!customElements.get(tag)) customElements.define(tag, cls);
+// Home Assistant frontends before 20261028 (Core before 2026.11) could run this module before their scoped registry
+// polyfill replaced window.customElements: the elements were then in a registry the dashboard no longer reads, and every
+// card showed "Custom element doesn't exist". When the registry is swapped, the elements are defined again in the new
+// one; on newer frontends it never is, so the check stops after a minute.
+const loadedIn = window.customElements;
+if (loadedIn && typeof setInterval === 'function') {
+  const until = Date.now() + 60000;
+  const registryCheck = setInterval(() => {
+    const registry = window.customElements;
+    if (registry === loadedIn) { if (Date.now() > until) clearInterval(registryCheck); return; }
+    clearInterval(registryCheck);
+    // the same constructor: a registry only refuses one it holds itself, and the element keeps working with new and instanceof
+    for (const [tag, cls] of defs) {
+      try { if (registry && !registry.get(tag)) registry.define(tag, cls); } catch (e) { console.warn(`${P} cards: could not define ${tag} again`, e); }
+    }
+  }, 100);
+  // a timer in Node (the card tests) must not keep the process running
+  if (registryCheck && typeof registryCheck.unref === 'function') registryCheck.unref();
+}
 // the card picker's suggestion for an entity (getEntitySuggestion, Home Assistant 2026.6+): only for a sensor of this
 // integration (its entity registry platform); the chart card with the sensor's history for a number, the status card
 // for a battery level or a power
