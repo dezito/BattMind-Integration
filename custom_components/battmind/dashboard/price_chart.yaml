@@ -397,14 +397,13 @@
                 const prices = adapt(hass.states, 'buy');
                 const sell = adapt(hass.states, 'spot');
                 const rows = [...(prices.raw_today || []), ...(prices.raw_forecast || []), ...(prices.raw_tomorrow || []), ...(sell.raw_today || []), ...(sell.raw_forecast || []), ...(sell.raw_tomorrow || [])];
-                const hours = new Set((entity.attributes.charge_timestamps || []).map(ts => {
-                  const d = new Date(ts); d.setMinutes(0, 0, 0); return d.getTime();
-                }));
-                const times = [...new Set([...rows.map(row => new Date(row.start).getTime()), ...hours].filter(Number.isFinite))].sort((a, b) => a - b);
-                return times.map(time => {
-                  const hour = new Date(time); hour.setMinutes(0, 0, 0);
-                  return [time, hours.has(hour.getTime()) ? 1 : 0];
-                });
+                // each over its own price period (charge_periods: a quarter on 15 minute prices); without them over its hour
+                const periods = Array.isArray(entity.attributes.charge_periods)
+                  ? entity.attributes.charge_periods.map(p => [new Date(p?.start).getTime(), new Date(p?.end).getTime()])
+                  : (entity.attributes.charge_timestamps || []).map(ts => { const d = new Date(ts); d.setMinutes(0, 0, 0); return [d.getTime(), d.getTime() + 3600000]; });
+                const marked = periods.filter(([from, to]) => Number.isFinite(from) && Number.isFinite(to));
+                const times = [...new Set([...rows.map(row => new Date(row.start).getTime()), ...marked.flat()].filter(Number.isFinite))].sort((a, b) => a - b);
+                return times.map(time => [time, marked.some(([from, to]) => from <= time && time < to) ? 1 : 0]);
               show:
                 legend_value: false
             - entity: sensor.battmind_powerwall_action
@@ -430,14 +429,13 @@
                 const prices = adapt(hass.states, 'buy');
                 const sell = adapt(hass.states, 'spot');
                 const rows = [...(prices.raw_today || []), ...(prices.raw_forecast || []), ...(prices.raw_tomorrow || []), ...(sell.raw_today || []), ...(sell.raw_forecast || []), ...(sell.raw_tomorrow || [])];
-                const hours = new Set((entity.attributes.force_discharge_timestamps || []).map(ts => {
-                  const d = new Date(ts); d.setMinutes(0, 0, 0); return d.getTime();
-                }));
-                const times = [...new Set([...rows.map(row => new Date(row.start).getTime()), ...hours].filter(Number.isFinite))].sort((a, b) => a - b);
-                return times.map(time => {
-                  const hour = new Date(time); hour.setMinutes(0, 0, 0);
-                  return [time, hours.has(hour.getTime()) ? 1 : 0];
-                });
+                // each over its own price period (force_discharge_periods: a quarter on 15 minute prices); without them over its hour
+                const periods = Array.isArray(entity.attributes.force_discharge_periods)
+                  ? entity.attributes.force_discharge_periods.map(p => [new Date(p?.start).getTime(), new Date(p?.end).getTime()])
+                  : (entity.attributes.force_discharge_timestamps || []).map(ts => { const d = new Date(ts); d.setMinutes(0, 0, 0); return [d.getTime(), d.getTime() + 3600000]; });
+                const marked = periods.filter(([from, to]) => Number.isFinite(from) && Number.isFinite(to));
+                const times = [...new Set([...rows.map(row => new Date(row.start).getTime()), ...marked.flat()].filter(Number.isFinite))].sort((a, b) => a - b);
+                return times.map(time => [time, marked.some(([from, to]) => from <= time && time < to) ? 1 : 0]);
               show:
                 legend_value: false
   grid_options:

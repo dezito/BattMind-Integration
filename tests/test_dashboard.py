@@ -949,7 +949,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     shown = _entities_by_heading(view)
     assert shown["Forecasts"] == {"forecast_type", "auto_forecast_type", "price_forecast_correction", "solar_forecast_correction"}
     assert shown["Control"] == {"optimizer_control"}
-    assert shown["Battery"] == {"enhance_battery_efficiency", "learn_charge_taper", "learn_battery_capacity"}
+    assert shown["Battery"] == {"enhance_battery_efficiency", "learn_charge_taper", "learn_discharge_taper", "learn_battery_capacity", "standby_drain_in_plan"}
     assert shown["Power for other consumers"] == {
         "price_hours_per_day", "cheap_now", "expensive_now", "price_now", "surplus_battery_first", "flexible_surplus",
     }

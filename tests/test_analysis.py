@@ -216,6 +216,7 @@ def test_efficiency_curves_are_published_for_the_analysis_chart() -> None:
         "source": {"charging": "configured", "discharging": "configured"},
         "measured": {"charging": [], "discharging": []},
         "taper": {"enabled": True, "bands": [], "caps": []},
+        "discharge_taper": {"enabled": True, "bands": [], "caps": []},
     }
 
 

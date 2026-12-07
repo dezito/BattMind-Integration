@@ -8,6 +8,8 @@ import math
 from ..utils.capacity import capacity_summary, used_capacity
 from ..utils.efficiency import EfficiencyCurve, efficiency_at_power, learned_efficiency_curve, parse_efficiency_curve
 from ..utils.helpers import float_or_none
+from ..utils.discharge_taper import DischargeCaps, discharge_caps, discharge_energy_kwh
+from ..utils.standby import clean_standby, standby_power
 from ..utils.taper import TaperCaps, charge_energy_kwh, taper_caps
 from .analysis.helpers import LOSS_DAY_MIN_CHARGED, loss_days, period_loss
 
@@ -50,6 +52,27 @@ class Battery:
             )
         return self._job_cache["charge_taper"]
 
+    def discharge_taper(self) -> DischargeCaps:
+        """The battery level bands where the battery gives less than its discharge power ((band start %, cap kW), ...), measured or
+        estimated below the measured bands; () when it doesn't taper, has too few measurements or learn_discharge_taper is off."""
+        if "discharge_taper" not in self._job_cache:
+            self._job_cache["discharge_taper"] = (
+                discharge_caps(self.analysis_db.get("taper"), abs(self.max_kwh_discharging)) if self.enabled("learn_discharge_taper") else ()
+            )
+        return self._job_cache["discharge_taper"]
+
+    def discharge_rate_kwh(self, level: float | None, max_kwh: float | None = None, hours: float = 1.0) -> float:
+        """kWh (AC) the battery can give in `hours` (an hour by default) that start at this battery level: the discharge power, or
+        less where the battery tapers (the time is walked down through the bands). Without a taper the discharge power; without
+        a level the slowest band (an unknown level never promises the full power, as in discharge_rate_at)."""
+        max_kwh = abs(self.max_kwh_discharging) if max_kwh is None else abs(max_kwh)
+        caps = self.discharge_taper()
+        if not caps:
+            return max_kwh * hours
+        if level is None:
+            return min(max_kwh, *(cap for _band, cap in caps)) * hours
+        return discharge_energy_kwh(caps, level, hours, max_kwh, self.percentage_to_kwh(1.0), self.battery_efficiency())
+
     def charge_rate_kwh(self, level: float | None, max_kwh: float | None = None) -> float:
         """kWh (AC) the battery can take in an hour that starts at this battery level: the charge rate, or less where the battery
         tapers (the hour is walked through the bands). Without a level, or a taper, the charge rate."""
@@ -62,12 +85,19 @@ class Battery:
     def measured_efficiency_in_use(self) -> bool:
         """The plan uses a measured efficiency curve (for a direction without a configured one): it was measured with the configured
         battery size, so it already takes a size that is too big into account (utils/efficiency.py)."""
+        return any(self.learned_curve_in_use(direction) for direction in ("charging", "discharging"))
+
+    def learned_curve_in_use(self, direction: str) -> bool:
+        """The plan uses the measured efficiency curve of this direction ("charging"/"discharging"): no configured one."""
         if not self.enabled("enhance_battery_efficiency"):
             return False
-        return any(
-            not parse_efficiency_curve(self.config["solar"].get(f"battery_{direction}_efficiency_curve")) and self.learned_efficiency_curve(direction)
-            for direction in ("charging", "discharging")
-        )
+        return not parse_efficiency_curve(self.config["solar"].get(f"battery_{direction}_efficiency_curve")) and bool(self.learned_efficiency_curve(direction))
+
+    def standby_curve_skips(self) -> tuple[bool, bool]:
+        """(charging, discharging): the measured efficiency curve of that direction is in use. It is measured as energy against
+        the level while the battery charges or discharges, so it already holds the standby use of those hours: the plan takes
+        no standby drain in the part of an hour that charges (discharges) with it (user decision, optimizer.py standby_curve_share())."""
+        return self.learned_curve_in_use("charging"), self.learned_curve_in_use("discharging")
 
     def battery_size_used(self) -> tuple[float, str]:
         """(kWh per 100 % of the battery level the plan counts on, where it comes from).
@@ -127,15 +157,51 @@ class Battery:
         negative loss)."""
         if "charging_loss" in self._job_cache:
             return self._job_cache["charging_loss"]
-        solar = self.config["solar"]
-        loss = solar["powerwall_charge_discharge_loss"]
-        if solar["use_charge_discharge_loss_from_history"]:
-            values, outliers, efficiency = self.measured_loss_days()
-            measured = period_loss(values, outliers, efficiency, LOSS_MEASURE_MIN_CYCLES * solar["powerwall_battery_size"])
-            if measured is not None and measured >= 0.0:
-                loss = measured
+        measured = self.measured_charging_loss()
+        loss = self.config["solar"]["powerwall_charge_discharge_loss"] if measured is None else measured
         self._job_cache["charging_loss"] = loss
         return loss
+
+    def measured_charging_loss(self) -> float | None:
+        """The measured round trip loss when the plan uses it (get_charging_loss()), else None: the switch
+        use_charge_discharge_loss_from_history is off, the days have not charged enough cycles, or the loss is negative."""
+        solar = self.config["solar"]
+        if not solar["use_charge_discharge_loss_from_history"]:
+            return None
+        values, outliers, efficiency = self.measured_loss_days()
+        measured = period_loss(values, outliers, efficiency, LOSS_MEASURE_MIN_CYCLES * solar["powerwall_battery_size"])
+        return measured if measured is not None and measured >= 0.0 else None
+
+    def standby_in_plan(self) -> dict:
+        """What the plan counts on of the measured standby use (utils/standby.py): {"enabled": the switch standby_drain_in_plan,
+        "kwh": kWh taken from the battery an hour (0.0 when not used), "reason": None when used, else why not}.
+
+        Only with the switch on (off by default: a battery system that takes its standby use from the grid would lose energy
+        in the plan that it keeps), a judged measurement, flowing into the battery system (out of it it is already part of
+        the house consumption) and without the measured round trip loss in use (the days it is measured on hold the standby
+        use already). With efficiency curves in both directions that loss is not used (only their fallback is), so it
+        does not stop it."""
+        if "standby_in_plan" in self._job_cache:
+            return self._job_cache["standby_in_plan"]
+        enabled = bool(self.enabled("standby_drain_in_plan"))
+        measured = standby_power(clean_standby(self.analysis_db.get("standby")))
+        if not enabled:
+            reason = "off"
+        elif not measured["judged"] or measured["w"] is None:
+            reason = "too_few"
+        elif measured["direction"] != "in":
+            reason = "out"
+        elif self.measured_charging_loss() is not None and not (self.charging_efficiency_curve() and self.discharging_efficiency_curve()):
+            reason = "measured_loss"
+        else:
+            reason = None
+        kwh = abs(measured["w"]) / 1000.0 if reason is None else 0.0
+        self._job_cache["standby_in_plan"] = {"enabled": enabled, "kwh": kwh, "reason": reason}
+        return self._job_cache["standby_in_plan"]
+
+    def standby_drain_kwh(self) -> float:
+        """kWh (battery side) the plan takes from the battery every hour for the battery system's standby use (standby_in_plan())."""
+        return self.standby_in_plan()["kwh"]
 
     def _fallback_efficiency(self) -> float:
         return math.sqrt(1.0 - min(abs(self.get_charging_loss()), 0.9))

@@ -49,6 +49,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 ├── utils/                               Shared codecs, formatting, and calculations
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with Cable Juice Planner)
 │   ├── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
+│   ├── standby.py                       The standby use of the battery system, measured at rest at the minimum level with a draw on the power sensor (`analysis_db["standby"]`, always; shown on the analysis page; the plan takes it from the battery only with the switch `standby_drain_in_plan`: `engine/battery.py` `standby_in_plan()`, `OptimizerConfig.standby_drain`, `charging_flow.py`)
 │   └── capacity.py                      Battery capacity bounds measured from the battery power and level (`analysis_db["capacity"]`, always); the plan counts on them only through `battery_size_used()` in `engine/battery.py` with the switch `learn_battery_capacity`
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
 ├── select.py / button.py / text.py      Other HA entity platforms
@@ -61,8 +62,14 @@ custom_components/battmind/             The HA integration (HACS payload)
 tests/                                   Pytest suite
 ├── conftest.py                          Shared fixtures and simulated HA entities
 ├── test_engine.py / test_planner_rules.py  Engine and planning behavior
+├── test_reference_scenarios.py          Whole plans of realistic days locked to their result (actions, kWh, totals, what is executed per quarter): a planner change shows here and is taken over on purpose
+├── test_quarter_charging.py             15 minute prices: hours chosen on hourly averages, charged in their cheapest quarters that have not ended, a session runs in its own period, a run at every quarter start, the period going on takes only what is left of it, the periods published with their ends
+├── test_price_chart_marks.py           The price chart's charge and sale marks over their own price period (its JavaScript run in Node)
 ├── test_solar_optimizer.py / test_efficiency.py  Solar and efficiency calculations
 ├── test_live_values.py / test_live_entities.py  Values for other consumers: hours from real prices only, DST days, price now shares, surplus and battery reserve, missing data; the entities follow the clock and expire
+├── test_discharge_taper.py              The discharging power at a low battery level: the EMA per band, the judgement, the trend below the measured bands, the energy of an hour, what teaches it (proven sale hours only), the switch, the plan (optimiser and the rules' cut pass)
+├── test_standby.py                      The standby use: windows at rest at the minimum level, gaps, sign, windows across an hour end, the day value and the EMA, the hour end and what is published
+├── test_standby_drain.py                The standby use in the plan: the switch and its conditions, the drain in step_hour() (spare sun first, bought with a grid charge, from the battery, bought at the minimum; room left by a sale; skipped where a measured curve holds it; no top-up under 0.1 kWh), full charge still reached, the bill item and overview row, the optimiser's table read between its grid levels, the level forecast, the storm level, republish and replan, never in the what-if
 ├── test_capacity.py                     Measured capacity bounds (runs, bounds, restart, jumps) and the size the plan counts on (switch, efficiency sources, floor, hash)
 ├── test_notifier.py / test_push_sources.py  Push notifications: states, debounce, delivery, restart; the sources (engine, health checks, start, options)
 ├── test_analysis.py / test_debug_states.py      Analysis and published state

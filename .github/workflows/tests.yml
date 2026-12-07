@@ -33,5 +33,7 @@ jobs:
           cache-dependency-path: requirements_test.txt
       - name: Install test requirements
         run: python -m pip install -r requirements_test.txt
+      # the whole suite, and it fails when less than this share of the integration's statements runs (one point under
+      # what it was when it was set: new code comes with tests, see docs/development/testing.md)
       - name: Run tests
-        run: python -m pytest -q -n auto
+        run: python -m pytest -q -n auto --cov=custom_components --cov-report=term:skip-covered --cov-fail-under=94

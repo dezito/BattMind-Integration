@@ -582,7 +582,13 @@ views:
               - entity: switch.battmind_learn_charge_taper
                 name:
                   type: entity
+              - entity: switch.battmind_learn_discharge_taper
+                name:
+                  type: entity
               - entity: switch.battmind_learn_battery_capacity
+                name:
+                  type: entity
+              - entity: switch.battmind_standby_drain_in_plan
                 name:
                   type: entity
             grid_options:
@@ -2101,6 +2107,101 @@ views:
               | **@@efficiency_discharging@@** | {{ status(e, 'discharging') }} |
             grid_options:
               columns: full
+          # the charging and discharging power per battery level band (the tapers): measured, and the caps the plan counts on
+          - type: custom:battmind-chart-card
+            analysis: true
+            header:
+              show: true
+              title: '@@taper_chart_title@@'
+              show_states: false
+            graph_span: 24h
+            span:
+              end: minute
+            now:
+              show: false
+            yaxis:
+              - min: 0
+                decimals: 1
+            all_series_config:
+              type: line
+              curve: straight
+              unit: ' kW'
+              float_precision: 2
+              stroke_width: 3
+              show:
+                legend_value: false
+                in_header: false
+            apex_config:
+              chart:
+                height: 240px
+              markers:
+                size: 4
+              tooltip:
+                x:
+                  formatter: |
+                    EVAL:function(value) {
+                      const timestamp = typeof value === 'number' ? value : new Date(value).getTime();
+                      return `${Math.round(100 + (timestamp - Date.now()) / 864000)} %`;
+                    }
+              xaxis:
+                labels:
+                  formatter: |
+                    EVAL:function(value, timestamp) {
+                      return `${Math.round(100 + (timestamp - Date.now()) / 864000)} %`;
+                    }
+            series:
+              - entity: sensor.battmind_analysis
+                name: '@@taper_charging_used@@'
+                color: '#2a78d6'
+                data_generator: |
+                  const range = end.getTime() - start.getTime();
+                  return (((entity.attributes.efficiency_curves || {}).taper || {}).caps || [])
+                    .map(p => [start.getTime() + ((p.band + 5) / 100) * range, p.power / 1000]);
+              - entity: sensor.battmind_analysis
+                name: '@@taper_charging_measured@@'
+                color: '#2a78d6'
+                stroke_width: 2
+                stroke_dash: 5
+                data_generator: |
+                  const range = end.getTime() - start.getTime();
+                  return (((entity.attributes.efficiency_curves || {}).taper || {}).bands || [])
+                    .map(p => [start.getTime() + ((p.band + 5) / 100) * range, p.power / 1000]);
+              - entity: sensor.battmind_analysis
+                name: '@@taper_discharging_used@@'
+                color: '#eb6834'
+                data_generator: |
+                  const range = end.getTime() - start.getTime();
+                  return (((entity.attributes.efficiency_curves || {}).discharge_taper || {}).caps || [])
+                    .map(p => [start.getTime() + ((p.band + 5) / 100) * range, p.power / 1000]);
+              - entity: sensor.battmind_analysis
+                name: '@@taper_discharging_measured@@'
+                color: '#eb6834'
+                stroke_width: 2
+                stroke_dash: 5
+                data_generator: |
+                  const range = end.getTime() - start.getTime();
+                  return (((entity.attributes.efficiency_curves || {}).discharge_taper || {}).bands || [])
+                    .map(p => [start.getTime() + ((p.band + 5) / 100) * range, p.power / 1000]);
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% set e = states.sensor.battmind_analysis.attributes.efficiency_curves or {} %}
+              {% macro bands(t) -%}
+              {%- set rows = (t or {}).get('bands', []) -%}
+              {{ rows | count }} ({{ rows | selectattr('judged', 'defined') | selectattr('judged') | list | count }} @@taper_bands_judged@@)
+              {%- endmacro %}
+              {% macro caps(t) -%}
+              {%- set rows = (t or {}).get('caps', []) -%}
+              {%- set estimated = rows | selectattr('estimated', 'defined') | selectattr('estimated') | list | count -%}
+              {%- if not (t or {}).get('enabled', true) %}@@taper_off@@{% else %}{{ rows | count }}{% if estimated %} ({{ estimated }} @@taper_bands_estimated@@){% endif %}{% endif %}
+              {%- endmacro %}
+              | | @@taper_bands_measured@@ | @@taper_bands_capped@@ |
+              |:---|:---|---:|
+              | **@@efficiency_charging@@** | {{ bands(e.get('taper')) }} | {{ caps(e.get('taper')) }} |
+              | **@@efficiency_discharging@@** | {{ bands(e.get('discharge_taper')) }} | {{ caps(e.get('discharge_taper')) }} |
+            grid_options:
+              columns: full
           # the usable capacity as the battery's own power and level show it (always measured; the plan counts on it only with the switch)
           - type: entities
             state_color: true
@@ -2141,6 +2242,37 @@ views:
 
               {% set s = c.status or 'too_few' -%}
               {%- if s == 'below' %}@@capacity_status_below@@{% elif s == 'above' %}@@capacity_status_above@@{% elif s == 'within' %}@@capacity_status_within@@{% elif s == 'inconsistent' %}@@capacity_status_inconsistent@@{% else %}@@capacity_status_too_few@@{% endif %}
+            grid_options:
+              columns: full
+          # the battery system's own use, measured at rest at the minimum level (always measured; the plan counts on it only with
+          # the switch, and the last line says whether it does and why not)
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_standby_drain_in_plan
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% set s = states.sensor.battmind_analysis.attributes.standby or {} %}
+              **@@standby_title@@**: @@standby_note@@
+
+              {% if s.judged and s.w is number -%}
+              | | |
+              |:---|---:|
+              | **@@standby_power@@** | {{ (s.w | abs) | round(0) | int }} W |
+              | **@@standby_direction@@** | {% if s.direction == 'in' %}@@standby_direction_in@@{% else %}@@standby_direction_out@@{% endif %} |
+              | **@@standby_days@@** / **@@standby_windows@@** | {{ s.days }} / {{ s.windows }} |
+              {%- else -%}
+              @@standby_status_too_few@@ ({{ s.days or 0 }} @@standby_days@@, {{ s.windows or 0 }} @@standby_windows@@)
+              {%- endif %}
+
+              {% set p = s.plan or {} -%}
+              {%- set r = p.reason if 'reason' in p else 'off' -%}
+              {%- if 'reason' in p and p.reason is none %}@@standby_plan_used@@{% elif r == 'out' %}@@standby_plan_out@@{% elif r == 'measured_loss' %}@@standby_plan_measured_loss@@{% elif r == 'too_few' %}@@standby_plan_too_few@@{% else %}@@standby_plan_off@@{% endif %}
             grid_options:
               columns: full
       - type: grid

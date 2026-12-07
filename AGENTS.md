@@ -585,11 +585,18 @@ Keep these invariants when touching any planner rule:
   - `usage_reserve` holds for every selling rule, incl. `grid_charge_to_sell`: it is skipped for a sale hour whose
     planned end level (without the pair) is under max(level_min, reserve), because charge and sale cancel each
     other. Stricter than the optimiser, which may export part of a charge above the reserve.
+  - `sell_excess_kwh_available` checks each sale against the sales it placed in the same pass and the sales already in
+    the plan up to the lowest point (`usable_until_sold`): the flow is not recalculated inside a rule, and the dearest
+    periods are placed first.
   - Planned grid charging never exceeds the charge power: kWh left in an hour are rounded DOWN (`_floor_kwh()` in
     `charge_rules.py`, 0.01 kWh), and with 15 min prices each price period takes `max_kwh_charging / periods`
     (`charge_periods_in_hour()`), so the periods of an hour together stay within the hour. The level forecast
     (`charging_flow.py`) and the Before the sun rule add up every charge session of the hour, not only the one
     that starts on the hour.
+  - A recalculation of the level forecast from a later hour (`reset_hour=True`, e.g. `add_charging_to_days`) continues
+    from the end of the hour before; only the first hour of the plan (the hour now, midnight of a later day) starts at
+    the level now or at the end of the day before. A test that only held with the old reset changes its scenario, not
+    the flow.
   - A price that is not a finite number (`is_number()` in `prices/base.py`) never reaches the plan: the providers
     skip such rows, tariffs that are NaN/inf give a NaN sell price (not zero tariffs, which would be a too high
     sell price) and `CombinedPriceProvider._combine()` drops every non-finite price, so the slot gets the next
@@ -751,6 +758,34 @@ Keep these invariants when touching any planner rule:
   (`taper_rate_at()`, the level forecast, `kwh_available_in_hour()`), and `taper_cuts()` + `apply_taper_to_rules()` cut the
   rules' charge hours that the taper (not the room) limits. The invariant "planned grid charging never exceeds the charge
   power" therefore means the tapered energy of the hour. The what-if replay has no taper.
+
+- Discharge taper (`utils/discharge_taper.py`, switch `learn_discharge_taper`): the plan counts on the learned discharging
+  power per 10 % band, learned only from hours that proved a forced discharge (one value per day per band, a day with fewer
+  than 2 measurements in a band does not count; an EMA of the days; bands below the lowest measured one only from the trend).
+  When the rules control, `discharge_taper_cuts()` + `apply_discharge_taper_to_rules()` cut sale hours to what the battery
+  gives (later hours: to the tapered kWh, and each sell period to its share of the hour's rate; the current hour: by the
+  tapered share, so the elapsed part of the hour is no cut). After a cut the other rules' sales are checked against min.
+  kWh per sale only, not min. total profit (user decision: the profit per kWh is unchanged and what the sale was paired with stays planned). Missing
+  measurements, or the switch off, give exactly the old plan.
+  *Buy to sell* sizes each sell period with `discharge_rate_at(..., hours=1/periods)` from the level its own charge gives;
+  the cut pass holds the hour to what the battery gives (the other selling rules divide the hour's rate by the periods).
+  Its sales are therefore cut as a rule in a taper band, so they are checked against min. total profit again after the
+  cut and dropped with their charge when under it (user decision).
+
+- *Standby use in the plan* (switch `standby_drain_in_plan`) is opt-in and off by default. It is counted only when the switch
+  is on, the measurement is judged, it flows into the battery system, and the measured round-trip loss is not in use. It is
+  never counted in the what-if replay. The order is: spare sun, then bought with a grid charge, then from the battery above
+  the minimum, then bought at the minimum. The value table is interpolated only with a drain, and drain 0 must give exactly
+  the plan without it. With a drain there is no grid charge into less than `MIN_GRID_CHARGE_KWH` of room, except for the
+  full charge.
+  A measured (learned) efficiency curve in use holds the standby use of the part of an hour that charges or discharges with
+  it at a power from its lowest step up (user decision, `standby_curve_share()`); a sale keeps room for all of it and the
+  storm need keeps it. The rules' own profit checks do not count the drain (user decision: documented), and standby taken
+  from the battery carries no wear.
+
+- A charge session runs in its own price period (`current_hour_in_charge_hours()`); the rest of its hour holds: a charge
+  hour has no discharging, no old-energy sale and no solar block (`add_charging_session_to_day()`). The plan is made again
+  when a price period starts (`plan_inputs_hash()`), and a period start the planning interval misses gets an extra run.
 
 - Solar forecast sources: `forecast_entity_id` accepts Solcast (read from `detailedHourly`) or a sensor of Forecast.Solar
   or Helios Forecast, read through the HA energy platform (`async_get_solar_forecast`) and normalised by
@@ -1201,6 +1236,10 @@ automatic rewrites; follow the existing style.
 Versioned GitHub actions are pinned to a commit SHA with the version in a comment; Dependabot
 (`.github/dependabot.yml`, weekly, to `develop`) updates them. `hacs/action@main` and
 `home-assistant/actions/hassfest@master` deliberately follow the newest, and CI has no type checker (user decision).
+
+Coverage gate (user decision): the `pytest` job fails under `--cov-fail-under` (see `docs/development/testing.md`). Lower it
+only as a user decision, never to get a change through; raise it when coverage has grown. `.github/workflows/newest-ha.yml`
+tests `develop` weekly against the newest Home Assistant; it warns and does not block `develop`.
 
 ## Before finishing a change
 

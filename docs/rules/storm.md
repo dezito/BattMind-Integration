@@ -50,6 +50,8 @@ For the hours of the warning the plan keeps a battery level (the *Level kept* on
 
 - **The need** is the house use the forecast expects in the hours of the warning, **with no solar**, plus a buffer,
   divided by the discharge efficiency (the energy that has to be in the battery for the house to get it).
+  With *Count standby use in the plan* on, the battery system's
+  [measured standby use](../dashboard-analysis.md#measured-standby-use) of those hours is part of it.
 - **The buffer** is how far the consumption forecast was off over the last 30 days, but at least **20 %** and at most
   100 %. Until there are enough days with a recorded forecast, it is 20 %. The status shows which one is used.
 - **The level falls hour by hour:** at the end of an hour the battery has to hold the minimum level plus what is

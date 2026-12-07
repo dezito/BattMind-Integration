@@ -82,6 +82,14 @@ Run the command from the workflow locally with that version. Fix findings by han
 can be one the package passes on.
 `requirements_test.txt` pins the same Ruff version, so the shared Windows venv has it. Change it together with the
 `ruff` job and with both in Cable Juice Planner: the two requirements files are installed into that one venv.
+The `pytest` job also measures the statement coverage of `custom_components` (`pytest-cov`, pinned in
+`requirements_test.txt`) and fails under `--cov-fail-under` (94 %; 95 % when it was set). Lower it only as a
+decision, never to get a change through; raise it when the coverage has grown. Local runs do not measure it; add
+`--cov=custom_components --cov-report=term:skip-covered` to a full run to see it.
+`.github/workflows/newest-ha.yml` runs the suite of `develop` once a week (Monday morning, and by hand) against the
+newest released Home Assistant instead of the pins, with the frontend version that release pins, and warns when
+the pins lag. A failure there is a reason to bump the pins and fix, not a broken `develop`. Scheduled workflows run
+from the default branch, so it starts once it is on `main`.
 `.github/workflows/validate.yml` (hassfest and HACS validation) is separate and has its own *Validate* badge.
 If a test passes locally but fails there, first compare the Python and Home Assistant versions in
 `requirements_test.txt` with the ones the workflow installs.

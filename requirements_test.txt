@@ -4,3 +4,5 @@ pytest-homeassistant==2026.12.0
 home-assistant-frontend==20261125.4
 # same version as the ruff job in .github/workflows/tests.yml
 ruff==0.17.6
+# the coverage gate of the pytest job in .github/workflows/tests.yml
+pytest-cov==7.1.0

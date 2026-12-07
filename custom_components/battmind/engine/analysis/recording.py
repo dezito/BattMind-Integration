@@ -7,6 +7,8 @@ import logging
 from ...const import HISTORY_BUFFER_HOURS
 from ...utils.capacity import add_capacity_measurements, capacity_summary, clean_capacity
 from ...utils.efficiency import EFFICIENCY_BACKFILL_VERSION, add_efficiency_measurement, measure_efficiency, measured_efficiency_steps
+from ...utils.discharge_taper import add_discharge_measurement
+from ...utils.standby import add_standby_windows, clean_standby, measure_standby
 from ...utils.taper import add_taper_measurement
 from .plan_check import hour_key
 from ...utils.helpers import days_between, reset_time_to_hour
@@ -39,6 +41,7 @@ class AnalysisRecording:
             self._analysis_record_efficiency()
             self._analysis_record_taper(timestamp.replace(minute=0, second=0, microsecond=0))
             self._analysis_record_capacity(timestamp.replace(minute=0, second=0, microsecond=0))
+            self._analysis_record_standby(timestamp.replace(minute=0, second=0, microsecond=0))
             self.reasons_hour_end(timestamp)
             self._notice_hour_end(timestamp)
         except Exception:  # noqa: BLE001
@@ -276,17 +279,21 @@ class AnalysisRecording:
     def efficiency_backfilled(self) -> bool:
         return (self.analysis_db.get("efficiency") or {}).get("backfilled") == EFFICIENCY_BACKFILL_VERSION
 
-    def _taper_hours(self) -> set[str]:
+    def _taper_hours(self, action: str = "grid_charging") -> set[str]:
         """The hours (plan check keys) that proved a grid charge: grid charging held at least 3/4 of the hour and the battery took more
         than the sun could have given (plan_check "ok"). There the battery's own limit, not the source, sets the power. A solar charge
-        is as slow as the sun, a partial or held charge as slow as it was asked to be, and none of them is accepted."""
+        is as slow as the sun, a partial or held charge as slow as it was asked to be, and none of them is accepted.
+
+        action "force_discharge": the hours that proved a forced discharge (held 3/4 of the hour, the battery gave more than the house
+        used). In a normal hour the battery is as slow as the house uses, and is not accepted."""
         table = self.analysis_db.get("plan_check") or {}
-        return {key for key, entry in table.items() if isinstance(entry, dict) and entry.get("a") == "grid_charging" and entry.get("ok") is True}
+        return {key for key, entry in table.items() if isinstance(entry, dict) and entry.get("a") == action and entry.get("ok") is True}
 
     def _taper_measure(self, flow: list, levels: list, start: float, end: float) -> float:
-        """Add the charging power measured between two battery levels per band (utils/taper.py); returns the time measured until.
+        """Add the charging power measured between two battery levels per band (utils/taper.py), and the discharging power
+        (utils/discharge_taper.py); returns the time measured until.
 
-        Only measurements that end in an hour where the plan asked for grid charging count (see _taper_hours)."""
+        Only measurements inside hours that proved grid charging, or a forced discharge, count (see _taper_hours)."""
         database = self.analysis_db.setdefault("taper", {})
         details: list = []
         _, until = measure_efficiency(
@@ -300,6 +307,7 @@ class AnalysisRecording:
             details,
         )
         accepted = self._taper_hours()
+        accepted_sales = self._taper_hours("force_discharge")
 
         def local(timestamp: float) -> datetime.datetime:
             return datetime.datetime.fromtimestamp(timestamp, self._wc.tz).replace(tzinfo=None)
@@ -309,6 +317,8 @@ class AnalysisRecording:
             if direction == "charging" and hour_key(local(ended)) in accepted and hour_key(local(ended - seconds)) in accepted:
                 # the local day (not the UTC day): a night charge across 00:00 UTC is one night
                 add_taper_measurement(database, start_level, end_level, ac_kwh, seconds, local(ended).date().toordinal())
+            elif direction == "discharging" and hour_key(local(ended)) in accepted_sales and hour_key(local(ended - seconds)) in accepted_sales:
+                add_discharge_measurement(database, start_level, end_level, ac_kwh, seconds, local(ended).date().toordinal())
         self.mark_dirty("analysis")
         return until
 
@@ -368,6 +378,42 @@ class AnalysisRecording:
             self.mark_dirty("analysis")
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Could not measure the battery capacity")
+
+    def _analysis_record_standby(self, hour_start: datetime.datetime) -> None:
+        """The standby use of the battery system (utils/standby.py) of the hour that ended, measured since the last time (never
+        fails the hour). Always measured; the plan counts on it only with the switch standby_drain_in_plan (standby_in_plan()).
+
+        The power and level sensors, the sign and the minimum level are kept with the measurements: when one of them changes,
+        what was measured is dropped (it measured another sensor or another rest level)."""
+        try:
+            ids = self.config["home"]["entity_ids"]
+            flow_id, level_id = ids["powerwall_watt_flow_entity_id"], ids["powerwall_battery_level_entity_id"]
+            if self._wc is None or not flow_id or not level_id:
+                return
+            positive_is_charging = bool(self.config["home"]["invert_powerwall_watt_flow_entity_id"])
+            level_min = float(self.config["solar"]["powerwall_battery_level_min"])
+            identity = [flow_id, level_id, positive_is_charging, round(level_min, 1)]
+            database = self.analysis_db["standby"] = clean_standby(self.analysis_db.get("standby"))
+            if database.get("sensors") != identity:
+                database = self.analysis_db["standby"] = {**clean_standby(None), "sensors": identity}
+            end = (hour_start + datetime.timedelta(hours=1)).replace(tzinfo=self._wc.tz).timestamp()
+            # (a time measured until in the future, from a clock that jumped or a restored backup, must not stop the measuring)
+            start = max(min(_num(database.get("until")), end), end - (HISTORY_BUFFER_HOURS - 2) * 3600)
+            windows, until = measure_standby(
+                self._wc.buffers.get(flow_id) or [],
+                self._wc.buffers.get(level_id) or [],
+                start,
+                end,
+                unit_factor_to_w(self._wc.units.get(flow_id)),
+                positive_is_charging,
+                level_min,
+            )
+            # the local day (not the UTC day) of the middle of the window
+            add_standby_windows(database, windows, lambda moment: datetime.datetime.fromtimestamp(moment, self._wc.tz).date().toordinal())
+            database["until"] = until
+            self.mark_dirty("analysis")
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not measure the standby use")
 
     def analysis_efficiency_backfill(self, data: dict) -> None:
         """The first time: the measurements of the recorder history {"flow": rows, "level": rows} (coordinator).

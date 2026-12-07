@@ -111,7 +111,7 @@ class FutureSelling:
 
             periods_in_hour = self.price_provider.sell_periods_in_hour(timestamp)
             min_sell_kwh = self.number("min_sell_kwh") / periods_in_hour
-            slot_kwh = abs(ctx.max_kwh_discharging) / periods_in_hour
+            slot_kwh = self.discharge_rate_at(ctx.charging_plan, ctx.current_hour, timestamp, ctx.max_kwh_discharging) / periods_in_hour
             taken = []
             for _ in range(3):
                 # the cheapest usage hours in the same discharge period give up the kWh
@@ -185,6 +185,27 @@ class FutureSelling:
                 ),
             }
 
+    def usable_until_sold(self, ctx, timestamp, usage_minimum, sold_here, until):
+        """kWh (AC) a sale at timestamp can take above the reserve: the battery ends every hour from its own to the last sale
+        it would take lower above usage_minimum. Those are the sales placed in this pass (sold_here, sold dearest first, so
+        they can lie after it; the plan's levels do not have them yet, so each takes off what was sold up to the end of that
+        hour) and the sales already in the plan (an earlier day's pass, another rule) up to until, the lowest point this
+        pass sells down to: every hour before it is above the reserve, so only the sale itself takes one under it."""
+        hour = reset_time_to_hour(timestamp)
+        planned = (sold for data in ctx.charging_plan.values() for sold in data.get("force_discharge_timestamps", {}) if hour <= sold <= until)
+        last = max((reset_time_to_hour(sold) for sold in [*sold_here, *planned] if sold >= hour), default=hour)
+        usable = None
+        while hour <= last:
+            data = ctx.charging_plan.get(days_between(ctx.charging_plan[0]["start_of_day"], hour))
+            flow = data["battery_level_flow"].get(hour.hour) if data else None
+            if flow:
+                end = hour + datetime.timedelta(hours=1)
+                sold = sum(kwh for sold_at, kwh in sold_here.items() if sold_at < end)
+                left = ctx.percentage_to_kwh(max(sum(flow) - usage_minimum, 0.0)) * ctx.efficiency - sold
+                usable = left if usable is None else min(usable, left)
+            hour += datetime.timedelta(hours=1)
+        return max(usable or 0.0, 0.0)
+
     def sell_excess_kwh_available(self, ctx, day):
         from_timestamp = max(ctx.charging_plan[day]["start_of_day"], ctx.current_sell_price_timestamp)
         day_periods_in_hour = self.price_provider.sell_periods_in_hour(ctx.charging_plan[day]["start_of_day"])
@@ -216,6 +237,10 @@ class FutureSelling:
         )
         exclude_hours = self.get_exclude_sell_hours()
         previous_force_discharge = self.plan.get(day, {}).get("force_discharge_timestamps", {}) if day == 0 else {}
+        # the sales placed here are not in the plan's levels until the flow is recalculated after the rule: each later one
+        # is checked against them (sold_here) and against every hour up to the last of them (usable_until_sold), as against the
+        # sales already in the plan before the lowest point
+        sold_here: dict[datetime.datetime, float] = {}
 
         for _ in range(discharge_hours_needed):
             if round(excess_kwh_available, 1) <= 0.0:
@@ -242,8 +267,8 @@ class FutureSelling:
                     continue
                 loop_raw, loop_loss_cost, loop_battery_kwh_cost = self._get_predicted_battery_cost(ctx, what_day, timestamp.hour)
                 periods_in_hour = self.price_provider.sell_periods_in_hour(timestamp)
-                usable_kwh = ctx.percentage_to_kwh(max(sum(battery_level) - usage_minimum, 0.0)) * ctx.efficiency
-                excess_current = min(excess_kwh_available, abs(ctx.max_kwh_discharging) / periods_in_hour, usable_kwh)
+                usable_kwh = self.usable_until_sold(ctx, timestamp, usage_minimum, sold_here, lowest_timestamp)
+                excess_current = min(excess_kwh_available, self.discharge_rate_at(ctx.charging_plan, ctx.current_hour, timestamp, ctx.max_kwh_discharging) / periods_in_hour, usable_kwh)
                 if excess_current < self.number("min_sell_kwh") / periods_in_hour:
                     continue
                 excess_profit = excess_current * price - excess_current * loop_battery_kwh_cost
@@ -271,6 +296,7 @@ class FutureSelling:
                 )
 
                 excess_kwh_available -= excess_current
+                sold_here[timestamp] = excess_current
                 if timestamp in ctx.charging_plan[what_day]["discharge_timestamps"]:
                     ctx.charging_plan[what_day]["discharge_timestamps"].remove(timestamp)
 

@@ -35,10 +35,18 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # use the measured charging power per battery level (utils/taper.py): the learning always runs, this decides if the plan counts on it.
     # Not a what-if setting: the simulator has no measurements of its own and does not simulate the taper
     "learn_charge_taper": {"default": True},
+    # use the measured discharging power at a low battery level (utils/discharge_taper.py): the learning always runs, this decides if
+    # the plan counts on it. Not a what-if setting, like learn_charge_taper
+    "learn_discharge_taper": {"default": True},
     # count on the measured usable battery capacity (utils/capacity.py, engine/battery.py battery_size_used()) when it is clearly below
     # the configured one: the measuring always runs, this decides if the plan counts on it. Off by default: it changes what the plan
     # thinks the battery holds. Not a what-if setting: the simulator has no measurements of its own
     "learn_battery_capacity": {"default": False},
+    # take the measured standby use of the battery system (utils/standby.py) from the battery every hour of the plan (engine/battery.py
+    # standby_in_plan()): the measuring always runs, this decides if the plan counts on it. Off by default: a battery system that takes
+    # its standby use from the grid (above the minimum level too) would lose energy in the plan that it keeps. Not a what-if setting:
+    # the simulator counts its own standby power
+    "standby_drain_in_plan": {"default": False},
     # keep a larger reserve for the house when the consumption forecast is usually off (engine/reserve.py): it only holds back sales, for the
     # next 12 hours of house use. Off by default: it changes how much the plan sells. Not a what-if setting: the simulator has no measurements
     "forecast_error_reserve": {"default": False},

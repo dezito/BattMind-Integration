@@ -68,8 +68,9 @@ class StormWarning:
         """Give the plan hours the level to keep (floor, floor_ahead) and publish the status. None without the option.
 
         gross_kwh: hour timestamp -> forecast house kWh of the hour with no solar (the part of the hour that is left in the
-        current hour), for every hour of the forecast, also one without a price. The levels are rounded up to the optimiser's
-        grid, so the DP can reach exactly what is asked.
+        current hour), for every hour of the forecast, also one without a price. The standby use the plan counts on (switch
+        standby_drain_in_plan) is taken from the battery too: it is added to every hour with a forecast (as house kWh, the
+        whole hour). The levels are rounded up to the optimiser's grid, so the DP can reach exactly what is asked.
         """
         window = self.storm_window()
         if window is None:
@@ -77,6 +78,12 @@ class StormWarning:
         solar = self.config["solar"]
         minimum, maximum = solar["powerwall_battery_level_min"], solar["powerwall_battery_level_max"]
         buffer, source = self.storm_buffer()
+        # battery side -> what it is worth as house kWh. Kept also where a measured discharging curve may hold it: the level
+        # is a safety reserve, and the house's power in the storm is not known
+        drain = self.standby_drain_kwh() * efficiency
+        if drain > 0.0:
+            # an hour without a forecast (None or 0) stays one: a need that is not known is never taken as known
+            gross_kwh = {timestamp: kwh + drain if isinstance(kwh, (int, float)) and kwh > 0.0 else kwh for timestamp, kwh in gross_kwh.items()}
         plan = storm_plan(window, hours, gross_kwh, efficiency, self.battery_size_used()[0], minimum, maximum, buffer, source)
         for hour in hours:
             floor = plan.floors.get(hour.timestamp)
@@ -205,9 +212,7 @@ class StormWarning:
             plan = state["plan"]
             reason = self.storm_reason(ctx, plan, timestamp)
             if after == "grid_charging" and kwh >= 0.1:  # a few Wh is not worth a charge hour
-                percentage = ctx.kwh_to_percentage(kwh) * ctx.efficiency
                 decimals = price_decimals(self.config)
-                session = {"Cost": round(kwh * price, decimals), "kWh": round(kwh, 2), "battery_level": round(percentage, 2), "Price": round(price, decimals), STORM_RULE: True}
                 for period in [ts for ts in plan_day["force_discharge_timestamps"] if reset_time_to_hour(ts) == timestamp]:
                     del plan_day["force_discharge_timestamps"][period]
                 # the hour's kWh are the whole hour's charge: what a rule already planned in it (one session per price period with
@@ -218,22 +223,32 @@ class StormWarning:
                 for ts in earlier:
                     del ctx.charge_hours[ts]
                     plan_day["charging_sessions"].pop(ts, None)
-                ctx.charge_hours[timestamp] = session
                 plan_day["force_powerwall_max_hours_old_discharge_timestamps"].pop(timestamp, None)
                 for blocked in [ts for ts in plan_day["blocked_solar_charge_timestamps"] if reset_time_to_hour(ts) == timestamp]:
                     del plan_day["blocked_solar_charge_timestamps"][blocked]
-                plan_day["total_cost"] += session["Cost"] - earlier_cost
-                ctx.totals[:] = round(ctx.totals[0] + session["Cost"] - earlier_cost, decimals), round(ctx.totals[1] + session["kWh"] - earlier_kwh, 2)
-                self.add_charging_session_to_day(
-                    ctx,
-                    timestamp,
-                    days_between(ctx.current_hour, timestamp),
-                    reason=(
-                        f"<details><summary>{emoji_parse({STORM_RULE: True})}{ctx.r('title.storm')} ({price:.2f}/{percentage:.0f}%)</summary>"
-                        f"{ctx.r('charging_at', kwh=f'{kwh:.2f} kWh', price=f'{price:.2f} {ctx.valuta_kwh}')}<br>{reason}"
-                        "</details>"
-                    ),
-                )
+                # in the cheapest price periods of the hour, like the optimiser's charge hours (split_hour_charge)
+                cost = added_kwh = 0.0
+                for period, period_kwh, period_price in self.split_hour_charge(ctx, timestamp, kwh, price):
+                    percentage = ctx.kwh_to_percentage(period_kwh) * ctx.efficiency
+                    session = {
+                        "Cost": round(period_kwh * period_price, decimals), "kWh": round(period_kwh, 2),
+                        "battery_level": round(percentage, 2), "Price": round(period_price, decimals), STORM_RULE: True,
+                    }
+                    ctx.charge_hours[period] = session
+                    cost += session["Cost"]
+                    added_kwh += session["kWh"]
+                    self.add_charging_session_to_day(
+                        ctx,
+                        period,
+                        days_between(ctx.current_hour, period),
+                        reason=(
+                            f"<details><summary>{emoji_parse({STORM_RULE: True})}{ctx.r('title.storm')} ({period_price:.2f}/{percentage:.0f}%)</summary>"
+                            f"{ctx.r('charging_at', kwh=f'{period_kwh:.2f} kWh', price=f'{period_price:.2f} {ctx.valuta_kwh}')}<br>{reason}"
+                            "</details>"
+                        ),
+                    )
+                plan_day["total_cost"] += cost - earlier_cost
+                ctx.totals[:] = round(ctx.totals[0] + cost - earlier_cost, decimals), round(ctx.totals[1] + added_kwh - earlier_kwh, 2)
                 changed = True
             elif after == "force_discharge":
                 # a sale that the level caps: the sale periods of the hour together sell no more than kwh

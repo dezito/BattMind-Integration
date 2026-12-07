@@ -137,7 +137,8 @@ replay engines, so a range takes longer than one scenario. The simulation never 
 up, BattMind's planning worker: the plan, the optimizer and the live engine keep running while a
 what-if calculates. It only reads the live round trip loss and the measured efficiency curves from
 the live engine, in a short job at the start. The [charging power by battery level](dashboard-analysis.md#charging-power-by-battery-level)
-is not simulated: the replay charges at the configured rate all the way up.
+and the [discharging power at a low battery level](dashboard-analysis.md#discharging-power-at-a-low-battery-level)
+are not simulated: the replay charges and discharges at the configured rates all the way.
 
 **standby_power** (W, optional, up to 2000) is the constant draw of the battery system, also when it neither
 charges nor discharges. It is added to the net result with the battery of every setup that has a battery,

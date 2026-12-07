@@ -60,6 +60,8 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         self.full_charge_plan = (
             {**requirement, "rules_reached": None, "optimal_reached": None, "optimal_dropped": None} if requirement else None
         )
+        # sale period -> (buy period, kWh, sale, charge session) of the rule buy to sell, for the discharge taper's cut pass
+        self.rule_paired_charges = {}
         charging_rules = [
             ("only_discharge_on_profit", self.enabled("only_discharge_on_profit"), partial(self.only_discharge_on_profit, ctx)),
             ("negative_price_planner", self.enabled("negative_price_planner"), partial(self.negative_price_planner, ctx)),
@@ -129,6 +131,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         self.rule_old_energy = {}
         self.rule_storm = {}
         self.rule_taper = {}
+        self.rule_discharge_taper = {}
         self.storm_state = None
         try:
             result = self.shadow_plan(ctx, days)
@@ -139,7 +142,10 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
                 self.battery_level_flow_prediction_recalc(amount_of_days, charging_plan, config, current_hour, efficiency, forecast_type, get_battery_level, kwh_to_percentage, max_kwh_charging, max_kwh_discharging, now, final_recalc=True)
                 for day in days:
                     self.discharge_amount(ctx, day)
-            elif self.apply_max_age_to_rules(ctx) | self.apply_storm_to_rules(ctx) | self.apply_taper_to_rules(ctx):
+            elif (
+                self.apply_max_age_to_rules(ctx) | self.apply_storm_to_rules(ctx) | self.apply_taper_to_rules(ctx)
+                | self.apply_discharge_taper_to_rules(ctx)
+            ):
                 # the rules control the battery: they may not hold back energy older than the max. age either, they keep the
                 # level of a storm warning and they plan no more charge than the battery takes (all looked for with the
                 # optimiser's plan next to them)
@@ -149,7 +155,8 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Whole period optimisation failed, the rules control the battery")
             try:
-                if self.apply_storm_to_rules(ctx) | self.apply_taper_to_rules(ctx):  # the rules keep the storm level and the pace of the battery
+                # the rules keep the storm level and the pace of the battery
+                if self.apply_storm_to_rules(ctx) | self.apply_taper_to_rules(ctx) | self.apply_discharge_taper_to_rules(ctx):
                     self.battery_level_flow_prediction_recalc(amount_of_days, charging_plan, config, current_hour, efficiency, forecast_type, get_battery_level, kwh_to_percentage, max_kwh_charging, max_kwh_discharging, now, final_recalc=True)
                     for day in days:
                         self.discharge_amount(ctx, day)

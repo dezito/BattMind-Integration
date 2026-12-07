@@ -84,6 +84,11 @@ energy would be replaced by solar or by a charge anyway). A sale has to:
 **Example:** at 18:00 the sell price is 2.10 kr/kWh. The battery would otherwise cover the house at 22:00,
 where the buy price is 1.30 kr/kWh. Selling 1 kWh at 18:00 and buying it at 22:00 earns 0.80 kr.
 
+In the plan, this rule's sale lists the hours where the house buys the sold kWh instead (the cheapest ones, as above)
+and the gain compared with using the energy. With the [whole period optimisation](optimizer.md#how-it-relates-to-the-rules)
+(the default) a sale shows what the sold kWh would be worth used in the house instead and the gain compared with that:
+it is set against the most expensive hours where the house buys from the grid before the battery is refilled.
+
 ---
 
 ## 📤 Sell excess kWh
@@ -96,6 +101,11 @@ BattMind finds the lowest level the battery reaches until it is charged again (b
 on the following days, with a big battery or a low consumption. Everything above the min. level at that
 point is **excess**. It is sold in the most expensive sell periods from now until that point (at least
 until the morning), when each sale covers the battery's cost plus **min. profit per kWh**.
+
+The most expensive periods are sold first, so a sale placed afterwards can lie before one already placed. It
+takes the battery lower in that later hour too: no sale may leave the battery under the **reserve for the
+house** at the end of its own hour or of any hour up to the last sale already planned before the lowest
+point (by this rule or another, also on an earlier day).
 
 **Example:** a 10 kWh battery with 10 % min. level never gets below 40 % before the sun fills it again
 tomorrow. That leaves 30 % = 3 kWh (2.8 kWh after loss) that can be sold tonight without the house missing

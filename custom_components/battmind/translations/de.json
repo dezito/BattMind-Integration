@@ -1230,8 +1230,14 @@
       "learn_charge_taper": {
         "name": "Ladeleistung nach Akkustand lernen"
       },
+      "learn_discharge_taper": {
+        "name": "Entladeleistung bei niedrigem Akkustand lernen"
+      },
       "learn_battery_capacity": {
         "name": "Gemessene Batteriekapazität verwenden"
+      },
+      "standby_drain_in_plan": {
+        "name": "Standby-Verbrauch im Plan berücksichtigen"
       },
       "forecast_error_reserve": {
         "name": "Größere Reserve, wenn die Prognose oft danebenliegt"

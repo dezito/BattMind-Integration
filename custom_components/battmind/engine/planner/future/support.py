@@ -14,13 +14,21 @@ class FutureSupport:
     def add_charging_session_to_day(self, ctx, timestamp, what_day, reason="unknown"):
         ctx.charging_plan[what_day]["charging_sessions"][timestamp] = ctx.charge_hours[timestamp]
         ctx.charging_plan[what_day]["charging_sessions"][timestamp]["reason"] = reason
-        if hour_in(timestamp, ctx.charging_plan[what_day]["discharge_timestamps"]) and timestamp in ctx.charging_plan[what_day]["discharge_timestamps"]:
-            ctx.charging_plan[what_day]["discharge_timestamps"].remove(timestamp)
+        # an hour that charges the battery doesn't discharge it in its other periods either: the session is for its own price
+        # period (planning.py), and the level forecast and the valuation count no battery use in a charge hour
+        discharging = ctx.charging_plan[what_day]["discharge_timestamps"]
+        for discharge_timestamp in [item for item in discharging if reset_time_to_hour(item) == reset_time_to_hour(timestamp)]:
+            discharging.remove(discharge_timestamp)
         # an hour that charges the battery doesn't also hold discharging back (Profit only / Prioritise by energy cost
         # held it before the charge was planned): the hold's reason and levels would be stale
         held = ctx.charging_plan[what_day]["blocked_discharge_timestamps"]
         for held_timestamp in [item for item in held if item.hour == timestamp.hour]:
             del held[held_timestamp]
+        # nor uses old energy or blocks solar charging in its other periods (the storm's charge hours do the same)
+        for key in ("force_powerwall_max_hours_old_discharge_timestamps", "blocked_solar_charge_timestamps"):
+            entries = ctx.charging_plan[what_day][key]
+            for entry in [item for item in entries if reset_time_to_hour(item) == reset_time_to_hour(timestamp)]:
+                del entries[entry]
 
     def apply_taper_to_rules(self, ctx) -> bool:
         """The rules control the battery: the charge hours that ask more than the battery takes (shadow_plan found them with the
@@ -44,12 +52,14 @@ class FutureSupport:
                 if kwh < 0.1:  # a few Wh is not worth a charge hour: all of it goes
                     delta_cost += session["Cost"]
                     delta_kwh += session["kWh"]
+                    self._scale_paired_charges(ts, 0.0)
                     del ctx.charge_hours[ts]
                     if plan_day is not None:
                         plan_day["charging_sessions"].pop(ts, None)
                     continue
                 delta_cost += session["Cost"] - round(session["Cost"] * factor, price_decimals(self.config))
                 delta_kwh += session["kWh"] - kwh
+                self._scale_paired_charges(ts, factor)
                 session["battery_level"] = round(session["battery_level"] * factor, 2)
                 session["Cost"] = round(session["Cost"] * factor, price_decimals(self.config))
                 session["kWh"] = kwh
@@ -60,6 +70,112 @@ class FutureSupport:
             ctx.totals[:] = round(ctx.totals[0] - delta_cost, price_decimals(self.config)), round(ctx.totals[1] - delta_kwh, 2)
             changed = True
         return changed
+
+    def apply_discharge_taper_to_rules(self, ctx) -> bool:
+        """The rules control the battery: the sale hours that sell more than the battery gives at its level (it discharges more
+        slowly when it is nearly empty; shadow_plan found them with the same model as the optimiser) are cut to what it gives,
+        and the plan says so. Returns True when the plan changed.
+
+        A rule sizes a sale on the level forecast of when it was planned; a sale planned after it in an earlier hour lowers that
+        level. A later hour's sale periods are scaled together to the kWh the battery gives, and no period sells more than its
+        share of what the battery gives in the hour (like the optimiser's sale periods); the current hour's periods still to
+        come are scaled by the share the battery gives (they may have been sized for more of the hour than is left, which is
+        no taper's doing). A period left under min. kWh per sale (per sell period, as the rules check it) is not sold and does
+        what the rest of its hour does; an hour with no sale left supplies the house. Min. total profit is not checked again
+        (the profit per kWh does not change), except for a sale of buy to sell (user decision): one left under it is not
+        sold either. A charge the rule buy to sell bought for the sale is cut by what is no longer
+        sold; held hours stay planned. It is one pass: the cut charge starts the sale a little lower again, which the next
+        plan (every interval, from the real level) takes into account."""
+        changed = False
+        for hour, (allowed, share, capacity) in sorted((getattr(self, "rule_discharge_taper", None) or {}).items()):
+            plan_day = ctx.charging_plan.get(days_between(ctx.current_hour, hour))
+            if plan_day is None:
+                continue
+            sales = plan_day["force_discharge_timestamps"]
+            # only the sale periods still to come
+            running = getattr(ctx, "current_sell_price_timestamp", None)
+            periods = [ts for ts in sales if reset_time_to_hour(ts) == hour and (running is None or ts >= running)]
+            total = sum(sales[ts]["kwh"] for ts in periods)
+            if not periods or total <= 0.0:
+                continue
+            current = hour <= ctx.current_hour
+            factor = min(max(share, 0.0), 1.0) if current else min(max(allowed, 0.0) / total, 1.0)
+            hour_changed = False
+            for ts in periods:
+                sale = sales[ts]
+                parts = self.price_provider.sell_periods_in_hour(ts) if getattr(self, "price_provider", None) else 1
+                kwh = sale["kwh"] * factor if current else min(sale["kwh"] * factor, capacity / parts)
+                if kwh >= sale["kwh"] - 0.005:
+                    continue
+                hour_changed = True
+                sold_before = sale["kwh"]
+                sale["profit"] *= kwh / sale["kwh"]
+                sale["kwh"] = round(kwh, 2)
+                # a sale of buy to sell is checked against min. total profit again (user decision): its period is sized on
+                # what the battery gives in that period, so in a taper band the cut is the rule, not the exception
+                bought = (getattr(self, "rule_paired_charges", None) or {}).get(ts)
+                under_profit = bought is not None and bought[2] is sale and sale["profit"] < self.get_min_total_profit() / parts
+                if under_profit or sale["kwh"] < max(self.number("min_sell_kwh") / parts, 0.01):
+                    del sales[ts]
+                    if getattr(self, "rule_paired_charges", None):
+                        self._cut_paired_charge(ctx, ts, sale, sold_before, 0.0)
+                    continue
+                if getattr(self, "rule_paired_charges", None):
+                    self._cut_paired_charge(ctx, ts, sale, sold_before, sale["kwh"])
+                if isinstance(sale.get("reason"), str) and "</details>" in sale["reason"]:
+                    text = ctx.r("discharge_taper_limited", kwh=f"{sale['kwh']:.2f}")
+                    sale["reason"] = sale["reason"].replace("</details>", f"<br>{text}</details>", 1)
+            if not hour_changed:
+                continue
+            if not any(reset_time_to_hour(ts) == hour for ts in sales) and hour not in plan_day["discharge_timestamps"]:
+                plan_day["discharge_timestamps"].append(hour)
+            changed = True
+        return changed
+
+    def _scale_paired_charges(self, buy_timestamp, factor: float) -> None:
+        """The charge taper scaled a charge session: the part of it bought for a sale scales with it (0.0: the session went)."""
+        paired = getattr(self, "rule_paired_charges", None)
+        for sell_timestamp, (buy, charged, sale, session) in list((paired or {}).items()):
+            if buy == buy_timestamp:
+                paired[sell_timestamp] = (buy, round(charged * factor, 2), sale, session)
+
+    def _cut_paired_charge(self, ctx, timestamp, sale, sold_before: float, sold_after: float) -> None:
+        """A sale of the rule buy to sell was cut: the charge bought for it is cut by what is no longer sold (the kWh it would
+        have delivered, at the loss of a round trip). Another rule's share of the same charge session stays; a session left
+        under 0.1 kWh goes, like apply_taper_to_rules. Only the session the charge was bought in: one that another rule put
+        in its place (a storm charge) is left alone."""
+        paired = (getattr(self, "rule_paired_charges", None) or {}).get(timestamp)
+        if paired is None or paired[2] is not sale:
+            return
+        buy_timestamp, charged, _, bought_in = paired
+        session = ctx.charge_hours.get(buy_timestamp)
+        if session is not bought_in or not isinstance(session, dict) or session.get("kWh", 0.0) <= 0.0:
+            return
+        cut = min(max(sold_before - sold_after, 0.0) / ctx.efficiency**2, charged, session["kWh"])
+        if cut < 0.005:
+            return
+        decimals = price_decimals(self.config)
+        plan_day = ctx.charging_plan.get(days_between(ctx.current_hour, buy_timestamp))
+        kwh = round(session["kWh"] - cut, 2)
+        if kwh < 0.1:  # a few Wh is not worth a charge period: all of it goes
+            delta_cost, delta_kwh = session["Cost"], session["kWh"]
+            del ctx.charge_hours[buy_timestamp]
+            if plan_day is not None:
+                plan_day["charging_sessions"].pop(buy_timestamp, None)
+        else:
+            factor = kwh / session["kWh"]
+            cost = round(session["Cost"] * factor, decimals)
+            delta_cost, delta_kwh = session["Cost"] - cost, session["kWh"] - kwh
+            session["battery_level"] = round(session["battery_level"] * factor, 2)
+            session["Cost"] = cost
+            session["kWh"] = kwh
+            if isinstance(session.get("reason"), str) and "</details>" in session["reason"]:
+                text = ctx.r("paired_charge_cut", kwh=f"{kwh:.2f}")
+                session["reason"] = session["reason"].replace("</details>", f"<br>{text}</details>", 1)
+        if plan_day is not None:
+            plan_day["total_cost"] -= delta_cost  # negative at negative prices: never clamped
+        ctx.totals[:] = round(ctx.totals[0] - delta_cost, decimals), round(ctx.totals[1] - delta_kwh, 2)
+        self.rule_paired_charges[timestamp] = (buy_timestamp, charged - cut, sale, bought_in)
 
     def add_charging_to_days(self, ctx, timestamp):
         days = days_between(ctx.now, timestamp)
