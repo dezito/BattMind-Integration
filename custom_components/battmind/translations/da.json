@@ -1411,8 +1411,14 @@
       "learn_charge_taper": {
         "name": "Lær ladeeffekt efter batteriniveau"
       },
+      "learn_discharge_taper": {
+        "name": "Lær afladeeffekt ved lavt batteriniveau"
+      },
       "learn_battery_capacity": {
         "name": "Brug målt batterikapacitet"
+      },
+      "standby_drain_in_plan": {
+        "name": "Medregn standbyforbrug i planen"
       },
       "forecast_error_reserve": {
         "name": "Større reserve, når prognosen ofte rammer forkert"

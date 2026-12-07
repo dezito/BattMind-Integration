@@ -247,7 +247,7 @@ doesn't show that your automation ran the action.
 An hour is **skipped, never counted as a match or a mismatch**, when it can't prove anything:
 
 - **Changed:** one action didn't hold at least three quarters of the hour (BattMind ends a grid charge when the
-  planned kWh are in).
+  planned kWh are in, and with 15-minute prices charges only in the quarters it planned).
 - **Partial:** the actions are known for less than 90 % of the hour (a restart, or the first hour after a start).
 - **No data:** the battery power, the consumption, an ignored consumer or, in daylight, the solar production had no
   numbers for part of the hour, or the battery level had none in the minutes before it (the level is read from the
@@ -467,7 +467,8 @@ once; the minimum times keep them from switching back and forth.
 | ↳ `price_check` | the self test of the price providers on their own prices, per provider (see [getting started](getting-started.md#prices)); it only reports |
 | ↳ `solar_check` | what the solar forecast delivers: the source, and per day the hours with a value and their kWh (see [getting started](getting-started.md#solar-panels-and-weather-optional)); only with a forecast, it only reports |
 | ↳ `price_chart` | the buy and sell prices the plan is made on, per price period for 7 days (`time`, `buy`, `sell`, `forecast`), real and forecast in one list: what the price chart of the dashboard draws |
-| ↳ `charge_timestamps`, `force_discharge_timestamps`, `discharge_timestamps`, `blocked_solar_charge_timestamps`, `force_solar_only_charging_timestamps`, `force_powerwall_max_hours_old_discharge_timestamps` | the planned hours per action, for your own automations or charts |
+| ↳ `charge_timestamps`, `force_discharge_timestamps`, `discharge_timestamps`, `blocked_solar_charge_timestamps`, `force_solar_only_charging_timestamps`, `force_powerwall_max_hours_old_discharge_timestamps` | the planned hours per action (charges and sales: their price periods, every 15 minutes with 15-minute prices), for your own automations or charts |
+| ↳ `charge_periods`, `force_discharge_periods` | each planned charge and sale with the end of its own price period (`start`, `end`): a quarter on 15-minute prices, an hour on hourly prices. The price chart marks them |
 | ↳ `hour_cost_prediction_ema` / `_trend` / `_avg` | the forecast consumption per hour (and `sum_*` accumulated) |
 | ↳ `optimizer_shadow_summary` | totals of the [optimised plan, the rule plan and self consumption](rules/optimizer.md#comparing-the-two), and the profit requirements steering each of them (`requirements`, a steering figure, not money) |
 | ↳ `plan_check` | whether the battery did what the action asked, hour by hour: [see above](#does-the-battery-follow-the-action) |

@@ -27,6 +27,9 @@ class Planning:
         ev_charging = self._snap.ev_charging if self._snap else []
         data = (
             reset_time_to_hour(self.now()),
+            # the price period going on: a session runs in its own period, so a new period can book what an ended one left
+            self.price_provider.current_price_timestamp(self.now()) if self.price_provider else None,
+            self.price_provider.current_price_timestamp(self.now(), sell_prices=True) if self.price_provider else None,
             self.forecast_type,
             cache.get("using_offline_prices"),
             tuple(cache.get("prices", {}).items()),
@@ -38,7 +41,9 @@ class Planning:
             ev_charging,  # only shown in the overview (🚗 cars), but it has to follow the cars' plans
             self._snap.storm_alert if self._snap else None,  # a warning that starts, ends or changes level changes the plan
             self.charge_taper(),  # a new measurement can change what the battery takes
+            self.discharge_taper(),  # ... and what it gives at a low level
             self.battery_size_used(),  # the measured capacity the plan counts on (switch learn_battery_capacity)
+            self.standby_drain_kwh(),  # the standby use the plan counts on (switch standby_drain_in_plan): a new measurement
             self.full_charge_hash(),  # a full charge that becomes due or is done
             self.reserve_hash(),  # a new measurement of the forecast error changes the reserve (switch forecast_error_reserve)
             self.solar_correction_hash(),  # a new factor changes the solar forecast (switch solar_forecast_correction)
@@ -81,9 +86,17 @@ class Planning:
         return None
 
     def current_hour_in_charge_hours(self):
-        current_hour = reset_time_to_hour(self.now())
+        """The charge session whose buy price period is going on now, else None.
+
+        A session is for its price period: with 15 minute prices one at 03:30 charges from 03:30 to 03:45, not from
+        03:00. An hour with one price period (hourly prices, an hour filled from the price history) is charged the
+        whole hour; without a price provider the hour is the period."""
+        now = self.now().replace(tzinfo=None)
+        current_hour = reset_time_to_hour(now)
         for timestamp in self.charge_hours:
-            if isinstance(timestamp, datetime.datetime) and reset_time_to_hour(timestamp) == current_hour:
+            if not isinstance(timestamp, datetime.datetime) or reset_time_to_hour(timestamp) != current_hour:
+                continue
+            if self.price_provider is None or timestamp <= now < self.price_provider.buy_period_end(timestamp):
                 return timestamp
         return None
 

@@ -228,7 +228,7 @@ class FutureDischargeRules:
             if not flow:
                 continue
             periods_in_hour = self.price_provider.sell_periods_in_hour(timestamp)
-            kwh = min(old_kwh, abs(ctx.max_kwh_discharging) / periods_in_hour, ctx.percentage_to_kwh(max(sum(flow) - usage_minimum, 0.0)) * ctx.efficiency)
+            kwh = min(old_kwh, self.discharge_rate_at(ctx.charging_plan, ctx.current_hour, timestamp, ctx.max_kwh_discharging) / periods_in_hour, ctx.percentage_to_kwh(max(sum(flow) - usage_minimum, 0.0)) * ctx.efficiency)
             if kwh < self.number("min_sell_kwh") / periods_in_hour or gain_per_kwh * kwh < self.get_min_total_profit() / periods_in_hour:
                 continue
             old_kwh -= kwh
@@ -388,7 +388,7 @@ class FutureDischargeRules:
             if timestamp.hour in exclude_hours or timestamp in data["force_discharge_timestamps"] or self.sale_blocked_by_hold(ctx, data, timestamp):
                 continue
             periods_in_hour = self.price_provider.sell_periods_in_hour(timestamp)
-            slot_kwh = abs(ctx.max_kwh_discharging) / periods_in_hour
+            slot_kwh = self.discharge_rate_at(ctx.charging_plan, ctx.current_hour, timestamp, ctx.max_kwh_discharging) / periods_in_hour
             if reset_time_to_hour(timestamp) in data["discharge_timestamps"]:
                 slot_kwh -= data["hour_cost_prediction"][ctx.forecast_type].get(timestamp.hour, {}).get("kwh", 0.0) / periods_in_hour
             candidates.append((price, timestamp, "sell", slot_kwh, periods_in_hour))

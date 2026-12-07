@@ -21,7 +21,7 @@ table with a single row), also inside a group of hours.
 
 | Card | Shows |
 |---|---|
-| **Battery level forecast** | the forecast battery level for the plan, with the planned 🟢 charging, 🟡 discharging, 🔴 stop (solar only) and forced discharge. Under it, the plan boxes: the next charge or sale (with its start and hours), the highest level and the cheapest three hours of the real prices with their price per kWh (none when only forecast prices lie ahead) |
+| **Battery level forecast** | the forecast battery level for the plan, with the planned 🟢 charging, 🟡 discharging, 🔴 stop (solar only) and forced discharge. Under it, the plan boxes: the next charge (its start and its price periods with charging, counted in the price provider's interval: quarter hours on 15-minute prices, hours on hourly prices) or sale (its start and length), the highest level and the cheapest three hours of the real prices with their price per kWh (none when only forecast prices lie ahead) |
 | **Electricity prices** | the buy price incl. taxes less the *Refund*, the sell price, the price forecast and the solar forecast (drawn only for Solcast). The title shows 🔵 lowest, 🟢 average and 🟣 highest price. A warning with a restart button appears if the price integration is down |
 | **Charging history** | each charge and discharge with its rule, kWh and price, and totals per month, with the emoji explanation below it |
 | **Overview** | the key figures of the period, the plan per day (the hours of the day as squares, and a row per stretch of hours with its reason and the battery level; click a row to see the numbers), the full bill of the period (each day starts with a line) without/with the battery (with [Cable Juice Planner](cookbook.md#together-with-cable-juice-planner-ev) also the cars' planned charging and the bill incl. the cars), and the solar forecast per day, with a sentence about the sun for today and tomorrow (see [The sun in words](#the-sun-in-words)) |
@@ -88,7 +88,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Solar | [solar surplus charging, optimise solar charging](rules/solar.md) |
 | Plan settings | Control | [whole period optimisation](rules/optimizer.md) |
 |  | Forecasts | forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices), [correct the solar forecast with measured production](how-it-works.md#solar-forecast) |
-|  | Battery | [enhance battery efficiency](#battery-efficiency), learn charging power by battery level, use measured battery capacity |
+|  | Battery | [enhance battery efficiency](#battery-efficiency), learn charging power by battery level, learn discharging power at low battery level, use measured battery capacity, [count standby use in the plan](#measured-standby-use) |
 |  | Storm warning | [the storm warning and the hours the battery covers](rules/storm.md) (only with a storm warning sensor chosen) |
 | Checks and help | Test my automation | [a switch that publishes each action in turn and a table of which ones the battery follows](actions.md#test-your-automation) |
 |  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the last only with a solar forecast chosen), and the debug export |
@@ -515,6 +515,51 @@ power at a battery level, kept per band of 10 % (`efficiency_curves.taper` in th
 - **Settings → Battery → Learn charging power by battery level** decides whether the plan counts on it. The
   measuring goes on when it is off. The [what-if simulator](what-if-simulator.md) does not use it.
 
+#### Discharging power at a low battery level
+
+Many batteries discharge more slowly when they are nearly empty, so the full *Max. discharging power* is not reached all
+the way down to the minimum level. BattMind measures this from the same data, per band of 10 %
+(`efficiency_curves.discharge_taper` in the `analysis` attribute of `sensor.battmind_analysis`: the bands, the power, the
+number of measurements and days, and the caps in use, each marked `estimated` or not).
+
+- **Careful on purpose.** Only measurements from hours that proved a forced discharge count (the plan asked for it for at
+  least 3/4 of the hour and the battery gave more than the house used, see the plan check): there the battery sets the
+  power. In a normal hour it gives what the house uses, and that would teach a limit that is not there.
+- **Slow and steady.** Each day gives a band one value (the 90th percentile of that day's measurements, so one sale that
+  was limited does not count), and the power of a band is a moving average of its days that follows the newest ones; a
+  day with fewer than 3 measurements in the band weighs less (one stray measurement is not a day). A band needs at least
+  6 measurements from 3 different days. A cap is only learned when the battery clearly discharged
+  faster in another band (below 90 % of the best band's power): an export limit or an inverter limit lowers every band
+  alike and is never taken for a taper. A cap is never above the power you set.
+- **Estimated below the levels with enough measurements.** When at least two bands with enough measurements are slower, and slower the lower they are,
+  the bands below the lowest one with enough measurements get an estimate from that trend (*estimated*): never faster than the band
+  above, never above the power you set and never below a tenth of it. A band's own measurements replace the estimate
+  as soon as it has enough.
+- **How it is used.** An hour is walked down through the bands: the battery gives the power of the band its level is
+  in, so a sale or a house hour that starts at 25 % gives less than one that starts at 60 %. The optimisation plans
+  within that (the house hours too), and the rules' sales and the level forecast of the sale hours use the same
+  figure. *Buy to sell* sizes each sell period on what the battery gives in that period from the level its own charge
+  brings it to (a quarter from 28 % gives a quarter of the 20–30 % band's power), so a sale from a low level is not
+  left under *min. kWh for export*; the hour as a whole is still held to what the battery gives, as below. A rule
+  sizes a sale on the level forecast of when it planned it, and a sale planned after it in an earlier hour lowers that
+  level: the rules' sale hours that sell more than the battery gives at the level it then has are cut to it, and no
+  sell period sells more than its share of what the battery gives in the hour (the reason of the sale says so). A sell
+  period left under *min. kWh for export* is not sold and does what the rest of its hour does; an hour with no sale
+  left supplies the house. *Min. total profit* is not checked again (the profit per kWh is the same), except for a
+  *Buy to sell* sale, which is dropped when what is left of it earns less. A charge that *Buy to sell* bought for the
+  sale is cut with it, by what is no longer sold (at the loss of a round trip; the reason of the charge says so);
+  hours held for the sale stay planned. It is one pass: the smaller charge starts the sale a little lower again, which
+  the next plan, made from the real level, takes into account. Nothing changes without measurements.
+- **Settings → Battery → Learn discharging power at low battery level** decides whether the plan counts on it. The
+  measuring goes on when it is off. The [what-if simulator](what-if-simulator.md) does not use it.
+
+The graph *Power by battery level* shows both: the x axis is the battery level (each point is the middle of its band),
+the y axis kW. The dashed lines are the measured power of every band (also bands without enough measurements yet;
+discharging: a day with a single measurement in a band does not count), the
+solid lines the caps the plan counts on (only with the switches on; the discharging caps include the estimated ones).
+The table below it counts per direction the measured bands, how many of them are judged, and the bands the plan
+limits (how many of them are estimated, or *off* when the switch is off).
+
 #### Measured capacity
 
 Below the efficiency table, **Measured capacity** shows what the battery's power sensor saw per 100 % of battery level,
@@ -566,6 +611,47 @@ measuring itself always use the configured size.
   cost and the age of the energy in the battery follow a change of the size at once. A changed configured battery size,
   power sensor, level sensor or sign starts the measuring again. Check *Used now* and the plan after turning the switch on; turn it off to go back to the configured
   size at once.
+
+#### Measured standby use
+
+Below the capacity, **Measured standby use** shows what the battery system draws on its own (`standby` in the
+`analysis` attribute of `sensor.battmind_analysis`: the power in W, its direction, the days and the measurements, and
+whether there are enough, and `plan`: whether the plan counts on it and why not). The plan counts on it only with the
+switch *Count standby use in the plan* (the last point below).
+
+- **Where little else can hide in it.** It is measured while the battery rests at its configured minimum level, the
+  level has stood still for at least 15 minutes (the edges of a rest are left out: the last of a discharge for the
+  house, or a solar trickle, that the level does not show yet) and the battery's power sensor still shows a steady
+  draw between 5 and 150 W for at least 30 minutes. A draw that varies is the house still being supplied, not
+  standby; below the configured minimum (an inverter with a lower floor of its own) nothing is measured. A long rest is
+  measured in windows of at most 3 hours; a rest that has not lasted 30 minutes at an hour end is measured whole later.
+- **Slow and steady.** Each day gives one value (the median of its measurements) and the figure is a moving average of
+  the days that follows the newest ones. It is shown as measured after at least 6 measurements on 3 different days.
+- **The direction tells where it goes.** *Into the battery system* means the sensor shows the draw as charging: that
+  energy is bought from the grid (or taken from the sun) and is not in the house consumption, because the battery's
+  charging is never counted as consumption. *Out of the battery system* means the sensor shows it as discharging: it
+  is already in the house consumption.
+- A changed power sensor, level sensor, sign or minimum level starts the measuring again.
+- **Settings → Battery → Count standby use in the plan** (off by default; the switch is also above the figure)
+  decides whether the plan counts on it. On, the level forecast and the optimisation count it every hour: the solar
+  surplus the battery does not take covers it first (a sale less), a grid charge hour buys it with the charge (a full
+  battery stays full), else it is taken from the battery above the minimum level and bought at the minimum level. So
+  holding energy for many hours costs what the standby use takes. Without *Solar surplus charging* the plan knows no sun, so
+  then it is taken from the battery or bought. A planned sale leaves it room above the level it may not sell under, a
+  storm warning's level counts it, and the plan summary in the overview shows what of it is bought as its own item.
+  Only a full charge charges into less than about 0.1 kWh of room: the plan never runs a smaller grid charge. It is only counted when the figure is measured (enough days and measurements), flows into the
+  battery system (out of it, it is already in the house consumption) and the measured round trip loss (*Use measured
+  loss*) is not in use: the days that loss is measured on hold the standby use already (with efficiency curves in both
+  directions that loss is not used, so it does not stop it). The line under the figure says whether it is counted, or
+  which of these stops it. Leave it off when the battery system takes its standby use from the grid also above the
+  minimum level: the plan would lose energy the battery keeps. A measured efficiency curve in use (no configured one)
+  is measured while the battery charges or discharges at a power from its lowest step up, so it already holds the
+  standby use of that time: the house or the sun at such a power leaves out the hour's standby use, a grid charge or a
+  sale the part of the hour it runs. A sale still keeps room for all of it, and a storm warning's level keeps it.
+  Standby use taken from the battery carries no wear cost. The rules'
+  own profit checks (the price of the energy in the battery for a sale, and the pairing of *Buy to sell*) do not count
+  it; the optimisation does. The
+  [what-if simulator](what-if-simulator.md) does not use it; it has its own *Battery standby power*.
 
 <details markdown="1">
 <summary>Screenshot</summary>

@@ -2197,11 +2197,11 @@ const SPEC = {
       uk: { home_battery: 'Домашня батарея', saved_today: 'Заощадження сьогодні', saved_week: 'Заощадження цього тижня' },
     },
     INSIGHT_TXT: {
-      da: { next_charge: 'Næste ladning', next_sale: 'Næste salg', highest: 'Højeste niveau', from_grid: 'fra nettet', min: 'min.', charge_hours: 'timer med ladning' },
-      en: { next_charge: 'Next charge', next_sale: 'Next sale', highest: 'Highest level', from_grid: 'from the grid', min: 'min', charge_hours: 'hours with charging' },
-      de: { next_charge: 'Nächste Ladung', next_sale: 'Nächster Verkauf', highest: 'Höchster Stand', from_grid: 'aus dem Netz', min: 'Min.', charge_hours: 'Stunden mit Ladung' },
-      pl: { next_charge: 'Następne ładowanie', next_sale: 'Następna sprzedaż', highest: 'Najwyższy poziom', from_grid: 'z sieci', min: 'min', charge_hours: 'godzin z ładowaniem' },
-      uk: { next_charge: 'Наступне заряджання', next_sale: 'Наступний продаж', highest: 'Найвищий рівень', from_grid: 'з мережі', min: 'хв', charge_hours: 'годин із заряджанням' },
+      da: { next_charge: 'Næste ladning', next_sale: 'Næste salg', highest: 'Højeste niveau', from_grid: 'fra nettet', min: 'min.', charge_hours: 'timer med ladning', charge_quarters: 'kvarter med ladning', charge_periods: 'perioder med ladning' },
+      en: { next_charge: 'Next charge', next_sale: 'Next sale', highest: 'Highest level', from_grid: 'from the grid', min: 'min', charge_hours: 'hours with charging', charge_quarters: 'quarter hours with charging', charge_periods: 'periods with charging' },
+      de: { next_charge: 'Nächste Ladung', next_sale: 'Nächster Verkauf', highest: 'Höchster Stand', from_grid: 'aus dem Netz', min: 'Min.', charge_hours: 'Stunden mit Ladung', charge_quarters: 'Viertelstunden mit Ladung', charge_periods: 'Zeiträume mit Ladung' },
+      pl: { next_charge: 'Następne ładowanie', next_sale: 'Następna sprzedaż', highest: 'Najwyższy poziom', from_grid: 'z sieci', min: 'min', charge_hours: 'godzin z ładowaniem', charge_quarters: 'kwadransów z ładowaniem', charge_periods: 'okresów z ładowaniem' },
+      uk: { next_charge: 'Наступне заряджання', next_sale: 'Наступний продаж', highest: 'Найвищий рівень', from_grid: 'з мережі', min: 'хв', charge_hours: 'годин із заряджанням', charge_quarters: 'чвертей години із заряджанням', charge_periods: 'періодів із заряджанням' },
     },
   },
   /* The hours the plan curve rises without a grid charge: BattMind charges from the grid or from the sun. */
@@ -2224,8 +2224,10 @@ const SPEC = {
   /* The plan boxes: what happens next, read from the plan attributes of the integration's sensors. A sale lists the periods
      it sells in: the dearest quarter hours of a sale hour, or whole hours where the price is hourly. Each period lasts as
      long as the price grid at its time (the price_chart rows), the box shows the sum of the periods listed and a gap between
-     them is not counted. A charge lists the hours it charges in; the attributes carry no fraction of an hour, so a charge
-     shows its number of hours and not a length. */
+     them is not counted. A charge lists the price periods it charges in (charge_periods: the start and end of each, in the
+     price provider's interval) and counts them in that interval: quarter hours on 15 minute prices, hours on hourly prices,
+     periods where they differ. A period that has ended is not counted. Without charge_periods it counts the hours of
+     charge_timestamps, as before. */
   insights(card, integ) {
     const h = card._h, I = INSIGHT_TXT[card._lang.slice(0, 2)] || INSIGHT_TXT.en, now = Date.now(), lang = card._lang;
     const srcs = [integ.action, integ.rule].filter((e) => e && h.states[e]);
@@ -2254,8 +2256,18 @@ const SPEC = {
       const lens = ahead.map((t) => lenOf(t));
       return { s: ahead[0], n: ahead.length, ms: lens.every((x) => x) ? lens.reduce((s, x) => s + x, 0) : null };
     };
-    const ch = attr('charge_timestamps'), b1 = listed(ch.v, () => H);
-    out.push({ l: I.next_charge, v: b1 ? at(b1.s) : '–', s: b1 ? `${dayLow(b1.s)} · ${b1.n} ${I.charge_hours} ${I.from_grid}` : I.none, c: '#38bdf8', e: ch.e, t: b1 ? b1.s : null, kind: 'charge' });
+    const cp = attr('charge_periods');
+    let ch = attr('charge_timestamps'), b1 = null, chargeUnit = I.charge_hours;
+    if (Array.isArray(cp.v)) {
+      // the end of each period by its start (an element without a start and an end after it is left out)
+      const ends = new Map();
+      for (const p of cp.v) { const s = pt(p && p.start), e = pt(p && p.end); if (isFinite(s) && isFinite(e) && e > s) ends.set(s, e); }
+      b1 = listed([...ends.keys()], (t) => ends.get(t) - t);
+      const lens = [...new Set([...ends].filter(([s, e]) => e > now).map(([s, e]) => e - s))];
+      chargeUnit = lens.length === 1 && lens[0] === 15 * 6e4 ? I.charge_quarters : lens.length === 1 && lens[0] === H ? I.charge_hours : I.charge_periods;
+      ch = cp;
+    } else b1 = listed(ch.v, () => H);
+    out.push({ l: I.next_charge, v: b1 ? at(b1.s) : '–', s: b1 ? `${dayLow(b1.s)} · ${b1.n} ${chargeUnit} ${I.from_grid}` : I.none, c: '#38bdf8', e: ch.e, t: b1 ? b1.s : null, kind: 'charge' });
     const fd = attr('force_discharge_timestamps'), b2 = listed(fd.v, periodAt);
     out.push({ l: I.next_sale, v: b2 ? at(b2.s) : '–', s: b2 ? `${dayLow(b2.s)}${b2.ms !== null ? ` · ${span(b2.ms)}` : ''}` : I.none, c: '#fb923c', e: fd.e, t: b2 ? b2.s : null, kind: 'sale' });
     const fl = attr('battery_level_flow');

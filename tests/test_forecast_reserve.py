@@ -24,10 +24,12 @@ from .test_engine import DAY, OPTIONS, TEXTS, _power_values_db
 from .test_planner_rules import realistic_snapshot
 
 SWITCH = "forecast_error_reserve"
-# only Maximise profit sells, so the sale hours are the ones the reserve limits
+# only Maximise profit sells, so the sale hours are the ones the reserve limits; Most expensive periods is off because its daytime
+# top-ups end the discharge period that Maximise profit buys the sold kWh back in
 SELL_ONLY = {
     "optimizer_control": False, "most_profit": True, "usage_reserve": 20, "min_profit_per_kwh": 0.0, "prioritize_discharge_hours_by_energy_cost": False,
     "discharge_before_solar": False, "sell_excess_kwh_available": False, "grid_charge_to_sell": False, "force_powerwall_max_hours_old_discharge": False,
+    "most_expensive_planner": False,
 }
 
 
@@ -261,12 +263,12 @@ def test_only_the_reserve_the_replay_and_the_score_read_the_users_number_directl
 
 
 def test_the_rules_plan_holds_back_sales_to_keep_the_reserve() -> None:
-    """From 60 % at 08:30 the plan sells twice (the second sale ends at 28 %); a reserve of 33 % keeps the first and drops the second."""
+    """From 60 % at 08:30 the plan sells three times (one sale ends at 25 %); a reserve of 36 % keeps the other two and drops it."""
     off, _ = run(SELL_ONLY, hour=8, level=60)
     on, _ = run({**SELL_ONLY, SWITCH: True}, days=measured_days(0.3), hour=8, level=60)
     floor = on.reserve_state["floor"]
     assert floor > 30.0, "the scenario has a reserve that matters"
-    assert len(sale_levels(off)) == 2 and min(sale_levels(off)) < floor - 0.5, "without the extra reserve a sale ends under it"
+    assert len(sale_levels(off)) == 3 and min(sale_levels(off)) < floor - 0.5, "without the extra reserve a sale ends under it"
     assert sale_levels(on), "the scenario still sells"
     assert min(sale_levels(on)) >= floor - 0.5
     assert sold(on) < sold(off)

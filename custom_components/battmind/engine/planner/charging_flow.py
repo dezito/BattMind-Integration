@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...utils.helpers import days_between, hour_in, hours_between, start_of_day
+from ..optimizer import standby_curve_share
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -17,13 +18,31 @@ class ChargingFlow:
         max_level = config["solar"]["powerwall_battery_level_max"]
         if reset_hour:
             from_hour = max(from_hour - 1, 0)
+        # a recalculation from a later hour of the day (a charge added later, add_charging_to_days) starts where the hour
+        # before it ends; only the first hour of the plan (the hour now, midnight of a later day) starts at the level now
+        # or at the end of the day before. Starting a later hour at the level now forgot everything planned before it.
+        first_hour = now.hour if day == 0 else 0
+        # the battery system's standby use, taken from the battery every hour down to the minimum (0.0 unless the switch
+        # standby_drain_in_plan counts on it: engine/battery.py standby_in_plan())
+        standby_percentage = kwh_to_percentage(self.standby_drain_kwh())
+        # a measured efficiency curve in use holds the standby use of the part of an hour that charges (discharges) with it
+        # (engine/optimizer.py standby_curve_share(), as step_hour())
+        skip_charge, skip_discharge = self.standby_curve_skips() if standby_percentage > 0.0 else (False, False)
+        charge_curve = self.charging_efficiency_curve() if skip_charge else ()
+        discharge_curve = self.discharging_efficiency_curve() if skip_discharge else ()
+        per_kwh = kwh_to_percentage(1.0) if standby_percentage > 0.0 else 0.0
+        continued = (
+            from_hour > first_hour
+            and bool(charging_plan[day]["battery_level_flow"].get(from_hour - 1))
+            and bool(charging_plan[day]["battery_level_flow_without_solar"].get(from_hour - 1))
+        )
 
         for hour in range(from_hour, 24):
             if reset_hour:
                 charging_plan[day]["battery_level_flow"][hour] = []
                 charging_plan[day]["battery_level_flow_without_solar"][hour] = []
 
-            if hour == from_hour:
+            if hour == from_hour and not continued:
                 battery_level = get_battery_level() if day == 0 else sum(charging_plan[day - 1]["battery_level_flow"][23])
                 battery_level_without_solar = (
                     get_battery_level() if day == 0 else sum(charging_plan[day - 1]["battery_level_flow_without_solar"][23])
@@ -61,13 +80,15 @@ class ChargingFlow:
             )
             solar_added = 0.0
             solar_surplus = 0.0
+            solar_taken = 0.0  # kWh of the surplus the battery takes
 
             if self.enabled("solar_charging"):
                 solar = charging_plan[day]["solar_kwh_prediction"]
                 solar_surplus = solar[hour] if hour < len(solar) else 0.0
                 if not hour_in(timestamp, charging_plan[day]["blocked_solar_charge_timestamps"]):
                     # the sun charges at the battery's own pace: less than the charge rate where it tapers
-                    solar_added = kwh_to_percentage(min(solar_surplus, self.charge_rate_kwh(battery_level, max_kwh_charging))) * efficiency
+                    solar_taken = min(solar_surplus, self.charge_rate_kwh(battery_level, max_kwh_charging))
+                    solar_added = kwh_to_percentage(solar_taken) * efficiency
 
             if hour not in charging_plan[day]["hour_cost_prediction"][forecast_type]:
                 continue
@@ -92,7 +113,9 @@ class ChargingFlow:
                         percentage_sold -= kwh_to_percentage(sale["kwh"]) / efficiency
             if percentage_sold < 0.0:
                 solar_added = 0.0
-                discharge_limit_percentage = kwh_to_percentage(abs(max_kwh_discharging)) / efficiency
+                solar_taken = 0.0
+                # less at a low level where the battery tapers (utils/discharge_taper.py)
+                discharge_limit_percentage = kwh_to_percentage(self.discharge_rate_kwh(battery_level, max_kwh_discharging)) / efficiency
                 # house + grid together within the discharge rate
                 percentage_sold = max(percentage_sold, min(-discharge_limit_percentage - percentage_used, 0.0))
             if grid_added > 0.0:
@@ -100,8 +123,30 @@ class ChargingFlow:
                 percentage_used_without_solar = 0.0
             percentage_added = grid_added + solar_added
 
-            power_balance = percentage_used + percentage_added + percentage_sold
-            power_balance_without_solar = percentage_used_without_solar + grid_added + percentage_sold
+            # only the rest of the hour going on, like its consumption; nothing in the hour before it (a recalculation starts
+            # there), nor in a grid charge hour, which buys it with the charge. The sun the battery does not take covers it
+            # first (as engine/optimizer.py step_hour(); without solar charging the plan knows no sun, nor does the optimiser)
+            standby_used = 0.0 if day == 0 and hour < now.hour else standby_percentage * (1.0 - now.minute / 60.0 if day == 0 and hour == now.hour else 1.0)
+            if grid_added > 0.0:
+                standby_used = 0.0
+            # each line leaves out the part of the hour that charges or discharges with a measured curve
+            standby_solar_line = standby_used
+            if standby_used > 0.0 and (charge_curve or discharge_curve):
+                hours_left = 1.0 - now.minute / 60.0 if day == 0 and hour == now.hour else 1.0
+                sold_kwh = max(-percentage_sold, 0.0) * efficiency / per_kwh
+                rate_kwh = self.discharge_rate_kwh(battery_level, max_kwh_discharging, hours_left)
+
+                def held(house_percentage: float, solar_kwh: float) -> float:
+                    # the line clamps at the minimum and maximum: the energy is the one wanted
+                    share = standby_curve_share(charge_curve, solar_kwh, solar_kwh, 0.0, 0.0, hours_left)
+                    house_kwh = max(-house_percentage, 0.0) * efficiency / per_kwh
+                    return max(share, standby_curve_share(discharge_curve, house_kwh, house_kwh, sold_kwh, rate_kwh, hours_left))
+
+                standby_solar_line *= 1.0 - held(percentage_used, solar_taken)
+                standby_used *= 1.0 - held(percentage_used_without_solar, 0.0)  # the line without the sun
+            standby_without_sun = max(standby_solar_line - kwh_to_percentage(max(solar_surplus - solar_taken, 0.0)), 0.0)
+            power_balance = percentage_used + percentage_added + percentage_sold - standby_without_sun
+            power_balance_without_solar = percentage_used_without_solar + grid_added + percentage_sold - standby_used
 
             if (battery_level + power_balance) <= min_level:
                 charging_plan[day]["battery_level_flow"][hour] = [min_level]

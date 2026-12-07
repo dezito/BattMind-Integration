@@ -28,6 +28,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   - **Use midnight battery level:** only look until midnight instead of the whole forecast period
   - min. profit per kWh and in total, min. kWh per sale, reserve for the house (optionally larger when the consumption forecast is often off, off by default), and exclude specific selling hours
 - **Charging power by battery level** – BattMind measures how much slower the battery charges when it is nearly full and the plan only counts on the energy it takes ([read more](dashboard-analysis.md#charging-power-by-battery-level))
+- **Discharging power at a low battery level** – BattMind measures how much slower the battery discharges when it is nearly empty and the plan only counts on the energy it gives ([read more](dashboard-analysis.md#discharging-power-at-a-low-battery-level))
 - **[Storm warning](rules/storm.md) (optional)**
   - Choose MeteoAlarm's binary sensor under *Configure → Solar panels, weather and storm warning* (off by default): for a wind, snow/ice or thunderstorm warning with a start time at or above the chosen level, the battery is kept at the level the house needs during the warning with no solar plus a buffer for a forecast that is off (at least 20 %), and nothing is sold under it
 - **[Solar](rules/solar.md) (optional)**
@@ -70,6 +71,8 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   - economy per month: charged (grid/solar), discharged, charge price, value of a discharged kWh, margin per kWh and savings
   - charged and discharged per rule, cycles and wear
   - measured round trip loss against the configured loss, and self-sufficiency (solar, battery, grid)
+  - the battery system's [measured standby use](dashboard-analysis.md#measured-standby-use), which the plan can
+    optionally count on
   - the error of each consumption forecast type against the actual consumption, and why another type is suggested when it is more accurate; optionally the most accurate type is chosen automatically
   - the price forecast against the real prices per day ahead: the error, and how often it found the cheapest and most expensive hours
   - a hindsight score per day, planned against what happened, days with an empty battery in the most expensive

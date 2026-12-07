@@ -7,6 +7,8 @@ import logging
 from ...const import CHARGING_TYPES, price_decimals, scaled
 from ...utils.capacity import capacity_summary
 from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_steps, parse_efficiency_curve
+from ...utils.discharge_taper import discharge_band_powers, discharge_bands
+from ...utils.standby import clean_standby, standby_power
 from ...utils.taper import band_powers
 from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
 from .reasons import REASON_MAX, REASON_NEAR_SCORE
@@ -44,7 +46,20 @@ class AnalysisPublishing:
                 {"band": band, "power": round(row["power"]), "measurements": row["n"], "days": row["days"], "judged": row["judged"]}
                 for band, row in sorted(band_powers(self.analysis_db.get("taper")).items())
             ],
-            "caps": [{"band": band, "power": round(cap * 1000)} for band, cap in self.charge_taper()],  # the caps the plan counts on
+            "caps": [{"band": band, "power": round(cap * 1000), "estimated": False} for band, cap in self.charge_taper()],  # the caps the plan counts on (all measured)
+        }
+        # the discharging power at a low battery level: what is measured, and the caps the plan counts on (estimated: from the trend
+        # of the bands above, until the band has measurements enough of its own)
+        result["discharge_taper"] = {
+            "enabled": self.enabled("learn_discharge_taper"),
+            "bands": [
+                {"band": band, "power": round(row["power"]), "measurements": row["n"], "days": row["days"], "judged": row["judged"]}
+                for band, row in sorted(discharge_band_powers(self.analysis_db.get("taper")).items())
+            ],
+            "caps": [
+                {"band": row["band"], "power": round(row["cap"] * 1000), "estimated": row["estimated"]}
+                for row in (discharge_bands(self.analysis_db.get("taper"), abs(self.max_kwh_discharging)) if self.enabled("learn_discharge_taper") else [])
+            ],
         }
         return result
 
@@ -367,6 +382,9 @@ class AnalysisPublishing:
                 "enabled": bool(self.enabled("learn_battery_capacity")),
                 "used": {"kwh": round(self.battery_size_used()[0], 2), "source": self.battery_size_used()[1]},
             },
+            # the battery system's own use, measured at rest at the minimum level, and what the plan counts on of it (switch
+            # standby_drain_in_plan, engine/battery.py standby_in_plan())
+            "standby": {**standby_power(clean_standby(self.analysis_db.get("standby"))), "plan": self.standby_in_plan()},
             "plans": plans,
             "price_forecast": price_forecast,
             "solar_forecast": {key: solar_errors(source) for key, source in (("plan", "plan_solar"), ("database", "solar_database"), ("forecast", "solar_forecast"))},

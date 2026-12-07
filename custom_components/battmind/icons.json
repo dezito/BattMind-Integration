@@ -138,8 +138,14 @@
       "learn_charge_taper": {
         "default": "mdi:battery-charging-high"
       },
+      "learn_discharge_taper": {
+        "default": "mdi:battery-arrow-down"
+      },
       "learn_battery_capacity": {
         "default": "mdi:battery-heart-variant"
+      },
+      "standby_drain_in_plan": {
+        "default": "mdi:power-sleep"
       },
       "forecast_error_reserve": {
         "default": "mdi:battery-alert-variant-outline"

@@ -18,6 +18,7 @@ from custom_components.battmind.engine.optimizer import (
     OptimizerResult,
     explain,
     optimize,
+    sale_use_prices,
     simulate,
     step_hour,
 )
@@ -534,13 +535,58 @@ def test_with_a_reserve_no_selling_rule_sells_in_a_held_hour() -> None:
     assert sold, "the scenario sells"
 
 
+@pytest.mark.parametrize("quarters", [False, True], ids=["hourly", "quarters"])
+def test_selling_the_excess_keeps_the_reserve_at_every_sale_it_already_planned(quarters: bool) -> None:
+    """Sell excess places the dearest periods first, so a sale it adds afterwards can lie before one it already placed:
+    the earlier sale lowers the battery in the later hour too, and that hour must still end above the reserve (only Sell
+    excess sells; duck prices, 5 kWh, 90 % start level, 50 % reserve)."""
+    def duck(ts: datetime.datetime) -> float:
+        return 0.2 if 10 <= ts.hour <= 15 else (2.2 if 6 <= ts.hour <= 9 or 17 <= ts.hour <= 21 else 0.9)
+
+    engine, _ = planned(
+        7, 90, {"optimizer_control": False, "usage_reserve": 50, "min_profit_per_kwh": 0.0, "prioritize_discharge_hours_by_energy_cost": True, "only_discharge_on_profit": True,
+                "grid_charge_to_sell": False, "most_profit": False, "sell_excess_kwh_available": True},
+        price_fn=duck, days=3, quarters=quarters,
+        options={"powerwall_battery_size": 5.0, "powerwall_charge_discharge_loss": 0.0, "powerwall_wear_cost_per_kwh": 0.0},
+    )
+    sold = 0
+    for day in (key for key in engine.plan if isinstance(key, int)):
+        for timestamp in engine.plan[day]["force_discharge_timestamps"]:
+            sold += 1
+            assert sum(engine.plan[day]["battery_level_flow"][timestamp.hour]) >= 50 - 0.5, (day, timestamp)
+    assert sold, "the scenario sells"
+
+
+def test_selling_the_excess_keeps_the_reserve_at_a_sale_already_in_the_plan() -> None:
+    """A sale of Sell excess also keeps the reserve at the end of every hour up to a sale already in the plan (an earlier
+    day's pass or another rule) before the lowest point it sells down to: those hours are all above the reserve, so only
+    the sale itself can take them under it. A sale after the lowest point (after the battery is charged again) does not
+    hold it back."""
+    from types import SimpleNamespace
+
+    from custom_components.battmind.engine.planner.future.selling import FutureSelling
+
+    start = datetime.datetime(2026, 10, 22)
+    plan = {0: {"start_of_day": start, "battery_level_flow": {6: [80.0], 7: [60.0], 8: [70.0], 9: [52.0]},
+                "force_discharge_timestamps": {start.replace(hour=7): {"kwh": 1.0}, start.replace(hour=9): {"kwh": 1.0}}}}
+    ctx = SimpleNamespace(charging_plan=plan, percentage_to_kwh=lambda percent: percent / 10.0, efficiency=1.0)
+
+    def usable(until: datetime.datetime) -> float:
+        return FutureSelling.usable_until_sold(None, ctx, start.replace(hour=6), 50.0, {}, until)
+
+    assert usable(start.replace(hour=8)) == pytest.approx(1.0)  # 60 % at 07:00, the sale already planned there
+    assert usable(start.replace(hour=6)) == pytest.approx(3.0)  # the lowest point before 07:00: only its own hour
+
+
 @pytest.mark.parametrize("quarters", [False, True])
 def test_buy_to_sell_in_a_held_hour_shows_only_what_is_exported(quarters: bool) -> None:
     """A held hour (Prioritise) becomes a discharge hour after the rules, and the house takes its share of the discharge
     rate: the sale in the plan is what is left of the rate, not the whole rate (no reserve; prices change every hour)."""
     engine, _ = planned(
         0, 30, {"optimizer_control": False, "usage_reserve": 0, "min_profit_per_kwh": 0.0, "prioritize_discharge_hours_by_energy_cost": True, "only_discharge_on_profit": False,
-                "grid_charge_to_sell": True, "most_profit": False, "sell_excess_kwh_available": False},
+                "grid_charge_to_sell": True, "most_profit": False, "sell_excess_kwh_available": False,
+                # only buy to sell charges: the charging rules fill the battery in every cheap hour, leaving no room to buy for a sale
+                "cheapest_hour_fill_planner": False, "most_expensive_planner": False, "needed_before_max_level_planner": False},
         price_fn=lambda ts: 0.3 if ts.hour % 2 == 0 else 2.2, days=2, quarters=quarters,
         options={"powerwall_battery_size": 10.0, "powerwall_charge_discharge_loss": 0.0, "powerwall_wear_cost_per_kwh": 0.3, "powerwall_discharging_power": 800},
     )
@@ -573,6 +619,7 @@ def test_maximise_profit_does_not_sell_below_the_usage_reserve(prices: str, leve
         7, level, {
             "optimizer_control": False, "most_profit": True, "usage_reserve": reserve, "min_profit_per_kwh": 0.0, "prioritize_discharge_hours_by_energy_cost": False,
             "discharge_before_solar": False, "sell_excess_kwh_available": False, "grid_charge_to_sell": False, "force_powerwall_max_hours_old_discharge": False,
+            "most_expensive_planner": False,  # its daytime top-ups end the discharge period Maximise profit buys back in
         },
         price_fn=MAXIMISE_PROFIT_PRICES[prices], days=3,
         options={"powerwall_battery_size": 10.0, "powerwall_charge_discharge_loss": 0.0, "powerwall_wear_cost_per_kwh": 0.2},
@@ -1066,6 +1113,27 @@ def test_profit_of_an_optimised_sale_is_after_what_the_kwh_cost_in_the_battery(h
         assert sale["profit"] <= revenue - sale["kwh"] * 0.10 + 0.01
 
 
+def test_an_optimised_sale_shows_what_it_is_worth_used_instead_and_the_gain() -> None:
+    """A sale instead of using and a sale of energy bought cheaply show what their kWh would be worth used in the house
+    instead and the gain compared with that (kWh x sell price - worth used); the profit after the battery cost stays."""
+    engine, _ = planned(0, 5, {"optimizer_control": True, "grid_charge_to_sell": True, "most_profit": True}, solar=True)
+    worth_label = next(value for key, value in TEXTS.items() if key.endswith(".worth_used_instead"))
+    gain_label = next(value for key, value in TEXTS.items() if key.endswith(".gain_vs_use"))
+    no_numbers = next(value for key, value in TEXTS.items() if key.endswith(".worth_more_sold_now"))
+    compared = 0
+    for timestamp, sale in sales(engine).items():
+        worth = re.search(rf"{re.escape(worth_label)}: \*\*(-?[\d.]+) ", sale["reason"])
+        if worth is None:
+            continue
+        compared += 1
+        gain = re.search(rf"{re.escape(gain_label)}: \*\*(-?[\d.]+) ", sale["reason"])
+        price = float(re.search(r"kWh / (-?[\d.]+) ", sale["reason"]).group(1))
+        assert gain is not None, sale["reason"]
+        assert no_numbers not in sale["reason"]  # the numbers replace the sentence
+        assert float(gain.group(1)) == pytest.approx(sale["kwh"] * price - float(worth.group(1)), abs=0.02), timestamp
+    assert compared, "the scenario has to sell instead of using"
+
+
 def test_profit_requirements_are_shown_as_a_steering_figure_for_every_plan() -> None:
     """The optimisation adds the profit requirements to the cost of its actions (not money): they are reported next
     to the real totals, calculated the same way for the optimal plan, the rules and plain self consumption."""
@@ -1517,6 +1585,75 @@ def test_simulated_sale_is_limited_to_the_planned_kwh() -> None:
     assert full.levels[0] < planned.levels[0]
 
 
+# the level that sells exactly 2 kWh (AC) down to the minimum of CFG
+SELLS_2_KWH = CFG.level_min + 2.0 / CFG.efficiency / CFG.battery_size * 100.0
+
+
+def test_a_sale_is_compared_with_the_most_expensive_later_use_not_the_next_hours() -> None:
+    """2 kWh sold, then the house buys 1 kWh at 1.0, at 4.0 and at 3.0: kept, they would have covered 4.0 and 3.0.
+
+    The plan simulated again without the sale would spend them in time order (1.0 and 4.0 = 2.5 per kWh) and make the
+    sale look better than it is."""
+    hours = [
+        OptimizerHour(0, 6.0, 5.0, 0.0, 0.0),
+        OptimizerHour(1, 1.0, 0.5, 1.0, 0.0),
+        OptimizerHour(2, 4.0, 0.5, 1.0, 0.0),
+        OptimizerHour(3, 3.0, 0.5, 1.0, 0.0),
+    ]
+    actions = ["force_discharge", "discharge_allowed", "discharge_allowed", "discharge_allowed"]
+    prices = sale_use_prices(hours, SELLS_2_KWH, CFG, actions, [2.0, None, None, None])
+    assert prices == {0: pytest.approx(3.5)}
+
+
+def test_two_sales_never_count_the_same_later_use() -> None:
+    """The cheapest sale (4.0) meets the best use (4.5), the other one the next (2.0): each kWh of use counts once."""
+    hours = [
+        OptimizerHour(0, 6.0, 5.0, 0.0, 0.0),
+        OptimizerHour(1, 6.0, 4.0, 0.0, 0.0),
+        OptimizerHour(2, 4.5, 0.5, 1.0, 0.0),
+        OptimizerHour(3, 2.0, 0.5, 1.0, 0.0),
+    ]
+    actions = ["force_discharge", "force_discharge", "discharge_allowed", "discharge_allowed"]
+    prices = sale_use_prices(hours, SELLS_2_KWH, CFG, actions, [1.0, 1.0, None, None])
+    assert prices == {0: pytest.approx(2.0), 1: pytest.approx(4.5)}
+
+
+@pytest.mark.parametrize("refill", ["grid", "sun"])
+@pytest.mark.parametrize(("used_before", "expected"), [(1.0, None), (2.0, 4.0)])
+def test_a_sale_is_compared_only_with_use_before_the_battery_is_refilled(refill: str, used_before: float, expected: float | None) -> None:
+    """A grid charge or the sun filling the battery ends the window: a kWh kept until then only makes the charge smaller or
+    pushes the sun out, so the expensive hour after it doesn't count. A sale whose kWh don't all find a use gets no price
+    (not 0, not the end value)."""
+    cfg = OptimizerConfig(**{**CFG.__dict__, "max_charge": 10.0})
+    refill_hour = OptimizerHour(2, 1.0, 0.5, 0.0, 10.0 if refill == "sun" else 0.0)
+    hours = [OptimizerHour(0, 6.0, 5.0, 0.0, 0.0), OptimizerHour(1, 4.0, 0.5, used_before, 0.0), refill_hour, OptimizerHour(3, 6.0, 0.5, 2.0, 0.0)]
+    actions = ["force_discharge", "discharge_allowed", "grid_charging" if refill == "grid" else "discharge_allowed", "discharge_allowed"]
+    prices = sale_use_prices(hours, SELLS_2_KWH, cfg, actions, [2.0, None, 3.0 if refill == "grid" else None, None])
+    assert prices.get(0) == (None if expected is None else pytest.approx(expected))
+
+
+@pytest.mark.parametrize(
+    ("solar", "used_before", "expected"),
+    [
+        (8.5, 0.0, None),  # 86 % from the sun + the 21 % kept: full, the hour at 6.0 after it doesn't count
+        (8.5, 2.0, 6.0),  # the house could use all of it before the sun: nothing kept to fill it, the window goes on
+        (5.0, 0.0, 6.0),  # 53 % + 21 %: not full, the window goes on
+    ],
+)
+def test_the_sun_ends_the_window_only_when_the_kept_energy_fills_the_battery(solar: float, used_before: float, expected: float | None) -> None:
+    """The energy still kept at a sun hour is what the house could not use before it, not the whole sale."""
+    cfg = OptimizerConfig(**{**CFG.__dict__, "max_charge": 10.0})
+    hours = [
+        OptimizerHour(0, 6.0, 5.0, 0.0, 0.0),
+        OptimizerHour(1, 3.0, 0.5, used_before, 0.0),
+        OptimizerHour(2, 1.0, 0.5, 0.0, solar),
+        OptimizerHour(3, 6.0, 0.5, 2.0, 0.0),
+    ]
+    actions = ["force_discharge", "discharge_allowed", "discharge_allowed", "force_solar_only_charging"]
+    prices = sale_use_prices(hours, SELLS_2_KWH, cfg, actions, [2.0, None, None, None])
+    assert prices.get(0) == (None if expected is None else pytest.approx(expected))
+
+
 def test_optimizer_interpolates_efficiency_at_the_actual_power() -> None:
     cfg = OptimizerConfig(
         **{
@@ -1591,7 +1728,8 @@ def test_min_total_profit_does_not_block_using_the_battery() -> None:
 
     def no_profit_blocks(min_total_profit: float) -> set:
         # the rule (the optimiser plans other charges with another min_total_profit)
-        engine, _ = planned(17, 90, {"optimizer_control": False, "only_discharge_on_profit": True, "min_total_profit": min_total_profit})
+        # buy to sell off: its trades (which min_total_profit is for) take charge hours, so the house-use blocks are compared alone
+        engine, _ = planned(17, 90, {"optimizer_control": False, "only_discharge_on_profit": True, "grid_charge_to_sell": False, "min_total_profit": min_total_profit})
         return {
             ts for day in engine.plan if isinstance(day, int)
             for ts, reason in engine.plan[day]["blocked_discharge_timestamps"].items() if "Ingen fortjeneste" in reason
@@ -2791,18 +2929,28 @@ def test_an_hourly_provider_is_planned_for_whole_hours_next_to_a_quarter_hour_pr
     assert all(per_hour[datetime.datetime.combine(DAY, datetime.time(hour))] == pytest.approx(1.0, abs=0.02) for hour in (2, 3, 4, 5)), per_hour
 
 
-def test_overview_of_the_optimiser_shows_whole_hours_on_15_minute_prices() -> None:
-    """The optimiser plans hours (a session at :00 may charge the whole hour): the rows end at the hour, not after a quarter."""
+def test_overview_of_the_optimiser_shows_its_charge_periods_on_15_minute_prices() -> None:
+    """The optimiser plans hours and charges each in the cheapest quarters of the hour (split_hour_charge): the overview
+    shows the periods it charges in, from the first one's own start (not from :00)."""
     import re
 
     engine, _ = planned(3, 5, {}, quarters=True)
     assert engine.optimizer_shadow.get("controls")
     sessions = sorted(timestamp for timestamp in engine.plan[0]["charging_sessions"] if timestamp.date() == DAY)
-    assert sessions and all(timestamp.minute == 0 for timestamp in sessions)
+    assert sessions
     today = engine.last_overview.split("#### I morgen")[0].split("#### I dag")[1]
     ranges = re.findall(r"\| \*\*(\d\d):(\d\d)-(\d\d):(\d\d)\*\*", today)
     first = sessions[0]
-    assert any(start_h == f"{first.hour:02d}" and start_m == "00" and (int(end_h) * 60 + int(end_m) - int(start_h) * 60) % (24 * 60) >= 60 for start_h, start_m, end_h, end_m in ranges), ranges
+    end = engine.price_provider.buy_period_end(first)
+    assert any(start_h == f"{first.hour:02d}" and start_m == f"{first.minute:02d}" for start_h, start_m, _end_h, _end_m in ranges), (first, ranges)
+    # every row ends where its last period does: the first one at its quarter's end unless the next quarter follows it
+    minutes = [(int(sh) * 60 + int(sm), int(eh) * 60 + int(em)) for sh, sm, eh, em in ranges]
+    assert all(start < finish or finish == 0 for start, finish in minutes), ranges
+    # rows never overlap
+    assert all(later[0] >= earlier[1] for earlier, later in zip(minutes, minutes[1:]) if earlier[1] != 0), ranges
+    if end not in sessions:
+        assert any(start_h == f"{first.hour:02d}" and start_m == f"{first.minute:02d}" and (int(end_h), int(end_m)) == (end.hour, end.minute)
+                   for start_h, start_m, end_h, end_m in ranges), (first, end, ranges)
 
 
 def test_cheapest_hours_rule_books_whole_hours_on_forecast_days_next_to_15_minute_prices() -> None:
@@ -2842,24 +2990,29 @@ def test_cheapest_hours_rule_books_whole_hours_on_forecast_days_next_to_15_minut
     assert all(kwh <= 1.0 + 0.01 for kwh in booked.values()), booked
 
 
-def test_the_periods_booked_with_the_chosen_one_have_its_price_and_are_not_over() -> None:
+def test_the_periods_of_an_hour_are_booked_cheapest_first_and_never_when_over() -> None:
     from datetime import datetime as dt, timedelta
     from types import SimpleNamespace
 
+    from custom_components.battmind.engine.planner.charging import ChargingHours
     from custom_components.battmind.engine.planner.future.charge_rules import FutureChargeRules
 
     def at(hour: int, minute: int) -> dt:
         return dt.combine(DAY, datetime.time(hour, minute))
 
-    prices = {at(3, 0): 1.0, at(3, 15): 1.0, at(3, 30): 1.0, at(3, 45): 1.0, at(4, 0): 1.0, at(4, 15): 2.0}
+    prices = {at(3, 0): 1.0, at(3, 15): 0.5, at(3, 30): 1.0, at(3, 45): 0.8, at(4, 0): 1.2, at(4, 15): 1.0, at(4, 30): 1.0, at(4, 45): 1.0}
     provider = SimpleNamespace(buy_period_end=lambda ts: min([other for other in prices if ts < other < ts.replace(minute=0) + timedelta(hours=1)] or [ts.replace(minute=0) + timedelta(hours=1)]))
-    engine = SimpleNamespace(price_provider=provider)
-    ctx = SimpleNamespace(grid_prices=prices, now=at(3, 40))
-    periods = FutureChargeRules.periods_with_the_same_price(engine, ctx, at(3, 45))
-    # 03:00 and 03:15 are over, 03:30 is running; the other hour and another price are not part of this hour
-    assert periods == [at(3, 45), at(3, 30)]
-    assert FutureChargeRules.periods_with_the_same_price(engine, ctx, at(4, 15)) == [at(4, 15)]
-    assert FutureChargeRules.periods_with_the_same_price(engine, ctx, at(9, 0)) == [at(9, 0)]
+    engine = SimpleNamespace(price_provider=provider, now=lambda: at(3, 20))
+    engine.period_has_ended = lambda ts: ChargingHours.period_has_ended(engine, ts)
+    ctx = SimpleNamespace(grid_prices=prices, now=at(3, 20), grid_hour_prices={at(3, 0): 0.825, at(4, 0): 1.05})
+    # 03:00 is over (03:15 is running): the others cheapest first, the earlier one on the same price
+    assert ChargingHours.periods_of_hour_by_price(engine, ctx, at(3, 45)) == [at(3, 15), at(3, 45), at(3, 30)]
+    assert ChargingHours.periods_of_hour_by_price(engine, ctx, at(4, 0)) == [at(4, 15), at(4, 30), at(4, 45), at(4, 0)]
+    assert ChargingHours.periods_of_hour_by_price(engine, ctx, at(9, 0)) == []
+    # the price of an hour is the average of its periods; a price repeated over the whole hour stays exactly that price
+    hourly = SimpleNamespace(grid_prices={at(5, 0): 0.1, at(6, 0): 0.3, at(6, 30): 0.3}, grid_hour_prices={at(5, 0): 0.1000000001, at(6, 0): 0.3000000001})
+    assert FutureChargeRules.hour_prices(engine, ctx) == {at(3, 0): 0.825, at(4, 0): 1.05}
+    assert FutureChargeRules.hour_prices(engine, hourly) == {at(5, 0): 0.1, at(6, 0): 0.3}
 
 
 def test_a_gap_in_an_hour_gives_periods_that_do_not_overlap() -> None:
@@ -3109,3 +3262,36 @@ def test_the_current_payback_follows_the_eligibility_of_the_yearly_figures(hours
         assert (payback["annual_gain"], payback["annual_wear"]) == (2190.0, 438.0)
         assert (payback["annual_saving_before_wear"], payback["payback_before_wear_years"]) == (2628.0, 10.0)
         assert payback["estimated_hours"] == 8760 - hours
+
+
+@pytest.mark.parametrize("quarters", [False, True], ids=["hourly", "quarters"])
+def test_a_charge_added_later_in_the_day_keeps_the_levels_before_it(quarters: bool, monkeypatch) -> None:
+    """add_charging_to_days recomputes the flow from the hour before the charge: that hour starts where the hour before it
+    ends, not at the battery level now. From an empty battery that is charged in the first hours, a later charge (buy to
+    sell) made the plan forget the earlier charges until the next recalculation, so the rules sized their sales and the
+    room in the battery on levels that were wrong. After every added charge the flow is what a recalculation from now
+    gives."""
+    from custom_components.battmind.engine.planner.future.support import FutureSupport
+
+    original = FutureSupport.add_charging_to_days
+    checked: list = []
+
+    def add_charging_to_days(self, ctx, timestamp):
+        original(self, ctx, timestamp)
+        recalculated = deepcopy(ctx.charging_plan)
+        for day in range(ctx.amount_of_days):
+            self.battery_level_flow_prediction(
+                recalculated, ctx.config, ctx.efficiency, ctx.forecast_type, ctx.get_battery_level, ctx.kwh_to_percentage, ctx.max_kwh_charging,
+                ctx.max_kwh_discharging, ctx.now, day, ctx.now.hour if day == 0 else 0, reset_hour=True,
+            )
+        for day in range(ctx.amount_of_days):
+            for hour, flow in ctx.charging_plan[day]["battery_level_flow"].items():
+                assert sum(flow) == pytest.approx(sum(recalculated[day]["battery_level_flow"][hour]), abs=1e-6), (timestamp, day, hour)
+        checked.append(timestamp)
+
+    monkeypatch.setattr(FutureSupport, "add_charging_to_days", add_charging_to_days)
+    planned(0, 10.0, {**OFF, "grid_charge_to_sell": True}, options={"powerwall_battery_size": 10.0}, quarters=quarters)
+    # charges after the first hours were added (the case the bug needs)
+    assert any(timestamp.hour >= 2 for timestamp in checked) and any(timestamp.hour < 2 for timestamp in checked)
+    # also on a later day, where the day starts at the end of the day before
+    assert any(timestamp.date() > min(checked).date() and timestamp.hour >= 2 for timestamp in checked), checked

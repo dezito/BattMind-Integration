@@ -16,6 +16,10 @@ from .constants import SETTINGS_DEBOUNCE_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
 
+# the minutes a price period can start on: every price interval of the providers (60, 30, 20, 15, 10 or 5 minutes, and a common
+# grid of them) starts on a whole 5 minutes
+PERIOD_STARTS = tuple(range(0, 60, 5))
+
 
 class CoordinatorEvents:
     """Cron, hour end and price triggers, charge requests and settings changes."""
@@ -23,12 +27,30 @@ class CoordinatorEvents:
     def _register_triggers(self) -> None:
         interval = int(self.config["cron_interval"])
         self._unsubs.append(async_track_time_change(self.hass, self._handle_cron, minute=f"/{interval}", second=0))
+        # a charge or a sale is planned for its price period (it starts and ends on it, e.g. a quarter): a period start the
+        # interval misses (10, 20, ... with 15 minute prices) gets a run of its own, only when a price period does start then
+        if missed := [minute for minute in PERIOD_STARTS if minute % interval]:
+            self._unsubs.append(async_track_time_change(self.hass, self._handle_period_start, minute=missed, second=0))
         self._unsubs.append(async_track_time_change(self.hass, self._handle_hour_end, minute=59, second=0))
         self._unsubs.append(async_track_time_change(self.hass, self._handle_price_update, minute=2, second=0))
 
     @callback
     def _handle_cron(self, _now: datetime.datetime) -> None:
         self.async_request_charge()
+
+    @callback
+    def _handle_period_start(self, now: datetime.datetime) -> None:
+        """A run at a minute the interval misses: only when a buy or a sell price period starts then (prices are local and
+        naive; the forecast too, as the plan's sessions start on its periods as well). When that can not be read, it runs: a
+        missed period start is worse than a run too many."""
+        moment = now.replace(tzinfo=None, second=0, microsecond=0)
+        try:
+            provider = self.price_provider
+            starts = provider is not None and (moment in provider.get_buy_prices() or moment in provider.get_sell_prices())
+        except Exception:  # noqa: BLE001
+            starts = True
+        if starts:
+            self.async_request_charge()
 
     @callback
     def _handle_hour_end(self, _now: datetime.datetime) -> None:

@@ -1411,8 +1411,14 @@
       "learn_charge_taper": {
         "name": "Learn charging power by battery level"
       },
+      "learn_discharge_taper": {
+        "name": "Learn discharging power at low battery level"
+      },
       "learn_battery_capacity": {
         "name": "Use measured battery capacity"
+      },
+      "standby_drain_in_plan": {
+        "name": "Count standby use in the plan"
       },
       "forecast_error_reserve": {
         "name": "Larger reserve when the forecast is often off"

@@ -82,10 +82,34 @@ const QUARTERS = rows(L(11, 0), 15 * MIN, 80);
   check('sale: without a price grid the length is left out', b.sale.v === 'at 18:15' && !/min| h/.test(b.sale.s), JSON.stringify(b.sale));
 }
 
-// ---- next charge: hours with charging (the attributes carry no fraction of an hour) ----
+// ---- next charge: the price periods with charging, counted in the price provider's interval (charge_periods) ----
+const period = (h, m, minutes) => ({ start: iso(L(h, m)), end: iso(L(h, m) + minutes * MIN) });
 {
+  const b = boxes(action({ charge_timestamps: [L(22, 0), L(22, 15), L(23, 0)].map(iso), charge_periods: [period(22, 0, 15), period(22, 15, 15), period(23, 0, 15)] }));
+  check('charge: 15 minute prices count quarter hours', b.charge.v === 'at 22' && b.charge.s.includes('3 quarter hours with charging'), JSON.stringify(b.charge));
+}
+{
+  const b = boxes(action({ charge_timestamps: [L(22, 0), L(23, 0)].map(iso), charge_periods: [period(22, 0, 60), period(23, 0, 60)] }));
+  check('charge: hourly prices count hours', b.charge.v === 'at 22' && b.charge.s.includes('2 hours with charging'), JSON.stringify(b.charge));
+}
+{
+  // an hourly provider before a 15 minute one: neither word fits
+  const b = boxes(action({ charge_periods: [period(22, 0, 60), period(23, 0, 15)] }));
+  check('charge: mixed intervals count periods', b.charge.s.includes('2 periods with charging'), JSON.stringify(b.charge));
+}
+{
+  // at 10:00 the quarter 09:45 has ended (it used to count as charging until 10:45); an element that is no period is left out
+  const b = boxes(action({ charge_periods: [period(9, 45, 15), null, { start: iso(L(12, 0)) }, period(10, 0, 15)] }));
+  check('charge: an ended period is not counted, a broken one is left out', b.charge.v === 'at 10' && b.charge.s.includes('1 quarter hours with charging'), JSON.stringify(b.charge));
+}
+{
+  const b = boxes(action({ charge_periods: [period(9, 45, 15)] }));
+  check('charge: only ended periods say none planned', b.charge.v === '–' && b.charge.s === INSIGHT.none, JSON.stringify(b.charge));
+}
+{
+  // without charge_periods (an older plan): the hours of charge_timestamps, as before
   const b = boxes(action({ charge_timestamps: [L(22, 0), L(23, 0)].map(iso) }));
-  check('charge: two hours with charging, start on the hour', b.charge.v === 'at 22' && b.charge.s.includes('2 hours with charging') && !/\d h\b/.test(b.charge.s), JSON.stringify(b.charge));
+  check('charge: without periods, two hours with charging', b.charge.v === 'at 22' && b.charge.s.includes('2 hours with charging') && !/\d h\b/.test(b.charge.s), JSON.stringify(b.charge));
 }
 
 // ---- cheapest hours: minutes when the window does not start on the hour ----

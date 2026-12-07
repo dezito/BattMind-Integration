@@ -170,7 +170,9 @@ price before a missing slot is not repeated over it. The current price (what is 
 the latest price before the moment.
 
 **Money per slot.** Charging and selling are worth the price of the slot they happen in, never the price of one slot
-for a whole hour. When the prices differ within an hour, the booking of the hour adds up every slot: what was charged,
+for a whole hour. A charge hour of the optimiser (which plans whole hours on their average price) is put in the
+cheapest slots of the hour that have not ended, each at its own price: a charge that needs only part of the hour
+uses its cheapest quarters. When the prices differ within an hour, the booking of the hour adds up every slot: what was charged,
 used and sold in it times its price. (With the same price on every slot, an hourly price, the hour is booked as one.)
 Where only the hour is known, it costs the average of its slots: what using the battery saves in an hour of the plan,
 the value of the solar forecast, and the stored price history.
@@ -290,9 +292,13 @@ The overview shows what the energy in the battery has cost right now, split into
   a charge and a sale, the charge wins.
 - **No more charge than the battery takes.** Where the battery charges more slowly (nearly full), the plan counts on
   what it has measured the battery takes: see [charging power by battery level](dashboard-analysis.md#charging-power-by-battery-level).
+- **No more sale than the battery gives.** Where the battery discharges more slowly (nearly empty), the plan counts on
+  what it has measured the battery gives: see [discharging power at a low battery level](dashboard-analysis.md#discharging-power-at-a-low-battery-level).
 - **The profit requirements follow the energy out of the battery.** **Min. profit per kWh** applies to
   every kWh discharged (used in the house or sold), so grid charging is only planned when that discharge
-  pays. **Min. total profit** and **min. kWh for export** apply to every sale to the grid.
+  pays. **Min. total profit** and **min. kWh for export** apply to every sale to the grid when it is planned (a
+  sale the battery's pace cuts later is only checked on min. kWh again: see
+  [discharging power at a low battery level](dashboard-analysis.md#discharging-power-at-a-low-battery-level)).
 - **The horizon follows the plan.** With a big battery or a low consumption the energy lasts days, so the
   rules look until the battery is empty or full again – not only until midnight (unless
   [use midnight battery level](rules/selling.md#use-midnight-battery-level) is on).
@@ -355,11 +361,23 @@ deadline and ignores min. profit per kWh, but the sun still goes first. See [Ful
 
 ## From plan to action
 
-Every interval, the action for the current hour is chosen in this order:
+Every *Planning interval*, the action for now is chosen in this order. A charge or a sale is planned for its price
+period: with 15-minute prices a charge planned for 03:30 runs from 03:30 to 03:45, not from 03:00. An hour with one
+price period (hourly prices, or an hour filled from the price history) is charged the whole hour. When a buy or a sell
+price period starts at a whole 5 minutes the *Planning interval* misses (a quarter with an interval of 10 minutes, for
+example), there is an extra run then, so a planned period starts and ends on time; the plan is made again when a new
+price period has started, so what an ended period did not charge can be booked in the rest of the hour. Price periods
+start at whole 5 minutes (15 minutes, 30 minutes or an hour); a period of 6 or 12 minutes gets no extra runs. The price
+period going on can only take what is left of it: at 03:40 the quarter 03:30 takes a third of a quarter's charge, and at
+03:30 on hourly prices the hour takes half an hour's (less the sun of its minutes left). The least a charge takes is
+scaled the same way, so a charge is not dropped in the last minutes of its period for being small; a rule whose own
+limits (*min. kWh for export*, *min. total profit*) what is left no longer meets can still end it a few minutes early.
+*Most expensive periods* skips a period going on with too little left to be worth a session and still books the later
+periods.
 
 | Priority | When | Action |
 |---|---|---|
-| 1 | the hour is a planned charge hour | `grid_charging` |
+| 1 | the current price period is a planned charge | `grid_charging` |
 | 2 | the current 15-minute period is a planned sale | `force_discharge` |
 | 3 | the battery may discharge in this hour (also when it uses old energy, see [max. age of kWh](rules/discharging.md#-max-age-of-kwh)) | `discharge_allowed` |
 | 4 | solar charging is blocked in this hour | `blocked_solar_charge` |

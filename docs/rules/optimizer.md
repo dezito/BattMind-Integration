@@ -19,13 +19,16 @@ of the five [actions](../actions.md), so the total electricity bill of the perio
 |---|---|
 | `discharge_allowed` | solar charges the battery, and without solar the battery covers the house |
 | `force_solar_only_charging` | solar charges the battery, the house uses the grid – the energy is saved |
-| `grid_charging` | the battery charges from the grid (25, 50, 75 or 100 % of the hour) on top of solar |
+| `grid_charging` | the battery charges from the grid (25, 50, 75 or 100 % of the hour's charge) on top of solar; with 15-minute prices in the hour's cheapest quarters that have not ended |
 | `force_discharge` | the battery covers the house and sells the rest (25–100 % of the hour) |
 | `blocked_solar_charge` | the solar surplus is sold instead of charging the battery |
 
 The calculation includes the charge and discharge power, the min./max. level, the loss, the wear, the buy
 and sell prices per hour, the forecast consumption and solar surplus, and the
-[profit requirements](selling.md#profit-requirements).
+[profit requirements](selling.md#profit-requirements). With *Count standby use in the plan* on, it also
+includes the battery system's [measured standby use](../dashboard-analysis.md#measured-standby-use) every hour,
+except the part a measured efficiency curve already holds (off by default); it then plans no grid charge into less than about 0.1 kWh of room (the plan never runs a smaller
+charge), except to reach a full charge.
 
 The energy left in the battery at the end of the period is valued at the average buy price (after wear
 and min. profit). Without that, the cheapest plan would always empty the battery in the last hours.
@@ -44,6 +47,12 @@ The rules still run, also when the optimisation controls the battery:
 - **Every action is explained as a rule.** A charge followed by a sale is shown as *Buy to sell*, a charge
   before the sun fills the battery as *Required before max level*, an hour held back for a more expensive
   hour as *Prioritise by energy cost*, one held back without such an hour as *Profit only* and so on – with the same emojis as the rules, and with the hour the energy is for.
+- **A sale is compared with using the energy.** A sale instead of using (🤑) and a sale of energy bought cheaply
+  earlier (🔁 *Selling energy bought cheaply*, not *Selling before cheap charging*) also show what the sold kWh would
+  be worth used in the house instead, and the gain compared with that. The sold kWh are set against the most expensive
+  hours where the house buys from the grid, until the battery is charged from the grid or filled by the sun again.
+  Two sales never count the same kWh of use: the sale with the lowest sell price gets the most expensive hours. The
+  gain can be negative. If those hours can't take all the sold kWh, the sale shows no numbers.
 - **The rule switches decide what the optimisation may do.** If the rule an action corresponds to is
   switched off, that action is forbidden in that hour, and the period is optimised again. A forbidden action
   often moves to the next best hour, which is forbidden in the next round, so this can take many rounds (up

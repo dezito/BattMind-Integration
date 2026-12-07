@@ -315,6 +315,17 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             timestamps["discharge_timestamps"] |= without_action
         for attribute, values in timestamps.items():
             self.set_attr("powerwall_action", attribute, sorted(values))
+        # each charge session and sale with the end of its own price period, as they are run (planning.py): for the price chart,
+        # which marks a quarter's session as a quarter, not its whole hour
+        provider = self.price_provider
+        self.set_attr("powerwall_action", "charge_periods", [
+            {"start": ts, "end": provider.buy_period_end(ts) if provider else reset_time_to_hour(ts) + datetime.timedelta(hours=1)}
+            for ts in sorted(timestamps["charge_timestamps"])
+        ])
+        self.set_attr("powerwall_action", "force_discharge_periods", [
+            {"start": ts, "end": ts + datetime.timedelta(minutes=60 / (provider.sell_periods_in_hour(ts) if provider else 1))}
+            for ts in sorted(timestamps["force_discharge_timestamps"])
+        ])
 
         prediction_dicts = {key: {} for key in ("avg", "ema", "trend", "sum_avg", "sum_ema", "sum_trend")}
         for day in sorted(k for k in charging_plan if isinstance(k, int)):

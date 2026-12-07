@@ -158,9 +158,9 @@ class Overview:
                     (timestamp, value["reason"] if isinstance(value, dict) and "reason" in value else value)
                     for timestamp, value in sorted(joined.items(), key=lambda kv: kv[0])
                 ]
-                # with the rules in control a charge period is shown to end where its price period does (15 minutes with 15
-                # minute prices, the hour without); the optimiser plans whole hours (a session at :00 may charge all of it)
-                period_ends = {} if shadow.get("controls") or not self.price_provider else {
+                # a charge session is for its price period (15 minutes with 15 minute prices, the hour without), with the rules
+                # and with the optimiser alike (split_hour_charge puts its hours in their cheapest periods)
+                period_ends = {} if not self.price_provider else {
                     timestamp: self.price_provider.buy_period_end(timestamp) for timestamp in data["charging_sessions"]
                 }
                 for group in _group_hour_rules(rows, period_ends):
@@ -348,6 +348,8 @@ class Overview:
             row(f"💸 {t(f'{prefix}.paid')}", (without["paid"],), (with_battery["paid"],), bold=True),
             row(f"↳ 🏠 {t(f'{prefix}.to_house')}", (without["house_cost"], without["house_kwh"]), (with_battery["house_cost"], with_battery["house_kwh"])),
             row(f"↳ 📈 {t(f'{prefix}.to_battery')}", None, (with_battery["battery_cost"], with_battery["battery_kwh"])),
+            # the battery system's standby use bought from the grid (switch standby_drain_in_plan; only with a drain)
+            *([row(f"↳ 💤 {t(f'{prefix}.to_standby')}", None, (with_battery["standby_cost"], with_battery["standby_kwh"]))] if "standby_cost" in with_battery else []),
             row(f"💵 {t(f'{prefix}.earned')}", (without["earned"],), (with_battery["earned"],), bold=True, credit=True),
             row(f"↳ ☀️ {t(f'{prefix}.solar_surplus')}", (without["solar_income"], without["solar_kwh"]), (with_battery["solar_income"], with_battery["solar_kwh"]), credit=True),
             row(f"↳ 📤 {t(f'{prefix}.from_battery')}", None, (with_battery["sold_income"], with_battery["sold_kwh"]), credit=True),

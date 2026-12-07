@@ -459,8 +459,8 @@ def test_the_price_chart_shows_the_prices_of_the_plan_for_7_days_through_one_ada
     # no forecast hours: no forecast zone (not a guess from tomorrow on)
     assert any("if (!(eds.raw_forecast || []).length) return [];" in text for text in _strings(chart))
     assert any(text.startswith('${vars.total_hours ? (') for text in _strings(chart))
-    # the plan entity is on the time axis too
-    assert any("...hours" in text for text in _strings(chart))
+    # the plan entity is on the time axis too: the start and end of every marked charge or sale period
+    assert any("...marked.flat()" in text for text in _strings(chart))
     # the card renders again only when an entity of its list changes (an empty list never does): it watches the plan entity
     cards = []
 

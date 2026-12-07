@@ -1,0 +1,45 @@
+name: Newest Home Assistant
+
+# Once a week the tests of develop run against the newest released Home Assistant Core (not the pins in
+# requirements_test.txt), so a release that breaks the integration is seen before the pins are bumped. A failure here
+# is a reason to bump the pins and fix, not a failure of develop itself. GitHub runs scheduled workflows from the
+# default branch only.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+      # the Python of the newest Home Assistant; the exact newest version is installed below, so when a release needs a
+      # newer Python the install fails (pip would otherwise quietly pick the newest release that fits this Python)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the newest Home Assistant test package and its frontend
+        run: |
+          newest=$(curl -fsS https://pypi.org/pypi/pytest-homeassistant/json | python -c "import json, sys; print(json.load(sys.stdin)['info']['version'])")
+          echo "NEWEST=$newest" >> "$GITHUB_ENV"
+          # everything pinned in requirements_test.txt except the two Home Assistant pins
+          grep -v -E '^(pytest-homeassistant|home-assistant-frontend)==' requirements_test.txt > requirements_rest.txt
+          python -m pip install "pytest-homeassistant==$newest" -r requirements_rest.txt
+          # the frontend version that Core release pins (read as a file: the frontend package is not installed yet)
+          frontend=$(python -c "import json, pathlib, homeassistant; print(next(r for r in json.loads((pathlib.Path(homeassistant.__file__).parent / 'components' / 'frontend' / 'manifest.json').read_text())['requirements'] if r.startswith('home-assistant-frontend==')))")
+          python -m pip install "$frontend"
+      - name: Compare with the pins
+        run: |
+          pinned=$(grep '^pytest-homeassistant==' requirements_test.txt | cut -d= -f3)
+          echo "Newest Home Assistant: $NEWEST, pinned: $pinned" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEWEST" != "$pinned" ]; then
+            echo "::warning::The pins in requirements_test.txt ($pinned) lag the newest Home Assistant ($NEWEST)"
+          fi
+      - name: Run tests
+        run: python -m pytest -q -n auto

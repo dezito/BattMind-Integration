@@ -9,6 +9,10 @@ from ...utils.helpers import days_between, hour_in, reset_time_to_hour
 
 _LOGGER = logging.getLogger(__name__)
 
+# the smallest charge a whole hour's kWh is split into (split_hour_charge): a charge of a few Wh would switch the battery
+# to grid charging for a whole planning interval
+SPLIT_MIN_KWH = 0.1
+
 
 class ChargingHours:
     """Helpers of the charging plan: solar, available kWh and adding charge hours."""
@@ -38,6 +42,30 @@ class ChargingHours:
             level = sum(flow) if flow else None
         return self.charge_rate_kwh(level, max_kwh_charging)
 
+    def discharge_rate_at(self, charging_plan, current_hour, timestamp, max_kwh_discharging, added_level=0.0, hours=1.0):
+        """kWh the battery gives in the first `hours` (the whole hour by default) of the hour of timestamp: the discharge power, or
+        less where it tapers at a low level (utils/discharge_taper.py), from the level the plan has when the hour starts (the level
+        now for the hour that is going on). Without a known level the slowest band counts: an unknown level never promises the
+        full power.
+
+        added_level: % the caller adds before the hour itself (a charge paired with the sale is not in the plan's level yet).
+        hours: a part of the hour (one price period of 15-minute prices) is walked down through the bands for that time only,
+        not taken as a share of the whole hour, which would count the lower bands the rest of the hour reaches."""
+        caps = self.discharge_taper()
+        if not caps:
+            return abs(max_kwh_discharging) * hours
+        hour = reset_time_to_hour(timestamp)
+        if hour <= current_hour:
+            level = self.get_battery_level_or_none()
+        else:
+            before = hour - datetime.timedelta(hours=1)
+            data = charging_plan.get(days_between(current_hour, before))
+            flow = data["battery_level_flow"].get(before.hour) if data else None
+            level = sum(flow) if flow else None
+        if level is None:
+            return min(abs(max_kwh_discharging), *(cap for _, cap in caps)) * hours
+        return self.discharge_rate_kwh(level + added_level, max_kwh_discharging, hours)
+
     def slowest_charge_kwh(self, max_kwh_charging):
         """The least the battery takes in an hour anywhere in its range (the lowest cap of the bands that taper)."""
         # not below a tenth of the rate: a cap that low would make the rules look for hours without end
@@ -49,6 +77,101 @@ class ChargingHours:
         if data is None or hour_in(timestamp, data["blocked_solar_charge_timestamps"]):
             return 0.0
         return min(self.solar_surplus_in_hour(charging_plan, current_hour, timestamp), self.taper_rate_at(charging_plan, current_hour, timestamp, max_kwh_charging))
+
+    def period_has_ended(self, timestamp) -> bool:
+        """The buy price period starting at timestamp is over: nothing can be charged in it any more (the quarters of the
+        hour going on that have passed). Without a price provider the hour is the period, as before."""
+        if self.price_provider is None:
+            return False
+        now = self.now().replace(tzinfo=None)
+        if timestamp >= reset_time_to_hour(now) + datetime.timedelta(hours=1):
+            return False
+        return self.price_provider.buy_period_end(timestamp) <= now
+
+    def period_share_left(self, timestamp) -> float:
+        """The part of the buy price period starting at timestamp that is still to come: 1.0 for a period that has not begun,
+        0.0 for one that is over, the minutes left of the period going on (an hour on hourly prices, a quarter on 15 minute
+        prices). The period going on can only take that part of what a whole period takes. Without a price provider 1.0."""
+        if self.price_provider is None:
+            return 1.0
+        now = self.now().replace(tzinfo=None)
+        if timestamp >= now:
+            return 1.0
+        end = self.price_provider.buy_period_end(timestamp)
+        if end <= now:
+            return 0.0
+        return (end - now) / (end - timestamp)
+
+    def hour_share_left(self, timestamp) -> float:
+        """The part of the hour of timestamp that is still to come (1.0 for a later hour). The solar surplus of the hour going
+        on is already only that of its minutes left, so a period's capacity takes off its share of it: the rate times the time
+        left less the solar left, like the optimiser (max charge x fraction - solar)."""
+        if self.price_provider is None:
+            return 1.0
+        now = self.now().replace(tzinfo=None)
+        hour = reset_time_to_hour(timestamp)
+        if hour >= now:
+            return 1.0
+        end = hour + datetime.timedelta(hours=1)
+        return max((end - now) / (end - hour), 0.0)
+
+    def _solar_per_period_hour(self, solar: float, timestamp) -> float:
+        """The solar surplus of the hour as if the whole hour were left (what a whole period's share of it is)."""
+        left = self.hour_share_left(timestamp)
+        return solar / left if left > 0.0 else 0.0
+
+    def periods_of_hour_by_price(self, ctx, timestamp):
+        """The price periods of the hour of timestamp that have not ended, cheapest first (the earlier one on the same
+        price). One period on hourly prices; an hourly price repeated over the periods of its hour gives all of them."""
+        hour = reset_time_to_hour(timestamp)
+        periods = [
+            (price, other) for other, price in ctx.grid_prices.items()
+            # a period that is over can no longer be charged in
+            if hour <= other < hour + datetime.timedelta(hours=1) and not self.period_has_ended(other)
+        ]
+        return [other for _price, other in sorted(periods)]
+
+    def split_hour_charge(self, ctx, hour, kwh: float, hour_price: float) -> list[tuple[datetime.datetime, float, float]]:
+        """The grid kWh planned for a whole hour, put in the cheapest price periods of the hour that have not ended:
+        [(period, kWh, price of the period)]. A period takes its share of what the hour takes (the charge rate where the
+        battery tapers, less the solar surplus), like kwh_available_in_hour; what is left when every period is full is
+        spread over them in proportion to what each takes (the hour got more than its periods take, e.g. the part of the
+        hour that is over). The period going on takes only the part of it that is left (period_share_left).
+        A remainder of less than SPLIT_MIN_KWH goes to the period before it, so no period gets a charge of a few Wh; a
+        period that takes less than that itself is filled with what it takes (where the battery tapers).
+
+        An hour with one price period (hourly prices, an hour filled from the price history) stays one entry at the
+        hour's price, and so does an hour without prices of its own."""
+        periods = self.periods_of_hour_by_price(ctx, hour)
+        count = self.charge_periods_in_hour(hour)
+        if not periods or (count == 1 and periods == [hour]):
+            return [(hour, kwh, hour_price)]
+        rate = self.taper_rate_at(ctx.charging_plan, ctx.current_hour, hour, ctx.max_kwh_charging)
+        solar = self._solar_per_period_hour(self.solar_kwh_in_hour(ctx.charging_plan, ctx.current_hour, ctx.max_kwh_charging, hour), hour)
+        capacity = max(rate - solar, 0.0) / count
+        capacities = {period: capacity * self.period_share_left(period) for period in periods}
+        parts: dict = {}
+        left = kwh
+        for period in periods:
+            if left <= 1e-9:
+                break
+            if capacities[period] <= 0.0:
+                continue
+            part = min(capacities[period], left)
+            if part < SPLIT_MIN_KWH and part < capacities[period] - 1e-9 and parts:
+                break  # the remainder goes to the period before it
+            parts[period] = part
+            left -= part
+        if left > 1e-9:
+            if parts and left < SPLIT_MIN_KWH:
+                last = next(reversed(parts))
+                parts[last] += left
+            else:
+                total = sum(capacities.values())
+                for period in periods:
+                    share = capacities[period] / total if total > 0.0 else 1.0 / len(periods)
+                    parts[period] = parts.get(period, 0.0) + left * share
+        return [(period, part, ctx.grid_prices[period]) for period, part in sorted(parts.items())]
 
     def charge_periods_in_hour(self, timestamp) -> int:
         """Price periods in the hour of timestamp (4 with 15 min prices): each takes its share of the charge power."""
@@ -65,7 +188,13 @@ class ChargingHours:
             periods = self.charge_periods_in_hour(hour)
             # where the battery tapers, the hour takes less than the charge rate (the periods share what it takes)
             kwh = self.taper_rate_at(charging_plan, current_hour, hour, max_kwh_charging) / periods
-            kwh_available = max(kwh - self.solar_kwh_in_hour(charging_plan, current_hour, max_kwh_charging, hour) / periods, 0.0)
+            solar = self._solar_per_period_hour(self.solar_kwh_in_hour(charging_plan, current_hour, max_kwh_charging, hour), hour)
+            kwh_available = max(kwh - solar / periods, 0.0)
+            if self.period_has_ended(hour):
+                # a quarter of the hour going on that is over: it is full, like an hour the sun fills
+                return True, 0.0
+            # the period going on has only its minutes left
+            kwh_available *= self.period_share_left(hour)
             data = charging_plan.get(days_between(current_hour, hour))
             if data is not None and hour_in(hour, data["force_discharge_timestamps"]) and hour not in charge_hours:
                 # selling in this hour - the battery can't charge at the same time
@@ -99,6 +228,9 @@ class ChargingHours:
             periods = self.charge_periods_in_hour(hour)  # 4 with 15 min prices: a period takes its share of the hour
             kwh = max_kwh_charging / periods
             min_charging_kwh = max(min(min_charging_kwh_cron, min_charging_kwh_ev), 0.2) / periods
+            # the period going on takes only what is left of it, and so does the least worth a session: a session planned for it
+            # is kept until the period ends instead of being dropped for its last minutes
+            min_charging_kwh *= self.period_share_left(hour)
             price = float(price)
             kwh_needed = float(kwh_needed)
 

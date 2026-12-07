@@ -8,15 +8,18 @@ from collections import defaultdict
 from dataclasses import replace
 
 from ...optimizer import (
+    MIN_GRID_CHARGE_KWH,
     OptimizerConfig,
     OptimizerHour,
     breakdown,
+    discharge_taper_cuts,
     enforce_max_age,
     enforce_storm_floor,
     taper_cuts,
     optimize_per_day,
     optimize_with_rules,
     requirement_cost,
+    sale_use_prices,
     simulate,
 )
 from ....const import price_decimals, price_scale
@@ -58,6 +61,7 @@ class FutureOptimizer:
             price_scale=price_scale(self.config),
             usage_reserve=self.usage_reserve_level(),
             charge_taper=self.charge_taper(),
+            discharge_taper=self.discharge_taper(),
             unsupported=self.unsupported_actions(),
         )
 
@@ -89,7 +93,7 @@ class FutureOptimizer:
     def shadow_plan(self, ctx, days):
         """Whole horizon optimisation next to the rules (compared in the overview).
 
-        Returns (hours, optimal result, explanations) for apply_optimizer_plan(), None without prices.
+        Returns (hours, optimal result, explanations, use price per sale hour) for apply_optimizer_plan(), None without prices.
         """
         buy_by_hour = defaultdict(list)
         for timestamp, price in ctx.grid_prices.items():
@@ -150,8 +154,12 @@ class FutureOptimizer:
             return None
         wear = abs(ctx.config["solar"]["powerwall_wear_cost_per_kwh"])
         start_level = ctx.get_battery_level()
+        # the battery system's standby use (switch standby_drain_in_plan): never in optimizer_config(), the what-if replay
+        # counts its own standby power
         optimizer_config = replace(
-            self.optimizer_config(ctx.max_kwh_charging, ctx.max_kwh_discharging, ctx.efficiency), **self.age_limits(ctx, start_level)
+            self.optimizer_config(ctx.max_kwh_charging, ctx.max_kwh_discharging, ctx.efficiency), **self.age_limits(ctx, start_level),
+            standby_drain=self.standby_drain_kwh(),
+            **dict(zip(("standby_skip_charge", "standby_skip_discharge"), self.standby_curve_skips())),
         )
         # 💯 full charge: from the engine's state (never in optimizer_config(), which the what-if replay uses too)
         full_charge = getattr(self, "full_charge_plan", None)
@@ -176,7 +184,10 @@ class FutureOptimizer:
             # the rules' plan keeps the level too: it charges in the cheapest hours before it is missed and cancels sales under it
             rule_actions, rule_limits, storm_changes = enforce_storm_floor(hours, start_level, optimizer_config, rule_actions, rule_limits)
         # known before the optimiser runs: if it fails, the rules still keep the level and the pace of the battery (future_charging())
-        early = simulate(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits) if storm_changes or optimizer_config.charge_taper else None
+        early = (
+            simulate(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits)
+            if storm_changes or optimizer_config.charge_taper or optimizer_config.discharge_taper else None
+        )
         self.rule_storm = {
             hours[index].timestamp: (
                 before, after, early.grid_kwh[index] if after == "grid_charging" else rule_limits[index] or 0.0, hours[index].buy
@@ -186,6 +197,13 @@ class FutureOptimizer:
         self.rule_taper = (
             {hours[index].timestamp: kwh for index, kwh in taper_cuts(hours, start_level, optimizer_config, rule_actions, rule_limits, early).items()}
             if optimizer_config.charge_taper else {}
+        )
+        self.rule_discharge_taper = (
+            {
+                hours[index].timestamp: cut
+                for index, cut in discharge_taper_cuts(hours, start_level, optimizer_config, rule_actions, rule_limits, early).items()
+            }
+            if optimizer_config.discharge_taper else {}
         )
         optimal, explanations = self.shadow_optimize(hours, start_level, optimizer_config, end_value)
         rules = simulate(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits)
@@ -258,7 +276,14 @@ class FutureOptimizer:
                 "the rules control the battery"
             )
             return None
-        return hours, optimal, explanations
+        # what a sold kWh would be worth used in the house instead: only text in the sale rows, so a failure must not hand the
+        # battery to the rules
+        try:
+            sale_use = sale_use_prices(hours, start_level, optimizer_config, optimal.actions, optimal_limits)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The worth of the sales used instead could not be calculated")
+            sale_use = {}
+        return hours, optimal, explanations, sale_use
 
     def optimal_battery_steps(self, ctx, hours, optimal) -> list[tuple[float, float, float, float]]:
         """The content of the battery per hour of the optimal plan, for the price of the energy in it.
@@ -317,13 +342,18 @@ class FutureOptimizer:
             changed = True
         return changed
 
-    def apply_optimizer_plan(self, ctx, days, hours, optimal, explanations):
+    def apply_optimizer_plan(self, ctx, days, hours, optimal, explanations, sale_use=None):
         """The optimiser controls the battery: its action per hour replaces the rule based plan.
 
         Every action is explained as the rule it corresponds to (same titles/emojis as the
         rules) with the hour it is for. Everything is built first and swapped in at the end,
-        so a failure leaves the rule plan. Partial charge hours stop at their kWh (replanned
-        every cron interval), and a sale uses the most expensive sell periods of the hour.
+        so a failure leaves the rule plan. The kWh of a charge hour are put in the cheapest
+        buy periods of the hour (split_hour_charge: one session per period, at its own price),
+        a partial charge stops at its kWh (replanned every cron interval), and a sale uses the
+        most expensive sell periods of the hour.
+        sale_use: what a sold kWh would be worth used in the house instead, per hour index
+        (sale_use_prices()); a sale instead of using and a sale of energy bought cheaply show it
+        with the gain compared with using the energy.
         """
         charge_titles = {
             "cheapest_hour_fill_planner": ctx.r("title.cheapest_hours"),
@@ -371,15 +401,7 @@ class FutureOptimizer:
             rule = explanation["rule"] if explanation else None
             target = explanation["target"] if explanation else None
             level_text = f"{ctx.r('level_after_hour')}: **{level:.0f}%**<br>"
-            if action == "grid_charging" and grid_kwh >= 0.1:  # a few Wh is not worth a charge hour
-                percentage = ctx.kwh_to_percentage(grid_kwh) * ctx.efficiency
-                session = {
-                    "Cost": round(grid_kwh * hour.buy, price_decimals(self.config)),
-                    "kWh": round(grid_kwh, 2),
-                    "battery_level": round(percentage, 2),
-                    "Price": round(hour.buy, price_decimals(self.config)),
-                    rule: True,
-                }
+            if action == "grid_charging" and grid_kwh >= MIN_GRID_CHARGE_KWH:  # a few Wh is not worth a charge hour
                 if rule == "full_charge_planner":
                     # the hour the plan gets full, and the days since the battery was last full
                     elapsed = (getattr(self, "full_charge_plan", None) or {}).get("elapsed_days")
@@ -391,28 +413,41 @@ class FutureOptimizer:
                     target_text = ""
                 elif rule == STORM_RULE:
                     target_text = f"{self.storm_reason(ctx, self.storm_state['plan'], timestamp)}<br>"
-                elif rule == "grid_charge_to_sell":
-                    target_text = (
-                        f"{ctx.r('sold_at', time=when(target), price=f'{hours[target].sell:.2f} {ctx.valuta_kwh}')} · "
-                        f"{ctx.r('profit_per_kwh')}: **{self.charge_kwh_profit(ctx, hour.buy, hours[target].sell):.2f} {ctx.valuta_kwh}**<br>"
-                    )
                 else:
-                    target_text = (
-                        f"{ctx.r('used_at', time=when(target), price=f'{hours[target].buy:.2f} {ctx.valuta_kwh}')} · "
-                        f"{ctx.r('profit_per_kwh')}: **{self.charge_kwh_profit(ctx, hour.buy, hours[target].buy):.2f} {ctx.valuta_kwh}**<br>"
-                    )
-                new_charge_hours[timestamp] = session
-                plan_day["charging_sessions"][timestamp] = {
-                    **session,
-                    "reason": (
-                        f"<details><summary>{emoji_parse({rule: True})}{charge_titles[rule]} ({hour.buy:.2f}/{percentage:.0f}%)</summary>"
-                        f"{ctx.r('charging_at', kwh=f'{grid_kwh:.2f} kWh', price=f'{hour.buy:.2f} {ctx.valuta_kwh}')}<br>"
-                        f"{target_text}{level_text}"
-                        "</details>"
-                    ),
-                }
-                new_total_cost += grid_kwh * hour.buy
-                new_total_kwh += grid_kwh
+                    target_text = None  # the profit with the price of each period (below)
+                for period, kwh, price in self.split_hour_charge(ctx, timestamp, grid_kwh, hour.buy):
+                    percentage = ctx.kwh_to_percentage(kwh) * ctx.efficiency
+                    session = {
+                        "Cost": round(kwh * price, price_decimals(self.config)),
+                        "kWh": round(kwh, 2),
+                        "battery_level": round(percentage, 2),
+                        "Price": round(price, price_decimals(self.config)),
+                        rule: True,
+                    }
+                    if target_text is not None:
+                        period_text = target_text
+                    elif rule == "grid_charge_to_sell":
+                        period_text = (
+                            f"{ctx.r('sold_at', time=when(target), price=f'{hours[target].sell:.2f} {ctx.valuta_kwh}')} · "
+                            f"{ctx.r('profit_per_kwh')}: **{self.charge_kwh_profit(ctx, price, hours[target].sell):.2f} {ctx.valuta_kwh}**<br>"
+                        )
+                    else:
+                        period_text = (
+                            f"{ctx.r('used_at', time=when(target), price=f'{hours[target].buy:.2f} {ctx.valuta_kwh}')} · "
+                            f"{ctx.r('profit_per_kwh')}: **{self.charge_kwh_profit(ctx, price, hours[target].buy):.2f} {ctx.valuta_kwh}**<br>"
+                        )
+                    new_charge_hours[period] = session
+                    plan_day["charging_sessions"][period] = {
+                        **session,
+                        "reason": (
+                            f"<details><summary>{emoji_parse({rule: True})}{charge_titles[rule]} ({price:.2f}/{percentage:.0f}%)</summary>"
+                            f"{ctx.r('charging_at', kwh=f'{kwh:.2f} kWh', price=f'{price:.2f} {ctx.valuta_kwh}')}<br>"
+                            f"{period_text}{level_text}"
+                            "</details>"
+                        ),
+                    }
+                    new_total_cost += kwh * price
+                    new_total_kwh += kwh
             elif action == "force_discharge" and sold_kwh > 0.01:
                 title = sale_titles[rule]
                 if rule == "grid_charge_to_sell" and explanation.get("kind") == "recharged":
@@ -424,13 +459,31 @@ class FutureOptimizer:
                     detail = f"{ctx.r('solar_refills_at', time=when(target), price=f'{hours[target].sell:.2f} {ctx.valuta_kwh}')}<br>"
                 else:
                     detail = f"{ctx.r('worth_more_sold_now')}<br>"
+                # what the kWh would be worth used in the house instead: shown for a sale instead of using and a sale of energy
+                # bought cheaply (the others name their alternative; the max. age compares with using by its own rule)
+                use_price = (sale_use or {}).get(index)
+                compare_use = use_price is not None and (
+                    rule == "most_profit" or (rule == "grid_charge_to_sell" and explanation.get("kind") == "bought")
+                )
+                if compare_use and rule == "most_profit":
+                    detail = ""  # the comparison below says it with numbers
                 emoji = emoji_parse({rule: True})
                 periods, _, _ = self.sell_prices_for_window(ctx, timestamp, timestamp + datetime.timedelta(hours=1))
                 periods = periods or {timestamp: hour.sell}
-                period_kwh = abs(ctx.max_kwh_discharging) / len(periods)
+                # the rate of the hour from the level it starts at (walked down through the bands, as the optimiser valued it):
+                # where the battery tapers, at least as many periods as it takes
+                start = optimal.levels[index - 1] if index else self.get_battery_level_or_none()
+                period_kwh = self.discharge_rate_kwh(level if start is None else start, ctx.max_kwh_discharging) / len(periods)
                 count = min(len(periods), max(1, math.ceil(sold_kwh / period_kwh - 0.01)))
                 battery_kwh_cost = self.optimal_battery_kwh_cost(ctx, battery_steps, index)
                 for period, price in sorted(periods.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)[:count]:
+                    use_text = ""
+                    if compare_use:
+                        used = sold_kwh / count * use_price
+                        use_text = (
+                            f"{ctx.r('worth_used_instead')}: **{used:.2f} {ctx.valuta}** · "
+                            f"{ctx.r('gain_vs_use')}: **{sold_kwh / count * price - used:.2f} {ctx.valuta}**<br>"
+                        )
                     plan_day["force_discharge_timestamps"][period] = {
                         "title": title,
                         "emoji": emoji,
@@ -439,7 +492,7 @@ class FutureOptimizer:
                         "profit": sold_kwh / count * (price - battery_kwh_cost),
                         "reason": (
                             f"<details><summary>{emoji}{title}<br>({sold_kwh / count:.1f} kWh / {price:.2f} {ctx.valuta_kwh})</summary>"
-                            f"{ctx.r('sell_price')}: **{price:.2f} {ctx.valuta_kwh}** · {detail}{level_text}"
+                            f"{ctx.r('sell_price')}: **{price:.2f} {ctx.valuta_kwh}** · {detail}{use_text}{level_text}"
                             "</details>"
                         ),
                     }

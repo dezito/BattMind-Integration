@@ -23,29 +23,30 @@ class FutureChargeRules:
     def cheapest_hour_fill_planner(self, ctx, day):
         total_cost, total_kwh = ctx.totals
         finished = False
-        day_prices = {}
         timestamps = []
-        remove_list = []
         ignore_price_diff = self.number("cheap_price_period_rise_threshold")
 
+        # the cheap periods are found on the price of each hour (the average of its periods), so 15 minute prices give the
+        # hours hourly prices give; inside an hour the cheapest periods are booked first (periods_of_hour_by_price)
+        hour_prices = self.hour_prices(ctx)
         from_timestamp, to_timestamp = self.charging_window(ctx, day)
-        for timestamp, price in ctx.grid_prices.items():
-            if not in_between(timestamp, from_timestamp, to_timestamp) or timestamp < ctx.current_hour:
-                continue
-            day_prices[timestamp] = price
+        window_hours = {
+            hour: price for hour, price in hour_prices.items()
+            if in_between(hour, from_timestamp, to_timestamp) and hour >= ctx.current_hour
+        }
 
         for i in range(int(self.number("cheap_price_periods"))):
-            timestamp = self.find_nth_local_min(day_prices, i + 1, include_edge_last=False)
+            timestamp = self.find_nth_local_min(window_hours, i + 1, include_edge_last=False)
             if timestamp is None:
                 break
-            timestamps.append((timestamp, day_prices[timestamp]))
+            timestamps.append((timestamp, window_hours[timestamp]))
 
         cheap_timestamps = []
         for timestamp, price in sorted(timestamps, key=lambda kv: (kv[1], kv[0])):
             data = []
             for hour in range(timestamp.hour, 24):
                 loop_timestamp = timestamp.replace(hour=hour)
-                loop_price = ctx.grid_prices.get(loop_timestamp)
+                loop_price = hour_prices.get(loop_timestamp)
                 if loop_price is None:
                     continue
                 if loop_price - price <= ignore_price_diff:
@@ -53,14 +54,10 @@ class FutureChargeRules:
                 else:
                     last_timestamp = data.pop(-1) if data else timestamp
                     timestamp = last_timestamp
-                    hour_in_charge_hours, kwh_available = self.kwh_available_in_hour(ctx.charge_hours, ctx.charging_plan, ctx.current_hour, ctx.max_kwh_charging, last_timestamp)
-                    if hour_in_charge_hours and kwh_available <= 0.0:
-                        if last_timestamp not in ctx.charge_hours:
-                            remove_list.append(last_timestamp)
+                    if self.hour_is_full(ctx, last_timestamp):
                         for item in reverse_list(data):
                             last_timestamp = item
-                            hour_in_charge_hours, kwh_available = self.kwh_available_in_hour(ctx.charge_hours, ctx.charging_plan, ctx.current_hour, ctx.max_kwh_charging, last_timestamp)
-                            if hour_in_charge_hours and kwh_available <= 0.0:
+                            if self.hour_is_full(ctx, last_timestamp):
                                 if item == data[-1]:
                                     break
                                 continue
@@ -70,7 +67,7 @@ class FutureChargeRules:
             if timestamp not in cheap_timestamps:
                 cheap_timestamps.append(timestamp)
 
-        cheapest_price = min(day_prices.values()) if day_prices else None
+        cheapest_price = min(window_hours.values()) if window_hours else None
         cheapest_price_rise_threshold = self.number("cheapest_price_rise_threshold")
 
         highest_battery_level = ctx.config["solar"]["powerwall_battery_level_min"]
@@ -104,8 +101,7 @@ class FutureChargeRules:
                 if finished:
                     break
                 base_timestamp = cheap_timestamp - datetime.timedelta(hours=i)
-                # an hourly price repeated over the periods of its hour is one price: every period of it is booked
-                for timestamp in self.periods_with_the_same_price(ctx, base_timestamp):
+                for timestamp in self.periods_of_hour_by_price(ctx, base_timestamp):
                     if finished:
                         break
                     price = ctx.grid_prices.get(timestamp)
@@ -114,6 +110,7 @@ class FutureChargeRules:
                     what_day = days_between(ctx.current_hour, timestamp)
                     if what_day < day - 1 or what_day not in ctx.charging_plan:
                         continue
+                    # every period against the cheapest hour (with hourly prices: the hour against the cheapest hour)
                     if cheapest_price is not None and price - cheapest_price > cheapest_price_rise_threshold:
                         continue
 
@@ -171,24 +168,24 @@ class FutureChargeRules:
                     else:
                         finished = True
 
-    def periods_with_the_same_price(self, ctx, timestamp):
-        """The period at timestamp first, then the other periods of its hour that have exactly the same price.
+    def hour_prices(self, ctx) -> dict:
+        """The price of every hour: the average of its periods (ctx.grid_hour_prices), or the price itself where every
+        period of the hour has the same price (hourly prices stay exactly the prices they are)."""
+        prices: dict = {}
+        for timestamp, price in ctx.grid_prices.items():
+            prices.setdefault(reset_time_to_hour(timestamp), set()).add(price)
+        return {
+            hour: next(iter(values)) if len(values) == 1 else ctx.grid_hour_prices.get(hour, sum(values) / len(values))
+            for hour, values in prices.items()
+        }
 
-        An hourly price is repeated over every period of its hour, so they are one price and the hour is booked as a
-        whole. Periods with another price are not booked with it (the rule picks among them), and neither is a period
-        that is over."""
-        price = ctx.grid_prices.get(timestamp)
-        if price is None:
-            return [timestamp]
-        hour = reset_time_to_hour(timestamp)
-        now = ctx.now.replace(tzinfo=None)
-        same = sorted(
-            other for other, other_price in ctx.grid_prices.items()
-            if other != timestamp and hour <= other < hour + datetime.timedelta(hours=1) and other_price == price
-            # a period that is over can no longer be charged in
-            and (self.price_provider is None or self.price_provider.buy_period_end(other) > now)
-        )
-        return [timestamp, *same]
+    def hour_is_full(self, ctx, hour) -> bool:
+        """No period of the hour that has not ended can take more grid charging (the sun or charge hours fill them)."""
+        for timestamp in self.periods_of_hour_by_price(ctx, hour):
+            hour_in_charge_hours, kwh_available = self.kwh_available_in_hour(ctx.charge_hours, ctx.charging_plan, ctx.current_hour, ctx.max_kwh_charging, timestamp)
+            if not (hour_in_charge_hours and kwh_available <= 0.0):
+                return False
+        return True
 
     def most_expensive_planner(self, ctx, day):
         total_cost, total_kwh = ctx.totals
@@ -256,6 +253,10 @@ class FutureChargeRules:
                         )
                         self.add_charging_session_to_day(ctx, timestamp, what_day, reason=reason)
                         self.add_charging_to_days(ctx, timestamp)
+                elif kwh_available < sorted_kwh_needed and self.period_share_left(timestamp) < 1.0:
+                    # the last minutes of the period going on take too little to be worth a session: the later periods
+                    # still take theirs (the need itself is not met yet)
+                    continue
                 else:
                     break
 
@@ -393,7 +394,13 @@ class FutureChargeRules:
                 continue
             periods_in_hour = self.price_provider.sell_periods_in_hour(sell_timestamp)
             min_sell_kwh = self.number("min_sell_kwh") / periods_in_hour
-            slot_kwh = abs(ctx.max_kwh_discharging) / periods_in_hour
+            # the sale starts higher than the plan's level by what its own charge adds: at most a full slot (sized on that level;
+            # where that is more than the battery gives, the cut pass cuts the sale and this charge with it)
+            paired_level = ctx.kwh_to_percentage(abs(ctx.max_kwh_discharging) / periods_in_hour / ctx.efficiency)
+            # what the battery gives in this one sell period from the level its own charge gives, not the whole hour walked down
+            # through the bands and divided (which put a sale from a low level under min. kWh for export); the hour's periods
+            # together are held to what the battery gives in the hour by apply_discharge_taper_to_rules, which cuts the charge too
+            slot_kwh = self.discharge_rate_at(ctx.charging_plan, ctx.current_hour, sell_timestamp, ctx.max_kwh_discharging, paired_level, 1.0 / periods_in_hour)
             house_kwh = data["hour_cost_prediction"][ctx.forecast_type].get(hour_timestamp.hour, {}).get("kwh", 0.0) / periods_in_hour
             if hour_timestamp in data["discharge_timestamps"]:
                 # the house uses the same discharge rate
@@ -428,13 +435,14 @@ class FutureChargeRules:
                 ctx.totals[:] = total_cost, total_kwh
                 if not battery_level_added:
                     continue
-                delivered_kwh = min((ctx.charge_hours[buy_timestamp]["kWh"] - charged_before) * ctx.efficiency**2, export_limit)
+                charged = ctx.charge_hours[buy_timestamp]["kWh"] - charged_before
+                delivered_kwh = min(charged * ctx.efficiency**2, export_limit)
                 ctx.charging_plan[buy_day]["total_cost"] += cost_added
                 decimals = price_decimals(ctx.config)  # per kWh: 3 decimals in a currency like the euro
                 fixed_price_calc_text = (
                     f"{sell_price:.{decimals}f} - {ctx.grid_sell_prices.get(sell_timestamp, 0.0):.{decimals}f} =" if not using_grid_sell_price else ""
                 )
-                data["force_discharge_timestamps"][sell_timestamp] = {
+                sale = data["force_discharge_timestamps"][sell_timestamp] = {
                     "title": ctx.r("title.sell_bought_cheap"),
                     "emoji": emoji_parse({"grid_charge_to_sell": True}),
                     "kwh": delivered_kwh,
@@ -459,6 +467,10 @@ class FutureChargeRules:
                 )
                 self.add_charging_session_to_day(ctx, buy_timestamp, buy_day, reason=reason)
                 self.add_charging_to_days(ctx, buy_timestamp)
+                # the charge bought for this sale: where the discharge taper's cut pass cuts the sale, it cuts this charge with it
+                paired = getattr(self, "rule_paired_charges", None)
+                if paired is not None:
+                    paired[sell_timestamp] = (buy_timestamp, charged, sale, ctx.charge_hours[buy_timestamp])
                 break
 
     def full_charge_reached(self, ctx, deadline) -> bool:

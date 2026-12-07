@@ -40,6 +40,11 @@ Charges the battery in the day's cheapest periods for the day's consumption.
 4. The amount is the day's forecast consumption minus the highest level the battery already reaches – and
    at most what can be used with profit in the following hours of the day that have no solar.
 
+With 15-minute prices the cheap periods and their extension use the price of each hour (the average of its
+quarters), so the rule picks the same hours as on hourly prices. Inside an hour it charges in the cheapest quarters
+first, each at its own price, and never in a quarter that has ended. The limit of step 3 is checked for every quarter
+against the cheapest hour: a quarter more than *increase for cheapest price* above it is left out.
+
 **Example:** the night costs 0.80 kr/kWh, the evening 2.20 kr/kWh. A kWh from the night costs
 0.80 × 1.11 + 0.10 = 0.99 kr out of the battery and saves 2.20 kr in the evening: 1.21 kr profit per kWh.
 The battery is charged in the night for the evening's consumption.

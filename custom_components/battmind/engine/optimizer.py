@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 
 from ..const import PRICE_TIE_MARGIN
 from ..utils.efficiency import EfficiencyCurve, efficiency_at_power
+from ..utils.discharge_taper import discharge_energy_kwh
 from ..utils.taper import charge_energy_kwh, level_before_charge
 from .storm import STORM_RULE, STORM_SHORTFALL_PENALTY
 
@@ -34,6 +35,8 @@ MAX_ROUNDS = 40
 # Negative prices: a grid kWh must earn at least this much after the charging loss and the wear, even if it is never
 # used (charge_kwh_profit(price, 0) >= 0.01 in the rule)
 NEGATIVE_PRICE_MARGIN = -0.01
+# kWh: a planned grid charge under this is not run (a few Wh is not worth a charge hour, apply_optimizer_plan())
+MIN_GRID_CHARGE_KWH = 0.1
 
 
 @dataclass
@@ -86,6 +89,17 @@ class OptimizerConfig:
     # ((band start %, cap kW), ...): the battery takes less than max_charge in these battery level bands (utils/taper.py), () = no taper.
     # An hour charges at the lowest cap of the bands it can reach; every charge in the optimiser goes through step_hour()
     charge_taper: tuple = ()
+    # ((band start %, cap kW), ...): the battery gives less than max_discharge in these low battery level bands (utils/discharge_taper.py),
+    # () = none. An hour that uses the battery is walked down through the bands in step_hour()
+    discharge_taper: tuple = ()
+    # kWh (battery side) the battery system takes from the battery every hour for its own standby use (switch
+    # standby_drain_in_plan, utils/standby.py); at the minimum level it is bought. 0.0: none, and every plan is exactly the
+    # one without it. Never in the what-if replay, which counts the standby on its own
+    standby_drain: float = 0.0
+    # The measured efficiency curve of that direction is in use and already holds the standby use while the battery charges
+    # (discharges) with it: no drain in that part of the hour (standby_curve_share(), engine/battery.py standby_curve_skips())
+    standby_skip_charge: bool = False
+    standby_skip_discharge: bool = False
     # Full charge (number full_charge_recommended): the battery has to reach full_level % at some hour up to and
     # including the hour that starts at full_deadline (naive local, like the hours). None: no requirement (the plan is
     # exactly the one without it). It is never a hard constraint: when it can't be met it is dropped (full_dropped).
@@ -117,6 +131,27 @@ class OptimizerResult:
     full_missed: OptimizerResult | None = field(default=None, repr=False)
 
 
+def standby_curve_share(
+    curve: EfficiencyCurve, spread_kwh: float, spread_wanted_kwh: float, timed_kwh: float, rate_kwh: float, hours: float,
+) -> float:
+    """The share of an hour's standby use a measured efficiency curve already holds (OptimizerConfig.standby_skip_*): the share
+    of the hour the battery charges or discharges at a power from the curve's lowest point up.
+
+    spread_kwh of spread_wanted_kwh: energy that runs at the power of spread_wanted_kwh over the hour (the house, the sun),
+    less when the battery gets empty or full in the hour: that time. timed_kwh: energy at rate_kwh for a part of the hour
+    (a grid charge, a sale): that part. hours: the part of the hour that is left. A power under the lowest point, or a
+    rounding rest, holds nothing: a power the curve was not measured at never takes the standby use away."""
+    if not curve or hours <= 0.0:
+        return 0.0
+    lowest = curve[0][0] - 1e-9
+    share = 0.0
+    if spread_kwh > 1e-6 and spread_wanted_kwh > 0.0 and spread_wanted_kwh / hours * 1000.0 >= lowest:
+        share = min(spread_kwh / spread_wanted_kwh, 1.0)
+    if timed_kwh > 1e-6 and rate_kwh > 0.0 and rate_kwh / hours * 1000.0 >= lowest:
+        share = max(share, min(timed_kwh / rate_kwh, 1.0))
+    return share
+
+
 def step_hour(
     hour: OptimizerHour, level: float, action: str, cfg: OptimizerConfig, limit: float | None = None, details: dict | None = None
 ) -> tuple[float, float, float, float]:
@@ -140,13 +175,16 @@ def step_hour(
         # the battery charges at the cap of the band its level is in: the hour is walked through the bands (only a charging action needs it)
         max_charge = charge_energy_kwh(cfg.charge_taper, level, hour.fraction, cfg.max_charge, to_kwh, cfg.efficiency)
     max_discharge = cfg.max_discharge * hour.fraction
+    if cfg.discharge_taper and (action == "force_discharge" or (action == "discharge_allowed" and hour.solar <= 0.0)):
+        # the battery gives the cap of the band its level is in: the hour is walked down through the bands
+        max_discharge = discharge_energy_kwh(cfg.discharge_taper, level, hour.fraction, cfg.max_discharge, to_kwh, cfg.efficiency)
     bought = hour.consumption
     exported = hour.solar
     stored = 0.0  # kWh into the battery (battery side)
     delivered = 0.0  # kWh out of the battery (AC side)
     battery_used = 0.0  # kWh removed from the battery (battery side)
 
-    solar_in = house = 0.0
+    solar_in = house = grid_in = 0.0
     if cfg.solar_charging and action in ("discharge_allowed", "force_solar_only_charging", "grid_charging") and hour.solar > 0.0:
         wanted = min(hour.solar, max_charge)
         charge_efficiency = efficiency_at_power(cfg.charge_efficiency_curve, wanted * watts_per_kwh, curve_fallback)
@@ -172,6 +210,11 @@ def step_hour(
         house = min(hour.consumption, max_discharge, available * discharge_efficiency)
         usage_floor = max(cfg.level_min, cfg.usage_reserve, hour.floor or 0.0)
         export_available = max(level - usage_floor, 0.0) * to_kwh * discharge_efficiency - house
+        if cfg.standby_drain > 0.0:
+            # the standby use of the hour is taken from the battery too: a sale leaves it room above the floor (the part the
+            # sun does not cover: the battery takes no sun while it sells). Also where a measured curve may hold a part of
+            # it: that part depends on the sale itself, and a little room left is the careful side
+            export_available -= max(cfg.standby_drain * hour.fraction - hour.solar, 0.0) * discharge_efficiency
         export_wanted = max_discharge if limit is None else limit
         exported_from_battery = min(max(export_available, 0.0), export_wanted, max_discharge - house)
         delivered = house + exported_from_battery
@@ -180,11 +223,34 @@ def step_hour(
         exported += exported_from_battery
 
     cost = bought * hour.buy - exported * hour.sell + delivered * cfg.wear
-    new_level = level + (stored - battery_used) / to_kwh
+    new_level = min(max(level + (stored - battery_used) / to_kwh, cfg.level_min), cfg.level_max)
     grid_kwh = bought - hour.consumption if action == "grid_charging" else 0.0
+    standby_sun = standby_grid = 0.0
+    if cfg.standby_drain > 0.0:
+        # the battery system's own use: the sun the battery did not take covers it first (a sale less), a grid charge hour
+        # buys it with the charge (a full battery stays full), else it comes from the battery above the minimum and the
+        # rest is bought. Never in grid_kwh: it is not bought for the battery
+        drain = cfg.standby_drain * hour.fraction
+        # the part of the hour a measured curve of its direction holds already
+        held = 0.0
+        if cfg.standby_skip_charge:
+            held = standby_curve_share(cfg.charge_efficiency_curve, solar_in, min(hour.solar, max_charge), grid_in, max_charge, hour.fraction)
+        if cfg.standby_skip_discharge:
+            held = max(held, standby_curve_share(
+                cfg.discharge_efficiency_curve, house, min(hour.consumption, max_discharge), delivered - house, max_discharge, hour.fraction,
+            ))
+        drain *= 1.0 - held
+        standby_sun = min(drain, max(hour.solar - solar_in, 0.0))
+        rest = drain - standby_sun
+        from_battery = 0.0 if action == "grid_charging" else min(rest, max(new_level - cfg.level_min, 0.0) * to_kwh)
+        new_level -= from_battery / to_kwh
+        standby_grid = rest - from_battery
+        cost += standby_sun * hour.sell + standby_grid * hour.buy
     if details is not None:
         details.update(solar_in=solar_in, house=house, sold=delivered - house, grid=grid_kwh, delivered=delivered)
-    return min(max(new_level, cfg.level_min), cfg.level_max), cost, delivered, grid_kwh
+        if cfg.standby_drain > 0.0:
+            details.update(standby_sun=standby_sun, standby_grid=standby_grid, standby_battery=from_battery)
+    return new_level, cost, delivered, grid_kwh
 
 
 def storm_holds(hour: OptimizerHour, level: float, cfg: OptimizerConfig) -> bool:
@@ -407,7 +473,40 @@ def taper_cuts(
     return cuts
 
 
-def _allowed(hour: OptimizerHour, level: float, action: str, cfg: OptimizerConfig, delivered: float, later: _Later | None = None) -> bool:
+def discharge_taper_cuts(
+    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, actions: list[str], limits: list[float | None], result: OptimizerResult
+) -> dict[int, tuple[float, float, float]]:
+    """{index: (kWh, share, capacity)} of the sale hours of a given plan (the rules') where the battery gives less than the
+    plan was made for at its level: the kWh of the sale it gives, the share of the sale it gives (tapered / without the
+    taper, from the same level in the same step, so the part of the current hour that has passed is in both and cancels),
+    and the most it gives in the hour at its pace (the discharge rate walked down through the bands, for the cap of a sell
+    period: a sale in some of the hour's periods can fit in the hour and still be more than its periods give).
+
+    Like taper_cuts() for discharging: result is simulate() of the plan with cfg (the battery gives less when it is nearly
+    empty there); the same hour from the same level without the discharge taper is what the plan was made for."""
+    plain = replace(cfg, discharge_taper=())
+    cuts: dict[int, tuple[float, float, float]] = {}
+    for index, hour in enumerate(hours):
+        if actions[index] != "force_discharge":
+            continue
+        before = result.levels[index - 1] if index else start_level
+        tapered: dict = {}
+        full: dict = {}
+        step_hour(hour, before, "force_discharge", cfg, limits[index], tapered)
+        step_hour(hour, before, "force_discharge", plain, limits[index], full)
+        # the rate itself (walked down through the bands), as the rules size their sell periods: not the energy left, and
+        # not the efficiency, which differs between the two powers
+        capacity = discharge_energy_kwh(cfg.discharge_taper, before, hour.fraction, cfg.max_discharge, cfg.battery_size / 100.0, cfg.efficiency)
+        if tapered["sold"] < full["sold"] - 0.03 or capacity < cfg.max_discharge * hour.fraction - 0.03:
+            share = max(tapered["sold"], 0.0) / full["sold"] if full["sold"] > 0 else 1.0
+            cuts[index] = (max(tapered["sold"], 0.0), min(share, 1.0), max(capacity, 0.0))
+    return cuts
+
+
+def _allowed(
+    hour: OptimizerHour, level: float, action: str, cfg: OptimizerConfig, delivered: float, later: _Later | None = None, top_up: bool = False,
+) -> bool:
+    """top_up: a grid charge into little room is allowed (the full charge requirement: it may need the last Wh to reach full)."""
     if action in hour.forbidden or action in cfg.unsupported:
         return False
     if (
@@ -418,6 +517,11 @@ def _allowed(hour: OptimizerHour, level: float, action: str, cfg: OptimizerConfi
     if action == "force_discharge":
         return hour.can_sell and delivered - min(delivered, hour.consumption) >= max(cfg.min_sell_kwh, 0.01)
     if action == "grid_charging":
+        if cfg.standby_drain > 0.0 and not top_up:
+            # the standby use makes a top-up of a few Wh pay on paper (the hour buys it with the charge), but the plan never
+            # runs a charge under 0.1 kWh (apply_optimizer_plan()): no charge into less room than that (the plan's exact
+            # level is up to step / 2 above the table's)
+            return (cfg.level_max - level - cfg.step / 2) * cfg.battery_size / 100.0 >= MIN_GRID_CHARGE_KWH - 1e-9
         return level < cfg.level_max - 0.01
     if action == "blocked_solar_charge":
         if hour.solar <= 0.0 or not hour.block_allowed:
@@ -469,7 +573,7 @@ def _full_charge_layer(
             if action == "blocked_solar_charge":
                 continue
             new_level, cost, delivered, _ = step_hour(hour, level, action, cfg, limit)
-            if not _allowed(hour, level, action, cfg, delivered, later):
+            if not _allowed(hour, level, action, cfg, delivered, later, top_up=True):
                 continue
             if new_level >= reached:
                 after = full[index(new_level)]
@@ -502,6 +606,16 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
     def index(level: float) -> int:
         return min(max(int(round((level - cfg.level_min) / cfg.step)), 0), steps)
 
+    def worth(table: list[float], level: float) -> float:
+        """The table's cost from a level. A standby drain moves a level less than the grid's step in an hour, so with one the
+        table is read between its two grid levels; without one it is the nearest grid level, as always."""
+        if cfg.standby_drain <= 0.0:
+            return table[index(level)]
+        position = min(max((level - cfg.level_min) / cfg.step, 0.0), float(steps))
+        low = min(int(position), steps)
+        high = min(low + 1, steps)
+        return table[low] + (table[high] - table[low]) * (position - low)
+
     # value[i] = lowest cost from this hour to the end starting at levels[i]
     value = [-(level - cfg.level_min) * to_kwh * end_value_per_kwh for level in levels]
     options = [(action, None) for action in ACTIONS if action not in ("grid_charging", "force_discharge")]
@@ -523,7 +637,7 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
                 if not _allowed(hour, level, action, cfg, delivered, later[position]):
                     continue
                 # min_profit_per_kwh / min_total_profit only steer the choice, the reported costs are real money
-                total = cost + delivered * cfg.min_profit_per_kwh + value[index(new_level)]
+                total = cost + delivered * cfg.min_profit_per_kwh + worth(value, new_level)
                 if hour.floor is not None:
                     total += max(hour.floor - new_level, 0.0) * to_kwh * STORM_SHORTFALL_PENALTY
                 if action == "force_discharge":
@@ -634,6 +748,72 @@ def requirement_cost(
         if details["sold"] > 0.01:
             total += cfg.min_total_profit
     return round(total, 2)
+
+
+def sale_use_prices(
+    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, actions: list[str], limits: list[float | None]
+) -> dict[int, float]:
+    """What a kWh sold in each sale hour would be worth used in the house instead (currency per kWh), by hour index.
+
+    For the plan's sale rows: worth used instead and the gain compared with using the energy. A sold kWh could instead
+    cover the house in a later hour where the plan buys from the grid, until the battery is refilled (a grid charge, or
+    the sun fills it with the kept energy in it): the discharge period of the rule most_profit. The sales are paired from
+    the lowest sell price up, each with the most expensive house kWh left in its window, so two sales never count the same
+    hour and the cheapest sale meets the best use. Not the plan simulated again without the sale: the kept energy would
+    then go to the next hours in time, often cheap ones before an expensive evening, and the sale would look better than
+    it is. kWh are AC side on both sides (to the grid or to the house); the wear is the same either way and
+    min_profit_per_kwh is a steering figure, so neither is counted. A sale whose kWh don't all find a house hour in its
+    window gets no price (left out): what is left has no use there, and it is not valued at 0 or at the end value.
+    A sun hour ends the window when the energy still kept there fills the battery: the kWh sold minus all the house can
+    use before it, at the level per kWh the sale hour lost. The kept energy of another sale is not added there and the
+    discharge taper doesn't cap the use: both can make the use worth a bit more, never the sale look better.
+    """
+    to_kwh = cfg.battery_size / 100.0
+    if to_kwh <= 0.0:
+        return {}
+    # (level % at the end, kWh sold, house kWh the battery could still cover, grid charge, solar charge, % per kWh delivered)
+    flows = []
+    level = start_level
+    for hour, action, limit in zip(hours, actions, limits):
+        details: dict = {}
+        previous = level
+        level, _, _, _ = step_hour(hour, level, action, cfg, limit, details)
+        usable = 0.0
+        if action != "grid_charging":  # the battery never charges and discharges in the same hour
+            usable = max(min(hour.consumption - details["house"], cfg.max_discharge * hour.fraction - details["delivered"]), 0.0)
+        # a sale hour charges nothing: the level it lost per kWh delivered (not the standby use) is the model's own
+        # efficiency at that power
+        lost = previous - level - details.get("standby_battery", 0.0) / (cfg.battery_size / 100.0)
+        per_kwh = lost / details["delivered"] if details["delivered"] > 0.0 else 0.0
+        flows.append((level, details["sold"], usable, details["grid"] > 0.01, details["solar_in"] > 0.0, per_kwh))
+    usable = [flow[2] for flow in flows]
+    prices = {}
+    sales = [index for index, (action, flow) in enumerate(zip(actions, flows)) if action == "force_discharge" and flow[1] > 0.01]
+    for index in sorted(sales, key=lambda i: (hours[i].sell, i)):
+        sold, per_kwh = flows[index][1], flows[index][5]
+        window, use_before = [], 0.0
+        for later in range(index + 1, len(hours)):
+            later_level, _, _, grid, solar, _ = flows[later]
+            # the kWh still kept here: at most what the hours before could not use (the least kept, the longest window)
+            if grid or (solar and later_level + max(sold - use_before, 0.0) * per_kwh >= cfg.level_max - 1e-6):
+                break  # refilled: a kWh kept until here only makes the charge smaller or pushes the sun out
+            window.append(later)
+            use_before += usable[later]
+        left, worth, taken = sold, 0.0, []
+        for later in sorted(window, key=lambda j: (-hours[j].buy, j)):
+            take = min(left, usable[later])
+            if take > 0.0:
+                taken.append((later, take))
+                worth += take * hours[later].buy
+                left -= take
+            if left <= 1e-9:
+                break
+        if left > 0.01:
+            continue
+        for later, take in taken:
+            usable[later] -= take
+        prices[index] = worth / (sold - max(left, 0.0))
+    return prices
 
 
 # The rule an optimised action corresponds to -> the switches that allow it. An action whose
@@ -901,8 +1081,12 @@ def breakdown(
         with_battery["house_cost"] += (hour.consumption - details["house"]) * hour.buy
         with_battery["battery_kwh"] += details["grid"]
         with_battery["battery_cost"] += details["grid"] * hour.buy
-        with_battery["solar_kwh"] += hour.solar - details["solar_in"]
-        with_battery["solar_income"] -= (hour.solar - details["solar_in"]) * hour.sell
+        with_battery["solar_kwh"] += hour.solar - details["solar_in"] - details.get("standby_sun", 0.0)
+        with_battery["solar_income"] -= (hour.solar - details["solar_in"] - details.get("standby_sun", 0.0)) * hour.sell
+        if cfg.standby_drain > 0.0:
+            # the battery system's standby use bought from the grid (OptimizerConfig.standby_drain)
+            with_battery["standby_kwh"] = with_battery.get("standby_kwh", 0.0) + details["standby_grid"]
+            with_battery["standby_cost"] = with_battery.get("standby_cost", 0.0) + details["standby_grid"] * hour.buy
         with_battery["sold_kwh"] += details["sold"]
         with_battery["sold_income"] -= details["sold"] * hour.sell
         with_battery["wear"] += details["delivered"] * cfg.wear
@@ -916,7 +1100,7 @@ def breakdown(
         without["start_value"] = 0.0
         with_battery["start_value"] = start_value
     for column in (without, with_battery):
-        column["paid"] = column["house_cost"] + column["battery_cost"]
+        column["paid"] = column["house_cost"] + column["battery_cost"] + column.get("standby_cost", 0.0)
         column["earned"] = column["solar_income"] + column["sold_income"]
         column["bill"] = (
             column["paid"] + column["earned"] + column["wear"] + column["energy_value"] + column.get("start_value", 0.0)

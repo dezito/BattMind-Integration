@@ -42,6 +42,7 @@ import logging
 from ...const import price_decimals, scaled
 from ..energy.energy import derive_power_values
 from ...utils.capacity import clean_capacity
+from ...utils.standby import clean_standby
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 from .plan_check import PlanCheck
 from .publishing import AnalysisPublishing
@@ -71,6 +72,8 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
                 db.pop("full_charge")
         # the measured battery capacity bounds (utils/capacity.py); a malformed entry is dropped
         db["capacity"] = clean_capacity(db.get("capacity"))
+        # the measured standby use (utils/standby.py); a malformed entry is dropped
+        db["standby"] = clean_standby(db.get("standby"))
         # the hours of the solar forecast correction (utils/solar_correction.py); an old backup has none, a malformed one is dropped
         db["solar_correction"] = clean_solar_correction(db.get("solar_correction"), forecast_solar_keys_by_start())
         self.analysis_db = db
@@ -113,13 +116,14 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
             self.mark_dirty("analysis")
         return choice
 
-    def forecast_state(self) -> tuple[bool, str, tuple[float, str]]:
-        """The switch auto_forecast_type, the consumption forecast type in use and the battery size the plan counts on."""
-        return bool(self.enabled("auto_forecast_type")), self.forecast_type, self.battery_size_used()
+    def forecast_state(self) -> tuple[bool, str, tuple[float, str], dict]:
+        """The switch auto_forecast_type, the consumption forecast type in use, the battery size the plan counts on and what
+        it counts on of the standby use (standby_in_plan())."""
+        return bool(self.enabled("auto_forecast_type")), self.forecast_type, self.battery_size_used(), self.standby_in_plan()
 
     def republish_forecast_if_changed(self) -> None:
-        """The analysis shows the type in use and the battery size in use: published again when the switch, the automatic choice
-        or the size changed."""
+        """The analysis shows the type in use, the battery size in use and whether the plan counts on the standby use:
+        published again when the switch, the automatic choice, the size or the standby status changed."""
         if self.published_forecast_state is not None and self.published_forecast_state != self.forecast_state():
             self.publish_analysis()
 

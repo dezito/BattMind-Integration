@@ -186,10 +186,16 @@ def test_a_level_that_cannot_be_reached_is_charged_as_high_as_possible_and_says_
     assert end_level(engine, 11) > 5.0  # it charges what it can in the one hour there is
 
 
-def test_the_rules_replace_what_an_hour_already_charges_and_the_totals_follow() -> None:
-    """With 15 minute prices an hour has one session per period: the storm's charge of the hour replaces them, it is not added to them."""
+@pytest.mark.parametrize("shaped", [False, True])
+def test_the_rules_replace_what_an_hour_already_charges_and_the_totals_follow(shaped: bool) -> None:
+    """With 15 minute prices an hour has one session per period: the storm's charge of the hour replaces them, it is not added to
+    them. It goes in the hour's cheapest quarters (shaped: :30 first, not :00), and the hour does not discharge in its others."""
+    from .test_reference_scenarios import _shaped
+
     snap = storm_snapshot({"optimizer_control": False})
     quarters = realistic_snapshot(NOW, LEVEL, {"optimizer_control": False}, quarters=True)
+    if shaped:
+        quarters = _shaped(quarters)
     quarters.storm_alert = snap.storm_alert
     engine, result = planned(quarters)
     assert result.states["storm_warning"] == "coming"
@@ -200,7 +206,9 @@ def test_the_rules_replace_what_an_hour_already_charges_and_the_totals_follow() 
     storm_hours = [hour for hour, items in per_hour.items() if any(item.get(STORM_RULE) for item in items)]
     assert storm_hours
     for hour in storm_hours:
-        assert len(per_hour[hour]) == 1, "the storm's session is the hour's only one"
+        assert all(item.get(STORM_RULE) for item in per_hour[hour]), "the storm's sessions are the hour's only ones"
+        day = engine.plan[(hour.date() - NOW.date()).days]
+        assert not [ts for ts in day["discharge_timestamps"] if ts.replace(minute=0) == hour], "a storm charge hour never discharges"
     plan_cost = sum(day["total_cost"] for day in engine.plan.values() if isinstance(day, dict))
     assert plan_cost == pytest.approx(sum(session["Cost"] for session in sessions.values()), abs=0.05)
     # the charged kWh in the plan's sessions are the ones the battery levels are built from
