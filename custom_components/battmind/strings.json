@@ -514,7 +514,7 @@
           "charging_history_db_data_to_save": "Charging history"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Number of days of consumption per hour kept for the consumption prediction.",
+          "power_values_db_data_to_save": "Number of days of consumption per hour kept for the consumption prediction. With at least 28 days the forecast can use the same weekday (default 56 days = 8 weeks).",
           "solar_available_db_data_to_save": "Number of measurements of solar surplus kept per hour and weather score.",
           "kwh_avg_prices_db_data_to_save": "Number of days of prices kept. Used as fallback prices when the price integration is offline.",
           "charging_history_db_data_to_save": "Number of months of charging history kept (shown in the history and used for the battery cost)."
@@ -1108,7 +1108,7 @@
           "charging_history_db_data_to_save": "Charging history"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Number of days of consumption per hour kept for the consumption prediction.",
+          "power_values_db_data_to_save": "Number of days of consumption per hour kept for the consumption prediction. With at least 28 days the forecast can use the same weekday (default 56 days = 8 weeks).",
           "solar_available_db_data_to_save": "Number of measurements of solar surplus kept per hour and weather score.",
           "kwh_avg_prices_db_data_to_save": "Number of days of prices kept. Used as fallback prices when the price integration is offline.",
           "charging_history_db_data_to_save": "Number of months of charging history kept (shown in the history and used for the battery cost)."

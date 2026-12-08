@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 import logging
 
+from ...utils.consumption_history import weekday_rows
 from ...utils.formatting import emoji_parse, get_list_values
 from ...prices.intervals import hourly_price_averages
 from ...utils.helpers import (
@@ -33,9 +34,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
     """The charging / discharging planner."""
 
     def consumption_forecast_values(self, timestamp: datetime.datetime) -> list[float]:
-        """W of the hour of the day (oldest first) the consumption forecast is made from."""
+        """W of the hour of the day (oldest first) the consumption forecast is made from: the same weekday's once there are
+        enough of them, else every day's (utils/consumption_history.py)."""
         return reverse_list(get_list_values(
-            self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0])
+            weekday_rows(self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0]), timestamp)
         ))
 
     def consumption_forecast_kwh(self, timestamp: datetime.datetime, forecast_type: str, correction_factor: float) -> float:
@@ -44,7 +46,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         if forecast_type == "average":
             value = average(values)
         elif forecast_type == "trend":
-            value = calculate_trend(values) if values else 0.0
+            # a falling trend over few rows (4 of a weekday) can reach below 0: a house never gives power back
+            value = max(calculate_trend(values), 0.0) if values else 0.0
         else:
             value = calculate_ema(values)
         return value / 1000 * correction_factor
@@ -119,6 +122,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         # Build the base plan
         # ------------------------------------------------------------------ #
         diff_procent = []
+        diff_all_days = []  # the same for the forecast from every day, shown beside it on the dashboard (never planned with)
         for hour in range(48):
             dt = current_hour - datetime.timedelta(hours=hour + 1)
             consumption = self.power_values(from_timestamp=dt, to_timestamp=dt + datetime.timedelta(hours=1))[
@@ -129,11 +133,16 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             # an hour of the day without history has no forecast to correct (counting it as 0 pulled
             # the factor towards 0 on a new installation); a forecast of 0 W from the history is a
             # real 0, but the ratio is undefined and the factor doesn't change it anyway
-            forecast = self.get_forecast_value(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion"))
+            # the forecast that hour had: of its own weekday's rows when there are enough (utils/consumption_history.py)
+            rows = self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion")
+            if (forecast_all_days := self.get_forecast_value(rows)) > 0.0:
+                diff_all_days.append(consumption / forecast_all_days)
+            forecast = self.get_forecast_value(weekday_rows(rows, dt))
             if forecast <= 0.0:
                 continue
             diff_procent.append(consumption / forecast)
         correction_factor = sum(diff_procent) / len(diff_procent) if diff_procent else 1.0
+        correction_all_days = sum(diff_all_days) / len(diff_all_days) if diff_all_days else 1.0
 
         for day in range(amount_of_days):
             start_of_day_datetime = start_of_day(now) + datetime.timedelta(days=day)
@@ -145,6 +154,9 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 "end_of_day": end_of_day_datetime,
                 "day_text": day_of_week_text(end_of_day_datetime),
                 "hour_cost_prediction": {"ema": {}, "trend": {}, "average": {}},
+                # kWh per hour of the selected forecast type from every day's rows (not the same weekday's), with its own
+                # 48 hour correction: only shown on the dashboard beside the plan's forecast, never planned with
+                "all_days_prediction": {},
                 "sorted_hour_cost_prediction": {"ema": [], "trend": [], "average": []},
                 "grouped_hour_cost_prediction": {"ema": {}, "trend": {}, "average": {}},
                 "grouped_sorted_hour_cost_prediction": {"ema": [], "trend": [], "average": []},
@@ -173,7 +185,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 dt = start_of_day_datetime + datetime.timedelta(hours=hour)
                 values = self.consumption_forecast_values(dt)
                 ema = calculate_ema(values) / 1000 * correction_factor
-                trend = calculate_trend(values) / 1000 * correction_factor if values else 0.0
+                trend = max(calculate_trend(values), 0.0) / 1000 * correction_factor if values else 0.0  # never below 0 (consumption_forecast_kwh)
                 avg = average(values) / 1000 * correction_factor
                 price = grid_hour_prices.get(dt)  # None: no price at all; the consumption is real, the cost unknown (never 0)
                 for key, value in (("ema", ema), ("trend", trend), ("average", avg)):
@@ -183,6 +195,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                         "price": price,
                         "cost": None if price is None else price * value,
                     }
+                all_days = self.get_forecast_value(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion", [0.0]))
+                charging_plan[day]["all_days_prediction"][hour] = max(all_days, 0.0) / 1000 * correction_all_days
                 charging_plan[day]["discharge_timestamps"].append(start_of_day_datetime.replace(hour=hour))
                 charging_plan[day]["battery_level_flow"][hour] = []
                 charging_plan[day]["battery_level_flow_without_solar"][hour] = []
@@ -327,9 +341,11 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             for ts in sorted(timestamps["force_discharge_timestamps"])
         ])
 
-        prediction_dicts = {key: {} for key in ("avg", "ema", "trend", "sum_avg", "sum_ema", "sum_trend")}
+        prediction_dicts = {key: {} for key in ("avg", "ema", "trend", "sum_avg", "sum_ema", "sum_trend", "all_days")}
         for day in sorted(k for k in charging_plan if isinstance(k, int)):
             hour_cost_prediction = charging_plan[day]["hour_cost_prediction"]
+            for hour, value in charging_plan[day].get("all_days_prediction", {}).items():
+                prediction_dicts["all_days"][charging_plan[day]["start_of_day"] + datetime.timedelta(hours=hour)] = round(value, 2)
             sums = {"avg": 0.0, "ema": 0.0, "trend": 0.0}
             for hour in hour_cost_prediction["average"].keys():
                 timestamp = charging_plan[day]["start_of_day"] + datetime.timedelta(hours=hour)

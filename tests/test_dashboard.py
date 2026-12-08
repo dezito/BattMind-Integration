@@ -429,7 +429,7 @@ def test_chart_span_follows_days_to_predict(days: int, span: str) -> None:
     # the analysis charts show fixed periods (months / the last 31 days)
     spans = [
         value for node in walk(content) for key, value in node.items()
-        if key in ("graph_span", "selection_span") and "d" in str(value) and value not in ("400d", "31d", "6d")
+        if key in ("graph_span", "selection_span") and "d" in str(value) and value not in ("400d", "31d", "6d", "8d")
         and not str(value).startswith("${")  # the what-if charts follow their result
     ]
     assert len(spans) == 4 and set(spans) == {span}
@@ -694,11 +694,25 @@ def test_efficiency_curve_chart_keeps_points_inside_its_time_window() -> None:
     # the curves BattMind uses, and dashed every measured power step
     assert [series["name"] for series in chart["series"]] == ["Charging", "Discharging", "Charging, measured", "Discharging, measured"]
     assert [series.get("stroke_dash") for series in chart["series"]] == [None, None, 5, 5]
-    assert "function(value, timestamp)" in chart["apex_config"]["xaxis"]["labels"]["formatter"]
+    # the power axis ends at efficiency_curves.max_power (W, 10 kW without it): the template card puts it into the axis
+    # labels and the generators, so the axis and the points agree
+    template = next(
+        node for node in walk(content)
+        if node.get("type") == "custom:battmind-template-card" and node.get("card") is chart
+    )
+    assert template["entities"] == ["sensor.battmind_analysis"]
+    assert "efficiency_curves || {}).max_power" in template["variables"]["w"]
+    assert "w > 0 ? w : 10000" in template["variables"]["w"]
+    formatters = [chart["apex_config"]["xaxis"]["labels"]["formatter"], chart["apex_config"]["tooltip"]["x"]["formatter"]]
+    assert "function(value, timestamp)" in formatters[0]
+    for formatter in formatters:
+        assert "(${vars.w} / 1000 * (1 + (timestamp - Date.now()) / 86400000)).toFixed(1) + ' kW'" in formatter
+        # the template card resolves every ${...}: a JavaScript template string would be evaluated there
+        assert "`" not in formatter
     for series in chart["series"]:
         generator = series["data_generator"]
         assert "const range = end.getTime() - start.getTime();" in generator
-        assert "start.getTime() + (p.power / 10000) * range" in generator
+        assert "start.getTime() + (p.power / ${vars.w}) * range" in generator
         assert "entity.attributes.efficiency_curves" in generator
     assert ".measured || {}).charging" in chart["series"][2]["data_generator"]
 
@@ -736,14 +750,86 @@ def test_consumption_forecast_is_aligned_and_visually_distinguishes_totals() -> 
         node for node in walk(content)
         if node.get("type") == "custom:battmind-chart-card" and node.get("header", {}).get("title") == "Consumption forecast"
     )
-    assert len(chart["series"]) == 6
-    assert chart["apex_config"]["stroke"]["dashArray"] == [0, 0, 0, 6, 6, 6]
+    assert len(chart["series"]) == 7
+    # one dash per series, in their order: the last is the all-days curve
+    assert chart["apex_config"]["stroke"]["dashArray"] == [0, 0, 0, 6, 6, 6, 3]
     assert chart["apex_config"]["legend"]["position"] == "bottom"
-    assert [series["name"] for series in chart["series"][3:]] == ["Total Avg", "Total EMA", "Total Trend"]
-    for series in chart["series"]:
+    assert [series["name"] for series in chart["series"][3:]] == ["Total Avg", "Total EMA", "Total Trend", "All days (type in use)"]
+    for series in chart["series"][:6]:
         generator = series["data_generator"]
         assert "const keys = [...new Set([" in generator
         assert "return keys.map(ts =>" in generator
+    all_days = chart["series"][6]
+    assert "hour_cost_prediction_all_days" in all_days["data_generator"] and "yaxis_id" not in all_days
+
+
+def test_forecast_accuracy_by_weekday_has_a_table_and_a_chart_monday_first() -> None:
+    content = yaml.safe_load(rendered("en"))
+    chart = next(
+        node for node in walk(content)
+        if node.get("type") == "custom:battmind-chart-card" and node.get("header", {}).get("title") == "Average error per hour by weekday"
+    )
+    assert chart["graph_span"] == "8d" and chart["span"] == {"end": "day"}
+    assert [series["name"] for series in chart["series"]] == ["EMA", "Trend", "Average"]
+    for series, kind in zip(chart["series"], ("ema", "trend", "average")):
+        generator = series["data_generator"]
+        assert f".filter(d => d.{kind}).map(d =>" in generator and f"d.{kind}.mae]" in generator
+        assert "day.setDate(day.getDate() - 6 + d.weekday)" in generator
+    names = "['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']"
+    assert names in chart["apex_config"]["xaxis"]["labels"]["formatter"] and names in chart["apex_config"]["tooltip"]["x"]["formatter"]
+    # the labels count from the chart's own start (the points too), a tick a day
+    for formatter in (chart["apex_config"]["xaxis"]["labels"]["formatter"], chart["apex_config"]["tooltip"]["x"]["formatter"]):
+        assert "opts.w.globals.minX" in formatter
+    assert chart["apex_config"]["xaxis"]["tickAmount"] == 8
+    markdown = next(node["content"] for node in walk(content) if "f.weekdays" in str(node.get("content", "")))
+    assert "['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']" in markdown
+    assert "| Weekday | days |" in markdown and "|:---|---:|---:|---:|---:|---:|" in markdown
+
+
+def _weekday_forecast() -> dict:
+    """A published consumption forecast: the last 7 and 30 days, and the 7 weekdays with Wednesday not recorded."""
+    def errors(ema: float) -> dict:
+        return {"days": 8, "hours": 192, "actual": 0.5, **{
+            kind: {"mae": mae, "bias": 0.01, "relative": 0.1, "forecast": 0.5}
+            for kind, mae in (("ema", ema), ("trend", 0.2), ("average", 0.3))
+        }}
+    weekdays = [{"weekday": 2, "days": 0} if day == 2 else {"weekday": day, **errors(0.1), "best": "ema"} for day in range(7)]
+    return {"selected": "ema", "best": "ema", "manual": "ema", "auto": False, "auto_waiting": False, "auto_min_days": 7,
+            "last_7": errors(0.1), "last_30": errors(0.1), "weekday_days": 56, "weekdays": weekdays}
+
+
+def _weekday_rows(out: str) -> list[str]:
+    """The 7 rows of the weekday table: after the intro that names its 56 days."""
+    lines = out.splitlines()
+    intro = next(number for number, line in enumerate(lines) if " 56 " in line)
+    start = next(number for number in range(intro, len(lines)) if lines[number].startswith("|:---|"))
+    return lines[start + 1:start + 8]
+
+
+async def test_forecast_accuracy_by_weekday_renders_in_every_language(hass: HomeAssistant) -> None:
+    """The weekday table renders in every language, Monday first, a weekday without a recorded forecast as dashes; it is
+    shown also when the last 30 days have no recorded forecast."""
+    from homeassistant.helpers.template import Template  # noqa: PLC0415
+
+    for language in LANGUAGES:
+        content = next(node["content"] for node in walk(yaml.safe_load(rendered(language))) if "f.weekdays" in str(node.get("content", "")))
+        sensor = re.search(r"states\.(sensor\.\w+)\.attributes\.forecast", content).group(1)
+        texts = {key.removeprefix("dashboard."): value for key, value in load_texts(language).items() if key.startswith("dashboard.")}
+        hass.states.async_set(sensor, "0", {"forecast": _weekday_forecast()})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert "@@" not in out, language
+        rows = _weekday_rows(out)
+        assert [row.split(" | ")[0] for row in rows] == ["| " + texts[day] for day in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")], language
+        assert rows[0] == f"| {texts['monday']} | 8 | 0.5 | ⭐ 0.1 | 0.2 | 0.3 |", language
+        assert rows[2] == f"| {texts['wednesday']} | 0 | – | – | – | – |", language
+        hass.states.async_set(sensor, "0", {"forecast": {**_weekday_forecast(), "last_7": None, "last_30": None}})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert len(_weekday_rows(out)) == 7 and texts["forecast_type"] not in out, language
+        # no recorded forecast at all (every weekday 0 days): the info line, no empty weekday table
+        empty = {**_weekday_forecast(), "last_7": None, "last_30": None, "weekdays": [{"weekday": day, "days": 0} for day in range(7)]}
+        hass.states.async_set(sensor, "0", {"forecast": empty})
+        out = Template(content, hass).async_render(parse_result=False)
+        assert texts["no_data_yet"] in out and texts["weekday"] not in out, language
 
 
 async def test_sidebar_dashboard_can_be_edited_and_reset(

@@ -6,6 +6,7 @@ import logging
 
 from ...const import WEATHER_CONDITION_DICT, price_decimals
 from ...prices.intervals import hourly_price_averages
+from ...utils.consumption_history import weekday_rows
 from ...utils.solar_sources import CONFIRMED_SOLAR_SOURCES, solar_days
 from ...utils.helpers import (
     average,
@@ -113,9 +114,11 @@ class EnergyForecast:
                     date = to_local_datetime(data["period_start"], self._snap.tz if self._snap else None)
                     if date not in sell_prices or date in forecast:  # the repeated hour of the autumn: the first row, like the weather
                         continue
-                    consumption = self.get_forecast_value(
-                        self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0])
-                    )
+                    # the same consumption rows as the plan's forecast of the hour (utils/consumption_history.py); never
+                    # below 0 (a falling trend over few rows can reach it): never more surplus than the sun gives
+                    consumption = max(self.get_forecast_value(
+                        weekday_rows(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0]), date)
+                    ), 0.0)
                     surplus_kwh = round(max(data["pv_estimate"] * factor * 1000.0 - consumption, 0.0) / 1000.0, 3)
                     forecast[date] = (surplus_kwh, self.sell_value(sell_prices[date]))
             except (KeyError, TypeError, AttributeError) as err:

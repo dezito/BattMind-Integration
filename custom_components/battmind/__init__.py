@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
+    OPTIONS_VERSION,
     PLATFORMS,
     SERVICE_DEBUG_INFO,
     SERVICE_ENFORCE_PLANNING,
@@ -29,6 +30,7 @@ from .const import (
     SERVICE_RECALC_HISTORY_TODAY,
     SERVICE_WHAT_IF,
     WHAT_IF_SWITCHES,
+    upgrade_options,
 )
 from .management.backup import BACKUP_DIR, async_export, async_import
 from .management.blueprint_install import async_install_blueprints
@@ -582,6 +584,19 @@ async def _async_run_after_home_assistant_started(
 
     unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started)
     entry.async_on_unload(_cancel)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Options stored by an older version made current (const/config.py upgrade_options; the minor version is the options
+    version). An entry of a newer major version is not loaded."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < OPTIONS_VERSION:
+        hass.config_entries.async_update_entry(
+            entry, options=upgrade_options(entry.options, entry.minor_version), minor_version=OPTIONS_VERSION
+        )
+        _LOGGER.debug("Migrated %s to version 1.%s", entry.title, OPTIONS_VERSION)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> bool:

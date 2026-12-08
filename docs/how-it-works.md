@@ -25,17 +25,19 @@ planned kWh are in the battery, and a charge planned for half an hour really is 
 ### Consumption forecast
 
 BattMind stores the house's consumption for every hour of the day (without battery charging and ignored
-consumers, default the last 15 days). The forecast for an hour is made from those values with the
-**forecast type** you select:
+consumers, default the last 56 days, 8 weeks). Use often differs from day to day (a weekend, a weekly day
+off, a washing day), so the forecast for an hour is made from the same weekday's values of that hour once
+there are at least 4 of them, and from every day's values until then. The forecast is made from those values
+with the **forecast type** you select:
 
 | Type | Good for |
 |---|---|
 | **EMA** (default) | most houses: recent days count more, but one odd day doesn't take over |
-| **Trend** | consumption that steadily rises or falls (e.g. into winter) |
+| **Trend** | consumption that steadily rises or falls (e.g. into winter); never below 0 W, also when a falling trend over a few weekdays points there |
 | **Average** | a very regular consumption |
 
 The forecast is then corrected by how the last 48 hours went: if the house used 10 % more than forecast,
-the forecast is raised 10 %. Hours of the day without history, and hours whose forecast is 0 W, are left
+the forecast is raised 10 % (each hour is compared with the forecast of its own weekday). Hours of the day without history, and hours whose forecast is 0 W, are left
 out of the correction. The [analysis](dashboard-analysis.md#forecast-accuracy) shows which type
 would have been most accurate for your house; with the switch *Choose the forecast type automatically* on,
 the plan uses that type by itself (after 7 days of measurements, switching only when another type has at

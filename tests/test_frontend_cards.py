@@ -430,3 +430,12 @@ def test_placeholders_match_across_languages(name: str) -> None:
     for key in keys:
         values = {lang: found.get(key) for lang, found in by_lang.items()}
         assert len({repr(v) for v in values.values()}) == 1, f"{name}.{key or '(string)'}: placeholders differ {values}"
+
+
+def test_a_header_cell_follows_the_alignment_of_its_column() -> None:
+    """The header of a right-aligned (---:) or centred (:---:) markdown column stands above its values, not to the left."""
+    css = JS.split("const MARKDOWN_CSS = `", 1)[1].split("`;", 1)[0]
+    assert "th{text-align:left;" in css
+    assert 'th[align=right],th[style*="text-align: right"],th[style*="text-align:right"]{text-align:right}' in css
+    assert 'th[align=center],th[style*="text-align: center"],th[style*="text-align:center"]{text-align:center}' in css
+    assert css.index("th{text-align:left;") < css.index("th[align=right]")
