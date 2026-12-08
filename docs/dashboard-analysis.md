@@ -329,7 +329,9 @@ hours, and the kWh and money bought from the grid in them. Many such days sugges
 ### Forecast accuracy
 
 The average error per hour between the consumption the plan expected and the measured one, for each
-forecast type. ✅ marks the type the plan uses, ⭐ the most accurate the last 30 days.
+forecast type. ✅ marks the type the plan uses, ⭐ the most accurate the last 30 days. Each hour is predicted from the
+same weekday once the history has at least 4 measurements of that hour on that weekday, until then from every day (see
+[Consumption forecast](how-it-works.md#consumption-forecast)), so the table judges the forecast the plan really used.
 
 | Column | Meaning |
 |---|---|
@@ -352,6 +354,13 @@ with the smallest error the last 30 days instead:
   does not swap back and forth between nearly equal types
 - an info line under the table shows the type in use, or how many days it is still waiting for
 
+Below it the same error **by weekday**, the last 8 weeks: a table with a row per weekday (the days with a recorded
+forecast, the actual consumption per hour and each type's error, ⭐ the most accurate type on that weekday) and a chart
+with a column per type and weekday, Monday first (its dashed average line is the average of the first type shown: EMA
+unless it is hidden). It shows whether e.g. Saturdays are hit worse than weekdays. It is also shown when the last 30
+days have no recorded forecast. Days recorded before the forecast read the same weekday were judged against the
+forecast from every day, so for up to 8 weeks after that update the figures mix both.
+
 <details markdown="1">
 <summary>Screenshot</summary>
 
@@ -362,8 +371,11 @@ with the smallest error the last 30 days instead:
 ### Consumption forecast
 
 The predicted consumption per hour for the forecast period with the three forecast types, and the accumulated
-consumption. The selected forecast type is used in the plan; [Forecast accuracy](#forecast-accuracy) shows which one is
-most accurate.
+consumption. Each hour is predicted from the same weekday once the history has at least 4 measurements of that hour on
+that weekday, until then from every day, so a Saturday can look different from a Monday. The selected forecast type is
+used in the plan; [Forecast accuracy](#forecast-accuracy) shows which one is most accurate. The grey dashed line is the
+selected type made from every day (not the same weekday), with its own correction by the last 48 hours: it is only
+shown for comparison, the plan does not use it.
 
 <details markdown="1">
 <summary>Screenshot</summary>
@@ -479,6 +491,12 @@ The solid lines are the curves BattMind plans with: a configured curve, otherwis
 dashed lines show every measured step, including the ones without enough measurements yet. The table
 below says per direction which curve is used, how many steps are in use and how much energy has been
 measured. Without a curve the round-trip loss is used.
+
+The power axis ends at the highest power the battery may charge or discharge with (*Max charging power* and
+*Max discharging power*), or at the highest measured step if that is higher (`efficiency_curves.max_power` in the
+`analysis` attribute of `sensor.battmind_analysis`). A configured curve point above that is outside the chart, and so is the marker of the
+current power when the battery runs above it (a *Max charging power* or *Max discharging power* set lower than the
+battery really runs).
 
 The configured battery size converts the battery level to kWh. If it is wrong, the charging and
 discharging efficiency move in opposite directions; their product, the round trip, stays right.

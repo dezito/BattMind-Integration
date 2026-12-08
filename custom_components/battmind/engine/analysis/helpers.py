@@ -33,6 +33,7 @@ ANALYSIS_MONTHS = 13  # months published
 
 
 ANALYSIS_LIST_DAYS = 31  # days published for the daily charts
+FORECAST_WEEKDAY_DAYS = 56  # days the consumption forecast's error per weekday is shown for (8 of each weekday)
 
 
 ANALYSIS_TABLE_DAYS = 14  # days published for the daily tables
@@ -692,6 +693,29 @@ def forecast_errors(selected: list[dict]) -> dict | None:
             "relative": round(absolute / use, 3) if use > 0 else None,
             "forecast": round((use + bias) / hours, 3),
         }
+    return result
+
+
+def forecast_errors_by_weekday(closed: dict[str, dict], first: datetime.date) -> list[dict]:
+    """forecast_errors() of the closed days from first per weekday: always 7 entries, Monday (0) first, each with its
+    "weekday" and "best" (the type with the smallest error); a weekday without a recorded forecast has days 0 only."""
+    weekdays = {}
+    for date in closed:
+        try:
+            weekdays[date] = datetime.date.fromisoformat(date).weekday()
+        except (TypeError, ValueError):
+            continue  # a key that is no date (an old or imported database) is left out, never the whole analysis
+    result = []
+    for weekday in range(7):
+        selected = [
+            day for date, day in sorted(closed.items(), key=lambda item: str(item[0]))
+            if weekdays.get(date) == weekday and date >= first.isoformat()
+        ]
+        errors = forecast_errors(selected)
+        if errors is None:
+            result.append({"weekday": weekday, "days": 0})
+            continue
+        result.append({"weekday": weekday, **errors, "best": min(FORECAST_TYPES, key=lambda kind: errors[kind]["mae"])})
     return result
 
 

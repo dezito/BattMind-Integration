@@ -455,7 +455,7 @@
       },
       "database": {
         "data_description": {
-          "power_values_db_data_to_save": "Anzahl der Tage, für die Leistungswerte gespeichert werden",
+          "power_values_db_data_to_save": "Anzahl der Tage, für die Leistungswerte gespeichert werden. Ab 28 Tagen kann die Prognose denselben Wochentag nutzen (Standard 56 Tage = 8 Wochen).",
           "solar_available_db_data_to_save": "Gespeicherte Menge pro Bewölkungsgrad",
           "kwh_avg_prices_db_data_to_save": "Gespeicherte Menge",
           "charging_history_db_data_to_save": "Speichere X Monate Historie"
@@ -1053,7 +1053,7 @@
       },
       "database": {
         "data_description": {
-          "power_values_db_data_to_save": "Anzahl der Tage, für die Leistungswerte gespeichert werden",
+          "power_values_db_data_to_save": "Anzahl der Tage, für die Leistungswerte gespeichert werden. Ab 28 Tagen kann die Prognose denselben Wochentag nutzen (Standard 56 Tage = 8 Wochen).",
           "solar_available_db_data_to_save": "Gespeicherte Menge pro Bewölkungsgrad",
           "kwh_avg_prices_db_data_to_save": "Gespeicherte Menge",
           "charging_history_db_data_to_save": "Speichere X Monate Historie"

@@ -23,7 +23,8 @@ def dashboard_icon(value: Any) -> str:
 DEFAULT_CONFIG: dict[str, Any] = {
     "cron_interval": 5,
     "database": {
-        "power_values_db_data_to_save": 15,
+        # 8 weeks: the consumption forecast reads the same weekday's rows of an hour once there are enough (utils/consumption_history.py)
+        "power_values_db_data_to_save": 56,
         "solar_available_db_data_to_save": 10,
         "kwh_avg_prices_db_data_to_save": 15,
         "charging_history_db_data_to_save": 12,
@@ -385,6 +386,22 @@ REMOVED_OPTION_KEYS = ("testing_mode",)
 def strip_removed_options(options: dict[str, Any]) -> dict[str, Any]:
     """The options without the keys of removed settings (they are never read, so they would only linger)."""
     return {key: value for key, value in options.items() if key not in REMOVED_OPTION_KEYS}
+
+
+# The version of the stored options (config entry minor version, and "options_version" of a backup). 2: the consumption
+# history default became 56 days (the forecast reads the same weekday); a stored 15 was the old default and becomes 56 (user
+# decision: a 15 chosen on purpose cannot be told from it). An option set after the upgrade is never changed.
+OPTIONS_VERSION = 2
+OLD_POWER_VALUES_DAYS = 15
+
+
+def upgrade_options(options: dict[str, Any], version: int) -> dict[str, Any]:
+    """Options stored by an older version (version: the options version they were stored with) made current."""
+    options = dict(options)
+    key = "power_values_db_data_to_save"
+    if version < 2 and options.get(key) == OLD_POWER_VALUES_DAYS:
+        options[key] = DEFAULT_CONFIG["database"][key]
+    return options
 
 
 def build_config(options: dict[str, Any]) -> dict[str, Any]:

@@ -1366,10 +1366,12 @@ views:
             content: |-
               {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
               {% set f = states.sensor.battmind_analysis.attributes.forecast or {} %}
+              {% set labels = {'ema': 'EMA', 'trend': 'Trend', 'average': '@@average@@'} %}
+              {% set weekday_data = (f.weekdays or []) | selectattr('days') | list | count > 0 %}
+              {% if f.last_30 or weekday_data -%}
               {% if f.last_30 -%}
               @@forecast_intro@@ ({{ f.last_30.hours }} @@hours@@)
 
-              {% set labels = {'ema': 'EMA', 'trend': 'Trend', 'average': '@@average@@'} %}
               | @@forecast_type@@ | @@forecast_avg@@ | @@mae@@ 7 @@days@@ | @@mae@@ 30 @@days@@ | @@relative@@ | @@bias@@ |
               |:---|---:|---:|---:|---:|---:|
               | 📏 @@forecast_actual@@ | {{ n(f.last_30.actual) }} | | | | |
@@ -1391,6 +1393,18 @@ views:
                 | replace('{best_mae}', n(best.mae)) | replace('{selected_mae}', n(selected.mae))
                 | replace('{percent}', percent | string) | replace('{actual}', n(f.last_30.actual))
                 | replace('{best_forecast}', n(best.forecast)) | replace('{selected_forecast}', n(selected.forecast)) }}</ha-alert>
+              {% endif %}
+              {%- endif %}
+              {% if weekday_data %}
+              {% set names = ['@@monday@@', '@@tuesday@@', '@@wednesday@@', '@@thursday@@', '@@friday@@', '@@saturday@@', '@@sunday@@'] %}
+
+              {% set intro %}@@forecast_weekday_intro@@{% endset %}{{ intro | replace('{days}', f.weekday_days | string) }}
+
+              | @@weekday@@ | @@days@@ | 📏 @@forecast_actual@@ | EMA | Trend | @@average@@ |
+              |:---|---:|---:|---:|---:|---:|
+              {% for w in f.weekdays -%}
+              | {{ names[w.weekday] }} | {{ w.days }} | {{ n(w.get('actual')) }} |{% for kind in labels %} {{ '⭐ ' if w.get('best') == kind }}{{ n((w.get(kind) or {}).mae) }} |{% endfor %}
+              {% endfor %}
               {% endif %}
               {%- else -%}
               <ha-alert alert-type="info">@@no_data_yet@@</ha-alert>
@@ -1440,6 +1454,88 @@ views:
                 color: '#eb6834'
                 data_generator: |
                   return ((entity.attributes.forecast || {}).days || []).map(d => [new Date(d.date + 'T12:00:00').getTime(), d.average]);
+            grid_options:
+              columns: full
+          # the error per weekday (forecast.weekdays): the time axis only carries the 7 weekdays, Monday first, one per
+          # local midnight of the last 7 days (the labels are the weekday names, not those dates); 8 days, so a day longer
+          # or shorter by a clock change never moves a point out of the chart
+          - type: custom:battmind-chart-card
+            analysis: true
+            header:
+              show: true
+              title: '@@forecast_weekday_title@@'
+              show_states: false
+            graph_span: 8d
+            span:
+              end: day
+            now:
+              show: false
+            yaxis:
+              - min: 0
+                decimals: 2
+            all_series_config:
+              type: column
+              unit: ' kWh'
+              float_precision: 3
+              show:
+                legend_value: false
+                in_header: false
+            apex_config:
+              chart:
+                height: 240px
+              tooltip:
+                x:
+                  formatter: |
+                    EVAL:function(value, opts) {
+                      const names = ['@@mon@@', '@@tue@@', '@@wed@@', '@@thu@@', '@@fri@@', '@@sat@@', '@@sun@@'];
+                      // the first weekday's midnight: the chart's second day (from its own start, so the labels stay on
+                      // the points the data generators placed, also after midnight before the next update)
+                      const start = opts && opts.w ? opts.w.globals.minX : null;
+                      const first = start === null ? new Date() : new Date(start + 129600000);
+                      first.setHours(0, 0, 0, 0);
+                      if (start === null) first.setDate(first.getDate() - 6);
+                      const timestamp = typeof value === 'number' ? value : new Date(value).getTime();
+                      const index = Math.round((timestamp - first.getTime()) / 86400000);
+                      return index >= 0 && index <= 6 ? names[index] : '';
+                    }
+              xaxis:
+                tickAmount: 8
+                labels:
+                  formatter: |
+                    EVAL:function(value, timestamp, opts) {
+                      const names = ['@@mon@@', '@@tue@@', '@@wed@@', '@@thu@@', '@@fri@@', '@@sat@@', '@@sun@@'];
+                      const start = opts && opts.w ? opts.w.globals.minX : null;
+                      const first = start === null ? new Date() : new Date(start + 129600000);
+                      first.setHours(0, 0, 0, 0);
+                      if (start === null) first.setDate(first.getDate() - 6);
+                      const index = Math.round((timestamp - first.getTime()) / 86400000);
+                      return index >= 0 && index <= 6 ? names[index] : '';
+                    }
+            series:
+              - entity: sensor.battmind_analysis
+                name: EMA
+                color: '#2a78d6'
+                data_generator: |
+                  return ((entity.attributes.forecast || {}).weekdays || []).filter(d => d.ema).map(d => {
+                    const day = new Date(end.getTime() - 1); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - 6 + d.weekday);
+                    return [day.getTime(), d.ema.mae];
+                  });
+              - entity: sensor.battmind_analysis
+                name: Trend
+                color: '#1baf7a'
+                data_generator: |
+                  return ((entity.attributes.forecast || {}).weekdays || []).filter(d => d.trend).map(d => {
+                    const day = new Date(end.getTime() - 1); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - 6 + d.weekday);
+                    return [day.getTime(), d.trend.mae];
+                  });
+              - entity: sensor.battmind_analysis
+                name: '@@average@@'
+                color: '#eb6834'
+                data_generator: |
+                  return ((entity.attributes.forecast || {}).weekdays || []).filter(d => d.average).map(d => {
+                    const day = new Date(end.getTime() - 1); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() - 6 + d.weekday);
+                    return [day.getTime(), d.average.mae];
+                  });
             grid_options:
               columns: full
       - type: grid
@@ -1495,6 +1591,7 @@ views:
                   - 6
                   - 6
                   - 6
+                  - 3
             yaxis:
               - id: type
                 decimals: 2
@@ -1620,6 +1717,17 @@ views:
                     ...Object.keys(attrs.hour_cost_prediction_sum_ema || {}), ...Object.keys(attrs.hour_cost_prediction_sum_trend || {})
                   ])].sort((a, b) => new Date(a) - new Date(b));
                   return keys.map(ts => {
+                    const point = new Date(ts); point.setMinutes(59, 0, 0);
+                    const value = Number(source[ts]);
+                    return [point.getTime(), Number.isFinite(value) ? value : null];
+                  }).filter(([time]) => Number.isFinite(time));
+              # the selected forecast type from every day's rows (not the same weekday's): only shown, never planned with
+              - name: '@@forecast_all_days@@'
+                entity: sensor.battmind_powerwall_action
+                color: grey
+                data_generator: |
+                  const source = entity.attributes.hour_cost_prediction_all_days || {};
+                  return Object.keys(source).sort((a, b) => new Date(a) - new Date(b)).map(ts => {
                     const point = new Date(ts); point.setMinutes(59, 0, 0);
                     const value = Number(source[ts]);
                     return [point.getTime(), Number.isFinite(value) ? value : null];
@@ -2013,86 +2121,99 @@ views:
             content: '<ha-alert alert-type="warning">@@efficiency_curve_off@@</ha-alert>'
             grid_options:
               columns: full
-          - type: custom:battmind-chart-card
-            analysis: true
-            header:
-              show: true
-              title: '@@efficiency_curve_title@@'
-              show_states: false
-            live:
-              soc: sensor.powerwall_charge
-              battery_power: sensor.powerwall_battery_now
-            graph_span: 24h
-            span:
-              end: minute
-            now:
-              show: false
-            yaxis:
-              - min: 0
-                max: 100
-                decimals: 0
-            all_series_config:
-              type: line
-              curve: straight
-              unit: ' %'
-              float_precision: 1
-              stroke_width: 3
-              show:
-                legend_value: false
-                in_header: false
-            apex_config:
-              chart:
-                height: 240px
-              markers:
-                size: 5
-              tooltip:
-                x:
-                  formatter: |
-                    EVAL:function(value) {
-                      const timestamp = typeof value === 'number' ? value : new Date(value).getTime();
-                      return `${(10 + (timestamp - Date.now()) / 8640000).toFixed(1)} kW`;
-                    }
-              xaxis:
-                labels:
-                  formatter: |
-                    EVAL:function(value, timestamp) {
-                      return `${(10 + (timestamp - Date.now()) / 8640000).toFixed(1)} kW`;
-                    }
-            series:
-              - entity: sensor.battmind_analysis
-                name: '@@efficiency_charging@@'
-                color: '#2a78d6'
-                data_generator: |
-                  const range = end.getTime() - start.getTime();
-                  return ((entity.attributes.efficiency_curves || {}).charging || [])
-                    .map(p => [start.getTime() + (p.power / 10000) * range, p.efficiency]);
-              - entity: sensor.battmind_analysis
-                name: '@@efficiency_discharging@@'
-                color: '#eb6834'
-                data_generator: |
-                  const range = end.getTime() - start.getTime();
-                  return ((entity.attributes.efficiency_curves || {}).discharging || [])
-                    .map(p => [start.getTime() + (p.power / 10000) * range, p.efficiency]);
-              - entity: sensor.battmind_analysis
-                name: '@@efficiency_measured_charging@@'
-                color: '#2a78d6'
-                stroke_width: 2
-                stroke_dash: 5
-                data_generator: |
-                  const range = end.getTime() - start.getTime();
-                  return (((entity.attributes.efficiency_curves || {}).measured || {}).charging || [])
-                    .map(p => [start.getTime() + (p.power / 10000) * range, p.efficiency]);
-              - entity: sensor.battmind_analysis
-                name: '@@efficiency_measured_discharging@@'
-                color: '#eb6834'
-                stroke_width: 2
-                stroke_dash: 5
-                data_generator: |
-                  const range = end.getTime() - start.getTime();
-                  return (((entity.attributes.efficiency_curves || {}).measured || {}).discharging || [])
-                    .map(p => [start.getTime() + (p.power / 10000) * range, p.efficiency]);
+          # the power axis ends at the highest power the battery may charge or discharge, or a higher measured step
+          # (efficiency_curves.max_power, W; 10 kW until it is published)
+          - type: custom:battmind-template-card
+            entities:
+              - sensor.battmind_analysis
+            variables:
+              w: |
+                (() => {
+                  const s = states['sensor.battmind_analysis'];
+                  const w = Number((((s && s.attributes) || {}).efficiency_curves || {}).max_power);
+                  return isFinite(w) && w > 0 ? w : 10000;
+                })()
             grid_options:
               columns: full
+            card:
+              type: custom:battmind-chart-card
+              analysis: true
+              header:
+                show: true
+                title: '@@efficiency_curve_title@@'
+                show_states: false
+              live:
+                soc: sensor.powerwall_charge
+                battery_power: sensor.powerwall_battery_now
+              graph_span: 24h
+              span:
+                end: minute
+              now:
+                show: false
+              yaxis:
+                - min: 0
+                  max: 100
+                  decimals: 0
+              all_series_config:
+                type: line
+                curve: straight
+                unit: ' %'
+                float_precision: 1
+                stroke_width: 3
+                show:
+                  legend_value: false
+                  in_header: false
+              apex_config:
+                chart:
+                  height: 240px
+                markers:
+                  size: 5
+                tooltip:
+                  x:
+                    formatter: |
+                      EVAL:function(value) {
+                        const timestamp = typeof value === 'number' ? value : new Date(value).getTime();
+                        return (${vars.w} / 1000 * (1 + (timestamp - Date.now()) / 86400000)).toFixed(1) + ' kW';
+                      }
+                xaxis:
+                  labels:
+                    formatter: |
+                      EVAL:function(value, timestamp) {
+                        return (${vars.w} / 1000 * (1 + (timestamp - Date.now()) / 86400000)).toFixed(1) + ' kW';
+                      }
+              series:
+                - entity: sensor.battmind_analysis
+                  name: '@@efficiency_charging@@'
+                  color: '#2a78d6'
+                  data_generator: |
+                    const range = end.getTime() - start.getTime();
+                    return ((entity.attributes.efficiency_curves || {}).charging || [])
+                      .map(p => [start.getTime() + (p.power / ${vars.w}) * range, p.efficiency]);
+                - entity: sensor.battmind_analysis
+                  name: '@@efficiency_discharging@@'
+                  color: '#eb6834'
+                  data_generator: |
+                    const range = end.getTime() - start.getTime();
+                    return ((entity.attributes.efficiency_curves || {}).discharging || [])
+                      .map(p => [start.getTime() + (p.power / ${vars.w}) * range, p.efficiency]);
+                - entity: sensor.battmind_analysis
+                  name: '@@efficiency_measured_charging@@'
+                  color: '#2a78d6'
+                  stroke_width: 2
+                  stroke_dash: 5
+                  data_generator: |
+                    const range = end.getTime() - start.getTime();
+                    return (((entity.attributes.efficiency_curves || {}).measured || {}).charging || [])
+                      .map(p => [start.getTime() + (p.power / ${vars.w}) * range, p.efficiency]);
+                - entity: sensor.battmind_analysis
+                  name: '@@efficiency_measured_discharging@@'
+                  color: '#eb6834'
+                  stroke_width: 2
+                  stroke_dash: 5
+                  data_generator: |
+                    const range = end.getTime() - start.getTime();
+                    return (((entity.attributes.efficiency_curves || {}).measured || {}).discharging || [])
+                      .map(p => [start.getTime() + (p.power / ${vars.w}) * range, p.efficiency]);
           - type: custom:battmind-markdown-card
             content: |-
               {% set e = states.sensor.battmind_analysis.attributes.efficiency_curves or {} %}

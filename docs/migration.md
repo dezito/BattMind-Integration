@@ -7,7 +7,8 @@ files but never changes them, and stores its own data in `.storage`.
 
 1. **Add the integration.** If `battmind_config.yaml` exists in the config folder, the setup asks whether
    it should be imported:
-   - the values from `battmind_config.yaml` are filled in on the setup pages
+   - the values from `battmind_config.yaml` are filled in on the setup pages; 15 days of power values (the
+     PyScript default) become 56, so the forecast can use the same weekday
    - `battmind_*_db.yaml` (charging history, power values, kWh prices, solar production) are imported on
      first start
    - if the old `input_boolean` / `input_number` / … `battmind_*` still exist, their values are copied to the

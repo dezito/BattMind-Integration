@@ -23,13 +23,22 @@ from homeassistant.helpers.restore_state import StoredState, async_get as async_
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import load_json
 
-from ..const import CONF_ENTITY_PREFIX, DOMAIN, default_options, strip_removed_options
+from ..const import CONF_ENTITY_PREFIX, DOMAIN, OPTIONS_VERSION, default_options, strip_removed_options, upgrade_options
 from .storage import DB_NAMES, BattMindStorage
 
 _LOGGER = logging.getLogger(__name__)
 
 BACKUP_DIR = f"{DOMAIN}_backups"
 BACKUP_FORMAT = 1
+
+
+def backup_options(backup: dict) -> dict:
+    """The options of a backup made current: a backup without "options_version" was written before it existed (version 1)."""
+    options = backup.get("options")
+    if not isinstance(options, dict):
+        return {}
+    version = backup.get("options_version")
+    return upgrade_options(options, version if isinstance(version, int) and not isinstance(version, bool) else 1)
 # entities whose state is part of the backup: the settings and the accumulated solar kWh
 SETTINGS_PLATFORMS = ("number", "switch", "select", "text")
 EXTRA_SETTINGS = ("sensor.kwh_charged_by_solar",)
@@ -88,7 +97,9 @@ async def async_export(hass: HomeAssistant, entry: ConfigEntry, reason: str = "e
         "reason": reason,
         "title": entry.title,
         CONF_ENTITY_PREFIX: prefix,
-        "options": dict(entry.options),
+        # in the form of OPTIONS_VERSION also for an entry not migrated yet (one that is not loaded, deleted, ...)
+        "options": upgrade_options(entry.options, entry.minor_version),
+        "options_version": max(entry.minor_version, OPTIONS_VERSION),  # (a newer minor version: a downgrade)
         "settings": _collect_settings(hass, entry.entry_id),
         "databases": await storage.async_load_raw(),
     }
@@ -179,5 +190,5 @@ async def async_import(hass: HomeAssistant, entry: ConfigEntry, name: str, resto
     pending_restores(hass)[entry.entry_id] = name
     if restore_configuration and isinstance(backup.get("options"), dict):
         # while unloaded, so the update listener does not schedule another reload
-        hass.config_entries.async_update_entry(entry, options=strip_removed_options({**entry.options, "price_country": default_options()["price_country"], **backup["options"]}))
+        hass.config_entries.async_update_entry(entry, options=strip_removed_options({**entry.options, "price_country": default_options()["price_country"], **backup_options(backup)}))
     await hass.config_entries.async_setup(entry.entry_id)

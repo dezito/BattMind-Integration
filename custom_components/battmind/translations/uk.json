@@ -455,7 +455,7 @@
       },
       "database": {
         "data_description": {
-          "power_values_db_data_to_save": "Кількість днів збереження даних потужності",
+          "power_values_db_data_to_save": "Кількість днів збереження даних потужності. Від 28 днів прогноз може використовувати той самий день тижня (типово 56 днів = 8 тижнів).",
           "solar_available_db_data_to_save": "Обсяг збереження залежно від рівня хмарності",
           "kwh_avg_prices_db_data_to_save": "Обсяг збереження",
           "charging_history_db_data_to_save": "Зберігати історію за X місяців"
@@ -1053,7 +1053,7 @@
       },
       "database": {
         "data_description": {
-          "power_values_db_data_to_save": "Кількість днів збереження даних потужності",
+          "power_values_db_data_to_save": "Кількість днів збереження даних потужності. Від 28 днів прогноз може використовувати той самий день тижня (типово 56 днів = 8 тижнів).",
           "solar_available_db_data_to_save": "Обсяг збереження залежно від рівня хмарності",
           "kwh_avg_prices_db_data_to_save": "Обсяг збереження",
           "charging_history_db_data_to_save": "Зберігати історію за X місяців"

@@ -20,6 +20,7 @@ from ..const import (
     dashboard_icon,
     default_options,
     normalize_language,
+    upgrade_options,
 )
 from ..utils.helpers import get_dict_value_with_path
 from ..utils.efficiency import parse_efficiency_curve
@@ -457,6 +458,8 @@ def options_from_legacy(legacy: dict[str, Any]) -> tuple[dict[str, Any], dict[st
     options["language"] = normalize_language(options.get("language"), "da")
     if str(options.get("cron_interval")) not in CRON_INTERVALS:
         options["cron_interval"] = 5
+    # the PyScript configuration has the options of version 1 (its 15 days of consumption history become 56)
+    options = upgrade_options(options, 1)
     settings = {}
     for key, path in LEGACY_SETTING_PATHS.items():
         value = get_dict_value_with_path(legacy, path)

@@ -10,8 +10,8 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, list_backups
-from ..const import CONF_ENTITY_PREFIX, DEFAULT_ENTITY_PREFIX, DOMAIN, NUMBER_SETTINGS, SENSOR_KEYS, dashboard_icon, default_options, normalize_language, price_scale, strip_removed_options
+from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, backup_options, list_backups
+from ..const import CONF_ENTITY_PREFIX, DEFAULT_ENTITY_PREFIX, DOMAIN, NUMBER_SETTINGS, OPTIONS_VERSION, SENSOR_KEYS, dashboard_icon, default_options, normalize_language, price_scale, strip_removed_options
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
@@ -31,6 +31,7 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
     """Handle the BattMind config flow."""
 
     VERSION = 1
+    MINOR_VERSION = OPTIONS_VERSION  # the version of the stored options (const/config.py upgrade_options)
     _new_entry = True
 
     def __init__(self) -> None:
@@ -121,7 +122,7 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
             backup = await async_load_backup(self.hass, name)
             self._restore_backup = name
             language, icon = self._options["language"], self._options["dashboard_icon"]
-            self._options = {**default_options(), **strip_removed_options(backup.get("options") or {}), "language": language, "dashboard_icon": icon}
+            self._options = {**default_options(), **strip_removed_options(backup_options(backup)), "language": language, "dashboard_icon": icon}
             self._providers = providers_from_options(self._options)
             self._set_baseline()
             return await self._async_next()

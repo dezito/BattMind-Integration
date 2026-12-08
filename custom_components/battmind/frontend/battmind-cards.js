@@ -1861,6 +1861,8 @@ table{border-collapse:separate;border-spacing:0 2px;width:100%}
 table,th,td{border:none!important}
 th,td{padding:6px 9px}
 th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.3px;color:var(--secondary-text-color)}
+th[align=right],th[style*="text-align: right"],th[style*="text-align:right"]{text-align:right}
+th[align=center],th[style*="text-align: center"],th[style*="text-align:center"]{text-align:center}
 table tbody tr:not(:only-child):nth-child(odd) td{background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}
 table tbody tr td:first-child{border-radius:9px 0 0 9px}
 table tbody tr td:last-child{border-radius:0 9px 9px 0}

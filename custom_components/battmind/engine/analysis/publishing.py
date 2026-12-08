@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
 
 from ...const import CHARGING_TYPES, price_decimals, scaled
 from ...utils.capacity import capacity_summary
@@ -10,7 +11,7 @@ from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_st
 from ...utils.discharge_taper import discharge_band_powers, discharge_bands
 from ...utils.standby import clean_standby, standby_power
 from ...utils.taper import band_powers
-from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
+from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, FORECAST_WEEKDAY_DAYS, forecast_errors_by_weekday, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
 from .reasons import REASON_MAX, REASON_NEAR_SCORE
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,6 +40,12 @@ class AnalysisPublishing:
                 {**row, "power": round(row["power"]), "efficiency": round(row["efficiency"] * 100, 2), "kwh": round(row["kwh"], 2)}
                 for row in measured
             ]
+        # where the chart's power axis ends (W): the highest power the battery may charge or discharge, or a higher measured step
+        # (a configured curve point above that is beyond what the battery does). None: the chart keeps its own range
+        powers = [abs(_num(self.max_kwh_charging)) * 1000.0, abs(_num(self.max_kwh_discharging)) * 1000.0]
+        powers += [row["power"] for direction in ("charging", "discharging") for row in result["measured"][direction]]
+        highest = max((power for power in powers if math.isfinite(power)), default=0.0)
+        result["max_power"] = round(highest) if highest > 0 else None
         # the charging power per battery level band: what is measured, and the caps the plan counts on
         result["taper"] = {
             "enabled": self.enabled("learn_charge_taper"),
@@ -222,6 +229,9 @@ class AnalysisPublishing:
                 for date, day in sorted(closed.items())[-ANALYSIS_LIST_DAYS:]
                 if day.get("forecast", {}).get("hours")
             ],
+            # the same per weekday, the last 8 weeks (the plan forecasts an hour from the same weekday)
+            "weekday_days": FORECAST_WEEKDAY_DAYS,
+            "weekdays": forecast_errors_by_weekday(closed, today - datetime.timedelta(days=FORECAST_WEEKDAY_DAYS)),
         }
 
         self.published_forecast_state = self.forecast_state()

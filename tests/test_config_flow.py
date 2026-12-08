@@ -398,6 +398,10 @@ async def test_import_legacy_pyscript_config(hass: HomeAssistant, tmp_path: Path
     assert options["price_country"] == "DK"  # an import keeps its own: Denmark, not the country of Home Assistant
     # the removed testing mode in the legacy file (testing_mode: true) is ignored, not imported
     assert "testing_mode" not in options
+    # the PyScript default of 15 days of consumption history becomes 8 weeks (the forecast reads the same weekday)
+    assert options["power_values_db_data_to_save"] == 56
+    entry = hass.config_entries.async_get_entry(result["result"].entry_id)
+    assert (entry.version, entry.minor_version) == (1, 2)
 
 
 ENERGY_SOLAR = "sensor.energy_solar_power"

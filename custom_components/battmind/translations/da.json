@@ -514,7 +514,7 @@
           "charging_history_db_data_to_save": "Ladehistorik"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Antal dage med forbrug pr. time der gemmes til forbrugsprognosen.",
+          "power_values_db_data_to_save": "Antal dage med forbrug pr. time der gemmes til forbrugsprognosen. Med mindst 28 dage kan prognosen bruge samme ugedag (standard 56 dage = 8 uger).",
           "solar_available_db_data_to_save": "Antal målinger af soloverskud der gemmes pr. time og vejrscore.",
           "kwh_avg_prices_db_data_to_save": "Antal dage med priser der gemmes. Bruges som reservepriser når prisintegrationen er offline.",
           "charging_history_db_data_to_save": "Antal måneder ladehistorik der gemmes (vises i historikken og bruges til batteriets kWh-pris)."
@@ -1108,7 +1108,7 @@
           "charging_history_db_data_to_save": "Ladehistorik"
         },
         "data_description": {
-          "power_values_db_data_to_save": "Antal dage med forbrug pr. time der gemmes til forbrugsprognosen.",
+          "power_values_db_data_to_save": "Antal dage med forbrug pr. time der gemmes til forbrugsprognosen. Med mindst 28 dage kan prognosen bruge samme ugedag (standard 56 dage = 8 uger).",
           "solar_available_db_data_to_save": "Antal målinger af soloverskud der gemmes pr. time og vejrscore.",
           "kwh_avg_prices_db_data_to_save": "Antal dage med priser der gemmes. Bruges som reservepriser når prisintegrationen er offline.",
           "charging_history_db_data_to_save": "Antal måneder ladehistorik der gemmes (vises i historikken og bruges til batteriets kWh-pris)."

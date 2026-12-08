@@ -271,3 +271,139 @@ async def test_restoring_an_old_backup_without_a_country_puts_the_entry_in_denma
     await _settle(hass)
     await async_join_workers(hass, old_coordinator)
     assert loaded_entry.options["price_country"] == "DK"
+
+
+@pytest.mark.parametrize(("stored", "expected"), [(15, 56), (15.0, 56), (20, 20), (56, 56)])
+async def test_an_entry_of_options_version_1_gets_8_weeks_of_consumption_history(hass: HomeAssistant, stored, expected) -> None:
+    """The old default of 15 days becomes 56 (the forecast reads the same weekday); any other value is the user's and stays."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from .conftest import MOCK_OPTIONS, set_source_states
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=f"BattMind ({PREFIX})",
+        data={CONF_ENTITY_PREFIX: PREFIX, "legacy_prefix": None, "initial_settings": {}},
+        options={**MOCK_OPTIONS, "power_values_db_data_to_save": stored},
+        version=1,
+        minor_version=1,
+    )
+    set_source_states(hass)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await _settle(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert (entry.version, entry.minor_version) == (1, 2)
+    assert entry.options["power_values_db_data_to_save"] == expected
+    assert entry.runtime_data.config["database"]["power_values_db_data_to_save"] == expected
+    await async_unload_and_join(hass, entry)
+
+
+async def test_an_entry_of_options_version_2_keeps_a_15_chosen_by_the_user(hass: HomeAssistant) -> None:
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from .conftest import MOCK_OPTIONS, set_source_states
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=f"BattMind ({PREFIX})",
+        data={CONF_ENTITY_PREFIX: PREFIX, "legacy_prefix": None, "initial_settings": {}},
+        options={**MOCK_OPTIONS, "power_values_db_data_to_save": 15},
+        version=1,
+        minor_version=2,
+    )
+    set_source_states(hass)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await _settle(hass)
+    assert entry.options["power_values_db_data_to_save"] == 15
+    await async_unload_and_join(hass, entry)
+
+
+async def test_an_entry_of_a_newer_minor_version_loads_unchanged(hass: HomeAssistant) -> None:
+    """A downgrade: options written by a newer minor version are read as they are."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from .conftest import MOCK_OPTIONS, set_source_states
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=f"BattMind ({PREFIX})",
+        data={CONF_ENTITY_PREFIX: PREFIX, "legacy_prefix": None, "initial_settings": {}},
+        options={**MOCK_OPTIONS, "power_values_db_data_to_save": 15},
+        version=1,
+        minor_version=3,
+    )
+    set_source_states(hass)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await _settle(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    assert (entry.minor_version, entry.options["power_values_db_data_to_save"]) == (3, 15)
+    await async_unload_and_join(hass, entry)
+
+
+async def test_the_backup_of_an_entry_not_migrated_yet_holds_its_options_in_the_new_form(hass: HomeAssistant, config_dir: Path) -> None:
+    """An entry of options version 1 that was never loaded (disabled, then deleted) is exported with 56 days, as version 2."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from .conftest import MOCK_OPTIONS
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=f"BattMind ({PREFIX})", data={CONF_ENTITY_PREFIX: PREFIX},
+        options={**MOCK_OPTIONS, "power_values_db_data_to_save": 15}, version=1, minor_version=1,
+    )
+    entry.add_to_hass(hass)
+    name = await backup.async_export(hass, entry, "deleted")
+    data = json.loads((config_dir / name).read_text(encoding="utf-8"))
+    assert data["options_version"] == 2
+    assert data["options"]["power_values_db_data_to_save"] == 56
+    assert entry.options["power_values_db_data_to_save"] == 15  # the entry itself is not changed
+
+
+async def test_an_entry_of_a_newer_major_version_is_not_loaded(hass: HomeAssistant) -> None:
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from .conftest import MOCK_OPTIONS
+
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_ENTITY_PREFIX: PREFIX}, options=dict(MOCK_OPTIONS), version=2)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+@pytest.mark.parametrize(("options_version", "expected"), [(None, 56), (1, 56), (2, 15)])
+async def test_a_backup_restores_15_days_only_when_it_was_written_with_options_version_2(
+    hass: HomeAssistant, config_dir: Path, loaded_entry, options_version, expected
+) -> None:
+    """A backup written before "options_version" existed holds the old default; a newer one holds what the user chose."""
+    response = await hass.services.async_call(DOMAIN, "export_data", {}, blocking=True, return_response=True)
+    path = config_dir.parent / response["files"][PREFIX]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["options_version"] == 2  # every new backup says it
+    data["options"]["power_values_db_data_to_save"] = 15
+    if options_version is None:
+        del data["options_version"]
+    else:
+        data["options_version"] = options_version
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    old_coordinator = loaded_entry.runtime_data
+    await backup.async_import(hass, loaded_entry, path.name, restore_configuration=True)
+    await _settle(hass)
+    await async_join_workers(hass, old_coordinator)
+    assert loaded_entry.options["power_values_db_data_to_save"] == expected
+
+
+@pytest.mark.parametrize(("backup_data", "expected"), [
+    ({"options": {"power_values_db_data_to_save": 15}}, 56),
+    ({"options": {"power_values_db_data_to_save": 15}, "options_version": 2}, 15),
+    ({"options": {"power_values_db_data_to_save": 15}, "options_version": True}, 56),  # not a version: the oldest
+    ({"options": {"power_values_db_data_to_save": 30}}, 30),
+])
+def test_backup_options_are_made_current(backup_data: dict, expected) -> None:
+    assert backup.backup_options(backup_data)["power_values_db_data_to_save"] == expected
+
+
+def test_backup_options_without_options_are_empty() -> None:
+    assert backup.backup_options({}) == {} == backup.backup_options({"options": None})

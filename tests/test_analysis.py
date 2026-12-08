@@ -217,7 +217,35 @@ def test_efficiency_curves_are_published_for_the_analysis_chart() -> None:
         "measured": {"charging": [], "discharging": []},
         "taper": {"enabled": True, "bands": [], "caps": []},
         "discharge_taper": {"enabled": True, "bands": [], "caps": []},
+        "max_power": round(max(abs(engine.max_kwh_charging), abs(engine.max_kwh_discharging)) * 1000),
     }
+
+
+def test_efficiency_chart_axis_ends_at_the_battery_power_or_a_higher_measured_step() -> None:
+    """The power axis of the chart: never beyond what the battery may charge or discharge with, unless a step was measured
+    higher; a configured curve point beyond both does not widen it."""
+    engine, now, _, _ = _measured_engine()  # measured steps: charging 3250 W, discharging 2250 W
+    engine.config["solar"]["battery_charging_efficiency_curve"] = {"1000": 80, "9000": 96}
+
+    def max_power():
+        result = engine.run_job(snapshot(now, 50.0), engine.publish_analysis)
+        assert result.error is None, result.error
+        return result.attributes["analysis"]["efficiency_curves"]["max_power"]
+
+    engine.max_kwh_charging, engine.max_kwh_discharging = 5.0, 4.0
+    assert max_power() == 5000
+    engine.max_kwh_charging, engine.max_kwh_discharging = 2.0, -4.5  # the sign of the discharging power does not count
+    assert max_power() == 4500
+    engine.max_kwh_charging, engine.max_kwh_discharging = 2.0, 1.5
+    assert max_power() == 3250
+    engine.max_kwh_charging = float("nan")  # a limit that is no number is left out, never the axis end
+    assert max_power() == 3250
+    engine.analysis_db["efficiency"]["charging"] = {}  # the measured discharging step (2250 W) is the highest now
+    engine.max_kwh_charging, engine.max_kwh_discharging = 1.0, 1.5
+    assert max_power() == 2250
+    engine.max_kwh_charging, engine.max_kwh_discharging = 0.0, 0.0
+    engine.analysis_db["efficiency"] = {}
+    assert max_power() is None  # the chart keeps its own range
 
 
 def _measured_engine():
@@ -781,6 +809,45 @@ def test_automatic_forecast_type_waits_for_measurements() -> None:
     assert "forecast_auto" not in engine.analysis_db
     published = engine.run_job(snap, engine.hour_end, now.replace(minute=0)).attributes["analysis"]["forecast"]
     assert (published["selected"], published["manual"], published["auto_waiting"]) == ("average", "average", True)
+
+
+def test_forecast_error_is_published_per_weekday_monday_first() -> None:
+    """The forecast table and chart per weekday: always 7 entries, Monday first, from the closed days of the last
+    FORECAST_WEEKDAY_DAYS days; best is the type with the smallest error that weekday, a weekday without a recorded
+    forecast has days 0 only, and today's open day and older days do not count."""
+    from custom_components.battmind.engine.analysis.helpers import FORECAST_WEEKDAY_DAYS
+
+    now = datetime.datetime.combine(DAY, datetime.time(10, 5))
+    engine = started_engine(now, 50.0)
+    days = engine.analysis_db["days"]
+    days.clear()
+    for back in range(1, FORECAST_WEEKDAY_DAYS + 1):
+        date = DAY - datetime.timedelta(days=back)
+        if date.weekday() == 2:
+            continue  # no Wednesday recorded
+        if date.weekday() >= 5:
+            errors = {"ema": 0.3, "trend": 0.2, "average": 0.1}  # the weekend: average is best
+        else:
+            errors = {"ema": 0.1, "trend": 0.2, "average": 0.3}
+        days[date.isoformat()] = {"forecast": {"hours": 24, "use": 12.0, **{kind: [24 * error, 24 * error] for kind, error in errors.items()}}}
+    # too old, and today's open day: neither counts
+    days[(DAY - datetime.timedelta(days=FORECAST_WEEKDAY_DAYS + 1)).isoformat()] = {"forecast": {"hours": 24, "use": 12.0, "ema": [99, 99], "trend": [99, 99], "average": [99, 99]}}
+    days[DAY.isoformat()] = {"forecast": {"hours": 10, "use": 5.0, "ema": [99, 99], "trend": [99, 99], "average": [99, 99]}}
+    # a key that is no date (an imported database) is left out, never the whole analysis
+    days[(DAY - datetime.timedelta(days=3)).isoformat() + "x"] = {"forecast": {"hours": 24, "use": 12.0, "ema": [99, 99], "trend": [99, 99], "average": [99, 99]}}
+
+    result = engine.run_job(snapshot(now, 50.0), engine.hour_end, now.replace(minute=0))
+    assert result.error is None, result.error
+    published = result.attributes["analysis"]["forecast"]
+    assert published["weekday_days"] == FORECAST_WEEKDAY_DAYS == 56
+    weekdays = published["weekdays"]
+    assert [entry["weekday"] for entry in weekdays] == list(range(7))
+    assert weekdays[2] == {"weekday": 2, "days": 0}
+    for entry in weekdays[:2] + weekdays[3:5]:
+        assert (entry["days"], entry["best"], entry["ema"]["mae"], entry["average"]["mae"]) == (8, "ema", 0.1, 0.3)
+    for entry in weekdays[5:]:
+        assert (entry["days"], entry["best"], entry["average"]["mae"]) == (8, "average", 0.1)
+    assert weekdays[5]["actual"] == 0.5
 
 
 def test_published_loss_leaves_out_outliers_and_old_scores() -> None:
