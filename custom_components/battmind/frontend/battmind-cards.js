@@ -1163,7 +1163,8 @@ class EmChartCard extends HTMLElement {
     // analysis column charts: a tile per series with the last complete period, the change from the period before and a
     // sparkline; the running period (this month or day) is only shown as "so far", since it is not complete
     let kpts = '';
-    if (c.analysis && fxk('kpitiles') && colSeries.length && slotT >= 0.9 * DAY) {
+    // not with an x formatter of the chart's own (weekday names on stand-in dates): the tiles would name those dates
+    if (c.analysis && fxk('kpitiles') && !this._hasXf && colSeries.length && slotT >= 0.9 * DAY) {
       const month = slotT >= 20 * DAY, L = LTXT[lang.slice(0, 2)] || LTXT.en, pf = month ? 'MMM' : 'ddd d/M';
       const running = (t) => { const a1 = new Date(t), b1 = new Date(now); return a1.getFullYear() === b1.getFullYear() && a1.getMonth() === b1.getMonth() && (month || a1.getDate() === b1.getDate()); };
       kpts = colSeries.filter((d) => !d.s._bool).slice(0, 4).map((d) => {

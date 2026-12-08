@@ -439,3 +439,9 @@ def test_a_header_cell_follows_the_alignment_of_its_column() -> None:
     assert 'th[align=right],th[style*="text-align: right"],th[style*="text-align:right"]{text-align:right}' in css
     assert 'th[align=center],th[style*="text-align: center"],th[style*="text-align:center"]{text-align:center}' in css
     assert css.index("th{text-align:left;") < css.index("th[align=right]")
+
+
+def test_a_chart_with_its_own_x_labels_gets_no_kpi_tiles() -> None:
+    """The weekday charts put weekday names on stand-in dates: tiles would name those dates ("Mon 7/12" for a Saturday)."""
+    condition = next(line for line in JS.splitlines() if "fxk('kpitiles')" in line)
+    assert "!this._hasXf" in condition
