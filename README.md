@@ -14,7 +14,7 @@
 **Home battery optimisation that aims to save and earn as much money as possible from the battery.**
 
 <p align="center">
-  <a href="https://sloth.nu/battmind.mp4" target="_blank"><img src="docs/images/dashboard-demo.gif" alt="The BattMind dashboard in use: battery level forecast, electricity prices, plan, settings and analysis" width="100%"></a>
+  <a href="https://sloth.nu/battmind_video_retro_en.mp4" target="_blank"><img src="docs/images/dashboard-demo.gif" alt="The BattMind dashboard in use: battery level forecast, electricity prices, plan, settings and analysis" width="100%"></a>
 </p>
 
 - 💰 **Knows what every stored kWh cost** – grid or solar, charging and discharging loss and battery wear
