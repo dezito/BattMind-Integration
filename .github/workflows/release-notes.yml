@@ -29,6 +29,13 @@ on:
       previous_tag:
         description: Compare with this tag (empty = the latest published release)
         required: false
+      caution:
+        description: Put a big warning at the top of the notes (for an early beta that may break things)
+        type: boolean
+        default: false
+      caution_text:
+        description: Text of the warning (empty = "It may break your integration. Very early beta.")
+        required: false
 
 permissions:
   contents: write
@@ -42,6 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       INPUT_TAG: ${{ inputs.tag }}
+      CAUTION: ${{ inputs.caution }}
+      CAUTION_TEXT: ${{ inputs.caution_text }}
       RELEASE_TYPE: ${{ inputs.beta && 'beta' || 'stable' }}
       BUMP: ${{ inputs.bump }}
       PREVIOUS_INPUT: ${{ inputs.previous_tag }}
@@ -157,7 +166,15 @@ jobs:
             echo "::error::Claude did not write .release/notes.md"
             exit 1
           fi
-          { cat .release/notes.md; printf '\n\n'; cat .release/whats-changed.md; } > .release/body.md
+          {
+            # the warning is added here, not by Claude, so that the text is always the one that was typed
+            if [ "$CAUTION" = "true" ]; then
+              title="Do not update to this version"
+              if [ "$PRERELEASE" = "true" ]; then title="Do not update to this beta version"; fi
+              printf '> [!CAUTION]\n> # ⛔☠️ %s ☠️⛔\n> %s\n\n' "$title" "${CAUTION_TEXT:-It may break your integration. Very early beta.}"
+            fi
+            cat .release/notes.md; printf '\n\n'; cat .release/whats-changed.md
+          } > .release/body.md
           # HACS only offers a pre-release to users who turned on beta versions.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file .release/body.md \
