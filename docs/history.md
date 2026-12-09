@@ -1,0 +1,127 @@
+# The story behind BattMind
+
+BattMind plans a home battery in Home Assistant: when to charge it from the grid or the sun, when the house uses it, and when to sell from it. It has lived in two generations: a PyScript in Home Assistant (from April 2025) and, since October 2026, a native Home Assistant integration installed through HACS. Its code was cloned from [Cable Juice Planner](https://github.com/dezito/Cable-Juice-Planner-Integration) (CJP), the EV charging planner, and changed to plan a home battery.
+
+The goal has never changed. When I got a home battery, I wanted it to earn or save as much money as possible, without having to think about it or plan it.
+
+```mermaid
+%%{init: {'gitGraph': {'mainBranchName': 'PyScript', 'showCommitLabel': true}}}%%
+gitGraph
+  commit id: "2025-04 cloned from CJP"
+  commit id: "2026-03-10 on GitHub" tag: "v0.1"
+  commit id: "2026-06-04 selling" tag: "v0.5"
+  commit id: "2026-07-03 most profit" tag: "v0.6"
+  commit id: "2026-09-23 Stromligning" tag: "v1.0"
+  commit id: "2026-10-07" tag: "v1.0.5.1"
+  branch Integration
+  commit id: "2026-10-23 HACS" tag: "v1.0.0"
+  commit id: "2026-10-30 What-if" tag: "v1.0.4"
+  commit id: "2026-11-19 setup suggestions" tag: "v1.1.0"
+  commit id: "2026-11-27 storm warning" tag: "v1.2.0"
+  commit id: "2026-12-06 prices abroad" tag: "v1.3.0"
+  commit id: "2026-12-09 CJP 2.0" tag: "v1.3.4"
+```
+
+| | PyScript | Integration |
+| --- | --- | --- |
+| Period | April 2025 to October 2026 | October 2026 onwards |
+| Runs as | `pyscript/battmind.py` in Home Assistant, next to CJP | `custom_components/battmind` |
+| Install and update | Shell scripts, and CJP had to be installed | HACS |
+| Configuration | `battmind_config.yaml` and `input_*` helpers | Config flow in the UI |
+| Commits | 206 (on GitHub from March 2026) | 450 (by 9 December 2026) |
+| Size | `battmind.py` grew from 7,448 to 9,080 lines, plus CJP's modules | About 32,000 lines of Python and 91 test files |
+
+## Chapter 1: PyScript (April 2025 – October 2026)
+
+The coding started in April 2025, on the same principle as CJP: my older brother should be able to use it for his home battery too. On 10 March 2026 it was put on GitHub, so others could use it as well.
+
+The PyScript version lives in [BattMind-PyScript](https://github.com/dezito/BattMind-PyScript), originally named BattMind. Its first commit there, on 10 March 2026, was released as v0.1 the same day.
+
+The code was cloned from CJP and changed to plan a home battery and the house's consumption instead of a car and its driving distance. The first commit on GitHub still had CJP's README. `battmind.py` was 7,448 lines by then, with translations in six languages and the same update, uninstall and hardlink scripts as CJP.
+
+BattMind had no helper modules of its own. It used the modules of the CJP PyScript, so CJP had to be installed, and several releases required a minimum CJP version first (v1.4 for BattMind v0.7, v1.5 for v1.0.3 and v1.5.1 for v1.0.5).
+
+On GitHub it had 206 commits and 37 releases in seven months, up to v1.0.5.1 on 7 October 2026.
+
+### Learning the battery (March – May 2026)
+
+- The charging and discharging loss was measured from the history, once enough charge cycles had been seen.
+- Charging in the periods required before the battery reaches its maximum level, filling up in the cheapest hour, and a battery level target at midnight.
+- A battery level sensor, and a better prediction of the battery level and the energy flow through the day.
+
+### Selling and profit (June – August 2026)
+
+- Forced discharge: the battery could sell to the grid.
+- Warnings for a low battery level and for excess energy.
+- The cost of the battery loss counted in the price of every kWh in the battery.
+- A charging history with an energy summary.
+- Discharging power limits, a minimum profit per kWh, a minimum amount of excess energy before selling, and *most profit*: discharge in the hours that pay the most, not just whenever it pays.
+- A choice of forecast type, price forecasts beyond the published prices, and a correction factor in the charging plan.
+
+### Version 1.0 (September – October 2026)
+
+- Offline price handling, separate sell prices and sell tariffs.
+- v1.0 on 23 September 2026 added Strømligning, a separate sell entity for Energi Data Service and a sell fee.
+- The last releases (30 September – 7 October) brought prices in intervals shorter than an hour, diagnostic file logging, a maximum age for the energy in the battery before it is discharged, a minimum total profit, and a Home Assistant dashboard.
+
+By the last release, `battmind.py` had grown to 9,080 lines.
+
+### Why it had to change
+
+BattMind shared CJP's limits: one large file, `input_*` helpers, YAML files and shell scripts. It also depended on another PyScript being installed in the right version. Like CJP, it had to become an integration.
+
+## Chapter 2: A native integration (October 2026 onwards)
+
+[BattMind-Integration](https://github.com/dezito/BattMind-Integration) was released as v1.0.0 on 23 October 2026, the same day as the CJP integration. In seven weeks it has had 450 commits and 23 versions, up to v1.3.4 on 9 December 2026. November 2026 alone had 224 commits.
+
+The rewrite changed the foundation, the same way as for CJP:
+
+- **HACS and the UI.** BattMind is installed through HACS and [set up in a config flow](getting-started.md), instead of YAML files, `input_*` helpers and shell scripts. It no longer needs CJP, but works with it when both are installed.
+- **No direct commands to the inverter.** BattMind publishes what the battery should do now, and [a blueprint](actions.md) turns it into commands for your inverter.
+- **A real code structure.** The single file became packages: `engine` (planner, optimiser, pricing, energy, history, analysis, what-if), `coordinator`, `prices`, `flow` (setup) and `management`.
+- **Its own worker thread.** The plan is calculated in its own thread without blocking Home Assistant.
+- **[Migration from PyScript](migration.md).** The setup reads the old configuration and database files but never changes them.
+- **Tests and CI.** 91 test files, Ruff checks, and test runs against the latest Home Assistant release.
+- **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar, in Danish, English, German, Polish and Ukrainian.
+
+### Built together with Claude
+
+Like CJP, the integration was built together with Claude, Anthropic's AI assistant. Claude helped write the code; it is not part of what runs in Home Assistant, and BattMind itself does not use a language model.
+
+### v1.0.0 – v1.0.9 (23 October – 10 November 2026)
+
+- A [whole period optimisation](rules/optimizer.md) looks at the whole plan at once (7 days by default) and picks the battery action for every hour, so the bill of the period is as low as possible. If it cannot settle, the rules take over.
+- Price forecast correction, and a debug export for troubleshooting.
+- The [what-if simulator](what-if-simulator.md) replays your own history with another battery, other rules or other settings.
+- Battery efficiency curves for charging and discharging, and loss measurement with outlier detection.
+- The charging plans of CJP's cars are taken into account.
+- A learning phase: no risky decisions until BattMind knows your consumption, and the consumption history is filled from Home Assistant's long-term statistics, so a new installation plans with real data right away.
+- Controllable modes, for inverters that cannot run every battery mode.
+- The profit requirements and the maximum age now follow the energy out of the battery, kWh by kWh.
+- A corrupt database file is restored from an automatic daily copy.
+
+### v1.1.0 (19 November 2026)
+
+- Setup suggestions from your history: BattMind reads the recorder and suggests the battery power sign and whether the house consumption includes the battery.
+- CJP's chargers are left out of the house consumption automatically.
+- The what-if simulator got its own tab on the dashboard.
+
+### v1.2.0 (27 November 2026)
+
+- A check that the battery follows the plan, and a *Test my automation* button that tries each action right away.
+- A [storm warning](rules/storm.md) that keeps the battery charged for a MeteoAlarm warning, and a periodic full charge for LFP batteries.
+- Push notifications for problems, storms, finished learning and a daily plan summary.
+- Forecast.Solar and Helios Forecast next to Solcast, and inverter guides.
+
+### v1.3.0 – v1.3.4 (6 – 9 December 2026)
+
+- Prices outside Denmark: Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot, Octopus Energy and Nord Pool next to Energi Data Service and Strømligning (see [Tested integrations](tested-integrations.md)).
+- A fail-safe for forced modes: if BattMind stops calculating, a forced charge or discharge does not run on.
+- The solar forecast corrected with the measured production, and a larger reserve for the house when the consumption forecast is often off.
+- Values for your other consumers (the cheapest and most expensive hours, the price of the power the house uses now, the solar surplus), with two new blueprints: a relay switched by price (also SG Ready) and a consumer switched on the solar surplus.
+- A consumption forecast per weekday, and charges and sales that follow 15-minute price periods.
+- v1.3.4 works with Cable Juice Planner 2.0.
+
+## BattMind and CJP today
+
+BattMind and CJP are still siblings. They were released as integrations on the same day, share parts of their code, and [work together](cookbook.md#together-with-cable-juice-planner-ev): BattMind leaves CJP's chargers out of the house consumption and takes the charging plans of its cars into account.

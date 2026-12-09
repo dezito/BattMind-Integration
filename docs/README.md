@@ -49,3 +49,9 @@ or in an [issue](https://github.com/dezito/BattMind-Integration/issues), so a pa
 | [Recipes](cookbook.md) | typical setups: no solar, solar with a fixed sell price, together with Cable Juice Planner … |
 | [Switching from the PyScript version](migration.md) | import of configuration and databases |
 | [FAQ and troubleshooting](faq-troubleshooting.md) | "why doesn't it charge now?", logs and debug info |
+
+## About
+
+| Page | Content |
+|---|---|
+| [The story behind BattMind](history.md) | from the PyScript version, cloned from Cable Juice Planner's code, to the HACS integration |
