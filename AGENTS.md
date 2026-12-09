@@ -107,6 +107,11 @@ Read the relevant documentation before changing behavior. In particular:
   BattMind never adds such a charger to the house (decided, documented in
   `docs/getting-started.md`): a forecast that is too low when the home
   battery supplies that charger is a known limitation.
+- From Cable Juice Planner 2.0 a charger is a config entry of its own (`data.charger_unit`), never a car (`is_cjp_car_entry`, the same
+  rule as CJP's `is_car_entry`). Its sensor is `data.entities.charger_power_entity_id`. A car's options hold only the charger it is on
+  now (`data.current_charger`, else `default_charger`). The own-meter flag of a charger no enabled car is on comes from
+  `data.settings.charger_in_house_meter` (CJP `shared_values()`), never from the options of a car that merely lists it in
+  `data.chargers`. BattMind supports both CJP 1.x (the option on the car) and 2.x (the charger entry).
 - The integration supports Home Assistant from the `hacs.json` minimum
   version up to the newest release. Use a fallback when a Home Assistant API
   changes. For example, read stored restore states only through
