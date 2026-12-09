@@ -308,3 +308,54 @@ async def test_a_cjp_charger_is_subtracted_from_the_consumption(hass: HomeAssist
     assert snap.units["sensor.zoe_power"] == "kW"
     assert coordinator.engine.config["home"]["entity_ids"]["ignore_consumption_from_entity_ids"] == ["sensor.zoe_power"]
     await async_unload_and_join(hass, mock_entry)
+
+
+CHARGER_2_0 = {"charger_unit": True, "number": 1, "entities": {"charger_power_entity_id": "sensor.wallbox_power"}}
+
+
+async def test_the_charger_entries_of_cjp_2_0_are_not_cars_and_give_their_own_sensor(hass: HomeAssistant) -> None:
+    """Cable Juice Planner 1.x and 2.x alike: a 2.0 car keeps the sensor of the charger it uses in its own options, the charger is an
+    entry of its own (data charger_unit, no options) that is never counted as a car; its own sensor is found as well."""
+    cjp_entry(hass, "sensor.zoe_power", data={"name": "Zoe", "entity_prefix": "zoe"})
+    cjp_entry(hass, "sensor.zoe_power", data={"name": "Tesla", "entity_prefix": "tesla"})  # two cars on one charger
+    cjp_entry(hass, None, data=CHARGER_2_0)
+    assert cjp_charger_power_entities(hass) == ["sensor.wallbox_power", "sensor.zoe_power"]
+    assert cjp_charger_power_entities(hass, include_own_meter=True) == ["sensor.wallbox_power", "sensor.zoe_power"]
+    # an entry with the data of a charger but options of a car is not read as a car
+    cjp_entry(hass, "sensor.not_a_car", data={**CHARGER_2_0, "number": 2, "entities": {}})
+    assert "sensor.not_a_car" not in cjp_charger_power_entities(hass, include_own_meter=True)
+
+
+async def test_a_charger_no_car_is_on_is_found_through_its_entry_with_its_own_meter_setting(hass: HomeAssistant) -> None:
+    """A 2.0 car has the sensor and the settings of the charger it is on now; another charger of the car (or one without a car) is
+    read from its own entry, with its own setting, never the car's flag (which is about the charger the car is on)."""
+    home = cjp_entry(hass, None, data={**CHARGER_2_0, "entities": {"charger_power_entity_id": "sensor.home_power"}})
+    work = cjp_entry(hass, None, data={**CHARGER_2_0, "number": 2, "entities": {"charger_power_entity_id": "sensor.work_power"}})
+    cjp_entry(hass, None, data={**CHARGER_2_0, "number": 3, "entities": {"charger_power_entity_id": "sensor.off_power"}}, disabled_by=ConfigEntryDisabler.USER)
+    cjp_entry(hass, None, data={**CHARGER_2_0, "number": 4, "entities": {}})  # no sensor yet
+    car = cjp_entry(
+        hass, "sensor.home_power", data={"name": "Zoe", "entity_prefix": "zoe", "chargers": [home.entry_id, work.entry_id], "default_charger": home.entry_id}
+    )
+    assert cjp_charger_power_entities(hass) == ["sensor.home_power", "sensor.work_power"]
+    # the car's own flag is about the charger it is on: the home charger leaves, the work charger stays (its setting is its own)
+    hass.config_entries.async_update_entry(car, options={**car.options, "charger_in_house_meter": False})
+    assert cjp_charger_power_entities(hass) == ["sensor.work_power"]
+    assert cjp_charger_power_entities(hass, include_own_meter=True) == ["sensor.home_power", "sensor.work_power"]
+    # the work charger is on its own meter: neither subtracted nor checked while no car is on it
+    hass.config_entries.async_update_entry(work, data={**work.data, "settings": {"charger_in_house_meter": False}})
+    hass.config_entries.async_update_entry(car, options={**car.options, "charger_in_house_meter": True})
+    assert cjp_charger_power_entities(hass) == ["sensor.home_power"]
+    assert cjp_charger_power_entities(hass, include_own_meter=True) == ["sensor.home_power"]
+    # a car that is on it now: its flag decides, as in 1.x (the charger entry is not read twice)
+    hass.config_entries.async_update_entry(car, data={**car.data, "current_charger": work.entry_id}, options={**car.options, "charger_power_entity_id": "sensor.work_power", "charger_in_house_meter": False})
+    assert cjp_charger_power_entities(hass) == ["sensor.home_power"]
+    assert cjp_charger_power_entities(hass, include_own_meter=True) == ["sensor.home_power", "sensor.work_power"]
+
+
+async def test_the_planned_charging_has_the_cars_of_cjp_only(hass: HomeAssistant, loaded_entry) -> None:
+    """The charger entries of CJP 2.0 are not in the cars whose charge plan the planner reads (1.x has none, so nothing changes)."""
+    cjp_entry(hass, "sensor.zoe_power", data={"name": "Zoe", "entity_prefix": "zoe"})
+    cjp_entry(hass, None, data=CHARGER_2_0)
+    cjp_entry(hass, None, data={"site": True})
+    cars = loaded_entry.runtime_data._ev_charging_snapshot()
+    assert [car["name"] for car in cars] == ["Zoe"]

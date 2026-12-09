@@ -21,7 +21,7 @@ from ..engine import Snapshot
 from ..engine.analysis.helpers import ANALYSIS_DAYS
 from ..engine.storm import STORM_ATTRIBUTES
 from ..utils.efficiency import EFFICIENCY_BACKFILL_DAYS
-from ..utils.cjp import CJP_DOMAIN
+from ..utils.cjp import CJP_DOMAIN, is_cjp_car_entry
 from ..utils.helpers import float_or_none
 from ..utils.power import merge_rows
 from ..utils.solar_forecast import KEY_SEMANTICS, async_solar_forecast_rows
@@ -221,7 +221,7 @@ class CoordinatorData:
         registry = er.async_get(self.hass)
         cars = []
         for entry in self.hass.config_entries.async_entries(CJP_DOMAIN):
-            if entry.data.get("site") or entry.disabled_by:
+            if not is_cjp_car_entry(entry) or entry.disabled_by:
                 continue
             entity_id = registry.async_get_entity_id("sensor", CJP_DOMAIN, f"{entry.entry_id}_current_charging_rule")
             state = self.hass.states.get(entity_id) if entity_id else None
