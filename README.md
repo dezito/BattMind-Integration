@@ -118,8 +118,9 @@ inverters: you add what your inverter should do for each action, and optionally 
 an EV is charging. If BattMind stops renewing its action, the blueprint's
 [fail-safe](docs/actions.md#fail-safe) ends a forced mode, also when BattMind does not load after a restart. See [Actions and battery control](docs/actions.md) and the
 [inverter pages](docs/README.md#inverters): [Huawei Solar](docs/inverters/huawei.md),
-[SolarEdge](docs/inverters/solaredge.md), [Deye](docs/inverters/deye-solarman.md) and
-[Sofar](docs/inverters/sofar-solarman.md) (the last three are checked against the source, not tested).
+[SolarEdge](docs/inverters/solaredge.md), [Deye](docs/inverters/deye-solarman.md),
+[Sofar](docs/inverters/sofar-solarman.md) and [Victron](docs/inverters/victron-gx.md) (the last four are checked
+against the source, not tested).
 
 Find a ready-made setup for your inverter, or share your own, under
 [Blueprint setups](https://github.com/dezito/BattMind-Integration/discussions/categories/blueprint-setups).
