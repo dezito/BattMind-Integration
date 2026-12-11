@@ -87,6 +87,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Selling | [maximise profit, sell excess kWh, buy to sell, use midnight battery level](rules/selling.md) |
 |  | Solar | [solar surplus charging, optimise solar charging](rules/solar.md) |
 | Plan settings | Control | [whole period optimisation](rules/optimizer.md) |
+|  | Extra consumption | [extra kW or %, from, until, reset, the status and a table of the hours with the normal and the new forecast and what the plan does, and the price difference to a plan for the normal consumption](how-it-works.md#extra-consumption-for-a-period) |
 |  | Forecasts | forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices), [correct the solar forecast with measured production](how-it-works.md#solar-forecast) |
 |  | Battery | [enhance battery efficiency](#battery-efficiency), learn charging power by battery level, learn discharging power at low battery level, use measured battery capacity, [count standby use in the plan](#measured-standby-use) |
 |  | Storm warning | [the storm warning and the hours the battery covers](rules/storm.md) (only with a storm warning sensor chosen) |

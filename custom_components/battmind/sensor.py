@@ -15,6 +15,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     AUTOMATION_TEST_STATUSES,
+    EXTRA_CONSUMPTION_SENSOR_KEY,
+    EXTRA_CONSUMPTION_STATUSES,
     LIVE_SENSOR_KEYS,
     POWERWALL_ACTION_STATES,
     SENSOR_KEYS,
@@ -44,6 +46,8 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         entities.append(BattMindSensor(coordinator, STORM_SENSOR_KEY))
     else:
         remove_entity(hass, "sensor", coordinator, STORM_SENSOR_KEY)
+    # a period of extra consumption: its status and the table of its hours
+    entities.append(BattMindSensor(coordinator, EXTRA_CONSUMPTION_SENSOR_KEY))
     entities.extend((BattMindWhatIfSensor(coordinator), BattMindWhatIfStatusSensor(coordinator), BattMindWhatIfProgressSensor(coordinator)))
     entities.append(BattMindAutomationTestSensor(coordinator))
     entities.extend(BattMindLiveSensor(coordinator, key) for key in LIVE_SENSOR_KEYS)
@@ -152,6 +156,9 @@ class BattMindSensor(BattMindUpdatingEntity, SensorEntity):
         elif key == STORM_SENSOR_KEY:
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = list(STORM_STATUSES)
+        elif key == EXTRA_CONSUMPTION_SENSOR_KEY:
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = list(EXTRA_CONSUMPTION_STATUSES)
         elif key == "analysis":
             # state: savings this month
             self._attr_device_class = SensorDeviceClass.MONETARY
@@ -172,6 +179,8 @@ class BattMindSensor(BattMindUpdatingEntity, SensorEntity):
         if self._key == "powerwall_action" and value not in POWERWALL_ACTION_STATES:
             return None
         if self._key == STORM_SENSOR_KEY and value not in STORM_STATUSES:
+            return None
+        if self._key == EXTRA_CONSUMPTION_SENSOR_KEY and value not in EXTRA_CONSUMPTION_STATUSES:
             return None
         if isinstance(value, str) and len(value) > MAX_STATE_LENGTH:
             return value[: MAX_STATE_LENGTH - 1] + "…"

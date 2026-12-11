@@ -31,6 +31,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
 - **Discharging power at a low battery level** – BattMind measures how much slower the battery discharges when it is nearly empty and the plan only counts on the energy it gives ([read more](dashboard-analysis.md#discharging-power-at-a-low-battery-level))
 - **[Storm warning](rules/storm.md) (optional)**
   - Choose MeteoAlarm's binary sensor under *Configure → Solar panels, weather and storm warning* (off by default): for a wind, snow/ice or thunderstorm warning with a start time at or above the chosen level, the battery is kept at the level the house needs during the warning with no solar plus a buffer for a forecast that is off (at least 20 %), and nothing is sold under it
+- **[Extra consumption for a period](how-it-works.md#extra-consumption-for-a-period)** – the house will use e.g. 5 kW or 50 % more today or between two times: the plan adds it to the forecast, charges for it only where that pays off, and shows per hour the normal and the new forecast and what the plan does, with the price difference to a plan for the normal consumption; the hours are kept out of the consumption history afterwards
 - **[Solar](rules/solar.md) (optional)**
   - **Solar surplus charging:** include the solar surplus in the plan
   - **Optimise solar charging:** sell the solar surplus in the expensive hours and fill the battery in the cheap solar hours instead

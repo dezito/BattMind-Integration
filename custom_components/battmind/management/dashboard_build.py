@@ -60,7 +60,7 @@ STATUS_CARD = "custom:battmind-status-card"
 DEBUG_VIEW = {"title": "Effekter", "path": "effekter", "icon": "mdi:creation", "strategy": {"type": "custom:battmind-effects"}}
 
 _INCLUDE = re.compile(r"^(?P<indent> *)# @include (?P<name>\S+) *$", re.MULTILINE)
-_OWN_ENTITY = re.compile(r"\b(sensor|binary_sensor|switch|number|select|text|button)\.battmind_")
+_OWN_ENTITY = re.compile(r"\b(sensor|binary_sensor|switch|number|select|text|button|datetime)\.battmind_")
 _PLACEHOLDER = re.compile(r"@@(\w+)@@")
 _SOLCAST_DAYS = ("tomorrow", "day_3", "day_4", "day_5", "day_6", "day_7")
 _DROP = object()

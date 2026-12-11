@@ -61,6 +61,55 @@ any statistics is simply left out, so it doesn't stop the whole backfill.
 The battery power is the average of the hour, so an hour that both charged and discharged only counts the
 difference.
 
+### Extra consumption for a period
+
+When you know the house will use more than usual (a sauna, guests, a heat pump on high), set it under
+**Settings → Extra consumption**, like a trip in Cable Juice Planner. One period at a time:
+
+- **Extra consumption (kW)**: a constant extra power, e.g. 5 kW is 5 kWh more in each full hour of the period.
+- **Extra consumption (%)**: or a share more than the forecast, e.g. 50 %. Setting one sets the other to 0.
+- **Extra consumption from / until**: the period. A value set without a start starts now and ends at midnight
+  (today); a start without an end ends at the following midnight; an end without a start starts now; an end before
+  the start moves the start to an hour before it (not before now), and an end in the past clears the period. A
+  period is planned from now on: a start set in the past starts now, so nothing that is already measured is changed. The period is cleared by itself once its end has passed, or with
+  **Reset extra consumption**. An amount restored without a start or an end after a restart gets them the same way.
+
+The plan adds the extra to the consumption forecast of every hour the period covers, in proportion to the part of
+the hour it covers, for every forecast type (for the hour going on, the part of the minutes left). Everything that reads the forecast uses it: the rules, the optimiser,
+the house reserve and the storm warning. Nothing else changes in the economics: BattMind charges for the period only
+where that pays off (the price difference after the loss, the wear and the minimum profit), and otherwise the house
+buys the power from the grid in the period. If the solar forecast has a surplus in an hour of the period, the
+extra uses that surplus first, because the surplus is what the sun leaves after the normal use. If the extra uses up
+the surplus, the plan counts only the part of the extra the sun does not cover from the battery or the grid. The
+storm warning, the battery line without the sun and the published consumption forecast keep the house's whole use.
+
+`sensor.<prefix>_extra_consumption` is *No period*, *Planned* or *Active*. Its attribute `table` (shown on the
+dashboard) lists the hours of the period that are not over: the normal forecast, the forecast with the extra and
+what the plan does in the hour (battery, grid, grid charging, sale or sun), with how much the battery covers, how
+much the plan charges from the grid before the period starts (and in it), and whether the battery is used for the
+period at all. Before a period starts, the table also shows the battery level the plan has when it starts and the kWh
+that level gives the house. If a full battery holds less than the period uses, the table says so: the battery
+then covers the dearest hours, and the house buys the rest from the grid. The same figures are in the attributes
+`hours`, `normal_kwh`, `kwh`, `battery_kwh`, `ready_level`, `ready_kwh`, `grid_charge_kwh` (before the start) and
+`grid_charge_during_kwh`.
+
+The table also shows the price difference of the function. The optimiser makes a second plan for the same hours
+with the normal consumption only. Both plans are then run on the hours with the extra, because the extra is used
+either way. The losses, the wear, the sale prices and the value of the energy left in the battery at the end are
+counted as in any total of the optimiser. The attribute `cost` holds `with` (the plan that knows the extra),
+`without` (the plan for the normal use) and `difference` (`without − with`). A difference under 0.05 in the price
+currency (scaled like other amounts), in either direction, is shown as no noticeable difference. A larger negative
+difference is shown as one: the optimiser also weighs the minimum profit, so its plan can cost more in money alone.
+The rules have no second plan: the difference is only calculated while the optimiser controls the battery. It is an
+estimate: the plan for the normal use is kept for the whole horizon, while BattMind really replans all the time.
+
+The measured consumption of an hour with extra consumption is not a normal hour. BattMind keeps such hours out of
+the consumption history (also when it fills the history from the long-term statistics), out of the solar surplus
+history and out of the 48 hour correction above, so the forecast is normal again afterwards. The analysis does not
+score the forecast of such an hour either. It remembers those
+hours for as long as the consumption history keeps a day, also after the period is cleared. The period is not part
+of a backup, and the [what-if simulator](what-if-simulator.md) does not use it.
+
 ### Learning the consumption
 
 Until every hour of the day has at least **3 days** of consumption history, the forecast is too uncertain

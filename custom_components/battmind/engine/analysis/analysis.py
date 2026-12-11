@@ -29,6 +29,8 @@ charging history:
 - why_work: what the reasons of a day's score are calculated from, until they are done during the next day
   (engine/analysis/reasons.py); at most two days.
 - full_charge: {"last": aware datetime} when the battery last reached its max. level (engine/full_charge.py).
+- extra_consumption: the hour starts a period of extra consumption covered, kept out of the consumption history
+  (engine/extra_consumption.py); kept as long as the consumption history keeps a day.
 
 The first time the energy per hour of the last year is read from the recorder's long-term
 statistics (coordinator); forecasts, plans and scores only exist from now on. Everything is
@@ -42,6 +44,7 @@ import logging
 from ...const import price_decimals, scaled
 from ..energy.energy import derive_power_values
 from ...utils.capacity import clean_capacity
+from ..extra_consumption import DB_KEY as EXTRA_CONSUMPTION_KEY, clean_hours as clean_extra_consumption_hours
 from ...utils.standby import clean_standby
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 from .plan_check import PlanCheck
@@ -76,6 +79,8 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         db["standby"] = clean_standby(db.get("standby"))
         # the hours of the solar forecast correction (utils/solar_correction.py); an old backup has none, a malformed one is dropped
         db["solar_correction"] = clean_solar_correction(db.get("solar_correction"), forecast_solar_keys_by_start())
+        # the hours with extra consumption kept out of the consumption history (engine/extra_consumption.py); an old backup has none
+        db[EXTRA_CONSUMPTION_KEY] = clean_extra_consumption_hours(db.get(EXTRA_CONSUMPTION_KEY))
         self.analysis_db = db
         self._job_cache.pop("battery_size", None)
 

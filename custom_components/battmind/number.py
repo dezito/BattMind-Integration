@@ -9,7 +9,9 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import NUMBER_SETTINGS, STORM_NUMBER, STORM_NUMBER_KEY, WHAT_IF_INPUT_NUMBERS, WHAT_IF_OVERRIDE_NUMBERS, price_decimals
+from .const import (
+    EXTRA_CONSUMPTION_NUMBERS, NUMBER_SETTINGS, STORM_NUMBER, STORM_NUMBER_KEY, WHAT_IF_INPUT_NUMBERS, WHAT_IF_OVERRIDE_NUMBERS, price_decimals,
+)
 from .coordinator import BattMindCoordinator
 from .entity import BattMindEntity, BattMindUpdatingEntity, remove_entity
 from .utils.helpers import float_or_none
@@ -26,6 +28,8 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         async_add_entities([BattMindNumber(coordinator, STORM_NUMBER_KEY, STORM_NUMBER)])
     else:
         remove_entity(hass, "number", coordinator, STORM_NUMBER_KEY)
+    # a period of extra consumption (the coordinator changes them too: one clears the other, the period ends)
+    async_add_entities(BattMindExtraConsumptionNumber(coordinator, key, info) for key, info in EXTRA_CONSUMPTION_NUMBERS.items())
     # the what-if inputs and the scenario settings, kept apart from the planner settings
     async_add_entities(BattMindWhatIfNumber(coordinator, key, info, False) for key, info in WHAT_IF_INPUT_NUMBERS.items())
     async_add_entities(
@@ -88,6 +92,47 @@ class BattMindNumber(BattMindEntity, NumberEntity, RestoreEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         self.coordinator.async_set_setting(self._key, value)
+        self.async_write_ha_state()
+
+
+class BattMindExtraConsumptionNumber(BattMindUpdatingEntity, NumberEntity, RestoreEntity):
+    """The kW or % of a period of extra consumption (engine/extra_consumption.py). 0 is no extra. The coordinator sets it too
+    (coordinator/extra_consumption.py), so the entity follows its key."""
+
+    def __init__(self, coordinator: BattMindCoordinator, key: str, info: dict[str, Any]) -> None:
+        super().__init__(coordinator, "number", key)
+        self._attr_native_min_value = info["min"]
+        self._attr_native_max_value = info["max"]
+        self._attr_native_step = info["step"]
+        self._attr_mode = NumberMode.BOX
+        self._attr_native_unit_of_measurement = info["unit"]
+        self._default = float(info["default"])
+
+    def _valid(self, value) -> float | None:
+        value = float_or_none(value)
+        if value is None or not self.native_min_value <= value <= self.native_max_value:
+            return None
+        return value
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        value = None
+        if (last := await self.async_get_last_state()) is not None:
+            value = self._valid(last.state)
+        self.coordinator.async_set_setting(self._key, self._default if value is None else value, initial=True)
+
+    @property
+    def native_value(self) -> float | None:
+        return self.coordinator.settings.get(self._key, self._default)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.async_set_extra_consumption(self._key, value)
         self.async_write_ha_state()
 
 

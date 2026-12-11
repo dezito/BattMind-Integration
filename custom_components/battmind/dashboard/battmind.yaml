@@ -537,6 +537,45 @@ views:
       - type: grid
         cards:
           - type: custom:battmind-heading-card
+            heading: '@@section_extra_consumption@@'
+            heading_style: subtitle
+            icon: mdi:home-lightning-bolt-outline
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_extra_consumption@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: number.battmind_extra_consumption_kw
+                name:
+                  type: entity
+              - entity: number.battmind_extra_consumption_percent
+                name:
+                  type: entity
+              - entity: datetime.battmind_extra_consumption_start
+                name:
+                  type: entity
+              - entity: datetime.battmind_extra_consumption_end
+                name:
+                  type: entity
+              - entity: button.battmind_extra_consumption_reset
+                name:
+                  type: entity
+              - entity: sensor.battmind_extra_consumption
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% if not is_state('sensor.battmind_extra_consumption', 'none') %}{{ state_attr('sensor.battmind_extra_consumption', 'table') or '' }}{% endif %}
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: custom:battmind-heading-card
             heading: '@@section_forecast_settings@@'
             heading_style: subtitle
             icon: mdi:crystal-ball

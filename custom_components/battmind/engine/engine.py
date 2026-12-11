@@ -36,6 +36,7 @@ from ..const import (
 from .analysis.analysis import Analysis
 from .automation_test import AutomationTest
 from .energy.energy import Energy
+from .extra_consumption import ExtraConsumption
 from .full_charge import FullCharge
 from .live_values import LiveValues
 from .reserve import ForecastReserve
@@ -68,7 +69,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, ExtraConsumption):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -228,10 +229,14 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         """Runs at minute 59: store the hour in the databases and the charging history."""
         self.full_charge_check()  # a peak of the hour between two plans is in the battery level buffer
         self.current_battery_level_expenses()
-        self.solar_available_append_to_db(
-            self.local_energy_available(period=60, without_all_exclusion=True, solar_only=True)
-        )
-        self.power_values_to_db(self.power_values(period=60))
+        # an hour with extra consumption (engine/extra_consumption.py) is no normal hour: kept out of the consumption and the
+        # solar surplus history
+        self.remember_extra_consumption_hours()
+        if not self.extra_consumption_hour(timestamp):
+            self.solar_available_append_to_db(
+                self.local_energy_available(period=60, without_all_exclusion=True, solar_only=True)
+            )
+            self.power_values_to_db(self.power_values(period=60))
         # once per hour: the kWh sensor adds up also when a job fails, and a retried hour end runs this again
         if self._solar_kwh_hour != timestamp:
             self.kwh_charged_by_solar()

@@ -118,7 +118,7 @@ class FutureOptimizer:
                 prediction = data["hour_cost_prediction"][ctx.forecast_type].get(hour)
                 if prediction is not None:
                     # also an hour without a price: a storm warning needs the whole window (the part of the current hour that is left)
-                    gross_kwh[timestamp] = prediction["kwh"] * (max(1.0 - ctx.now.minute / 60.0, 0.05) if timestamp == ctx.current_hour else 1.0)
+                    gross_kwh[timestamp] = prediction.get("gross_kwh", prediction["kwh"]) * (max(1.0 - ctx.now.minute / 60.0, 0.05) if timestamp == ctx.current_hour else 1.0)
                 if prediction is None or not buy_by_hour.get(timestamp):
                     continue
                 solar = self.solar_surplus_in_hour(ctx.charging_plan, ctx.current_hour, timestamp)
@@ -216,6 +216,13 @@ class FutureOptimizer:
             grid if action == "grid_charging" else sold if action == "force_discharge" else None
             for action, grid, sold in zip(optimal.actions, optimal.grid_kwh, optimal.sold_kwh)
         ]
+        # a period of extra consumption: what the plan would cost if it had been made for the normal use (engine/extra_consumption.py);
+        # only text in the table, so a failure must not hand the battery to the rules
+        try:
+            self.extra_consumption_cost = self.extra_consumption_compare(hours, start_level, optimizer_config, end_value, optimal, optimal_limits)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The price difference of the extra consumption could not be calculated")
+            self.extra_consumption_cost = None
         # the action and kWh limit per hour of both plans (the what-if replay executes one of them)
         self.shadow_plan_actions = {
             "rules": {hour.timestamp: (action, limit) for hour, action, limit in zip(hours, rule_actions, rule_limits)},

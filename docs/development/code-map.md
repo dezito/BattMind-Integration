@@ -20,6 +20,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── reserve.py                       The reserve for the house that follows the consumption forecast's error (switch `forecast_error_reserve`): the need of the next 12 hours, the level, `usage_reserve_level()`
 │   ├── solar_correction.py              The solar forecast correction (switch `solar_forecast_correction`, setup option `solar_export_limited`): the hourly measuring, the factor and what is published; the rules are in `utils/solar_correction.py`
 │   ├── full_charge.py                   Full charge: last full charge detection, due state and deadline, requirement for the rules and the optimiser
+│   ├── extra_consumption.py             Extra consumption for a period (kW or % from/until): the extra per hour of the plan, the solar surplus it takes, the hours kept out of the history (`analysis_db["extra_consumption"]`), the price difference to the optimiser's plan for the normal use and the table of sensor `extra_consumption`; the fields are filled in and cleared in `coordinator/extra_consumption.py`
 │   ├── diagnostics.py                   Engine debug information
 │   ├── energy/                          Price, solar, forecast, and energy inputs
 │   ├── history/                         Recorder queries and stored history
@@ -54,6 +55,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   └── capacity.py                      Battery capacity bounds measured from the battery power and level (`analysis_db["capacity"]`, always); the plan counts on them only through `battery_size_used()` in `engine/battery.py` with the switch `learn_battery_capacity`
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
 ├── select.py / button.py / text.py      Other HA entity platforms
+├── datetime.py                          The start and end of a period of extra consumption
 ├── entity.py / repairs.py               Shared entity base and repair flows
 ├── translations/ texts/                 HA strings and user-facing descriptions
 ├── dashboard/ blueprints/               Bundled dashboard and automation blueprints (battery control, relay by price, solar surplus switch)
@@ -69,6 +71,7 @@ tests/                                   Pytest suite
 ├── test_solar_optimizer.py / test_efficiency.py  Solar and efficiency calculations
 ├── test_live_values.py / test_live_entities.py  Values for other consumers: hours from real prices only, DST days, price now shares, surplus and battery reserve, missing data; the entities follow the clock and expire
 ├── test_discharge_taper.py              The discharging power at a low battery level: the EMA per band, the judgement, the trend below the measured bands, the energy of an hour, what teaches it (proven sale hours only), the switch, the plan (optimiser and the rules' cut pass)
+├── test_extra_consumption.py            Extra consumption for a period: the period, the fields filled in, the plan, the solar surplus, the table, the price difference, the history, backfill, correction and forecast score left out, the entities, the end and the backup
 ├── test_consumption_history.py          The weekday rows of the consumption forecast (shared with Cable Juice Planner); the plan, correction and solar surplus that read them are in test_engine.py, the 15 -> 56 days upgrade in test_backup.py
 ├── test_standby.py                      The standby use: windows at rest at the minimum level, gaps, sign, windows across an hour end, the day value and the EMA, the hour end and what is published
 ├── test_standby_drain.py                The standby use in the plan: the switch and its conditions, the drain in step_hour() (spare sun first, bought with a grid charge, from the battery, bought at the minimum; room left by a sale; skipped where a measured curve holds it; no top-up under 0.1 kWh), full charge still reached, the bill item and overview row, the optimiser's table read between its grid levels, the level forecast, the storm level, republish and replan, never in the what-if

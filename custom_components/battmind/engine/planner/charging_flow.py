@@ -94,12 +94,17 @@ class ChargingFlow:
                 continue
 
             percentage_sold = 0.0
-            percentage_used_without_solar = charging_plan[day]["hour_cost_prediction"][forecast_type][hour]["percentage"] / efficiency * -1
+            prediction = charging_plan[day]["hour_cost_prediction"][forecast_type][hour]
+            # without the sun the house uses all of it (gross: an hour of extra consumption plans only what the sun leaves)
+            percentage_used_without_solar = prediction.get("gross_percentage", prediction["percentage"]) / efficiency * -1
+            percentage_used = prediction["percentage"] / efficiency * -1
             if day == 0 and hour == now.hour:
                 # the flow starts at the battery level now: only the rest of the hour is still used
                 percentage_used_without_solar *= 1.0 - now.minute / 60.0
+                percentage_used *= 1.0 - now.minute / 60.0
             # the solar prediction is the surplus after the consumption, so the sun covers the house in that hour
-            percentage_used = 0.0 if solar_surplus > 0.0 else percentage_used_without_solar
+            if solar_surplus > 0.0:
+                percentage_used = 0.0
 
             if not hour_in(timestamp, charging_plan[day]["discharge_timestamps"]):
                 percentage_used = 0.0

@@ -250,6 +250,9 @@ class Energy(EnergyForecast, EnergySolar, EnergyPrice):
             known_days = {row[0].date() for row in hour_values.get(CONSUMPTION_KEY) or [] if isinstance(row[0], datetime.datetime)}
             if hour_start.date() in known_days:
                 continue
+            # an hour with extra consumption was left out of the history on purpose (engine/extra_consumption.py)
+            if self.extra_consumption_hour(hour_start):
+                continue
             flow = [means[flow_id][hour_start]] if flow_id else [0.0]
             values = derive_power_values(
                 home,
