@@ -89,6 +89,9 @@ LEARNING_DISABLED_SWITCHES = (
     "optimize_solar_charging",
 )
 
+# Battery power (W) below this is the battery's own standby use, not charging or discharging (status texts)
+BATTERY_IDLE_W = 100
+
 ENTITY_UNAVAILABLE_STATES = (None, "unavailable", "unknown")
 POWERWALL_ACTION_STATES = (
     "battery_stopped",

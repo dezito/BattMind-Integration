@@ -331,6 +331,7 @@
       "force_discharge": "Forced discharging",
       "charging_watt": "Charging {watt}W",
       "discharging_watt": "Discharging {watt}W",
+      "idle_watt": "Idle {watt}W",
       "force_powerwall_max_hours_old_discharge": "Discharging older kWh allowed",
       "blocked_solar_charge": "Blocked solar charging",
       "learning": "Learning the consumption ({days}/{needed} days): selling and blocked solar charging are off"

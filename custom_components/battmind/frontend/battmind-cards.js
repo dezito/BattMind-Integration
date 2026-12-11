@@ -1347,6 +1347,8 @@ class EmTemplateCard extends HTMLElement {
 }
 
 /* ---------- status card: the status entities as a battery gauge, power chips and tiles ---------- */
+// battery power (W) below this is the battery's own standby use: shown as idle, not as charging or discharging
+const BAT_IDLE_W = 100;
 const STATUS_TXT = {
   da: { na: 'Ikke tilgængelig', unknown: 'Ukendt', charging: 'Lader', discharging: 'Aflader', idle: 'I ro', battery: 'Batteri', solar: 'Sol', home: 'Hus', buy: 'Køber', sell: 'Sælger', range: 'rækkevidde' },
   en: { na: 'Unavailable', unknown: 'Unknown', charging: 'Charging', discharging: 'Discharging', idle: 'Idle', battery: 'Battery', solar: 'Solar', home: 'Home', buy: 'Buying', sell: 'Selling', range: 'range' },
@@ -1544,7 +1546,7 @@ class EmStatusCard extends HTMLElement {
   _batSign(bp, power) {
     if (this._c.battery_power_invert !== undefined) return this._c.battery_power_invert ? -1 : 1;
     const home = power.find((p) => p.role === 'home'), sol = power.find((p) => p.role === 'solar');
-    if (home && sol && home.w !== null && sol.w !== null && Math.abs(bp) > 80) {
+    if (home && sol && home.w !== null && sol.w !== null && Math.abs(bp) >= BAT_IDLE_W) {
       const e1 = Math.abs(home.w - sol.w - bp), e2 = Math.abs(home.w - sol.w + bp);
       if (Math.min(e1, e2) < Math.max(e1, e2) * 0.5) this._sign = e1 <= e2 ? 1 : -1;
     }
@@ -1568,7 +1570,7 @@ class EmStatusCard extends HTMLElement {
       if (p.w === null) return;
       const w = p.role === 'battery' ? p.w * sign : p.w;
       if (p.role === 'solar') { if (w > 10) src.push({ i, w, c: 'var(--sun)', o: 0 }); }
-      else if (p.role === 'battery') { if (w > 20) src.push({ i, w, c: '#22c55e', o: 1 }); else if (w < -20) dst.push({ i, w: -w, o: 2 }); }
+      else if (p.role === 'battery') { if (w >= BAT_IDLE_W) src.push({ i, w, c: '#22c55e', o: 1 }); else if (w <= -BAT_IDLE_W) dst.push({ i, w: -w, o: 2 }); }
       else if (p.role === 'grid') { if (w > 20) src.push({ i, w, c: '#8b5cf6', o: 2 }); else if (w < -20) dst.push({ i, w: -w, o: 3, exp: true }); }
       else if (w > 10) dst.push({ i, w, o: p.role === 'home' ? 0 : 1 });
     });
@@ -1655,15 +1657,15 @@ class EmStatusCard extends HTMLElement {
       let label = '', active = false, stripe = '';
       if (bat && bat.w !== null) {
         const dis = bat.w * this._batSign(bat.w, power);
-        label = Math.abs(dis) < 20 ? T.idle : dis > 0 ? T.discharging : T.charging; active = dis < -20;
-        if (fxOn(c, 'stripe')) stripe = dis < -20 ? 'chg' : dis > 20 ? 'dis' : '';
+        label = Math.abs(dis) < BAT_IDLE_W ? T.idle : dis > 0 ? T.discharging : T.charging; active = dis <= -BAT_IDLE_W;
+        if (fxOn(c, 'stripe')) stripe = dis <= -BAT_IDLE_W ? 'chg' : dis >= BAT_IDLE_W ? 'dis' : '';
       }
       // the sky behind the gauge: sun rays while the sun produces, stars when it is down
       const solarP = power.find((p) => p.role === 'solar'), sunSt = h.states['sun.sun'];
       let amb = '';
       // behind the gauge only while the battery works: pulses go out while it discharges, sun rays while the sun charges it;
       // nothing at rest or while it charges from the grid
-      const dirNow = bat && bat.w !== null ? bat.w * this._batSign(bat.w, power) : 0;
+      const dirRaw = bat && bat.w !== null ? bat.w * this._batSign(bat.w, power) : 0, dirNow = Math.abs(dirRaw) < BAT_IDLE_W ? 0 : dirRaw;
       // where the energy goes: selling (discharging into the grid) or charging from the grid; without a grid sensor
       // the house use and the sun tell it
       const gridP = power.find((p) => p.role === 'grid'), homeP = power.find((p) => p.role === 'home');
@@ -1703,7 +1705,7 @@ class EmStatusCard extends HTMLElement {
       html += `<div class="chips">${power.map((p) => {
         const sign = p.role === 'battery' ? this._batSign(p.w || 0, power) : 1, w = p.w === null ? null : p.w * sign;
         let lab = this._name(p.r, p.st), cv = '', sunny = false;
-        if (p.role === 'battery' && w !== null) { lab = Math.abs(w) < 20 ? T.battery : w > 0 ? T.discharging : T.charging; cv = w < -20 ? '#38bdf8' : w > 20 ? '#fb923c' : ''; }
+        if (p.role === 'battery' && w !== null) { lab = Math.abs(w) < BAT_IDLE_W ? T.battery : w > 0 ? T.discharging : T.charging; cv = w <= -BAT_IDLE_W ? '#38bdf8' : w >= BAT_IDLE_W ? '#fb923c' : ''; }
         // the sun stands out while it produces: yellow value, tinted chip and a soft pulsing glow
         else if (p.role === 'solar') { lab = T.solar; sunny = w !== null && w > 10; cv = 'var(--sun)'; }
         else if (p.role === 'home') lab = T.home;
@@ -1711,7 +1713,7 @@ class EmStatusCard extends HTMLElement {
         // selling: coins rise above the Selling chip
         const coins = p.role === 'grid' && w !== null && w < -50 && fxOn(c, 'coins') ? `<span class="coins">${[[35, 0], [50, 0.8], [65, 1.6]].map(([l, dl]) => `<i style="left:${l}%;animation-delay:${dl}s"></i>`).join('')}</span>` : '';
         const val = w === null ? this._value(p.st).text : `${this._num(Math.abs(w) / 1000, 2)} kW`;
-        const motion = !fxOn(c, 'icons') ? '' : ` r-${p.role}${p.role === 'battery' && w !== null ? (w < -20 ? ' bchg' : w > 20 ? ' bdis' : '') : ''}`;
+        const motion = !fxOn(c, 'icons') ? '' : ` r-${p.role}${p.role === 'battery' && w !== null ? (w <= -BAT_IDLE_W ? ' bchg' : w >= BAT_IDLE_W ? ' bdis' : '') : ''}`;
         const spd = Math.round(Math.max(1.2, Math.min(4, 4 - Math.abs(w || 0) / 800)) * 2) / 2;
         return `<button class="chip${sunny ? ' sun' : ''}${motion}" data-k="${reg(p.r.entity)}" style="--c:${this._color(p.st, {}, p.role)}${cv ? `;--cv:${cv}` : ''};--spd:${spd.toFixed(2)}s" title="${esc(this._name(p.r, p.st))}"><div class="ic"><ha-state-icon data-i="${items.length - 1}"></ha-state-icon></div><div class="v">${esc(val)}</div><div class="l">${esc(lab)}</div>${coins}</button>`;
       }).join('')}</div>`;

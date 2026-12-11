@@ -331,6 +331,7 @@
       "force_discharge": "Tvangsafladning",
       "charging_watt": "Lader {watt}W",
       "discharging_watt": "Aflader {watt}W",
+      "idle_watt": "I ro {watt}W",
       "force_powerwall_max_hours_old_discharge": "Afladning af ældre kWh tilladt",
       "blocked_solar_charge": "Blokeret solcelle opladning",
       "learning": "Lærer forbruget ({days}/{needed} dage): salg og blokeret solcelle opladning er slået fra"

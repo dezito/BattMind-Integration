@@ -56,6 +56,9 @@ except for the names in the examples.
   the "you are here" markers (`live` on the charts, both) and BattMind's status card (`live`: battery level, battery
   power, house consumption, solar production; a sensor that is not configured is left out). Cable Juice Planner's
   status card gets `hero` while the simulation is on; otherwise its rows' units and names decide.
+- Battery power under `BAT_IDLE_W` (100 W) is the battery's own standby use, from 100 W it charges or discharges: the
+  status card's gauge says idle, the chip says Battery in the neutral colour, and the gauge glow, stripe, sky, icon
+  motion and flow dots stay off (the aurora keeps its neutral colours). Shared code.
 - Analysis charts carry `analysis: true` in the template; the analysis-only effects need it.
 - In-card texts are tables inside the JavaScript, in every dashboard language (`da`, `de`, `en`, `pl`, `uk`; Cable
   Juice Planner also `en-GB`, which falls back to `en`). A Python test checks that every table has the same keys in

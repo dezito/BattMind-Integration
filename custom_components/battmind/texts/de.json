@@ -331,6 +331,7 @@
       "force_discharge": "Erzwungene Entladung",
       "charging_watt": "Lädt {watt}W",
       "discharging_watt": "Entlädt {watt}W",
+      "idle_watt": "Ruht {watt}W",
       "force_powerwall_max_hours_old_discharge": "Entladung älterer kWh erlaubt",
       "blocked_solar_charge": "Blockiertes Solarladen",
       "learning": "Verbrauch wird gelernt ({days}/{needed} Tage): Verkauf und blockiertes Solarladen sind aus"
