@@ -20,6 +20,14 @@ tomorrow are shown; the later days are behind *Show all days*.
 Because the plan is recalculated from the new battery level every interval, a charge hour stops once its
 planned kWh are in the battery, and a charge planned for half an hour really is half an hour.
 
+<p align="center">
+  <img src="images/how-battmind-works.svg" alt="How BattMind plans the battery in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprint, inverter, and the safety nets" width="100%">
+</p>
+
+BattMind never controls the inverter itself: the included blueprint, or your own automation, does what the
+[action](actions.md) says. How the plan is made is under [Rules and optimisation](#rules-and-optimisation), and the
+order in which the action for right now is chosen under [From plan to action](#from-plan-to-action).
+
 ## What goes into the plan
 
 ### Consumption forecast

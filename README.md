@@ -34,6 +34,10 @@
 included blueprint → your inverter. BattMind exposes what the battery should do; your automation applies it to the inverter.
 The included blueprint does that once you have added your inverter's commands for each action.
 
+<p align="center">
+  <img src="docs/images/how-battmind-works.svg" alt="How BattMind plans the battery in ten steps: reads, prepares the data, learns, plans, dashboard, decides, publishes, blueprint, inverter, and the safety nets" width="100%">
+</p>
+
 > [!NOTE]
 > This is the **integration version** of BattMind. It replaces the
 > [PyScript version](https://github.com/dezito/BattMind) and can import its configuration and
