@@ -331,6 +331,7 @@
       "force_discharge": "Wymuszone rozładowanie",
       "charging_watt": "Ładowanie {watt}W",
       "discharging_watt": "Rozładowanie {watt}W",
+      "idle_watt": "Spoczynek {watt}W",
       "force_powerwall_max_hours_old_discharge": "Rozładowanie starszych kWh dozwolone",
       "blocked_solar_charge": "Zablokowane ładowanie z energii słonecznej",
       "learning": "Uczenie się zużycia ({days}/{needed} dni): sprzedaż i blokowanie ładowania z energii słonecznej są wyłączone"

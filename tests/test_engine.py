@@ -939,6 +939,22 @@ def test_power_values_backfill_skips_hours_without_the_battery_flow() -> None:
     assert engine.run_job(snapshot(now, 50), engine.consumption_days_known).value == 1
 
 
+@pytest.mark.parametrize(("watt", "expected", "not_expected"), [(-50, "I ro -50W", "Lader -50W"), (40, "I ro 40W", "Aflader 40W"), (100, "Aflader 100W", "I ro"), (800, "Aflader 800W", "I ro")])
+def test_the_rule_shows_the_battery_standby_use_as_idle(watt: int, expected: str, not_expected: str) -> None:
+    """Under BATTERY_IDLE_W the battery only uses its own standby power: the rule says idle, not discharging or charging
+    (the default sign: negative is charging)."""
+    now = datetime.datetime.combine(DAY, datetime.time(12, 30))
+    engine = started_engine(now, 50)
+    snap = snapshot(now, 50)
+    snap.entity_states["sensor.battery_power"] = str(watt)
+    # the rule shows the average of the last planning interval: the battery has held the power for an hour
+    snap.buffers["sensor.battery_power"] = [((now - datetime.timedelta(hours=1)).replace(tzinfo=TZ).timestamp(), float(watt))]
+    result = engine.run_job(snap, engine.charge_if_needed, True)
+    assert result.error is None, result.error
+    rule = result.states["current_charging_rule"]
+    assert expected in rule and not_expected not in rule, rule
+
+
 @pytest.mark.parametrize("with_history", [False, True])
 def test_learning_turns_off_selling_and_solar_blocking(with_history: bool) -> None:
     now = datetime.datetime.combine(DAY, datetime.time(3, 30))

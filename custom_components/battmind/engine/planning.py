@@ -6,7 +6,7 @@ import hashlib
 import logging
 
 from ..const import (
-    ACTION_VALID_INTERVALS, ACTION_VALID_MIN_MINUTES, CHARGING_TYPES, CONTROLLABLE_ACTIONS, EMOJI_DESCRIPTION_GROUPS, LEARNING_MIN_DAYS,
+    ACTION_VALID_INTERVALS, ACTION_VALID_MIN_MINUTES, BATTERY_IDLE_W, CHARGING_TYPES, CONTROLLABLE_ACTIONS, EMOJI_DESCRIPTION_GROUPS, LEARNING_MIN_DAYS,
     LIVE_SETTINGS,
 )
 from ..utils.formatting import active_charging_rules, emoji_parse, emoji_rules
@@ -290,9 +290,9 @@ class Planning:
             from_timestamp = to_timestamp - datetime.timedelta(minutes=self.config["cron_interval"])
             watt_flow = int(self._wc.average(self.config["home"]["entity_ids"]["powerwall_watt_flow_entity_id"], from_timestamp, to_timestamp))
             if watt_flow != 0:
-                # normalised: + = charging, - = discharging
+                # normalised: + = charging, - = discharging; below BATTERY_IDLE_W it is the battery's own standby use
                 charging = (watt_flow if self.config["home"]["invert_powerwall_watt_flow_entity_id"] else -watt_flow) > 0
-                key = "charging_watt" if charging else "discharging_watt"
+                key = "idle_watt" if abs(watt_flow) < BATTERY_IDLE_W else "charging_watt" if charging else "discharging_watt"
                 rule += f"\n{emoji_parse(current_rules)}{t(f'ui.charge_if_needed.{key}', watt=watt_flow)}{emoji_parse({'average': True})}"
             # the test of the user's automation (engine/automation_test.py) publishes another action for a while: the plan, the
             # rules of the planner and the unblocked hour stay what the plan decided, only the published action is held

@@ -331,6 +331,7 @@
       "force_discharge": "Примусове розряджання",
       "charging_watt": "Заряджання {watt}W",
       "discharging_watt": "Розряджання {watt}W",
+      "idle_watt": "Спокій {watt}W",
       "force_powerwall_max_hours_old_discharge": "Розряджання старіших кВт·год дозволено",
       "blocked_solar_charge": "Заблоковане заряджання від сонячної енергії",
       "learning": "Вивчення споживання ({days}/{needed} днів): продаж і блокування заряджання від сонячної енергії вимкнено"
