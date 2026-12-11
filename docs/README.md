@@ -31,6 +31,7 @@ every rule does, and how to connect it to your inverter.
 | [SolarEdge](inverters/solaredge.md) | actions for SolarEdge Modbus Multi (StorEdge). Checked against the source, not tested on an inverter |
 | [Deye hybrid (Solarman)](inverters/deye-solarman.md) | actions for ha-solarman. Checked against the source, not tested on an inverter |
 | [Sofar hybrid (Solarman)](inverters/sofar-solarman.md) | actions for ha-solarman. Checked against the source, not tested on an inverter |
+| [Victron (GX with ESS)](inverters/victron-gx.md) | actions for the Victron GX integration (MultiPlus/Quattro with ESS). Checked against the source and Victron's ESS documentation, not tested on an inverter |
 
 Have you set up another inverter, or tried one of the untested pages? Please share your actions under
 [Blueprint setups](https://github.com/dezito/BattMind-Integration/discussions/categories/blueprint-setups)

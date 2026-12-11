@@ -37,6 +37,8 @@
       url: "/inverters/deye-solarman.html"
     - title: "Sofar hybrid (Solarman)"
       url: "/inverters/sofar-solarman.html"
+    - title: "Victron (GX with ESS)"
+      url: "/inverters/victron-gx.html"
 - title: "Reference"
   pages:
     - title: "Features"
