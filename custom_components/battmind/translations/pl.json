@@ -1292,6 +1292,12 @@
       "storm_cover_hours": {
         "name": "Godziny objęte ostrzeżeniem bez czasu końca"
       },
+      "extra_consumption_kw": {
+        "name": "Dodatkowe zużycie (kW)"
+      },
+      "extra_consumption_percent": {
+        "name": "Dodatkowe zużycie (%)"
+      },
       "what_if_history_days": {
         "name": "What-if – Historia (dni)"
       },
@@ -1491,6 +1497,14 @@
         }
       }
     },
+    "datetime": {
+      "extra_consumption_start": {
+        "name": "Dodatkowe zużycie od"
+      },
+      "extra_consumption_end": {
+        "name": "Dodatkowe zużycie do"
+      }
+    },
     "text": {
       "exclude_sell_hours": {
         "name": "Wyklucz godziny sprzedaży"
@@ -1514,6 +1528,9 @@
       },
       "reset_what_if_settings": {
         "name": "What-if – Przywróć bieżące"
+      },
+      "extra_consumption_reset": {
+        "name": "Resetuj dodatkowe zużycie"
       }
     },
     "sensor": {
@@ -1557,6 +1574,14 @@
           "invalid": "Koniec przed początkiem (zignorowano)",
           "later": "Zaczyna się po planie",
           "coming": "Nadchodzące",
+          "active": "Aktywne"
+        }
+      },
+      "extra_consumption": {
+        "name": "Dodatkowe zużycie",
+        "state": {
+          "none": "Brak okresu",
+          "planned": "Zaplanowane",
           "active": "Aktywne"
         }
       },

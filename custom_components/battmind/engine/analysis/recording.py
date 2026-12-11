@@ -87,7 +87,10 @@ class AnalysisRecording:
         if self._analysis_gap(start, end):
             row["gap"] = True  # the hour is a measurement of 0 W where a sensor was lost: a day with it is not scored
         today = self._plan_today()
-        predictions = today.get("hour_cost_prediction", {}) if start.date() == self.now().date() else {}
+        # an hour of extra consumption (engine/extra_consumption.py) was forecast with the extra the user set: it says nothing
+        # about how well the forecast of the normal use hits
+        normal_hour = not self.extra_consumption_hour(start)
+        predictions = today.get("hour_cost_prediction", {}) if start.date() == self.now().date() and normal_hour else {}
         row["pred"] = {
             kind: round(predictions[kind][start.hour]["kwh"], 3)
             for kind in FORECAST_TYPES

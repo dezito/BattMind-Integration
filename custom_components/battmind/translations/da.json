@@ -1473,6 +1473,12 @@
       "storm_cover_hours": {
         "name": "Timer et stormvarsel uden sluttid dækker"
       },
+      "extra_consumption_kw": {
+        "name": "Ekstra forbrug (kW)"
+      },
+      "extra_consumption_percent": {
+        "name": "Ekstra forbrug (%)"
+      },
       "what_if_history_days": {
         "name": "What-if – Historik (dage)"
       },
@@ -1672,6 +1678,14 @@
         }
       }
     },
+    "datetime": {
+      "extra_consumption_start": {
+        "name": "Ekstra forbrug fra"
+      },
+      "extra_consumption_end": {
+        "name": "Ekstra forbrug til"
+      }
+    },
     "text": {
       "exclude_sell_hours": {
         "name": "Ekskluder salgstimer"
@@ -1695,6 +1709,9 @@
       },
       "reset_what_if_settings": {
         "name": "What-if – Nulstil til nuværende"
+      },
+      "extra_consumption_reset": {
+        "name": "Nulstil ekstra forbrug"
       }
     },
     "sensor": {
@@ -1739,6 +1756,14 @@
           "later": "Starter efter planen",
           "coming": "Kommer",
           "active": "Aktivt"
+        }
+      },
+      "extra_consumption": {
+        "name": "Ekstra forbrug",
+        "state": {
+          "none": "Ingen periode",
+          "planned": "Planlagt",
+          "active": "Aktiv"
         }
       },
       "last_full_charge": {

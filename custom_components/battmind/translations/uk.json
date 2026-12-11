@@ -1292,6 +1292,12 @@
       "storm_cover_hours": {
         "name": "Години, що охоплює попередження без часу завершення"
       },
+      "extra_consumption_kw": {
+        "name": "Додаткове споживання (кВт)"
+      },
+      "extra_consumption_percent": {
+        "name": "Додаткове споживання (%)"
+      },
       "what_if_history_days": {
         "name": "What-if – Історія (дні)"
       },
@@ -1491,6 +1497,14 @@
         }
       }
     },
+    "datetime": {
+      "extra_consumption_start": {
+        "name": "Додаткове споживання з"
+      },
+      "extra_consumption_end": {
+        "name": "Додаткове споживання до"
+      }
+    },
     "text": {
       "exclude_sell_hours": {
         "name": "Виключити години продажу"
@@ -1514,6 +1528,9 @@
       },
       "reset_what_if_settings": {
         "name": "What-if – Скинути до поточних"
+      },
+      "extra_consumption_reset": {
+        "name": "Скинути додаткове споживання"
       }
     },
     "sensor": {
@@ -1557,6 +1574,14 @@
           "invalid": "Кінець раніше початку (ігнорується)",
           "later": "Починається після плану",
           "coming": "Очікується",
+          "active": "Активне"
+        }
+      },
+      "extra_consumption": {
+        "name": "Додаткове споживання",
+        "state": {
+          "none": "Немає періоду",
+          "planned": "Заплановано",
           "active": "Активне"
         }
       },

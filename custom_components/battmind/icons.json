@@ -55,6 +55,9 @@
       "storm_warning": {
         "default": "mdi:weather-hurricane"
       },
+      "extra_consumption": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
       "price_now": {
         "default": "mdi:cash-clock"
       },
@@ -245,6 +248,12 @@
       "storm_cover_hours": {
         "default": "mdi:timer-outline"
       },
+      "extra_consumption_kw": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
+      "extra_consumption_percent": {
+        "default": "mdi:percent-circle-outline"
+      },
       "price_hours_per_day": {
         "default": "mdi:clock-time-four-outline"
       }
@@ -328,6 +337,17 @@
       },
       "reset_what_if_settings": {
         "default": "mdi:restore"
+      },
+      "extra_consumption_reset": {
+        "default": "mdi:home-remove-outline"
+      }
+    },
+    "datetime": {
+      "extra_consumption_start": {
+        "default": "mdi:clock-start"
+      },
+      "extra_consumption_end": {
+        "default": "mdi:clock-end"
       }
     },
     "binary_sensor": {

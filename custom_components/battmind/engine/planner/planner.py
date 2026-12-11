@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...utils.consumption_history import weekday_rows
+from ..extra_consumption import extra_kwh
 from ...utils.formatting import emoji_parse, get_list_values
 from ...prices.intervals import hourly_price_averages
 from ...utils.helpers import (
@@ -40,8 +41,11 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             weekday_rows(self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0]), timestamp)
         ))
 
-    def consumption_forecast_kwh(self, timestamp: datetime.datetime, forecast_type: str, correction_factor: float) -> float:
-        """The forecast house kWh of the hour of timestamp, the figure of the plan's hour_cost_prediction (0.0: no history for the hour)."""
+    def consumption_forecast_kwh(
+        self, timestamp: datetime.datetime, forecast_type: str, correction_factor: float, with_extra: bool = True
+    ) -> float:
+        """The forecast house kWh of the hour of timestamp, the figure of the plan's hour_cost_prediction (0.0: no history for the
+        hour), with a period of extra consumption (engine/extra_consumption.py) unless with_extra is False."""
         values = self.consumption_forecast_values(timestamp)
         if forecast_type == "average":
             value = average(values)
@@ -50,7 +54,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             value = max(calculate_trend(values), 0.0) if values else 0.0
         else:
             value = calculate_ema(values)
-        return value / 1000 * correction_factor
+        kwh = value / 1000 * correction_factor
+        return kwh + self.extra_consumption_kwh(reset_time_to_hour(timestamp), kwh) if with_extra else kwh
 
     def cheap_grid_charge_hours(self, force_recalculate: bool = False):  # noqa: C901
         config = self.config
@@ -130,6 +135,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             ]
             if consumption <= 0.0:
                 continue
+            # an hour with extra consumption (engine/extra_consumption.py) measured more than a normal hour: the extra is
+            # already in the forecast of its own period, it must not raise every other hour too
+            if self.extra_consumption_hour(dt):
+                continue
             # an hour of the day without history has no forecast to correct (counting it as 0 pulled
             # the factor towards 0 on a new installation); a forecast of 0 W from the history is a
             # real 0, but the ratio is undefined and the factor doesn't change it anyway
@@ -143,6 +152,15 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             diff_procent.append(consumption / forecast)
         correction_factor = sum(diff_procent) / len(diff_procent) if diff_procent else 1.0
         correction_all_days = sum(diff_all_days) / len(diff_all_days) if diff_all_days else 1.0
+
+        extra_period = self.extra_consumption_period()
+        # hour start -> (extra kWh of the plan's forecast type, solar surplus before the extra took it): the optimiser plans these
+        # hours a second time without the extra for the price difference (engine/extra_consumption.py extra_consumption_compare)
+        self.extra_consumption_plan = {}
+        self.extra_consumption_cost = None
+
+        def extra_consumption_kwh(hour_start: datetime.datetime, base_kwh: float) -> float:
+            return extra_kwh(extra_period, hour_start, base_kwh, now)
 
         for day in range(amount_of_days):
             start_of_day_datetime = start_of_day(now) + datetime.timedelta(days=day)
@@ -180,6 +198,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 "force_powerwall_max_hours_old_discharge_timestamps": {},
             }
             charging_plan[day]["hour_cost_prediction"]["correction_factor"] = correction_factor
+            extra_by_hour: dict[int, float] = {}  # the extra kWh of the plan's forecast type per hour (a period of extra consumption)
+            extra_by_kind: dict[int, dict[str, float]] = {}  # the extra kWh of every forecast type per hour
 
             for hour in range(from_hour, 24):
                 dt = start_of_day_datetime + datetime.timedelta(hours=hour)
@@ -187,6 +207,14 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 ema = calculate_ema(values) / 1000 * correction_factor
                 trend = max(calculate_trend(values), 0.0) / 1000 * correction_factor if values else 0.0  # never below 0 (consumption_forecast_kwh)
                 avg = average(values) / 1000 * correction_factor
+                # a period of extra consumption (engine/extra_consumption.py): kW for the part of the hour it covers, or a share of
+                # each forecast type's own figure
+                extra = {"ema": extra_consumption_kwh(dt, ema), "trend": extra_consumption_kwh(dt, trend), "average": extra_consumption_kwh(dt, avg)}
+                extra_by_hour[hour] = extra[forecast_type] if forecast_type in extra else extra["ema"]
+                extra_by_kind[hour] = extra
+                ema += extra["ema"]
+                trend += extra["trend"]
+                avg += extra["average"]
                 price = grid_hour_prices.get(dt)  # None: no price at all; the consumption is real, the cost unknown (never 0)
                 for key, value in (("ema", ema), ("trend", trend), ("average", avg)):
                     charging_plan[day]["hour_cost_prediction"][key][hour] = {
@@ -196,10 +224,37 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                         "cost": None if price is None else price * value,
                     }
                 all_days = self.get_forecast_value(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion", [0.0]))
-                charging_plan[day]["all_days_prediction"][hour] = max(all_days, 0.0) / 1000 * correction_all_days
+                all_days_kwh = max(all_days, 0.0) / 1000 * correction_all_days
+                # the same extra as the plan's forecast beside it
+                charging_plan[day]["all_days_prediction"][hour] = all_days_kwh + extra_consumption_kwh(dt, all_days_kwh)
                 charging_plan[day]["discharge_timestamps"].append(start_of_day_datetime.replace(hour=hour))
                 charging_plan[day]["battery_level_flow"][hour] = []
                 charging_plan[day]["battery_level_flow_without_solar"][hour] = []
+
+            # the solar surplus is what is left after the normal use: the extra of a period takes it first
+            # (solar_after_extra_consumption() below). Where the extra uses it up, the plan counts the hour's use from the battery or
+            # the grid, and that use is the part of the extra the sun leaves, not the normal use too, which the sun still covers.
+            # The surplus of the hour going on is for the part of it that is left, the forecast for a whole hour.
+            solar_before = list(self.solar_prediction_db.get(day, {}).get("total", [])) if self.enabled("solar_charging") else []
+            for hour, kwh in extra_by_hour.items():
+                if kwh <= 0.0:
+                    continue
+                surplus = solar_before[hour] if hour < len(solar_before) else 0.0
+                self.extra_consumption_plan[start_of_day_datetime + datetime.timedelta(hours=hour)] = (kwh, surplus)
+                left = 1.0 - now.minute / 60.0 if day == 0 and hour == now.hour else 1.0
+                if surplus <= 0.0 or kwh * left < surplus:
+                    continue  # no surplus (the whole use is planned already), or one left after the extra (the sun covers the house)
+                for kind in ("ema", "trend", "average"):
+                    prediction = charging_plan[day]["hour_cost_prediction"][kind][hour]
+                    net = max(extra_by_kind[hour][kind] - surplus / left, 0.0)
+                    # the house's whole use stays for what needs the use without the sun (the storm warning, the line without the
+                    # sun) and for the published forecast
+                    prediction.update({"gross_kwh": prediction["kwh"], "gross_percentage": prediction["percentage"]})
+                    prediction.update({
+                        "percentage": kwh_to_percentage(net),
+                        "kwh": net,
+                        "cost": None if prediction["price"] is None else prediction["price"] * net,
+                    })
 
             for kind in ("ema", "trend", "average"):
                 dict_sorted = sorted(
@@ -242,7 +297,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 charging_plan[day]["solar_kwh_prediction"] = prediction.get("total", [])
                 charging_plan[day]["solar_cost_prediction"] = prediction.get("total_sell", [])
                 charging_plan[day]["solar_known_hours"] = prediction.get("known_hours", len(prediction.get("total", [])))
-
+                if any(kwh > 0.0 for kwh in extra_by_hour.values()):
+                    charging_plan[day]["solar_kwh_prediction"] = self.solar_after_extra_consumption(
+                        charging_plan[day]["solar_kwh_prediction"], extra_by_hour, day == 0
+                    )
             solar_kwh_sum = sum(charging_plan[day]["solar_kwh_prediction"])
             max_charging_kwh = percentage_to_kwh(
                 config["solar"]["powerwall_battery_level_max"] - config["solar"]["powerwall_battery_level_min"]
@@ -349,10 +407,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             sums = {"avg": 0.0, "ema": 0.0, "trend": 0.0}
             for hour in hour_cost_prediction["average"].keys():
                 timestamp = charging_plan[day]["start_of_day"] + datetime.timedelta(hours=hour)
+                # the house's use (gross_kwh: an hour of extra consumption whose solar surplus the extra used up plans less)
                 values = {
-                    "avg": hour_cost_prediction["average"][hour]["kwh"],
-                    "ema": hour_cost_prediction["ema"][hour]["kwh"],
-                    "trend": hour_cost_prediction["trend"][hour]["kwh"],
+                    key: hour_cost_prediction[kind][hour].get("gross_kwh", hour_cost_prediction[kind][hour]["kwh"])
+                    for key, kind in (("avg", "average"), ("ema", "ema"), ("trend", "trend"))
                 }
                 for key, value in values.items():
                     sums[key] += value

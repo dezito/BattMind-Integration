@@ -10,7 +10,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .management.backup import BACKUP_DIR, async_export
-from .const import DOMAIN
+from .const import DOMAIN, EXTRA_CONSUMPTION_RESET
 from .coordinator import BattMindCoordinator
 from .management.dashboard_build import async_reset_dashboard
 from .management.debug_export import async_export_debug, async_notify_debug
@@ -32,6 +32,8 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         BattMindExportDebugButton(coordinator, "button", "export_debug"),
         # the what-if view
         BattMindResetWhatIfSettingsButton(coordinator, "button", "reset_what_if_settings"),
+        # clears the period of extra consumption
+        BattMindExtraConsumptionResetButton(coordinator, "button", EXTRA_CONSUMPTION_RESET),
     ]
     if coordinator.config.get("dashboard"):
         entities.append(BattMindResetDashboardButton(coordinator, "button", "reset_dashboard"))
@@ -95,6 +97,13 @@ class BattMindResetDashboardButton(_AdminButton):
     async def async_press(self) -> None:
         await self._async_require_admin()
         await async_reset_dashboard(self.hass, self.coordinator.prefix)
+
+
+class BattMindExtraConsumptionResetButton(BattMindEntity, ButtonEntity):
+    """Clear the period of extra consumption (the hours it has covered stay out of the consumption history)."""
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_reset_extra_consumption()
 
 
 class BattMindResetWhatIfSettingsButton(BattMindEntity, ButtonEntity):

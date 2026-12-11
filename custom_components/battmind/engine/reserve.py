@@ -99,7 +99,15 @@ class ForecastReserve:
         if not self.enabled("solar_charging"):
             return False
         solar = self.solar_prediction_db.get(day, {}).get("total", [])
-        return timestamp.hour < len(solar) and solar[timestamp.hour] > 0.0
+        if timestamp.hour >= len(solar) or solar[timestamp.hour] <= 0.0:
+            return False
+        # a period of extra consumption takes the surplus first (as in the plan: engine/extra_consumption.py)
+        correction = ctx.charging_plan[0]["hour_cost_prediction"].get("correction_factor", 1.0) if ctx.charging_plan.get(0) else 1.0
+        extra = (
+            self.consumption_forecast_kwh(timestamp, ctx.forecast_type, correction)
+            - self.consumption_forecast_kwh(timestamp, ctx.forecast_type, correction, with_extra=False)
+        )
+        return solar[timestamp.hour] > extra
 
     def usage_reserve_level(self) -> float:
         """The reserve (%) the plan and the battery keep for the house: the user's number, or the extra reserve when it is higher.

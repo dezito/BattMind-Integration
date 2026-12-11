@@ -265,6 +265,22 @@ STORM_STATUSES = (
     "no_warning", "entity_unavailable", "below_level", "other_type", "no_start", "unreadable", "expired", "invalid", "later", "coming", "active",
 )
 
+# Extra consumption for a period (engine/extra_consumption.py): the house will use more than its forecast, e.g. a sauna or guests.
+# One period at a time, like a trip in Cable Juice Planner. Either a constant extra power (kW) or a share of the forecast (%):
+# setting one clears the other. A value without a start starts now, a start without an end ends at the next midnight. The
+# coordinator clears every field once the end has passed, or with the button. Not NUMBER_SETTINGS: the values are for one
+# period, never a backup's or the what-if's setting; changing one replans like any setting.
+EXTRA_CONSUMPTION_NUMBERS: dict[str, dict[str, Any]] = {
+    "extra_consumption_kw": {"min": 0.0, "max": 100.0, "step": 0.1, "mode": "box", "unit": "kW", "default": 0.0},
+    "extra_consumption_percent": {"min": 0.0, "max": 1000.0, "step": 1.0, "mode": "box", "unit": "%", "default": 0.0},
+}
+EXTRA_CONSUMPTION_DATETIMES = ("extra_consumption_start", "extra_consumption_end")
+EXTRA_CONSUMPTION_KEYS = (*EXTRA_CONSUMPTION_NUMBERS, *EXTRA_CONSUMPTION_DATETIMES)
+EXTRA_CONSUMPTION_RESET = "extra_consumption_reset"
+# the sensor with the status of the period and the table of its hours (engine/extra_consumption.py extra_consumption_publish)
+EXTRA_CONSUMPTION_SENSOR_KEY = "extra_consumption"
+EXTRA_CONSUMPTION_STATUSES = ("none", "planned", "active")
+
 # Output sensors (icons in icons.json)
 SENSOR_KEYS = (
     "current_charging_rule",

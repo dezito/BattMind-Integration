@@ -11,10 +11,11 @@ The entity ids start with the prefix, here `battmind`.
 | Type | Entities |
 |---|---|
 | `switch` | Solar surplus charging, cheapest periods, fill up during cheapest period, most expensive periods, required before max level, discharge only at profit, prioritise discharging by energy cost, sell excess kWh, use midnight battery level, maximise profit, forced discharge of old kWh, optimise solar charging, negative prices, buy to sell, discharge before the sun, control the battery with the whole period optimisation, correct the price forecast, correct the solar forecast with measured production, choose the forecast type automatically |
-| `number` | Cheap price periods, increase for cheapest price / cheap periods, min. profit per kWh, min. total profit, min. kWh for export, max. hours for old kWh, recommended full charge every (days, 0 = off), hours a storm warning without an end time covers (only with a storm warning entity chosen) |
+| `number` | Cheap price periods, increase for cheapest price / cheap periods, min. profit per kWh, min. total profit, min. kWh for export, max. hours for old kWh, recommended full charge every (days, 0 = off), hours a storm warning without an end time covers (only with a storm warning entity chosen), [extra consumption](how-it-works.md#extra-consumption-for-a-period) (kW or %) |
 | `select` | Forecast type (average, EMA or trend) |
 | `text` | Exclude selling hours (e.g. `17,18,19`) |
-| `button` | Force planning, export data (a [backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)), reset dashboard |
+| `datetime` | Extra consumption from and until (the [period](how-it-works.md#extra-consumption-for-a-period); cleared by itself when it has ended) |
+| `button` | Force planning, export data (a [backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)), reset dashboard, reset extra consumption |
 
 The plan is recalculated 5 seconds after a setting is changed. The values are kept across restarts.
 
@@ -27,6 +28,7 @@ The plan is recalculated 5 seconds after a setting is changed. The values are ke
 | `sensor.battmind_battery_level_needed` | Required battery level until the next charge (%) |
 | `sensor.battmind_kwh_charged_by_solar` | kWh charged by solar (only with solar panels) |
 | `sensor.battmind_storm_warning` | The status of the [storm warning](rules/storm.md) and the level it keeps as attributes (only with a storm warning entity chosen) |
+| `sensor.battmind_extra_consumption` | No period, planned or active; the hours of the [period of extra consumption](how-it-works.md#extra-consumption-for-a-period) with the normal and the new forecast, what the plan does and the price difference (`cost`), as attributes (`table` is shown on the dashboard) |
 | `sensor.battmind_last_full_charge` | When the battery last reached its maximum level (minus 1 %), the base of the [full charge](rules/charging.md#-full-charge) |
 | `sensor.battmind_analysis` | Savings this month (in Home Assistant's currency); the analysis per month and day as attributes (used by the dashboard) |
 | `sensor.battmind_overview` | Overview and plan (markdown in the `overview` attribute) |

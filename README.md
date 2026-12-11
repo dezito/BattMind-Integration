@@ -61,6 +61,7 @@ The full list is in [Features](docs/features.md).
 - **[Discharging rules](docs/rules/discharging.md):** profit only, prioritise by energy cost, before the sun and max. age of kWh
 - **[Selling rules](docs/rules/selling.md):** maximise profit, sell excess kWh, minimum profit and excluded hours
 - **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning
+- **[Extra consumption for a period](docs/how-it-works.md#extra-consumption-for-a-period):** tell BattMind that the house will use e.g. 5 kW or 50 % more today or between two times; it charges for it only where that pays off, shows per hour what the plan does and what a plan for the normal consumption would have cost
 - **[Solar](docs/rules/solar.md) (optional):** surplus charging, optimised solar charging and a solar forecast from one of these, and/or own history:
   - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
     only one drawn in the dashboard's price charts

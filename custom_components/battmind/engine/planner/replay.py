@@ -80,6 +80,16 @@ class ReplayInputs:
     def local_energy_prediction(self) -> None:
         """The solar surplus prediction is set by replay_plan()."""
 
+    def extra_consumption_period(self):
+        """Never a period of extra consumption: the replay knows the consumption of every hour (engine/extra_consumption.py)."""
+        return None
+
+    def extra_consumption_hour(self, hour_start: datetime.datetime) -> bool:
+        return False
+
+    def record_extra_consumption_hours(self, period=None) -> None:
+        """The replay never remembers hours (its engine has no analysis database of its own)."""
+
     def is_learning(self) -> bool:
         # the replay knows the actual consumption of every hour
         return False

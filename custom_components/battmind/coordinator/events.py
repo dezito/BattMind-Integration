@@ -106,6 +106,8 @@ class CoordinatorEvents:
 
     async def _async_charge_if_needed(self, force: bool = False) -> None:
         await self.async_run_job("charge_if_needed", force, include_forecast=True)
+        # a period of extra consumption whose end has passed is cleared (coordinator/extra_consumption.py)
+        await self.async_expire_extra_consumption()
 
     @callback
     def async_set_setting(self, key: str, value: Any, initial: bool = False) -> None:

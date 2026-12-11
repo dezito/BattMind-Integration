@@ -146,6 +146,13 @@ def test_the_solar_forecast_analysis_names_the_forecast_integration(language: st
     assert f"('forecast', '{label}')" in content and "'Solcast'" not in content
 
 
+def test_another_prefix_leaves_no_entity_of_the_default_prefix() -> None:
+    """Every own entity domain is renamed, also the datetime entities of the extra consumption."""
+    content = rendered("en", "house")
+    assert "datetime.house_extra_consumption_start" in content and "datetime.house_extra_consumption_end" in content
+    assert not re.findall(r"\b[a-z_]+\.battmind_\w+", content)
+
+
 def _what_if_view(language: str, prefix: str = "battmind", **options) -> dict:
     content = render_dashboard(build_config({**OPTIONS, "language": language, **options}), prefix)
     return next(view for view in yaml.safe_load(content)["views"] if view["path"] == "what-if")
@@ -1029,12 +1036,16 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
     assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Discharging", "Selling", "Solar"]
     # (the storm warning follows Battery when one is chosen; the values for other consumers are last: they are not part of the plan)
-    assert groups["Plan settings"] == ["Control", "Forecasts", "Battery", "Power for other consumers"]
+    assert groups["Plan settings"] == ["Control", "Extra consumption", "Forecasts", "Battery", "Power for other consumers"]
     assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
     view = yaml.safe_load(rendered("en"))["views"][1]
     shown = _entities_by_heading(view)
     assert shown["Forecasts"] == {"forecast_type", "auto_forecast_type", "price_forecast_correction", "solar_forecast_correction"}
     assert shown["Control"] == {"optimizer_control"}
+    assert shown["Extra consumption"] == {
+        "extra_consumption_kw", "extra_consumption_percent", "extra_consumption_start", "extra_consumption_end",
+        "extra_consumption_reset", "extra_consumption",
+    }
     assert shown["Battery"] == {"enhance_battery_efficiency", "learn_charge_taper", "learn_discharge_taper", "learn_battery_capacity", "standby_drain_in_plan"}
     assert shown["Power for other consumers"] == {
         "price_hours_per_day", "cheap_now", "expensive_now", "price_now", "surplus_battery_first", "flexible_surplus",

@@ -218,11 +218,17 @@ class Planning:
         current_rules: dict = {}
         try:
             self.full_charge_check()  # before the plan: a full battery ends a due full charge
+            # the hours a period of extra consumption has covered so far: kept out of the history and the correction
+            self.remember_extra_consumption_hours()
             level_entity = self.config["home"]["entity_ids"]["powerwall_battery_level_entity_id"]
             if level_entity:
                 # push notification: no level for BATTERY_LEVEL_MAX_AGE, so the plan runs on the fail-safe 100 % (get_battery_level)
                 self.notice("battery_level_lost", self.get_battery_level_or_none() is None, entity=level_entity)
             self.cheap_grid_charge_hours(force_recalculate=force_recalculate)
+            try:
+                self.extra_consumption_publish()  # every run: a period starts and ends between two plans too
+            except Exception:  # noqa: BLE001 - the table of the extra consumption never fails the plan
+                _LOGGER.exception("The extra consumption could not be published")
 
             # push notification: the battery is stopped because of its temperature (unavailable is a stop too: nothing is known)
             temperature_entity, temperature, stopped_by_temperature = self.battery_temperature_state()
