@@ -856,3 +856,113 @@ async def test_a_reload_without_a_repeat_leaves_a_run_that_still_sends_alone(
     await _wait(hass, freezer, 30)
     assert ran == ["grid_charging"]
     await _stop(hass)
+
+
+# --------------------------------------------------------------------------- #
+# Main fuse: the grid charge limit
+# --------------------------------------------------------------------------- #
+
+LIMIT_SENSOR = "sensor.battmind_grid_charge_limit"
+# "Charge from grid" sends the limit it was given
+CHARGE_WITH_LIMIT = [{"event": "battmind_test", "event_data": {"action": "grid_charging", "power": "{{ grid_charge_power }}"}}]
+
+
+@pytest.fixture
+def powers(hass: HomeAssistant) -> list[Any]:
+    sent: list[Any] = []
+
+    @callback
+    def _record(event: Event) -> None:
+        if "power" in event.data:
+            sent.append(event.data["power"])
+
+    hass.bus.async_listen("battmind_test", _record)
+    return sent
+
+
+@pytest.mark.parametrize("repeat", [0, 300])
+async def test_grid_charging_sends_the_limit_and_again_when_it_changes(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], powers: list[Any], repeat: int
+) -> None:
+    hass.states.async_set(LIMIT_SENSOR, "3000", {"unit_of_measurement": "W"})
+    await _setup(hass, freezer, grid_charge_limit=LIMIT_SENSOR, grid_charging=CHARGE_WITH_LIMIT, repeat_interval={"seconds": repeat})
+    _publish(hass, "grid_charging")
+    await _settle()
+    assert ran == ["grid_charging"] and powers == [3000]
+    hass.states.async_set(LIMIT_SENSOR, "2000", {"unit_of_measurement": "W"})
+    await _settle()
+    assert ran == ["grid_charging"] * 2 and powers == [3000, 2000]
+    # no room: no grid charging, solar charging only until the limit is back
+    hass.states.async_set(LIMIT_SENSOR, "0", {"unit_of_measurement": "W"})
+    await _settle()
+    assert ran[-1] == "force_solar_only_charging"
+    hass.states.async_set(LIMIT_SENSOR, "unavailable")
+    await _settle()
+    assert ran[-1] == "force_solar_only_charging" and ran.count("grid_charging") == 2
+    hass.states.async_set(LIMIT_SENSOR, "1500", {"unit_of_measurement": "W"})
+    await _settle()
+    assert ran[-1] == "grid_charging" and powers[-1] == 1500
+    await _stop(hass)
+
+
+async def test_without_solar_only_steps_no_room_runs_normal_operation(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    hass.states.async_set(LIMIT_SENSOR, "0", {"unit_of_measurement": "W"})
+    await _setup(hass, freezer, grid_charge_limit=LIMIT_SENSOR, force_solar_only_charging=[])
+    _publish(hass, "grid_charging")
+    await _settle()
+    assert ran == ["discharge_allowed"]
+    await _stop(hass)
+
+
+async def test_the_limit_is_only_followed_while_charging_from_the_grid(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], powers: list[Any]
+) -> None:
+    hass.states.async_set(LIMIT_SENSOR, "3000", {"unit_of_measurement": "W"})
+    await _setup(hass, freezer, grid_charge_limit=LIMIT_SENSOR, grid_charging=CHARGE_WITH_LIMIT)
+    _publish(hass, "force_discharge")
+    await _settle()
+    hass.states.async_set(LIMIT_SENSOR, "0", {"unit_of_measurement": "W"})
+    await _settle()
+    await _wait(hass, freezer, 60, step=10)
+    assert ran == ["force_discharge"] and powers == []
+    await _stop(hass)
+
+
+async def test_without_the_limit_sensor_grid_charging_is_as_before(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], powers: list[Any]
+) -> None:
+    await _setup(hass, freezer, grid_charging=CHARGE_WITH_LIMIT)
+    _publish(hass, "grid_charging")
+    await _settle()
+    hass.states.async_set(LIMIT_SENSOR, "0", {"unit_of_measurement": "W"})
+    await _settle()
+    assert ran == ["grid_charging"] and powers == [None]
+    await _stop(hass)
+
+
+@pytest.mark.parametrize("fail_safe", [True, False])
+async def test_a_reload_without_a_repeat_follows_the_limit_again_at_once(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], powers: list[Any], fail_safe: bool
+) -> None:
+    """Saving any automation ends the run that followed the limit: the new run sends the action with the limit of now, and
+    follows it again (also without a repeat and without the fail-safe)."""
+    hass.states.async_set(LIMIT_SENSOR, "3000", {"unit_of_measurement": "W"})
+    await _setup(hass, freezer, grid_charge_limit=LIMIT_SENSOR, grid_charging=CHARGE_WITH_LIMIT, fail_safe=fail_safe)
+    _publish(hass, "grid_charging")
+    await _settle()
+    hass.states.async_set(LIMIT_SENSOR, "2000", {"unit_of_measurement": "W"})
+    await _settle()
+    await _stop(hass)
+    hass.states.async_set(LIMIT_SENSOR, "1000", {"unit_of_measurement": "W"})  # changed while no run was there
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+    ran.clear()
+    powers.clear()
+    hass.bus.async_fire("automation_reloaded")
+    await _settle()
+    assert ran == ["grid_charging"] and powers == [1000]
+    hass.states.async_set(LIMIT_SENSOR, "1500", {"unit_of_measurement": "W"})
+    await _settle()
+    assert powers == [1000, 1500]
+    await _stop(hass)

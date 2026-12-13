@@ -85,6 +85,8 @@ Three things in the actions come from that:
 *AC Charge Policy* stays on *Always Allowed* afterwards. Whether that also lets the inverter charge from
 the grid in normal operation is not verified; see the comment in *Discharge allowed*.
 
+To keep charging within the main fuse, choose the charge power from the fuse, or use BattMind's live limit: [Main fuse](../main-fuse.md#per-inverter) shows what to change for SolarEdge.
+
 ## Forced discharge
 
 ```yaml

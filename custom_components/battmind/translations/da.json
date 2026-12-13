@@ -17,6 +17,14 @@
       },
       "user": {
         "title": "Tilføj BattMind",
+        "description": "Tilføj et husbatteri, eller hovedsikringen, som alle batterier (og Cable Juice Planners biler) deler. Hovedsikringen tilføjes én gang.",
+        "menu_options": {
+          "battery": "Husbatteri",
+          "site": "Hovedsikring"
+        }
+      },
+      "battery": {
+        "title": "Tilføj BattMind",
         "description": "BattMind planlægger hvornår husbatteriet skal lade fra nettet, aflade eller sælge, ud fra priser, forbrug og solprognose. Planen udstilles som sensorer, du bruger i dine egne automationer.\n\n**Entity-prefix** bruges i alle entity id’er, f.eks. `sensor.PREFIX_powerwall_action`. Brug et forskelligt prefix til hver instans (og et andet prefix end PyScript-versionen, hvis begge kører). Det kan ikke ændres bagefter.",
         "data": {
           "entity_prefix": "Entity-prefix",
@@ -27,6 +35,34 @@
           "entity_prefix": "f.eks. battmind, battmind_ha eller garage_batteri",
           "language": "Sprog i entitetsnavne, oversigten, ladehistorikken, ladereglen og notifikationer.",
           "dashboard_icon": "Ikonet for dashboardet i sidepanelet, f.eks. mdi:home-battery. Lad feltet være tomt for standardikonet."
+        }
+      },
+      "site": {
+        "title": "Hovedsikring",
+        "description": "Husets hovedsikring, som alle BattMind-batterier deler. Med **Beskyt hovedsikringen** slået til viser hvert batteris sensor *Grænse for opladning fra nettet* den største effekt, batteriet må tage fra nettet nu, så batterierne tilsammen holder sig inden for sikringen (pladsen deles efter deres ladeeffekt), og Cable Juice Planners el-tilslutning bruger denne sikring, margen, spænding og disse fasesensorer i stedet for sine egne. Slået fra begrænses intet, og Cable Juice Planner bruger sine egne indstillinger.",
+        "data": {
+          "fuse_protection": "Beskyt hovedsikringen",
+          "fuse_l1": "Hovedsikring L1",
+          "fuse_l2": "Hovedsikring L2",
+          "fuse_l3": "Hovedsikring L3",
+          "margin": "Margen",
+          "voltage": "Fasespænding",
+          "phase_l1_entity_id": "Fasesensor L1",
+          "phase_l2_entity_id": "Fasesensor L2",
+          "phase_l3_entity_id": "Fasesensor L3",
+          "home_battery_priority": "Husbatteriets prioritet"
+        },
+        "data_description": {
+          "fuse_protection": "Begrænser alle batteriers opladning fra nettet, og Cable Juice Planners biler, til hovedsikringen minus margenen. Kræver en fasesensor på hver fase.",
+          "fuse_l1": "Fasens hovedsikring (A).",
+          "fuse_l2": "Fasens hovedsikring (A).",
+          "fuse_l3": "Fasens hovedsikring (A).",
+          "margin": "Strøm, der holdes fri under sikringen på hver fase (A).",
+          "voltage": "Bruges til at regne mellem strøm og effekt.",
+          "phase_l1_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
+          "phase_l2_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
+          "phase_l3_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
+          "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner."
         }
       },
       "import_legacy": {
@@ -118,6 +154,18 @@
         },
         "data_description": {
           "unsupported_actions": "Netopladning: reglerne for opladning fra nettet er slået fra (billigste perioder, dyreste perioder, nødvendig før max niveau, negative priser, køb for at sælge). Tvangsafladning: salg fra batteriet er slået fra (maksimer profit, sælg overskydende kWh, før solen, køb for at sælge); gammel energi bliver kun brugt, ikke solgt. Kun solcelleopladning: at gemme energien til senere er slået fra (kun ved profit, prioriter efter energikost, maksimer profit). Bloker solcelleopladning: optimer solcelleopladning er slået fra. Kontakterne beholder deres værdi, men tæller som slået fra."
+        }
+      },
+      "grid_fuse": {
+        "title": "Hovedsikring",
+        "description": "Hvordan dette batteri sidder bag hovedsikringen. Sikringen, margenen og fasesensorerne indstilles på BattMinds **Hovedsikring** (Tilføj integration → BattMind → Hovedsikring), som alle batterier deler. Sensoren *Grænse for opladning fra nettet* viser den største effekt, batteriet må tage fra nettet nu. Din automatisering lader med den (i blueprintet: `grid_charge_power`); er den 0, kører blueprintet *Kun solcelleopladning* i stedet for at lade fra nettet. Planen ændres ikke af den.\n\nUden en hovedsikring, der er beskyttet, viser sensoren den maksimale opladningseffekt.",
+        "data": {
+          "grid_battery_phases": "Batteriet lader på",
+          "grid_min_power": "Mindste opladningseffekt"
+        },
+        "data_description": {
+          "grid_battery_phases": "Tre faser (samme strøm på hver), eller den ene fase, en enfaset inverter sidder på.",
+          "grid_min_power": "Under denne effekt er grænsen 0, og batteriet lader ikke fra nettet (mange invertere kan ikke lade med meget lidt effekt)."
         }
       },
       "consumption": {
@@ -559,10 +607,13 @@
       "no_price_provider": "Vælg mindst én prisleverandør.",
       "price_provider_country": "En valgt prisudbyder har ingen priser i dette land. Strømligning virker kun i Danmark, og Energi Data Service i Danmark, Norge, Sverige, Finland, Estland, Letland, Litauen, Frankrig, Holland, Belgien, Østrig, Tyskland og Luxembourg. Vælg en udbyder, der har priser i dette land, for eksempel Energy Price Forecast (det meste af Europa). Børsprisintegrationerne: Spot Forecast i Tyskland, Luxembourg, Holland og Norge, Elprisprognos i Sverige og Wattcast i Finland, Estland, Letland og Litauen. EPEX Spot og GE-Spot: det meste af Europa (GE-Spot også Australien og USA), Octopus Energy: Storbritannien, Nord Pool: Danmark, Norge, Sverige, Finland, Baltikum, Frankrig, Holland, Belgien, Østrig og Tyskland.",
       "price_provider_no_forecast": "Ingen af de valgte prisudbydere giver en prisprognose, så planlægningen kun ville kunne bruge priserne for i dag og i morgen. Vælg også en anden prisudbyder.",
-      "production_required": "En solprognose kræver en solproduktions-sensor."
+      "production_required": "En solprognose kræver en solproduktions-sensor.",
+      "phase_sensor_required": "Vælg en fasesensor for hver fase, når hovedsikringen er beskyttet.",
+      "fuse_below_margin": "Sikringen skal være større end margenen."
     },
     "abort": {
-      "already_configured": "Allerede konfigureret"
+      "already_configured": "Allerede konfigureret",
+      "site_exists": "Hovedsikringen er allerede tilføjet: ret den under dens egen Konfigurer."
     }
   },
   "options": {
@@ -587,6 +638,7 @@
         "menu_options": {
           "menu_general": "Generelt",
           "menu_battery": "Husbatteri",
+          "menu_grid_fuse": "Hovedsikring",
           "menu_consumption": "Husets forbrug",
           "menu_prices": "Elpriser",
           "menu_solar": "Solceller, vejr og stormvarsel",
@@ -680,6 +732,46 @@
         },
         "data_description": {
           "unsupported_actions": "Netopladning: reglerne for opladning fra nettet er slået fra (billigste perioder, dyreste perioder, nødvendig før max niveau, negative priser, køb for at sælge). Tvangsafladning: salg fra batteriet er slået fra (maksimer profit, sælg overskydende kWh, før solen, køb for at sælge); gammel energi bliver kun brugt, ikke solgt. Kun solcelleopladning: at gemme energien til senere er slået fra (kun ved profit, prioriter efter energikost, maksimer profit). Bloker solcelleopladning: optimer solcelleopladning er slået fra. Kontakterne beholder deres værdi, men tæller som slået fra."
+        }
+      },
+      "grid_fuse": {
+        "title": "Hovedsikring",
+        "description": "Hvordan dette batteri sidder bag hovedsikringen. Sikringen, margenen og fasesensorerne indstilles på BattMinds **Hovedsikring** (Tilføj integration → BattMind → Hovedsikring), som alle batterier deler. Sensoren *Grænse for opladning fra nettet* viser den største effekt, batteriet må tage fra nettet nu. Din automatisering lader med den (i blueprintet: `grid_charge_power`); er den 0, kører blueprintet *Kun solcelleopladning* i stedet for at lade fra nettet. Planen ændres ikke af den.\n\nUden en hovedsikring, der er beskyttet, viser sensoren den maksimale opladningseffekt.",
+        "data": {
+          "grid_battery_phases": "Batteriet lader på",
+          "grid_min_power": "Mindste opladningseffekt"
+        },
+        "data_description": {
+          "grid_battery_phases": "Tre faser (samme strøm på hver), eller den ene fase, en enfaset inverter sidder på.",
+          "grid_min_power": "Under denne effekt er grænsen 0, og batteriet lader ikke fra nettet (mange invertere kan ikke lade med meget lidt effekt)."
+        }
+      },
+      "site": {
+        "title": "Hovedsikring",
+        "description": "Husets hovedsikring, som alle BattMind-batterier deler. Med **Beskyt hovedsikringen** slået til viser hvert batteris sensor *Grænse for opladning fra nettet* den største effekt, batteriet må tage fra nettet nu, så batterierne tilsammen holder sig inden for sikringen (pladsen deles efter deres ladeeffekt), og Cable Juice Planners el-tilslutning bruger denne sikring, margen, spænding og disse fasesensorer i stedet for sine egne. Slået fra begrænses intet, og Cable Juice Planner bruger sine egne indstillinger.",
+        "data": {
+          "fuse_protection": "Beskyt hovedsikringen",
+          "fuse_l1": "Hovedsikring L1",
+          "fuse_l2": "Hovedsikring L2",
+          "fuse_l3": "Hovedsikring L3",
+          "margin": "Margen",
+          "voltage": "Fasespænding",
+          "phase_l1_entity_id": "Fasesensor L1",
+          "phase_l2_entity_id": "Fasesensor L2",
+          "phase_l3_entity_id": "Fasesensor L3",
+          "home_battery_priority": "Husbatteriets prioritet"
+        },
+        "data_description": {
+          "fuse_protection": "Begrænser alle batteriers opladning fra nettet, og Cable Juice Planners biler, til hovedsikringen minus margenen. Kræver en fasesensor på hver fase.",
+          "fuse_l1": "Fasens hovedsikring (A).",
+          "fuse_l2": "Fasens hovedsikring (A).",
+          "fuse_l3": "Fasens hovedsikring (A).",
+          "margin": "Strøm, der holdes fri under sikringen på hver fase (A).",
+          "voltage": "Bruges til at regne mellem strøm og effekt.",
+          "phase_l1_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
+          "phase_l2_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
+          "phase_l3_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
+          "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner."
         }
       },
       "consumption": {
@@ -1157,7 +1249,9 @@
       "no_price_provider": "Vælg mindst én prisleverandør.",
       "price_provider_country": "En valgt prisudbyder har ingen priser i dette land. Strømligning virker kun i Danmark, og Energi Data Service i Danmark, Norge, Sverige, Finland, Estland, Letland, Litauen, Frankrig, Holland, Belgien, Østrig, Tyskland og Luxembourg. Vælg en udbyder, der har priser i dette land, for eksempel Energy Price Forecast (det meste af Europa). Børsprisintegrationerne: Spot Forecast i Tyskland, Luxembourg, Holland og Norge, Elprisprognos i Sverige og Wattcast i Finland, Estland, Letland og Litauen. EPEX Spot og GE-Spot: det meste af Europa (GE-Spot også Australien og USA), Octopus Energy: Storbritannien, Nord Pool: Danmark, Norge, Sverige, Finland, Baltikum, Frankrig, Holland, Belgien, Østrig og Tyskland.",
       "price_provider_no_forecast": "Ingen af de valgte prisudbydere giver en prisprognose, så planlægningen kun ville kunne bruge priserne for i dag og i morgen. Vælg også en anden prisudbyder.",
-      "production_required": "En solprognose kræver en solproduktions-sensor."
+      "production_required": "En solprognose kræver en solproduktions-sensor.",
+      "phase_sensor_required": "Vælg en fasesensor for hver fase, når hovedsikringen er beskyttet.",
+      "fuse_below_margin": "Sikringen skal være større end margenen."
     },
     "abort": {
       "backup_exported": "Backuppen blev gemt som **{file}**.",
@@ -1183,6 +1277,21 @@
         "force_discharge": "Tvangsafladning til nettet (force_discharge)",
         "force_solar_only_charging": "Kun solcelleopladning, ingen afladning (force_solar_only_charging)",
         "blocked_solar_charge": "Bloker solcelleopladning (blocked_solar_charge)"
+      }
+    },
+    "grid_battery_phases": {
+      "options": {
+        "three": "Tre faser",
+        "l1": "Én fase: L1",
+        "l2": "Én fase: L2",
+        "l3": "Én fase: L3"
+      }
+    },
+    "home_battery_priority": {
+      "options": {
+        "battery_first": "Husbatteriet først",
+        "urgent_cars_first": "Hastende biler først, så husbatteriet",
+        "cars_first": "Bilerne først"
       }
     },
     "import_source": {
@@ -1720,6 +1829,9 @@
       },
       "flexible_surplus": {
         "name": "Soloverskud til andre forbrugere"
+      },
+      "grid_charge_limit": {
+        "name": "Grænse for opladning fra nettet"
       },
       "current_charging_rule": {
         "name": "Nuværende lade regel"

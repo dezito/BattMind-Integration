@@ -63,6 +63,9 @@
       },
       "flexible_surplus": {
         "default": "mdi:solar-power-variant"
+      },
+      "grid_charge_limit": {
+        "default": "mdi:transmission-tower-import"
       }
     },
     "switch": {

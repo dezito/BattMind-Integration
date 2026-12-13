@@ -77,6 +77,8 @@ inverter with a battery, using its `deye_hybrid` definition.
     entity_id: switch.deye_battery_grid_charging
 ```
 
+To keep charging within the main fuse, choose the charge power from the fuse, or use BattMind's live limit: [Main fuse](../main-fuse.md#per-inverter) shows what to change for Deye.
+
 ## Forced discharge
 
 ```yaml

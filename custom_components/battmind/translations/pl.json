@@ -69,6 +69,18 @@
           "unsupported_actions": "Ładowanie z sieci: reguły ładowania z sieci są wyłączone (najtańsze okresy, najdroższe okresy, przed osiągnięciem maksymalnego poziomu, ujemne ceny, kup, aby sprzedać). Wymuszone rozładowanie: sprzedaż z baterii jest wyłączona (maksymalizuj zysk, sprzedaj nadwyżkę kWh, przed słońcem, kup, aby sprzedać); stara energia jest tylko zużywana, nie sprzedawana. Tylko ładowanie słoneczne: zatrzymywanie energii na później jest wyłączone (tylko przy zysku, priorytet wg kosztu energii, maksymalizuj zysk). Blokuj ładowanie słoneczne: optymalizacja ładowania energią słoneczną jest wyłączona. Przełączniki zachowują swoją wartość, ale są traktowane jako wyłączone."
         }
       },
+      "grid_fuse": {
+        "title": "Zabezpieczenie główne",
+        "description": "Jak ten magazyn jest podłączony za zabezpieczeniem głównym. Zabezpieczenie, zapas i czujniki faz ustawia się w **Zabezpieczeniu głównym** BattMind (Dodaj integrację → BattMind → Zabezpieczenie główne), które dzielą wszystkie magazyny. Czujnik *Limit ładowania z sieci* pokazuje największą moc, jaką magazyn może teraz pobrać z sieci. Twoja automatyzacja ładuje z tą mocą (w blueprincie: `grid_charge_power`); gdy wynosi 0, blueprint uruchamia *Tylko ładowanie słoneczne* zamiast ładowania z sieci. Plan się przez to nie zmienia.\n\nBez chronionego zabezpieczenia głównego czujnik pokazuje maksymalną moc ładowania.",
+        "data": {
+          "grid_battery_phases": "Magazyn ładuje się na",
+          "grid_min_power": "Najmniejsza moc ładowania"
+        },
+        "data_description": {
+          "grid_battery_phases": "Trzy fazy (na każdej ten sam prąd) albo jedna faza, do której podłączony jest jednofazowy falownik.",
+          "grid_min_power": "Poniżej tej mocy limit wynosi 0 i magazyn nie ładuje się z sieci (wiele falowników nie potrafi ładować bardzo małą mocą)."
+        }
+      },
       "consumption": {
         "data_description": {
           "power_consumption_entity_id": "Zużycie domu (encja w watach), nie zużycie z sieci",
@@ -514,6 +526,14 @@
         }
       },
       "user": {
+        "title": "Dodaj BattMind",
+        "description": "Dodaj magazyn energii albo zabezpieczenie główne, które dzielą wszystkie magazyny (i auta Cable Juice Planner). Zabezpieczenie główne dodaje się raz.",
+        "menu_options": {
+          "battery": "Magazyn energii",
+          "site": "Zabezpieczenie główne"
+        }
+      },
+      "battery": {
         "data": {
           "entity_prefix": "Prefiks encji",
           "language": "Język",
@@ -526,10 +546,39 @@
         },
         "description": "BattMind planuje, kiedy bateria domowa ma ładować się z sieci, rozładowywać lub sprzedawać, na podstawie cen, zużycia i prognozy słonecznej. Plan jest publikowany jako czujniki, których używasz we własnych automatyzacjach.\n\n**Prefiks encji** jest używany w każdym identyfikatorze encji, np. `sensor.PREFIX_powerwall_action`. Użyj innego prefiksu dla każdej instancji (i innego niż wersja PyScript, jeśli działają obie). Nie można go później zmienić.",
         "title": "Dodaj BattMind"
+      },
+      "site": {
+        "title": "Zabezpieczenie główne",
+        "description": "Zabezpieczenie główne domu, które dzielą wszystkie magazyny BattMind. Gdy **Chroń zabezpieczenie główne** jest włączone, czujnik *Limit ładowania z sieci* każdego magazynu pokazuje największą moc, jaką może on teraz pobrać z sieci, tak aby magazyny razem mieściły się w zabezpieczeniu (miejsce dzieli się według ich mocy ładowania), a przyłącze Cable Juice Planner używa tego zabezpieczenia, zapasu, napięcia i tych czujników faz zamiast własnych. Gdy jest wyłączone, nic nie jest ograniczane, a Cable Juice Planner używa własnych ustawień.",
+        "data": {
+          "fuse_protection": "Chroń zabezpieczenie główne",
+          "fuse_l1": "Zabezpieczenie główne L1",
+          "fuse_l2": "Zabezpieczenie główne L2",
+          "fuse_l3": "Zabezpieczenie główne L3",
+          "margin": "Zapas",
+          "voltage": "Napięcie fazowe",
+          "phase_l1_entity_id": "Czujnik fazy L1",
+          "phase_l2_entity_id": "Czujnik fazy L2",
+          "phase_l3_entity_id": "Czujnik fazy L3",
+          "home_battery_priority": "Priorytet magazynu energii"
+        },
+        "data_description": {
+          "fuse_protection": "Ogranicza ładowanie z sieci każdego magazynu oraz auta Cable Juice Planner do zabezpieczenia głównego minus zapas. Wymaga czujnika na każdej fazie.",
+          "fuse_l1": "Zabezpieczenie główne fazy (A).",
+          "fuse_l2": "Zabezpieczenie główne fazy (A).",
+          "fuse_l3": "Zabezpieczenie główne fazy (A).",
+          "margin": "Prąd pozostawiony wolny poniżej zabezpieczenia na każdej fazie (A).",
+          "voltage": "Służy do przeliczania między prądem a mocą.",
+          "phase_l1_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
+          "phase_l2_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
+          "phase_l3_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
+          "home_battery_priority": "Czy ładowanie magazynów energii z sieci, czy auta Cable Juice Planner dostają prąd jako pierwsze. Najpierw magazyn energii: magazyn może wziąć prąd ładujących się aut, które są wtedy ograniczane. Najpierw pilne auta: auto poniżej dziennego minimum lub z bliską podróżą idzie przed magazynem. Najpierw auta: magazyn dostaje tylko to, co zostawią auta."
+        }
       }
     },
     "abort": {
-      "already_configured": "Już skonfigurowano"
+      "already_configured": "Już skonfigurowano",
+      "site_exists": "Zabezpieczenie główne jest już dodane: zmień je w jego własnym Konfiguruj."
     },
     "error": {
       "price_sensor_required": "Wybierz ten czujnik. Jeśli go nie masz, zatwierdź ponownie bez niego, aby wrócić do dostawców cen.",
@@ -562,7 +611,9 @@
       "price_provider_no_forecast": "Żaden z wybranych dostawców cen nie podaje prognozy cen, więc planowanie mogłoby używać tylko cen na dziś i jutro. Wybierz dodatkowo innego dostawcę cen.",
       "prefix_entities_exist": "Encje z tym prefiksem już istnieją (np. z wersji PyScript). Wybierz inny prefiks, aby uruchomić obie jednocześnie.",
       "prefix_in_use": "Ten prefiks jest już używany przez inny wpis BattMind.",
-      "production_required": "Prognoza słoneczna wymaga czujnika produkcji słonecznej."
+      "production_required": "Prognoza słoneczna wymaga czujnika produkcji słonecznej.",
+      "phase_sensor_required": "Wybierz czujnik fazy dla każdej fazy, gdy zabezpieczenie główne jest chronione.",
+      "fuse_below_margin": "Zabezpieczenie musi być większe niż zapas."
     }
   },
   "options": {
@@ -633,6 +684,46 @@
         },
         "data_description": {
           "unsupported_actions": "Ładowanie z sieci: reguły ładowania z sieci są wyłączone (najtańsze okresy, najdroższe okresy, przed osiągnięciem maksymalnego poziomu, ujemne ceny, kup, aby sprzedać). Wymuszone rozładowanie: sprzedaż z baterii jest wyłączona (maksymalizuj zysk, sprzedaj nadwyżkę kWh, przed słońcem, kup, aby sprzedać); stara energia jest tylko zużywana, nie sprzedawana. Tylko ładowanie słoneczne: zatrzymywanie energii na później jest wyłączone (tylko przy zysku, priorytet wg kosztu energii, maksymalizuj zysk). Blokuj ładowanie słoneczne: optymalizacja ładowania energią słoneczną jest wyłączona. Przełączniki zachowują swoją wartość, ale są traktowane jako wyłączone."
+        }
+      },
+      "grid_fuse": {
+        "title": "Zabezpieczenie główne",
+        "description": "Jak ten magazyn jest podłączony za zabezpieczeniem głównym. Zabezpieczenie, zapas i czujniki faz ustawia się w **Zabezpieczeniu głównym** BattMind (Dodaj integrację → BattMind → Zabezpieczenie główne), które dzielą wszystkie magazyny. Czujnik *Limit ładowania z sieci* pokazuje największą moc, jaką magazyn może teraz pobrać z sieci. Twoja automatyzacja ładuje z tą mocą (w blueprincie: `grid_charge_power`); gdy wynosi 0, blueprint uruchamia *Tylko ładowanie słoneczne* zamiast ładowania z sieci. Plan się przez to nie zmienia.\n\nBez chronionego zabezpieczenia głównego czujnik pokazuje maksymalną moc ładowania.",
+        "data": {
+          "grid_battery_phases": "Magazyn ładuje się na",
+          "grid_min_power": "Najmniejsza moc ładowania"
+        },
+        "data_description": {
+          "grid_battery_phases": "Trzy fazy (na każdej ten sam prąd) albo jedna faza, do której podłączony jest jednofazowy falownik.",
+          "grid_min_power": "Poniżej tej mocy limit wynosi 0 i magazyn nie ładuje się z sieci (wiele falowników nie potrafi ładować bardzo małą mocą)."
+        }
+      },
+      "site": {
+        "title": "Zabezpieczenie główne",
+        "description": "Zabezpieczenie główne domu, które dzielą wszystkie magazyny BattMind. Gdy **Chroń zabezpieczenie główne** jest włączone, czujnik *Limit ładowania z sieci* każdego magazynu pokazuje największą moc, jaką może on teraz pobrać z sieci, tak aby magazyny razem mieściły się w zabezpieczeniu (miejsce dzieli się według ich mocy ładowania), a przyłącze Cable Juice Planner używa tego zabezpieczenia, zapasu, napięcia i tych czujników faz zamiast własnych. Gdy jest wyłączone, nic nie jest ograniczane, a Cable Juice Planner używa własnych ustawień.",
+        "data": {
+          "fuse_protection": "Chroń zabezpieczenie główne",
+          "fuse_l1": "Zabezpieczenie główne L1",
+          "fuse_l2": "Zabezpieczenie główne L2",
+          "fuse_l3": "Zabezpieczenie główne L3",
+          "margin": "Zapas",
+          "voltage": "Napięcie fazowe",
+          "phase_l1_entity_id": "Czujnik fazy L1",
+          "phase_l2_entity_id": "Czujnik fazy L2",
+          "phase_l3_entity_id": "Czujnik fazy L3",
+          "home_battery_priority": "Priorytet magazynu energii"
+        },
+        "data_description": {
+          "fuse_protection": "Ogranicza ładowanie z sieci każdego magazynu oraz auta Cable Juice Planner do zabezpieczenia głównego minus zapas. Wymaga czujnika na każdej fazie.",
+          "fuse_l1": "Zabezpieczenie główne fazy (A).",
+          "fuse_l2": "Zabezpieczenie główne fazy (A).",
+          "fuse_l3": "Zabezpieczenie główne fazy (A).",
+          "margin": "Prąd pozostawiony wolny poniżej zabezpieczenia na każdej fazie (A).",
+          "voltage": "Służy do przeliczania między prądem a mocą.",
+          "phase_l1_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
+          "phase_l2_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
+          "phase_l3_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
+          "home_battery_priority": "Czy ładowanie magazynów energii z sieci, czy auta Cable Juice Planner dostają prąd jako pierwsze. Najpierw magazyn energii: magazyn może wziąć prąd ładujących się aut, które są wtedy ograniczane. Najpierw pilne auta: auto poniżej dziennego minimum lub z bliską podróżą idzie przed magazynem. Najpierw auta: magazyn dostaje tylko to, co zostawią auta."
         }
       },
       "consumption": {
@@ -1073,6 +1164,7 @@
           "menu_advanced": "Planowanie i przechowywanie danych",
           "menu_notifications": "Powiadomienia push",
           "menu_battery": "Bateria domowa",
+          "menu_grid_fuse": "Zabezpieczenie główne",
           "menu_consumption": "Zużycie domu",
           "menu_general": "Ogólne",
           "menu_prices": "Ceny energii",
@@ -1162,7 +1254,9 @@
       "price_provider_no_forecast": "Żaden z wybranych dostawców cen nie podaje prognozy cen, więc planowanie mogłoby używać tylko cen na dziś i jutro. Wybierz dodatkowo innego dostawcę cen.",
       "prefix_entities_exist": "Encje z tym prefiksem już istnieją (np. z wersji PyScript). Wybierz inny prefiks, aby uruchomić obie jednocześnie.",
       "prefix_in_use": "Ten prefiks jest już używany przez inny wpis BattMind.",
-      "production_required": "Prognoza słoneczna wymaga czujnika produkcji słonecznej."
+      "production_required": "Prognoza słoneczna wymaga czujnika produkcji słonecznej.",
+      "phase_sensor_required": "Wybierz czujnik fazy dla każdej fazy, gdy zabezpieczenie główne jest chronione.",
+      "fuse_below_margin": "Zabezpieczenie musi być większe niż zapas."
     }
   },
   "entity": {
@@ -1540,6 +1634,9 @@
       "flexible_surplus": {
         "name": "Nadwyżka słoneczna dla innych odbiorników"
       },
+      "grid_charge_limit": {
+        "name": "Limit ładowania z sieci"
+      },
       "current_charging_rule": {
         "name": "Aktualna reguła ładowania"
       },
@@ -1762,6 +1859,21 @@
         "force_discharge": "Wymuszone rozładowanie do sieci (force_discharge)",
         "force_solar_only_charging": "Tylko ładowanie słoneczne, bez rozładowania (force_solar_only_charging)",
         "blocked_solar_charge": "Blokuj ładowanie słoneczne (blocked_solar_charge)"
+      }
+    },
+    "grid_battery_phases": {
+      "options": {
+        "three": "Trzy fazy",
+        "l1": "Jedna faza: L1",
+        "l2": "Jedna faza: L2",
+        "l3": "Jedna faza: L3"
+      }
+    },
+    "home_battery_priority": {
+      "options": {
+        "battery_first": "Najpierw magazyn energii",
+        "urgent_cars_first": "Najpierw pilne auta, potem magazyn energii",
+        "cars_first": "Najpierw auta"
       }
     },
     "restore_backup": {

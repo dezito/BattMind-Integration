@@ -11,13 +11,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, backup_options, list_backups
-from ..const import CONF_ENTITY_PREFIX, DEFAULT_ENTITY_PREFIX, DOMAIN, NUMBER_SETTINGS, OPTIONS_VERSION, SENSOR_KEYS, dashboard_icon, default_options, normalize_language, price_scale, strip_removed_options
+from ..const import CONF_ENTITY_PREFIX, CONF_SITE, DEFAULT_ENTITY_PREFIX, DOMAIN, NUMBER_SETTINGS, OPTIONS_VERSION, SENSOR_KEYS, SITE_TITLE, dashboard_icon, default_options, is_site_entry, normalize_language, price_scale, strip_removed_options
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
 from .pages import BattMindFlowPages
 from .options import BattMindOptionsFlow
 from .schema import CONFIG_FLOW_STEPS, normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, SELECTORS, options_from_legacy
+from .site import SITE_STEP, BattMindSiteOptionsFlow, site_defaults, site_errors, site_options, site_schema
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
 ENERGY_OPTION_KEYS = {
@@ -50,6 +51,8 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        if is_site_entry(config_entry):
+            return BattMindSiteOptionsFlow()
         return BattMindOptionsFlow()
 
     def _placeholders(self) -> dict[str, str]:
@@ -66,11 +69,32 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
                 found.append(entity_id)
         return found
 
+    def _site_exists(self) -> bool:
+        return any(is_site_entry(entry) for entry in self._async_current_entries())
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A battery, or the main fuse (once), which every battery shares (as Cable Juice Planner's grid connection)."""
+        if self._site_exists():
+            return await self.async_step_battery()
+        return self.async_show_menu(step_id="user", menu_options=["battery", "site"])
+
+    async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._site_exists():
+            return self.async_abort(reason="site_exists")
+        errors: dict[str, str] = {}
+        values = site_defaults(self.hass)
+        if user_input is not None:
+            options = site_options(user_input)
+            if not (errors := site_errors(options)):
+                return self.async_create_entry(title=SITE_TITLE, data={CONF_SITE: True}, options=options)
+            values = {**values, **options}
+        return self.async_show_form(step_id=SITE_STEP, data_schema=site_schema(values), errors=errors)
+
+    async def async_step_battery(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             prefix = user_input[CONF_ENTITY_PREFIX].strip().lower()
-            used = {entry.data.get(CONF_ENTITY_PREFIX) for entry in self._async_current_entries()}
+            used = {entry.data.get(CONF_ENTITY_PREFIX) for entry in self._async_current_entries() if not is_site_entry(entry)}
             icon = normalize_input(["dashboard_icon"], user_input)
             if errors := validate_step("user", icon):
                 pass
@@ -105,7 +129,7 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
                 vol.Optional("dashboard_icon", description={"suggested_value": dashboard_icon(None)}): SELECTORS["dashboard_icon"],
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="battery", data_schema=schema, errors=errors)
 
     async def _async_legacy_or_next(self) -> ConfigFlowResult:
         self._legacy_sources = await self.hass.async_add_executor_job(find_legacy_sources, self.hass.config.config_dir)

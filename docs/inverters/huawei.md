@@ -27,6 +27,8 @@ device's id (shown in the address bar on the device's page).
     power: 5000
 ```
 
+To keep charging within the main fuse, choose the charge power from the fuse, or use BattMind's live limit: [Main fuse](../main-fuse.md#per-inverter) shows what to change for Huawei Solar.
+
 ## Forced discharge
 
 ```yaml

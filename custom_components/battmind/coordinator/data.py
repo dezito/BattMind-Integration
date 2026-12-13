@@ -176,6 +176,7 @@ class CoordinatorData:
             sun_events=self._sun_events(now),
             ev_charging=self._ev_charging_snapshot(),
             storm_alert=self._storm_snapshot(),
+            fuse_held=self.grid_limiter.held_seconds(now) if self.grid_limiter is not None else {},
         )
         if include_prices:
             snapshot.price_data = self._price_snapshot()

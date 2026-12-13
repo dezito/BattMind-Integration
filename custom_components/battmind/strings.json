@@ -17,6 +17,14 @@
       },
       "user": {
         "title": "Add BattMind",
+        "description": "Add a home battery, or the main fuse that every battery (and Cable Juice Planner's cars) share. The main fuse is added once.",
+        "menu_options": {
+          "battery": "Home battery",
+          "site": "Main fuse"
+        }
+      },
+      "battery": {
+        "title": "Add BattMind",
         "description": "BattMind plans when the home battery should charge from the grid, discharge or sell, based on prices, consumption and solar forecast. The plan is published as sensors you use in your own automations.\n\n**Entity prefix** is used in every entity id, e.g. `sensor.PREFIX_powerwall_action`. Use a different prefix for each instance (and another prefix than the PyScript version if both run). It cannot be changed later.",
         "data": {
           "entity_prefix": "Entity prefix",
@@ -27,6 +35,34 @@
           "entity_prefix": "e.g. battmind, battmind_ha or garage_battery",
           "language": "Language used for entity names, the overview, charging history, charging rule and notifications.",
           "dashboard_icon": "Icon of the dashboard in the sidebar, e.g. mdi:home-battery. Leave empty for the default icon."
+        }
+      },
+      "site": {
+        "title": "Main fuse",
+        "description": "The house's main fuse, shared by every BattMind battery. With **Protect the main fuse** on, each battery's sensor *Grid charge limit* shows the most power it may take from the grid now, so that the batteries together stay within the fuse (the room is split by their charge power), and Cable Juice Planner's grid connection uses this fuse, margin, voltage and these phase sensors instead of its own. Off, nothing is limited and Cable Juice Planner uses its own settings.",
+        "data": {
+          "fuse_protection": "Protect the main fuse",
+          "fuse_l1": "Main fuse L1",
+          "fuse_l2": "Main fuse L2",
+          "fuse_l3": "Main fuse L3",
+          "margin": "Margin",
+          "voltage": "Phase voltage",
+          "phase_l1_entity_id": "Phase sensor L1",
+          "phase_l2_entity_id": "Phase sensor L2",
+          "phase_l3_entity_id": "Phase sensor L3",
+          "home_battery_priority": "Home battery priority"
+        },
+        "data_description": {
+          "fuse_protection": "Limits every battery's grid charging, and Cable Juice Planner's cars, to the main fuse minus the margin. Needs a phase sensor on every phase.",
+          "fuse_l1": "The main fuse of the phase (A).",
+          "fuse_l2": "The main fuse of the phase (A).",
+          "fuse_l3": "The main fuse of the phase (A).",
+          "margin": "Current kept free below the fuse on every phase (A).",
+          "voltage": "Used to convert between current and power.",
+          "phase_l1_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
+          "phase_l2_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
+          "phase_l3_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
+          "home_battery_priority": "Whether the home batteries' charging from the grid or Cable Juice Planner's cars get the current first. Home battery first: the battery may take the current of charging cars, which are then limited. Urgent cars first: a car under the daily minimum or with a trip soon comes before the battery. Cars first: the battery only gets what the cars leave."
         }
       },
       "import_legacy": {
@@ -118,6 +154,18 @@
         },
         "data_description": {
           "unsupported_actions": "Grid charging: the grid charging rules are off (cheapest periods, most expensive periods, required before max level, negative prices, buy to sell). Force discharge: selling from the battery is off (maximise profit, sell excess kWh, before the sun, buy to sell); old energy is only used, not sold. Solar only charging: holding the energy for later is off (profit only, prioritise by energy cost, maximise profit). Block solar charging: optimise solar charging is off. The switches keep their value, but count as off."
+        }
+      },
+      "grid_fuse": {
+        "title": "Main fuse",
+        "description": "How this battery sits behind the main fuse. The fuse, the margin and the phase sensors are set on BattMind's **Main fuse** (Add integration → BattMind → Main fuse), which every battery shares. The sensor *Grid charge limit* shows the most power the battery may take from the grid now. Your automation charges with it (in the blueprint: `grid_charge_power`); when it is 0, the blueprint runs *Solar charging only* instead of charging from the grid. The plan is not changed by it.\n\nWithout a main fuse that is protected, the sensor shows the max charging power.",
+        "data": {
+          "grid_battery_phases": "The battery charges on",
+          "grid_min_power": "Least charging power"
+        },
+        "data_description": {
+          "grid_battery_phases": "Three phases (the same current on each), or the one phase a single-phase inverter is on.",
+          "grid_min_power": "Below this power the limit is 0 and the battery does not charge from the grid (many inverters can't charge with very little power)."
         }
       },
       "consumption": {
@@ -559,10 +607,13 @@
       "no_price_provider": "Choose at least one price provider.",
       "price_provider_country": "A chosen price provider has no prices in this country. Strømligning only works in Denmark, and Energi Data Service in Denmark, Norway, Sweden, Finland, Estonia, Latvia, Lithuania, France, the Netherlands, Belgium, Austria, Germany and Luxembourg. Choose a provider that has prices in this country, for example Energy Price Forecast (most of Europe). The spot forecast integrations: Spot Forecast in Germany, Luxembourg, the Netherlands and Norway, Elprisprognos in Sweden and Wattcast in Finland, Estonia, Latvia and Lithuania. EPEX Spot and GE-Spot: most of Europe (GE-Spot also Australia and the USA), Octopus Energy: Great Britain, Nord Pool: Denmark, Norway, Sweden, Finland, the Baltics, France, the Netherlands, Belgium, Austria and Germany.",
       "price_provider_no_forecast": "None of the chosen price providers gives a price forecast, so planning could only use the prices of today and tomorrow. Choose another price provider as well.",
-      "production_required": "A solar forecast requires a solar production sensor."
+      "production_required": "A solar forecast requires a solar production sensor.",
+      "phase_sensor_required": "Choose a phase sensor for every phase while the main fuse is protected.",
+      "fuse_below_margin": "The fuse must be larger than the margin."
     },
     "abort": {
-      "already_configured": "Already configured"
+      "already_configured": "Already configured",
+      "site_exists": "The main fuse is already added: change it under its own Configure."
     }
   },
   "options": {
@@ -587,6 +638,7 @@
         "menu_options": {
           "menu_general": "General",
           "menu_battery": "Home battery",
+          "menu_grid_fuse": "Main fuse",
           "menu_consumption": "House consumption",
           "menu_prices": "Electricity prices",
           "menu_solar": "Solar panels, weather and storm warning",
@@ -680,6 +732,46 @@
         },
         "data_description": {
           "unsupported_actions": "Grid charging: the grid charging rules are off (cheapest periods, most expensive periods, required before max level, negative prices, buy to sell). Force discharge: selling from the battery is off (maximise profit, sell excess kWh, before the sun, buy to sell); old energy is only used, not sold. Solar only charging: holding the energy for later is off (profit only, prioritise by energy cost, maximise profit). Block solar charging: optimise solar charging is off. The switches keep their value, but count as off."
+        }
+      },
+      "grid_fuse": {
+        "title": "Main fuse",
+        "description": "How this battery sits behind the main fuse. The fuse, the margin and the phase sensors are set on BattMind's **Main fuse** (Add integration → BattMind → Main fuse), which every battery shares. The sensor *Grid charge limit* shows the most power the battery may take from the grid now. Your automation charges with it (in the blueprint: `grid_charge_power`); when it is 0, the blueprint runs *Solar charging only* instead of charging from the grid. The plan is not changed by it.\n\nWithout a main fuse that is protected, the sensor shows the max charging power.",
+        "data": {
+          "grid_battery_phases": "The battery charges on",
+          "grid_min_power": "Least charging power"
+        },
+        "data_description": {
+          "grid_battery_phases": "Three phases (the same current on each), or the one phase a single-phase inverter is on.",
+          "grid_min_power": "Below this power the limit is 0 and the battery does not charge from the grid (many inverters can't charge with very little power)."
+        }
+      },
+      "site": {
+        "title": "Main fuse",
+        "description": "The house's main fuse, shared by every BattMind battery. With **Protect the main fuse** on, each battery's sensor *Grid charge limit* shows the most power it may take from the grid now, so that the batteries together stay within the fuse (the room is split by their charge power), and Cable Juice Planner's grid connection uses this fuse, margin, voltage and these phase sensors instead of its own. Off, nothing is limited and Cable Juice Planner uses its own settings.",
+        "data": {
+          "fuse_protection": "Protect the main fuse",
+          "fuse_l1": "Main fuse L1",
+          "fuse_l2": "Main fuse L2",
+          "fuse_l3": "Main fuse L3",
+          "margin": "Margin",
+          "voltage": "Phase voltage",
+          "phase_l1_entity_id": "Phase sensor L1",
+          "phase_l2_entity_id": "Phase sensor L2",
+          "phase_l3_entity_id": "Phase sensor L3",
+          "home_battery_priority": "Home battery priority"
+        },
+        "data_description": {
+          "fuse_protection": "Limits every battery's grid charging, and Cable Juice Planner's cars, to the main fuse minus the margin. Needs a phase sensor on every phase.",
+          "fuse_l1": "The main fuse of the phase (A).",
+          "fuse_l2": "The main fuse of the phase (A).",
+          "fuse_l3": "The main fuse of the phase (A).",
+          "margin": "Current kept free below the fuse on every phase (A).",
+          "voltage": "Used to convert between current and power.",
+          "phase_l1_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
+          "phase_l2_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
+          "phase_l3_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
+          "home_battery_priority": "Whether the home batteries' charging from the grid or Cable Juice Planner's cars get the current first. Home battery first: the battery may take the current of charging cars, which are then limited. Urgent cars first: a car under the daily minimum or with a trip soon comes before the battery. Cars first: the battery only gets what the cars leave."
         }
       },
       "consumption": {
@@ -1157,7 +1249,9 @@
       "no_price_provider": "Choose at least one price provider.",
       "price_provider_country": "A chosen price provider has no prices in this country. Strømligning only works in Denmark, and Energi Data Service in Denmark, Norway, Sweden, Finland, Estonia, Latvia, Lithuania, France, the Netherlands, Belgium, Austria, Germany and Luxembourg. Choose a provider that has prices in this country, for example Energy Price Forecast (most of Europe). The spot forecast integrations: Spot Forecast in Germany, Luxembourg, the Netherlands and Norway, Elprisprognos in Sweden and Wattcast in Finland, Estonia, Latvia and Lithuania. EPEX Spot and GE-Spot: most of Europe (GE-Spot also Australia and the USA), Octopus Energy: Great Britain, Nord Pool: Denmark, Norway, Sweden, Finland, the Baltics, France, the Netherlands, Belgium, Austria and Germany.",
       "price_provider_no_forecast": "None of the chosen price providers gives a price forecast, so planning could only use the prices of today and tomorrow. Choose another price provider as well.",
-      "production_required": "A solar forecast requires a solar production sensor."
+      "production_required": "A solar forecast requires a solar production sensor.",
+      "phase_sensor_required": "Choose a phase sensor for every phase while the main fuse is protected.",
+      "fuse_below_margin": "The fuse must be larger than the margin."
     },
     "abort": {
       "backup_exported": "The backup was saved as **{file}**.",
@@ -1183,6 +1277,21 @@
         "force_discharge": "Force discharge to the grid (force_discharge)",
         "force_solar_only_charging": "Solar only charging, no discharging (force_solar_only_charging)",
         "blocked_solar_charge": "Block solar charging (blocked_solar_charge)"
+      }
+    },
+    "grid_battery_phases": {
+      "options": {
+        "three": "Three phases",
+        "l1": "One phase: L1",
+        "l2": "One phase: L2",
+        "l3": "One phase: L3"
+      }
+    },
+    "home_battery_priority": {
+      "options": {
+        "battery_first": "Home battery first",
+        "urgent_cars_first": "Urgent cars first, then the home battery",
+        "cars_first": "Cars first"
       }
     },
     "import_source": {
@@ -1720,6 +1829,9 @@
       },
       "flexible_surplus": {
         "name": "Solar surplus for other consumers"
+      },
+      "grid_charge_limit": {
+        "name": "Grid charge limit"
       },
       "current_charging_rule": {
         "name": "Current charging rule"

@@ -6,8 +6,11 @@ For contributors and coding agents. Linked from `AGENTS.md`.
 custom_components/battmind/             The HA integration (HACS payload)
 ├── __init__.py                          Integration setup and platform forwarding
 ├── coordinator/                         Shared data, updates, events, and lifecycle
-├── config_flow.py / flow/               Setup/options flow, pages, and schemas
+│   └── grid_limit.py                    The main fuse limit (sensor `grid_charge_limit`): `GridPool` calculates every battery together (`allocate()`) from the main fuse entry's phase sensors (`utils/site.py`) and Cable Juice Planner's share (`utils/cjp.py`); `GridChargeLimiter` per battery reads its power and action, publishes, and counts the time grid charging is held at 0 for the plan check (`held_seconds()` → `Snapshot.fuse_held`); the rules are in `utils/grid_limit.py`
+├── config_flow.py / flow/               Setup/options flow, pages, and schemas; the first menu (battery or main fuse) is in `flow/entry.py`
+│   └── site.py                          The main fuse entry's page and options flow (pre-filled from Cable Juice Planner's site)
 ├── const/                               Configuration, settings, and signal constants
+│   └── site.py                          The main fuse entry (`data.site`): its fields, defaults, priorities and update signal; Cable Juice Planner reads these keys
 ├── engine/                              Planning and battery analysis
 │   ├── engine.py / planning.py          Calculation orchestration
 │   ├── optimizer.py / planner/          Optimization and charge/discharge decisions
@@ -52,6 +55,9 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
 │   ├── consumption_history.py           The rows of an hour's consumption history the forecast reads: the same weekday's from 4 of them, else every day's (`weekday_rows()`; byte-identical with Cable Juice Planner, test `tests/test_consumption_history.py` too)
 │   ├── standby.py                       The standby use of the battery system, measured at rest at the minimum level with a draw on the power sensor (`analysis_db["standby"]`, always; shown on the analysis page; the plan takes it from the battery only with the switch `standby_drain_in_plan`: `engine/battery.py` `standby_in_plan()`, `OptimizerConfig.standby_drain`, `charging_flow.py`)
+│   ├── grid_limit.py                    The main fuse limit's pure rules: phase readings, room per phase, cut at once, raise slowly, minimum hold (`next_limit()`); several batteries together, split by charge power (`allocate()`)
+│   ├── site.py                          The main fuse entry's options (`site_options()`, `protected_site()`): None when it is missing, disabled or not protected
+│   ├── cjp.py                           Cable Juice Planner: its chargers, its site's options to pre-fill the main fuse (`cjp_site_options()`) and the cars' share for the home batteries (`cjp_battery_share(priority)`, CJP's `CJPSite.home_battery_share(priority)`)
 │   └── capacity.py                      Battery capacity bounds measured from the battery power and level (`analysis_db["capacity"]`, always); the plan counts on them only through `battery_size_used()` in `engine/battery.py` with the switch `learn_battery_capacity`
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
 ├── select.py / button.py / text.py      Other HA entity platforms
@@ -76,6 +82,7 @@ tests/                                   Pytest suite
 ├── test_standby.py                      The standby use: windows at rest at the minimum level, gaps, sign, windows across an hour end, the day value and the EMA, the hour end and what is published
 ├── test_standby_drain.py                The standby use in the plan: the switch and its conditions, the drain in step_hour() (spare sun first, bought with a grid charge, from the battery, bought at the minimum; room left by a sale; skipped where a measured curve holds it; no top-up under 0.1 kWh), full charge still reached, the bill item and overview row, the optimiser's table read between its grid levels, the level forecast, the storm level, republish and replan, never in the what-if
 ├── test_capacity.py                     Measured capacity bounds (runs, bounds, restart, jumps) and the size the plan counts on (switch, efficiency sources, floor, hash)
+├── test_grid_limit.py                   The main fuse limit: phase units, room per phase, cut and raise rules, minimum hold, stale data, several batteries (`allocate()`, ticks simulated), the main fuse entry and the battery's page, the sensor, the held time for the plan check and the cars' share; the blueprint part is in test_blueprint_automation.py
 ├── test_notifier.py / test_push_sources.py  Push notifications: states, debounce, delivery, restart; the sources (engine, health checks, start, options)
 ├── test_analysis.py / test_debug_states.py      Analysis and published state
 ├── test_hindsight_score.py                         Hindsight score: best plan, baseline, unscored days, real hourly prices

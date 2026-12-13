@@ -63,6 +63,12 @@ blueprint:
     Assistant that is down.
 
 
+    **Main fuse (optional):** choose BattMind's sensor *Grid charge limit* and
+    use `{{ grid_charge_power }}` (W) as the charge power in "Charge from grid".
+    The action is sent again whenever the limit changes. When the limit is 0 or
+    unknown, "Solar charging only" runs instead of charging from the grid.
+
+
     **Ready-made setups:** others' setups for many inverters, ready to paste,
     are shared under [Blueprint setups](https://github.com/dezito/BattMind-Integration/discussions/categories/blueprint-setups).
   domain: automation
@@ -109,6 +115,22 @@ blueprint:
           default: []
           selector:
             trigger:
+        grid_charge_limit:
+          name: Grid charge limit (main fuse)
+          description: >-
+            Optional. BattMind's sensor with the most power the battery may take
+            from the grid now, e.g. `sensor.battmind_grid_charge_limit`. Use
+            `{{ grid_charge_power }}` (W) in "Charge from grid". While charging
+            from the grid the action is sent again when the limit changes; when
+            it is 0 or unknown, "Solar charging only" runs instead ("Discharge
+            allowed" if that is empty). Leave empty to charge as before.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - integration: battmind
+                  domain: sensor
+                  device_class: power
     actions:
       name: Actions
       icon: mdi:battery-sync
@@ -343,7 +365,11 @@ variables:
   ev_chargers: !input ev_chargers
   ev_threshold: !input ev_threshold
   ev_actions: !input ev_charging
+  grid_limit_entity: !input grid_charge_limit
+  solar_only_actions: !input force_solar_only_charging
   action: "{{ states(battmind_action) }}"
+  # the main fuse limit is followed while charging from the grid: the run sends the action again when it changes
+  follows_limit: "{{ action == 'grid_charging' and grid_limit_entity != '' }}"
   battmind_actions:
     - battery_stopped
     - grid_charging
@@ -385,11 +411,13 @@ conditions:
       {{ action in battmind_actions
          or (fail_safe and not_loaded and trigger.id == 'start' and trigger.platform == 'homeassistant') }}
   # without a repeat only a forced mode that no run watches any more (the reload ended it): a run that is alive may still be
-  # sending its commands, and "mode: restart" would cut it off without sending them again
-  - alias: Started or reloaded - only when the action is repeated or no longer watched, or BattMind is not loaded
+  # sending its commands, and "mode: restart" would cut it off without sending them again. Grid charging with the main fuse
+  # limit always: the reload ended the run that followed the limit, and the new one sends the whole action at once with the
+  # limit of now (also what a cut-off run had not sent yet)
+  - alias: Started or reloaded - only when the action is repeated, follows the main fuse or is no longer watched, or BattMind is not loaded
     condition: template
     value_template: >-
-      {{ trigger.id != 'start' or repeat_seconds | float > 0 or not_loaded
+      {{ trigger.id != 'start' or repeat_seconds | float > 0 or not_loaded or follows_limit
          or (watched and this.attributes.current | default(0) | int(0) == 0) }}
   - alias: Discharging into the car changed - only matters while the car is charging
     condition: template
@@ -465,14 +493,24 @@ actions:
             sent_stale: >-
               {% set valid_until = as_timestamp(state_attr(battmind_action, 'valid_until'), 0) %}
               {{ watched and states(battmind_action) == action and valid_until > 0 and as_timestamp(now()) > valid_until }}
-            run_action: "{{ 'discharge_allowed' if sent_stale else action }}"
+            # the main fuse limit this round sends (W); none without the sensor
+            sent_limit: "{{ states(grid_limit_entity) if grid_limit_entity != '' else '' }}"
+            grid_charge_power: "{{ sent_limit | int(0) if grid_limit_entity != '' else none }}"
+            # no room on the main fuse (0, or the limit is unknown): no grid charging, solar charging only
+            run_action: >-
+              {%- set planned = 'discharge_allowed' if sent_stale else action -%}
+              {%- if planned == 'grid_charging' and grid_limit_entity != '' and not (sent_limit | int(0) > 0) -%}
+                {{ 'force_solar_only_charging' if solar_only_actions | count > 0 else 'discharge_allowed' }}
+              {%- else -%}
+                {{ planned }}
+              {%- endif -%}
         - choose:
             # without a repeat a start or reload sends nothing: the run only watches what was sent before, which the
-            # reload stopped, until it gets too old
+            # reload stopped, until it gets too old. Not while it follows the main fuse limit: that may have changed meanwhile
             - alias: Started or reloaded without a repeat - watch only
               conditions: >-
                 {{ trigger is defined and trigger.id | default('') == 'start' and repeat_seconds | float <= 0
-                   and repeat.index == 1 and not sent_stale }}
+                   and repeat.index == 1 and not sent_stale and not follows_limit }}
               sequence: []
             - alias: Stop battery
               conditions: "{{ run_action == 'battery_stopped' }}"
@@ -499,19 +537,21 @@ actions:
             - wait_template: &changed >-
                 {% set valid_until = as_timestamp(state_attr(battmind_action, 'valid_until'), 0) %}
                 {{ states(battmind_action) != action
-                   or (watched and valid_until > 0 and as_timestamp(now()) > valid_until) != sent_stale }}
+                   or (watched and valid_until > 0 and as_timestamp(now()) > valid_until) != sent_stale
+                   or (follows_limit and states(grid_limit_entity) != sent_limit | string) }}
               timeout:
                 seconds: "{{ repeat_seconds | float }}"
               continue_on_timeout: true
           else:
-            # without a repeat nothing is sent again, but the fail-safe still watches the action that was sent
-            - if: "{{ watched }}"
+            # without a repeat nothing is sent again, but the fail-safe still watches the action that was sent, and grid
+            # charging follows the main fuse limit
+            - if: "{{ watched or follows_limit }}"
               then:
                 - wait_template: *changed
       until:
         # a changed action normally restarts the run, but if the sensor turns
         # unavailable the run must not keep sending the old action
-        - "{{ states(battmind_action) != action or (repeat_seconds | float <= 0 and not watched) }}"
+        - "{{ states(battmind_action) != action or (repeat_seconds | float <= 0 and not watched and not follows_limit) }}"
   - alias: Fail-safe - the action sensor stays unavailable during a forced mode
     if: "{{ watched and states(battmind_action) not in battmind_actions }}"
     then:

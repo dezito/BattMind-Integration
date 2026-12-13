@@ -68,6 +68,8 @@ The definition has no timeout for Passive mode. Whether the inverter leaves it b
     option: Passive
 ```
 
+To keep charging within the main fuse, choose the charge power from the fuse, or use BattMind's live limit: [Main fuse](../main-fuse.md#per-inverter) shows what to change for Sofar.
+
 ## Forced discharge
 
 ```yaml

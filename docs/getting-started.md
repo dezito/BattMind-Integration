@@ -34,7 +34,9 @@ primary safety system.
 ## 2. Install
 
 1. Open **HACS**, search for **BattMind**, install it, and restart Home Assistant.
-2. **Settings → Devices & services → Add integration → BattMind**.
+2. **Settings → Devices & services → Add integration → BattMind**, and choose **Home battery**. (**Main fuse** adds
+   the house's main fuse, shared by every battery: see [Main fuse](main-fuse.md). The choice is only shown until the
+   main fuse is added.)
 
 
 Not in the HACS search? Add it as a custom repository first: **HACS** → ⋮ → **Custom repositories** →
@@ -99,6 +101,12 @@ Leave everything unselected if your inverter can run all the [actions](actions.m
 can't run one of them, e.g. it can't block solar charging or sell from the battery, select it under
 **Modes the battery can't run**. BattMind then never plans that action, and the rules that need it count as
 off and are hidden on the dashboard. See [When the inverter can't run an action](actions.md#when-the-inverter-cant-run-an-action).
+
+### Home battery – main fuse
+
+How the battery sits behind the main fuse: on three phases or on one, and its least charging power. It is only used
+when the [main fuse](main-fuse.md) is added and protected (an entry of its own, shared by every battery); until then
+the defaults are fine.
 
 ### Consumption
 
@@ -450,6 +458,7 @@ yours. The easiest way is the blueprint that comes with the integration:
 ## 6. Next steps
 
 - [What-if simulator](what-if-simulator.md) - replay your history with another battery, controller (rules or optimisation) or planning settings
+- [Main fuse](main-fuse.md) – keep charging from the grid within the main fuse, with a fixed power or the live limit
 
 - [How BattMind plans](how-it-works.md) – the model behind the decisions
 - [Recipes](cookbook.md) – settings for typical setups

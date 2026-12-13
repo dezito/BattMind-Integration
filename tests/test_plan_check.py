@@ -81,6 +81,28 @@ def test_grid_charging_without_charging_is_a_mismatch() -> None:
     assert _judge("grid_charging", _row(charge=0.02, home=0.5, solar=3.0))["ok"] is False
 
 
+def test_grid_charging_held_at_0_by_the_main_fuse_is_skipped_not_a_mismatch() -> None:
+    def judge(row: dict, fuse_held: float) -> dict:
+        return judge_hour({"grid_charging": FULL_HOUR}, row, 50.0, LEVEL_MIN, LEVEL_MAX, fuse_held=fuse_held)
+
+    # held for more than a quarter of the hour: grid charging was possible for less than an action must hold
+    _skip(judge(_row(charge=0.0), 901.0), "fuse")
+    _skip(judge(_row(charge=0.0), FULL_HOUR), "fuse")
+    # a short hold leaves enough of the hour: a battery that didn't charge then is still a mismatch
+    assert judge(_row(charge=0.0), 899.0)["ok"] is False
+    # a battery that charged anyway is still a match, a hold is never a match by itself
+    assert judge(_row(charge=2.5), FULL_HOUR)["ok"] is True
+    # garbage is no hold
+    assert judge(_row(charge=0.0), float("nan"))["ok"] is False
+    # an hour with less grid charging: what is left of it must still be three quarters of the hour
+    seconds = {"grid_charging": 3000.0, "discharge_allowed": 600.0}
+    _skip(judge_hour(seconds, _row(charge=0.0), 50.0, LEVEL_MIN, LEVEL_MAX, fuse_held=301.0), "fuse")
+    assert judge_hour(seconds, _row(charge=0.0), 50.0, LEVEL_MIN, LEVEL_MAX, fuse_held=299.0)["ok"] is False
+    # only the grid charging hours: another action is judged as before
+    entry = judge_hour({"force_discharge": FULL_HOUR}, _row(discharge=0.0), 50.0, LEVEL_MIN, LEVEL_MAX, fuse_held=FULL_HOUR)
+    assert entry["ok"] is False
+
+
 def test_grid_charging_with_a_full_battery_at_the_start_is_skipped() -> None:
     _skip(_judge("grid_charging", _row(charge=0.0), level=99.0), "limit")
 
@@ -226,11 +248,14 @@ def _note(engine, hour: int, minute: int, action: str, day: datetime.date = DAY)
     assert result.error is None, result.error
 
 
-def _record(engine, hour: int, row: dict | None = None, buffers: dict | None = None, day: datetime.date = DAY) -> None:
+def _record(
+    engine, hour: int, row: dict | None = None, buffers: dict | None = None, day: datetime.date = DAY, fuse_held: dict | None = None,
+) -> None:
     if row is not None:
         engine.analysis_db["hours"][f"{day.isoformat()}T{hour:02d}"] = row
     snap = snapshot(_at(hour, 59, day), 50.0)
     snap.buffers = buffers if buffers is not None else _buffers()
+    snap.fuse_held = fuse_held or {}
     result = engine.run_job(snap, engine._plan_check_record_hour, _at(hour, 0, day))
     assert result.error is None, result.error
 
@@ -270,6 +295,17 @@ def test_a_battery_that_did_not_charge_is_a_mismatch_in_the_summary() -> None:
     summary = _summary(engine)
     assert summary["match_percent"] == 0
     assert summary["latest_mismatches"] == [{"hour": f"{DAY.isoformat()}T01", "action": "grid_charging", "charged_kwh": 0.0, "discharged_kwh": 0.0}]
+
+
+def test_an_hour_the_main_fuse_held_is_skipped_on_the_engine() -> None:
+    engine = _engine()
+    _every_five_minutes(engine, 1, "grid_charging")
+    _record(engine, 1, _row(charge=0.0), fuse_held={f"{DAY.isoformat()}T01": 2400.0, f"{DAY.isoformat()}T00": 3600.0})
+    _skip(_entry(engine, 1), "fuse")
+    # the hold of another hour doesn't count
+    _every_five_minutes(engine, 2, "grid_charging")
+    _record(engine, 2, _row(charge=0.0), fuse_held={f"{DAY.isoformat()}T01": 3600.0})
+    assert _entry(engine, 2)["ok"] is False
 
 
 def test_the_time_is_split_at_the_hour() -> None:

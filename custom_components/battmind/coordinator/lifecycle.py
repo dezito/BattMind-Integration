@@ -28,6 +28,7 @@ from ..utils.solcast import solcast_endings_for_days
 from ..utils.formatting import load_texts
 from ..management.backup import async_load_backup, async_restore_databases, pending_restores
 from ..management.storage import DB_NAMES, load_legacy_databases
+from .grid_limit import GridChargeLimiter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,6 +78,9 @@ class CoordinatorLifecycle:
         await self.notifier.async_load()
         self.entry.async_on_unload(self.notifier.start())
         await self._async_start_health_checks(self._start_dependency_checks())
+        # the main fuse protection of grid charging: its sensor has a value from the start (the charge power when it is off)
+        self.grid_limiter = GridChargeLimiter(self.hass, self)
+        self.entry.async_on_unload(self.grid_limiter.start())
 
         ent_reg = er.async_get(self.hass)
         for entity_id in self.configured_entities:

@@ -99,6 +99,15 @@ def _schema_defaults(schema) -> dict[str, Any]:
     return values
 
 
+async def start_battery_flow(hass: HomeAssistant) -> dict[str, Any]:
+    """The config flow at the battery's first page (prefix and language): through the menu while there is no site."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    if result["type"] == "menu":
+        assert result["menu_options"] == ["battery", "site"]
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "battery"})
+    return result
+
+
 def providers_input(*names: str) -> dict[str, Any]:
     """What the price provider page sends for these providers: each one in its section."""
     from custom_components.battmind.prices import provider_sections

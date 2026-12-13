@@ -26,6 +26,7 @@ from .const import (
     price_decimals,
 )
 from .coordinator import BattMindCoordinator
+from .coordinator.grid_limit import GRID_LIMIT_KEY
 from .entity import BattMindUpdatingEntity, remove_entity
 
 # the entities read the coordinator's data and change only the integration's own settings
@@ -51,7 +52,35 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     entities.extend((BattMindWhatIfSensor(coordinator), BattMindWhatIfStatusSensor(coordinator), BattMindWhatIfProgressSensor(coordinator)))
     entities.append(BattMindAutomationTestSensor(coordinator))
     entities.extend(BattMindLiveSensor(coordinator, key) for key in LIVE_SENSOR_KEYS)
+    entities.append(BattMindGridLimitSensor(coordinator))
     async_add_entities(entities)
+
+
+class BattMindGridLimitSensor(BattMindUpdatingEntity, SensorEntity):
+    """The most power the battery may take from the grid now (coordinator/grid_limit.py): the charge power while the main
+    fuse protection is off, 0 when grid charging must wait (the automation runs solar charging only then)."""
+
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    # the slack and the cars' share change all the time: only the value is for the recorder
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
+    def __init__(self, coordinator: BattMindCoordinator) -> None:
+        super().__init__(coordinator, "sensor", GRID_LIMIT_KEY)
+
+    @property
+    def available(self) -> bool:
+        return isinstance(self.coordinator.data.get(GRID_LIMIT_KEY), int)
+
+    @property
+    def native_value(self) -> int | None:
+        value = self.coordinator.data.get(GRID_LIMIT_KEY)
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+    @property
+    def extra_state_attributes(self):
+        return self.coordinator.attributes.get(GRID_LIMIT_KEY)
 
 
 class BattMindLiveSensor(BattMindUpdatingEntity, SensorEntity):

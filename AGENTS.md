@@ -112,6 +112,32 @@ Read the relevant documentation before changing behavior. In particular:
   now (`data.current_charger`, else `default_charger`). The own-meter flag of a charger no enabled car is on comes from
   `data.settings.charger_in_house_meter` (CJP `shared_values()`), never from the options of a car that merely lists it in
   `data.chargers`. BattMind supports both CJP 1.x (the option on the car) and 2.x (the charger entry).
+- Main fuse protection (`utils/grid_limit.py` rules, `coordinator/grid_limit.py`, sensor `grid_charge_limit`). BattMind never
+  controls the inverter: the blueprint follows the limit only while the action is `grid_charging` (`grid_charge_power`, sent
+  again when the limit changes and on a start or reload even with repeat 0; 0 or unknown → solar only).
+  - Phase readings: A, mA, a power (W on the phase voltage) or an apparent power (VA on the phase voltage). Missing, stale,
+    energy-unit, reactive (var) or other units, and calculation errors, give 0, never more.
+  - Cuts are immediate. Raises are at most `MAX_RAISE_AMPS` per `RAISE_SECONDS`, and only while the battery uses its
+    allowance. The cars' positive share counts at the start only up to `MAX_RAISE_AMPS`.
+  - The main fuse is BattMind's own site entry (`data.site`, at most one; `const/site.py`, `flow/site.py`, `utils/site.py`).
+    Battery entries hold only `grid_battery_phases` and `grid_min_power`. All batteries are calculated together
+    (`GridPool`, `allocate()`): with one battery the result is exactly `next_limit()`, the room is split by charge power,
+    and an unknown power never counts as room (one exception: a battery that charges from the grid with a limit at or above
+    its least power counts its last power number of at least 0 W for `POWER_HOLD_SECONDS`, for the split and the limits
+    others hold, never for a start or a raise). What the meter does not show yet of a start or a raise
+    (`LimitState.raised`/`since`) keeps the other batteries' starts and raises back; a limit already held is not cut for it
+    (it is cut by what the meter shows, by others' discharge and unused room, not while their start or raise may not show
+    in the meter or their power sensor yet, and by its part).
+  - While `fuse_protection` is on, Cable Juice Planner reads the site entry's options `fuse_protection`, `fuse_l1..3`,
+    `margin`, `voltage` and `phase_l1..3_entity_id` by key and uses them instead of its own (disabled, deleted or off:
+    its own). CJP's site options only pre-fill a new BattMind site (`cjp_site_options()`).
+  - BattMind calls `hass.data["cable_juice_planner"]["site"].home_battery_share(priority)` on the event loop with the
+    site's `home_battery_priority` (`cjp_battery_share()`). Anything other than three finite floats is treated as no share.
+  - Do not rename these keys, `data.site` or the method without changing CJP.
+  - The plan check skips a grid-charging hour without charge as "fuse" only when the limit was 0 for lack of room
+    (below_minimum, or limited at 0 with a least charging power of 0) for longer than PLAN_CHECK_MIN_SHARE allows.
+    no_measurement and error still count as not followed. The held time is counted on the event loop (held_seconds) and
+    reaches the engine through Snapshot.fuse_held.
 - The integration supports Home Assistant from the `hacs.json` minimum
   version up to the newest release. Use a fallback when a Home Assistant API
   changes. For example, read stored restore states only through
@@ -390,8 +416,8 @@ private agent memory). Update or remove a note when it stops being true.
   It waits with a `wait_template`, not a template trigger: a trigger never fires for a change that came while the
   commands were still being sent.
 - With a repeat interval of 0, a start or reload resumes watching a forced mode only when no run is alive
-  (`this.attributes.current == 0`). It sends nothing in that first round unless the action is already stale, and never
-  lifts `battery_stopped`.
+  (`this.attributes.current == 0`). It sends nothing in that first round unless the action is already stale, except grid
+  charging with the main fuse limit (it sends the limit at once), and never lifts `battery_stopped`.
 - Failing calculation (user decision): after 2 failures in a row a forced mode (`CONTROLLABLE_ACTIONS`) becomes
   `discharge_allowed`, or `battery_stopped` when the temperature is unsafe or unknown (`end_forced_action()`).
   `battery_stopped` and a published automation test hold are left alone; releasing a storm hold this way is accepted.

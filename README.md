@@ -72,6 +72,7 @@ The full list is in [Features](docs/features.md).
     for the hours a forecast does not cover
   - So far only Solcast is [confirmed with real data](docs/tested-integrations.md)
 - **[Cost price of the battery's energy](docs/how-it-works.md#the-cost-of-a-kwh-from-the-battery)** including source, loss and wear
+- **[Main fuse](docs/main-fuse.md) (optional):** a live limit for charging from the grid from the phase sensors at the main meter, shared by several batteries and with Cable Juice Planner's cars (home battery or cars first)
 - **[Values for other consumers](docs/actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of power now and the solar surplus, for your own automations or the included blueprints for a relay by price (also SG Ready) and a consumer on the solar surplus
 - **Price providers** (one or more):
   - **Current prices and forecast:**
@@ -190,8 +191,10 @@ unpack it into `config/custom_components/battmind` and restart Home Assistant.
 ## Setup
 
 Setup is done in the UI, split into small pages with help texts: prefix and language, the home battery
-(sensors, size, levels, power, loss, wear and controllable modes), consumption, price providers, solar panels
-and weather, advanced settings (days to plan, interval, dashboard, diagnostic file log) and the database.
+(sensors, size, levels, power, loss, wear, controllable modes and how it sits behind the main fuse), consumption,
+price providers, solar panels and weather, advanced settings (days to plan, interval, dashboard, diagnostic file log)
+and the database. The house's [main fuse](docs/main-fuse.md) is an entry of its own (**Add integration → BattMind →
+Main fuse**), shared by every battery and by Cable Juice Planner.
 Everything can be changed afterwards under **Configure** on the integration, and it reloads when you save.
 [Getting started](docs/getting-started.md) goes through every page and how to set the values.
 

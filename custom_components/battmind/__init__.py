@@ -14,6 +14,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
@@ -29,7 +30,9 @@ from .const import (
     SERVICE_IMPORT_DATA,
     SERVICE_RECALC_HISTORY_TODAY,
     SERVICE_WHAT_IF,
+    SIGNAL_SITE_UPDATE,
     WHAT_IF_SWITCHES,
+    is_site_entry,
     upgrade_options,
 )
 from .management.backup import BACKUP_DIR, async_export, async_import
@@ -339,7 +342,8 @@ def _validation_error(err: HomeAssistantError | str) -> ServiceValidationError:
 
 def _coordinators(hass: HomeAssistant, call: ServiceCall) -> list[BattMindCoordinator]:
     entry_id = call.data.get("config_entry_id")
-    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    # the main fuse (site entry) has no battery to act on
+    entries = [entry for entry in hass.config_entries.async_loaded_entries(DOMAIN) if not is_site_entry(entry)]
     if entry_id:
         entries = [entry for entry in entries if entry.entry_id == entry_id]
         if not entries:
@@ -515,7 +519,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def _import_data(call: ServiceCall) -> None:
         entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
-        if entry is None or entry.domain != DOMAIN:
+        if entry is None or entry.domain != DOMAIN or is_site_entry(entry):  # the main fuse has no data to import
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="not_an_entry",
@@ -600,6 +604,13 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> bool:
+    if is_site_entry(entry):
+        # the main fuse: only options, read by the batteries' limits (utils/site.py) and by Cable Juice Planner; a change
+        # is calculated at once (also a removal or disabling, which unloads it)
+        entry.async_on_unload(entry.add_update_listener(_async_site_changed))
+        entry.async_on_unload(lambda: async_dispatcher_send(hass, SIGNAL_SITE_UPDATE))
+        async_dispatcher_send(hass, SIGNAL_SITE_UPDATE)
+        return True
     coordinator = BattMindCoordinator(hass, entry)
     entry.runtime_data = coordinator
     await coordinator.async_setup()
@@ -625,6 +636,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> 
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> bool:
+    if is_site_entry(entry):
+        return True
     # a running test of the automation puts BattMind's own action back first: with the entities gone nothing can publish it
     if (coordinator := getattr(entry, "runtime_data", None)) is not None:
         await coordinator.async_unload_automation_test()
@@ -641,6 +654,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
     from .management.storage import BattMindStorage
 
     remove_issues(hass, entry.entry_id)
+    if is_site_entry(entry):
+        return  # no data of its own
     try:
         await async_remove_health_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:  # the removal goes on: the backup and the databases matter more
@@ -666,3 +681,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
 
 async def _async_update_listener(hass: HomeAssistant, entry: BattMindConfigEntry) -> None:
     hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+async def _async_site_changed(hass: HomeAssistant, _entry: BattMindConfigEntry) -> None:
+    async_dispatcher_send(hass, SIGNAL_SITE_UPDATE)

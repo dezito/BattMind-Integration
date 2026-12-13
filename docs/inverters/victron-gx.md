@@ -4,8 +4,9 @@
 
 Actions for the [blueprint](../actions.md#the-blueprint) with Home Assistant's
 [Victron GX](https://www.home-assistant.io/integrations/victron_gx/) integration, and a MultiPlus or Quattro
-(VE.Bus) with ESS on a GX device (Cerbo GX, Ekrano GX or another Venus OS device). Change `10000` and `5000`
-to your system's values (watt), and `10` to your normal minimum SoC.
+(VE.Bus) with ESS on a GX device (Cerbo GX, Ekrano GX or another Venus OS device). Change `10000` to the value
+from your main fuse (see [Charge from grid](#charge-from-grid)), `5000` to your system's value (watt), and `10` to
+your normal minimum SoC.
 
 > **Not tested on a real inverter.** The entities below are checked against the integration's source code
 > (Home Assistant 2026.11 and 2026.12) and Victron's ESS documentation, but nobody has run these actions on a
@@ -24,7 +25,8 @@ A Multi RS and other inverters with their own ESS settings are not covered by th
 - Turn off Dynamic ESS (the *DESS mode* select to `off`). It plans charging and selling by itself and would
   work against BattMind.
 - Set the **AC input current limit** on the GX to what your main fuse allows. *Charge from grid* asks for a lot
-  of power from the grid, and this limit keeps the import below the fuse.
+  of power from the grid, and this limit keeps the Multi's own current below the fuse on its phase, also when Home
+  Assistant does not run. It does not see loads on the grid side of the Multi (e.g. a car charger before AC-in).
 - For *Forced discharge*, the GX must be allowed to send power to the grid: *ESS max feed-in power* must be
   `-1` (no limit) or at least the export below.
 - Keep `10000` and `-5000` within the min. and max. that the entities show on the GX device's page. The GX
@@ -63,8 +65,19 @@ The battery level is `sensor.cerbo_gx_dc_battery_charge` (*DC battery charge*).
 
 ## Charge from grid
 
-`10000` is the grid power to aim for: keep it below what your main fuse allows. The Multi charges as fast as
-the battery, the charger and DVCC allow, up to the AC input current limit.
+`10000` is the grid power to aim for, in total over the phases: the house and a car that charges are part of it,
+and the battery gets what is left. Base it on the main fuse:
+
+> setpoint = (main fuse − 1 A margin − the house's usual peak on a phase) × 230 V × phases
+
+e.g. (25 − 1 − 10) × 230 × 3 = 9660 W, so `9600` on a three-phase system. A car charging at 11 kW is then more than the
+setpoint, and the battery discharges into it to keep the grid at the setpoint, as described above. The setpoint is a
+total: one phase with more load than the others can still go above its fuse, and the AC input current limit is what
+protects the Multi's phase. The Multi charges as fast as the battery, the charger and DVCC allow, up to the AC input
+current limit.
+
+Don't put BattMind's [Grid charge limit](../main-fuse.md) (`grid_charge_power`) here: that is the battery's own power,
+while the setpoint already includes the house and the car.
 
 ```yaml
 - if:
