@@ -134,6 +134,11 @@ Read the relevant documentation before changing behavior. In particular:
   - BattMind calls `hass.data["cable_juice_planner"]["site"].home_battery_share(priority)` on the event loop with the
     site's `home_battery_priority` (`cjp_battery_share()`). Anything other than three finite floats is treated as no share.
   - Do not rename these keys, `data.site` or the method without changing CJP.
+  - Cable Juice Planner reads the option `solar_export_limited` of a BattMind entry (not the site entry, not a disabled one) by key
+    as the master of its test for solar power the inverter holds back (`battmind_export_limited()` in CJP; **user decision**: BattMind
+    is the house part): any entry with it on runs the test (CJP's own setup option of the same name is not shown then and not used, its other conditions still apply; a change takes effect at CJP's next reload: user decision, it is a setup option), all off
+    blocks it, any value other than `True` counts as off, and with no such entry (only the site entry, or all disabled) CJP's own
+    option decides. Do not rename it without changing CJP.
   - The plan check skips a grid-charging hour without charge as "fuse" only when the limit was 0 for lack of room
     (below_minimum, or limited at 0 with a least charging power of 0) for longer than PLAN_CHECK_MIN_SHARE allows.
     no_measurement and error still count as not followed. The held time is counted on the event loop (held_seconds) and
