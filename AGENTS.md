@@ -316,6 +316,10 @@ private agent memory). Update or remove a note when it stops being true.
   `markdown="1"`. A new page goes into the index `docs/README.md` and into the menu. `tests/test_docs_site.py` checks this.
   A heading (not the title) whose emoji has the invisible variation selector U+FE0F has an `<a id="…"></a>` line before it,
   with the anchor without that character, so the same link works on the site and on github.com.
+- `docs/ai-setup.md` holds a prompt that users paste into an AI chat to set up BattMind and the battery automation. With
+  every change to the code, check that the prompt is still right: its steps, setup fields, defaults, pitfalls, links,
+  the blueprint path and the list of blueprint inputs. `tests/test_ai_setup.py` checks the input list, the linked files
+  and the blueprint path; the rest is checked by hand.
 - README/docs audience: first-time installs, possibly migrating from PyScript. No release notes or "changed since" text about development versions.
   Detailed docs live in `docs/` (English); the README is a short landing page
   that links into it. Anchor links to emoji headings need a leading hyphen
@@ -1302,6 +1306,7 @@ tests `develop` weekly against the newest Home Assistant; it warns and does not 
    check as passed.
 4. Run relevant Home Assistant/HACS validation for metadata or packaging
    changes, if available.
-5. Check translations, documentation, and compatibility requirements above.
+5. Check translations, documentation, and compatibility requirements above,
+   and that the AI setup prompt in `docs/ai-setup.md` is still right.
 6. Report which checks ran and their results, and disclose any validation that
    could not be run.
