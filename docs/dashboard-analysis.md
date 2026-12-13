@@ -113,6 +113,13 @@ The page is organised in groups, each with its own heading: **Results** (what th
 it was followed), **Forecasts** (the forecasts BattMind plans with, against what happened) and **Battery** (what BattMind
 has measured about the battery), and last the **History**.
 
+**Click a column.** On the analysis charts with columns, click a column to see its numbers: the other columns fade and a panel
+above the chart shows the value of every series for that column (a series you have hidden in the legend is left out), the
+change from the column before it and, in a stacked chart, the total (the net sum). A month or day that is still running says so
+instead of a change, and the weekday chart, whose columns stand for weekdays and not dates, shows no change. Click the same
+column again to see them all. A chart's card configuration can turn this off with `detail: false`, or on for a chart that is not
+an analysis chart with `detail: true`.
+
 The first time, the energy per hour of the last year is read from Home Assistant's **long-term
 statistics** (the sensors need a `state_class`). Forecast errors, plans and scores only exist from the
 first start, so those sections fill up over the first days.
@@ -846,3 +853,27 @@ You can edit the dashboard like any other (**Edit**, or **⋮ → Raw configurat
 you save your changes, your version is kept, and dashboard changes in later updates of the integration no
 longer show up. Press **Reset dashboard** (on the integration's device, administrators only) to throw your changes
 away and go back to the generated dashboard.
+
+## Using the cards on your own dashboard
+
+The cards of the generated dashboard can be added to any dashboard of your own. The chart card and the status card are in the card
+picker (**Edit → Add card**, search for "BattMind"); the others are added with their type (`custom:battmind-heading-card` and so on). Every card has a
+visual editor, so no YAML is needed.
+
+- **Chart card** (`custom:battmind-chart-card`): choose the chart under **Chart**. It finds the integration's sensor by itself; with
+  several entries (instances) choose the sensor of the one you want. **Title**, **Period** (for example `24h`, `7d`, `400d`), **Height**,
+  **Numbers on a click on a column**, **Zoom buttons** and **Effects** are optional. A chart that is the same as on the generated
+  dashboard differs in a few things: the texts follow the language of Home Assistant, the plan charts reach as far as the plan does,
+  and the price unit is Home Assistant's currency until you give one. Some charts take extra settings, each only for the charts that use it:
+  **Price sensor** (the buy price of your price integration; the price chart cannot be drawn without it), **Price unit** (for
+  example `kr`; empty uses Home Assistant's currency),
+  **Solar forecast** (Solcast's sensor for today; empty uses Solcast's default names, if they exist), **Battery level** and **Battery power** (the "you are here"
+  markers; empty leaves the marker out) and **With refund** (turn it on when the integration has a refund: the chart then says the buy prices are less the refund; the card cannot see it itself).
+  A chart that cannot be drawn says in the card what is missing.
+- **status card**, **heading card**, **markdown card**, **progress card** and **calendar card** have visual editors too.
+- In YAML a chart card is `type: custom:battmind-chart-card` with `preset: <name>` and, if you want, `entity:` and the options above. Open
+  **Show code editor** after choosing a chart in the visual editor to see its name. A chart card with `series` of its own (the
+  ApexCharts-style config) still works and is edited in YAML.
+
+Your own dashboard and a saved copy of the generated dashboard are not changed by this: the generated dashboard keeps using its own
+full chart configs.

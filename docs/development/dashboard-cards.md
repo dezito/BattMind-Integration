@@ -50,6 +50,43 @@ except for the names in the examples.
   2026.6+), so the picker suggests them for an entity: only for a sensor of the integration itself (its entity
   registry platform), the chart card with the sensor's history for a number or a sensor with a unit, the status card
   for a battery level or a power. Shared code; the other cards have no suggestion.
+- Column detail: a click on a column of a chart with column series picks it (`_sel`, one timestamp). The other columns fade to
+  30 % and a panel replaces the key-figure tiles above the plot: a tile per series with its value there and the change from the
+  point before it, and the total of a stack. A series with `show.in_chart: false` is listed in the panel without being drawn, which
+  is how a chart adds more figures of the same row. A second click on the same column clears it. On by default for `analysis: true`
+  charts with columns (not the forecast error heatmap); `detail: true` / `false` overrides it. The running month or day is not
+  compared with a whole one (the tile says so), and a chart with an x formatter of its own (stand-in dates) has no comparison.
+  The panel or the tiles sit in a fixed `.slot` element before the plot: the morphing render pairs children by position, so an
+  element that comes and goes in front of the plot would hand the plot's listeners to another element. Shared code; the tests
+  are in `tests/frontend/detail_test.js`.
+- Presets and the visual editor: a chart card with `preset: <name>` (and optionally `entity:`) needs no series, axes or code of its
+  own, so the cards are usable on a page of the user's own. Every card has a visual editor (`static getConfigForm()` with
+  `assertConfig`, which sends a card with series of its own, or a status row with options of its own, to the YAML editor). The
+  engine is shared code: `expandPreset(config, hass)` builds the full chart config once `hass` exists (the card shows why when it
+  cannot: no sensor, a sensor of another kind, no plan yet) and retries when the entity registry or a sensor it waits for changes;
+  keys the user sets win over the preset's (`merge`). The chosen sensor must end in the preset's key (`sensor.<base>_<key>`); the
+  base of its name decides the sibling sensors and renames the preset's default names (`SPEC.baseDefault`), so a second entry (instance,
+  car) or another prefix reads its own sensors. A form's schema is static, so the options of every preset show for every preset.
+- The generated presets: every chart of the dashboard template is a preset. `tools/gen_presets.py` (the same file in both
+  repositories) reads the template with its includes and writes the presets and their texts (`dashboard.*` in every language)
+  between the markers `generated presets` in the cards file; run it after a change of a chart, a text or the tables at the top
+  of the script (`NAMES`, `LABELS`, `OPTIONS`, `LIVE_AXES`); `--check` fails when the block is out of date and never edit the block by hand.
+  The template stays the one source of every chart: the generated dashboard still carries the full chart configs, and a preset
+  is the same chart with what the builder fills in made options: `@@placeholders@@` of the language's texts (Home Assistant's
+  language, not the integration's), `price_unit` (empty: Home Assistant's currency as a symbol, the one place a preset reads it, else no unit), `refund` (only the label: the
+  card cannot read whether the prices have it off), the period (`graph_span`, else the plan's length from `SPEC.forecast`; a
+  plan that is missing or over is an error), the external sensors the builder maps from the config entry (`soc`, `battery_power`,
+  `price_sensor`, the Solcast `solar_forecast` with its day sensors derived from today's) and the live sensor of a chart's x axis.
+  A sensor left empty leaves out the live marker or key that reads it; Solcast's default ids stay in the chart's code, as the
+  builder leaves them. A preset's `need` (the sensor that is the entity of its series, `price_unit` when its title names the unit)
+  must be set, else the card says which one. A chart inside a template card (`template: true`, possibly inside a conditional card)
+  is evaluated with `evalVariables` and `resolveTemplates`, its condition is left out, and it is built again when a sensor of its
+  `entities` or the plan changes (an error then replaces the chart). Not replicated from the builder: the texts it swaps for a
+  virtual car (`history_battery_virtual`, `soc_power_*_virtual`). Preset names are user API: `tests/test_generated_presets.py`
+  pins them. `tests/test_generated_presets.py` renders the dashboard in several languages, units and prefixes and
+  `tests/frontend/generated_parity.js` compares each chart with the preset card's (with the sensor named and with only the preset chosen),
+  and checks the texts of the visual editor. A hand-written preset (`build(options, texts, context)`) is possible and is how
+  `tests/frontend/preset_engine_test.js` tests the engine on its own.
 - Shared code sits between `/* ---- shared ---- */` and `/* ---- end shared ---- */`. Integration-specific code (status
   tiles and insights, calendar, demo scenarios, element names) is outside those regions.
 - Live values come from the card config that the dashboard builder writes from the config entry, not from guessing:
@@ -66,7 +103,8 @@ except for the names in the examples.
 - The cheapest-hours plan box (under the plan chart) uses real prices only and takes its price unit from the card config (`price_unit`, BattMind) or from a
   price sensor with a currency unit on the card (Cable Juice Planner). The cards never read Home Assistant's currency
   themselves; the dashboard builder writes the unit into the card config (phase 3), and BattMind's `price_unit` text
-  follows Home Assistant's currency like the rest of its dashboard.
+  follows Home Assistant's currency like the rest of its dashboard. The one exception is a chart preset on a page of the
+  user's own: with no `price_unit` it uses the currency symbol (user decision).
 - Day, week and month boundaries (the savings tiles, the calendar) use Home Assistant's time zone
   (`hass.config.time_zone`). The plan box times and the chart axes still use the browser's time zone, as the
   apexcharts cards did.
@@ -103,6 +141,10 @@ the entry. A user's own other cards (for example Mushroom or card-mod) do not ra
   its boolean, the price chart check passes, no errors or blocking calls in the log; checked in the browser) and
   phase 8 (docs, the final reviews and their fixes, the full suites and Ruff). The migration is finished: the
   dashboards no longer use any third-party card.
+- Done after the migration: the click on a column, and the presets with the visual editors above (a preset per chart of the
+  template; the dashboard itself still uses the full chart configs, switching it to `preset:` cards would need the Python tests
+  of the rendered series changed first). Not done: splitting the price chart (price, solar, plan) and the car/battery chart into
+  more cards, which changes the template and the dashboard.
 
 ## Phases
 
