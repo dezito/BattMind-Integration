@@ -354,7 +354,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona."
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta)."
         },
         "data": {
           "inverter_discharging_power_limit": "Limit mocy falownika",
@@ -370,7 +370,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
@@ -388,7 +388,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
@@ -406,7 +406,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
@@ -424,7 +424,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
@@ -999,7 +999,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona."
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta)."
         },
         "data": {
           "inverter_discharging_power_limit": "Limit mocy falownika",
@@ -1015,7 +1015,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
@@ -1033,7 +1033,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Np. sensor.solcast_pv_forecast_forecast_today; kolejne dni są znajdowane automatycznie. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
@@ -1051,7 +1051,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Dowolny z jego czujników; połacie dachu z tego samego źródła słonecznego w panelu Energia są sumowane. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {
@@ -1069,7 +1069,7 @@
           "production_entity_id": "Produkcja energii słonecznej (W)",
           "inverter_discharging_power_limit": "Limit mocy rozładowania falownika (W)",
           "production_price": "Ustaw -1.0, aby używać ceny godzinowej sprzedaży",
-          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Ma znaczenie tylko dla przełącznika Koryguj prognozę słoneczną na podstawie zmierzonej produkcji, który wtedy pomija godziny, w których produkcja mogła być ograniczona.",
+          "solar_export_limited": "Włącz, jeśli falownik ma zerowy eksport lub limit eksportu i dlatego może ograniczać produkcję. Po włączeniu przełącznik „Koryguj prognozę słoneczną na podstawie zmierzonej produkcji” pomija godziny, w których produkcja mogła być ograniczona, a Cable Juice Planner szuka energii słonecznej wstrzymywanej przez falownik (BattMind jest nadrzędny: własna opcja konfiguracji Cable Juice Planner jest ukryta).",
           "forecast_entity_id": "Np. sensor.helios_forecast_power_now. Zostaw puste pole, aby ponownie wybrać prognozę solarną."
         },
         "data": {

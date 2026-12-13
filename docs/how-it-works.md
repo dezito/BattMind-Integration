@@ -161,6 +161,11 @@ maximum power, not an export cap that bites before the battery is full, and not 
 plan also still counts on surplus being sold. On a sunny stretch so many hours can be left out that there is too little
 data, and the forecast is then used as it is.
 
+With Cable Juice Planner installed, the same option is the gate for its *Look for solar power the inverter holds back*:
+BattMind is the master (it is the house part): CJP only tests (starting at the lowest step) when this option is on, and
+then tests whatever CJP's own option says (it is not shown when BattMind is installed). With the option off CJP
+never tests. Set it up once in the setup; a change takes effect when CJP is reloaded.
+
 A new forecast integration starts the measuring again. The weather history is already measured and is not corrected, the solar chart of the
 dashboard shows the integration's forecast as it is, and the [What-if simulator](what-if-simulator.md) does not use the
 correction. The attribute `solar_correction` of the action sensor shows the factor and the hours it is made from.

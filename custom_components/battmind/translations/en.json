@@ -449,7 +449,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW). Leave empty if you have no solar panels.",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut."
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden)."
         }
       },
       "solar_solcast": {
@@ -466,7 +466,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -484,7 +484,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -502,7 +502,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "Any of its sensors; the roof planes of the same solar source in the Energy dashboard are added up. Leave it empty to choose the solar forecast again."
         }
       },
@@ -520,7 +520,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "E.g. sensor.helios_forecast_power_now. Leave it empty to choose the solar forecast again."
         }
       },
@@ -1055,7 +1055,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW). Leave empty if you have no solar panels.",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut."
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden)."
         }
       },
       "solar_solcast": {
@@ -1072,7 +1072,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -1090,7 +1090,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "E.g. sensor.solcast_pv_forecast_forecast_today; the days ahead are found automatically. Leave it empty to choose the solar forecast again."
         }
       },
@@ -1108,7 +1108,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "Any of its sensors; the roof planes of the same solar source in the Energy dashboard are added up. Leave it empty to choose the solar forecast again."
         }
       },
@@ -1126,7 +1126,7 @@
           "production_entity_id": "Sensor with the current solar production (W/kW).",
           "inverter_discharging_power_limit": "Max AC power of the inverter. Limits how much solar + battery power is available at the same time.",
           "production_price": "Price per kWh (in the currency of Home Assistant) used to value solar surplus that is sold, e.g. a fixed price from your electricity company. Set to -1 to use the hourly sell price.",
-          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. It only matters for the switch Correct the solar forecast with measured production, which then leaves out the hours in which the sun may have been cut.",
+          "solar_export_limited": "Turn on if the inverter has zero export or an export cap and can therefore cut the sun. With it on, the switch “Correct the solar forecast with measured production” leaves out the hours in which the sun may have been cut, and Cable Juice Planner looks for the solar power the inverter holds back (BattMind is the master: Cable Juice Planner's own setup option is hidden).",
           "forecast_entity_id": "E.g. sensor.helios_forecast_power_now. Leave it empty to choose the solar forecast again."
         }
       },

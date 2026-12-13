@@ -449,7 +449,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW). Lad feltet være tomt hvis du ikke har solceller.",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet."
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules)."
         }
       },
       "solar_solcast": {
@@ -466,7 +466,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; de kommende dage findes automatisk. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
@@ -484,7 +484,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; de kommende dage findes automatisk. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
@@ -502,7 +502,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "En vilkårlig af dens sensorer; tagfladerne i samme solkilde i Energi-dashboardet lægges sammen. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
@@ -520,7 +520,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "F.eks. sensor.helios_forecast_power_now. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
@@ -1055,7 +1055,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW). Lad feltet være tomt hvis du ikke har solceller.",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet."
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules)."
         }
       },
       "solar_solcast": {
@@ -1072,7 +1072,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; de kommende dage findes automatisk. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
@@ -1090,7 +1090,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; de kommende dage findes automatisk. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
@@ -1108,7 +1108,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "En vilkårlig af dens sensorer; tagfladerne i samme solkilde i Energi-dashboardet lægges sammen. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
@@ -1126,7 +1126,7 @@
           "production_entity_id": "Sensor med den aktuelle solproduktion (W/kW).",
           "inverter_discharging_power_limit": "Inverterens maks. AC-effekt. Begrænser hvor meget sol + batteri der er til rådighed samtidig.",
           "production_price": "Pris pr. kWh (i Home Assistants valuta) som soloverskud der sælges værdisættes til, f.eks. en fast afregningspris fra dit elselskab. Sæt til -1 for at bruge timesalgsprisen.",
-          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Det har kun betydning for kontakten Ret solprognosen efter målt produktion, som så udelader de timer, hvor solen kan være droslet.",
+          "solar_export_limited": "Slå til, hvis inverteren har nuleksport eller en eksportgrænse og derfor kan drosle solen. Når den er slået til, udelader kontakten “Ret solprognosen efter målt produktion” de timer, hvor solen kan være droslet, og Cable Juice Planner leder efter den solstrøm, inverteren holder tilbage (BattMind er master: Cable Juice Planners eget opsætningsvalg skjules).",
           "forecast_entity_id": "F.eks. sensor.helios_forecast_power_now. Lad feltet være tomt for at vælge solcelleprognose igen."
         }
       },
