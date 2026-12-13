@@ -44,18 +44,30 @@ SIGNAL_SITE_VALUES = "battmind_site_values"
 # cars and batteries together), `site_status`, `site_load` (% of the fuse on the busiest phase), `site_members` (batteries behind the
 # fuse) and `site_allocated` (W the batteries that charge from the grid may take now). A missing, stale or unreadable phase
 # sensor makes the values that need it unavailable, never 0 and never the fuse
-SITE_PLATFORMS = ["sensor"]
+SITE_PLATFORMS = ["sensor", "binary_sensor"]
+# the binary sensor: on while the grid is gone and an island limit is set (the same as Cable Juice Planner's)
+SITE_ISLANDED_KEY = "site_islanded"
 SITE_AVAILABLE_KEYS = ("site_available_l1", "site_available_l2", "site_available_l3")
 SITE_GRID_KEYS = ("site_grid_l1", "site_grid_l2", "site_grid_l3")
+# `site_house_l1..3` the house's own current (A): what the meter shows less what the batteries and Cable Juice Planner's cars draw
+# (unavailable without Cable Juice Planner's site, a battery's power sensor or a fresh measurement), `site_cars_allocated` the
+# power Cable Juice Planner's cars are given now (W, from its site; unavailable without it)
+SITE_HOUSE_KEYS = ("site_house_l1", "site_house_l2", "site_house_l3")
+SITE_CARS_ALLOCATED_KEY = "site_cars_allocated"
 SITE_STATUS_KEY = "site_status"
 SITE_LOAD_KEY = "site_load"
 SITE_MEMBERS_KEY = "site_members"
 SITE_ALLOCATED_KEY = "site_allocated"
-SITE_SENSOR_KEYS = (*SITE_AVAILABLE_KEYS, *SITE_GRID_KEYS, SITE_STATUS_KEY, SITE_LOAD_KEY, SITE_MEMBERS_KEY, SITE_ALLOCATED_KEY)
+SITE_SENSOR_KEYS = (
+    *SITE_AVAILABLE_KEYS, *SITE_GRID_KEYS, *SITE_HOUSE_KEYS, SITE_STATUS_KEY, SITE_LOAD_KEY, SITE_MEMBERS_KEY, SITE_ALLOCATED_KEY,
+    SITE_CARS_ALLOCATED_KEY,
+)
 # off: fuse_protection is off (the numbers are still shown); no_sensors: no phase sensor is chosen; no_measurement: a chosen phase
 # sensor has no fresh number in a unit that is a current, a power or an apparent power; overloaded: a phase carries more than
 # its fuse; active: the fuse is protected and every chosen phase is measured
-SITE_STATUSES = ("active", "off", "no_sensors", "no_measurement", "overloaded")
+# islanded: the protection is on, the grid-available sensor says off (explicitly) and an island limit is set (the phase sensors are
+# on the grid side then: nothing is read from them)
+SITE_STATUSES = ("active", "off", "no_sensors", "no_measurement", "overloaded", "islanded")
 
 
 def is_site_entry(entry) -> bool:

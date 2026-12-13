@@ -18,8 +18,9 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN, SIGNAL_SITE_REFRESH, SIGNAL_SITE_UPDATE, SIGNAL_SITE_VALUES
+from ..utils.cjp import cjp_cars_allocated, cjp_house_current
 from ..utils.site import SiteBattery, SiteValues, site_options, site_values
-from .grid_limit import CHECK_INTERVAL, GRID_LIMIT_KEY, POOL_KEY, read_phases
+from .grid_limit import CHECK_INTERVAL, GRID_LIMIT_KEY, POOL_KEY, battery_charge_watt, read_phases
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -39,6 +40,11 @@ class BattMindSite:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._track_unsub: CALLBACK_TYPE | None = None
         self._tracked: tuple[str, ...] = ()
+        # the grid-available sensor said off (explicitly) the last time it said on or off: unknown and unavailable change nothing (an
+        # inverter integration often goes unavailable during the very outage), no explicit state yet means not islanded. Only shown:
+        # BattMind itself does not act on it (Cable Juice Planner reads the island fields); a reload starts from not islanded
+        self._grid_off = False
+        self._grid_entity = ""
 
     @callback
     def start(self) -> CALLBACK_TYPE:
@@ -58,6 +64,7 @@ class BattMindSite:
             self._track_unsub()
             self._track_unsub = None
         self._tracked = ()
+        self.values = None  # nothing stale for a reader (Cable Juice Planner's site_batteries_allocated) after a stop
 
     @callback
     def _interval(self, _now: datetime.datetime) -> None:
@@ -67,7 +74,23 @@ class BattMindSite:
     def _sensor_changed(self, _event: Event) -> None:
         self.refresh()
 
-    def _batteries(self) -> tuple[SiteBattery, ...]:
+    def _draw(self, limiter, voltage: float, now_ts: float) -> tuple[float, float, float] | None:
+        """What the battery takes from the main meter's phases now (A per phase, + charging, - discharging): its power sensor
+        spread over the phases it is on. None without a fresh number in a power unit: never a guess."""
+        try:
+            config = limiter.coordinator.config
+            entity_id = config["home"]["entity_ids"]["powerwall_watt_flow_entity_id"]
+            state = self.hass.states.get(entity_id) if entity_id else None
+            watt = battery_charge_watt(state, bool(config["home"]["invert_powerwall_watt_flow_entity_id"]), now_ts)
+            if watt is None:
+                return None
+            phases = limiter.settings((0.0, 0.0, 0.0), 0.0, voltage).phases
+            amps = watt / (voltage * len(phases))
+        except (TypeError, ValueError, KeyError, ZeroDivisionError):  # one battery's settings: only the house is unknown, not the whole device
+            return None
+        return tuple(amps if index in phases else 0.0 for index in range(3))  # type: ignore[return-value]
+
+    def _batteries(self, voltage: float, now_ts: float) -> tuple[SiteBattery, ...]:
         """The batteries behind the fuse now: the limiters of the shared calculation (none while there is no battery)."""
         pool = self.hass.data.get(DOMAIN, {}).get(POOL_KEY)
         batteries = []
@@ -80,12 +103,22 @@ class BattMindSite:
                     limit=limit if isinstance(limit, int) and not isinstance(limit, bool) else None,
                     reason=(coordinator.attributes.get(GRID_LIMIT_KEY) or {}).get("reason"),
                     grid_charging=coordinator.data.get("powerwall_action") == "grid_charging",
+                    draw=self._draw(limiter, voltage, now_ts),
                 )
             )
         return tuple(sorted(batteries, key=lambda battery: battery.prefix))
 
+    def _read_grid(self, entity_id: str) -> None:
+        """Only an explicit on or off of the grid-available sensor counts (see __init__); another sensor starts from not islanded."""
+        if entity_id != self._grid_entity:
+            self._grid_entity = entity_id
+            self._grid_off = False
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if state is not None and state.state in ("on", "off"):
+            self._grid_off = state.state == "off"
+
     def _track(self, entities: tuple[str, ...]) -> None:
-        """Follow the chosen phase sensors (again when the site's options changed them)."""
+        """Follow the chosen phase sensors and the grid-available sensor (again when the site's options changed them)."""
         wanted = tuple(sorted({entity for entity in entities if entity}))
         if wanted == self._tracked:
             return
@@ -114,9 +147,19 @@ class BattMindSite:
             return None
         try:
             entities = tuple(str(options[f"phase_l{i}_entity_id"] or "").strip() for i in (1, 2, 3))
-            self._track(entities)
+            self._track((*entities, str(options["grid_available_entity_id"] or "").strip()))
             voltage = float(options["voltage"] or 0.0)
-            readings, _ages = read_phases(self.hass, entities, voltage if voltage > 0 else 230.0, dt_util.utcnow().timestamp())
-            return site_values(options, readings, self._batteries())
+            voltage = voltage if voltage > 0 else 230.0
+            now_ts = dt_util.utcnow().timestamp()
+            readings, _ages = read_phases(self.hass, entities, voltage, now_ts)
+            self._read_grid(str(options["grid_available_entity_id"] or "").strip())
+            return site_values(
+                options,
+                readings,
+                self._batteries(voltage, now_ts),
+                cjp_house_current(self.hass),
+                cjp_cars_allocated(self.hass),
+                self._grid_off,
+            )
         except (TypeError, ValueError, KeyError):  # nothing is shown rather than a made-up number
             return None

@@ -575,8 +575,8 @@
           "phase_l2_entity_id": "Strom (A, mA), Leistung (W, kW) oder Scheinleistung (VA, kVA, mVA) der Phase am Hauptzähler (z. B. ein HAN/P1-Leser). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) ist keine Messung. Ohne Messung in den letzten 5 Minuten ist die Grenze 0.",
           "phase_l3_entity_id": "Strom (A, mA), Leistung (W, kW) oder Scheinleistung (VA, kVA, mVA) der Phase am Hauptzähler (z. B. ein HAN/P1-Leser). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) ist keine Messung. Ohne Messung in den letzten 5 Minuten ist die Grenze 0.",
           "home_battery_priority": "Ob das Laden der Hausakkus aus dem Netz oder die Autos von Cable Juice Planner den Strom zuerst bekommen. Hausakku zuerst: der Akku darf den Strom ladender Autos nehmen, die dann begrenzt werden. Dringende Autos zuerst: ein Auto unter dem täglichen Minimum oder mit einer baldigen Fahrt kommt vor dem Akku. Autos zuerst: der Akku bekommt nur, was die Autos übrig lassen.",
-          "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus zählt: nicht verfügbar oder unbekannt ändert nichts. Wird nur von Cable Juice Planner verwendet; BattMind selbst ändert nichts.",
-          "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos von Cable Juice Planner ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor oben aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt. 0 = keine Grenze im Inselbetrieb. Wird nur von Cable Juice Planner verwendet; BattMind selbst ändert nichts."
+          "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus zählt: nicht verfügbar oder unbekannt ändert nichts. Wird von Cable Juice Planner verwendet und an den Sensoren der Hauptsicherung angezeigt; BattMind selbst ändert nichts.",
+          "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos von Cable Juice Planner ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor oben aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt. 0 = keine Grenze im Inselbetrieb. Wird von Cable Juice Planner verwendet und an den Sensoren der Hauptsicherung angezeigt; BattMind selbst ändert nichts."
         }
       }
     },
@@ -730,8 +730,8 @@
           "phase_l2_entity_id": "Strom (A, mA), Leistung (W, kW) oder Scheinleistung (VA, kVA, mVA) der Phase am Hauptzähler (z. B. ein HAN/P1-Leser). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) ist keine Messung. Ohne Messung in den letzten 5 Minuten ist die Grenze 0.",
           "phase_l3_entity_id": "Strom (A, mA), Leistung (W, kW) oder Scheinleistung (VA, kVA, mVA) der Phase am Hauptzähler (z. B. ein HAN/P1-Leser). Ein Sensor in einer Energieeinheit (Wh, kWh) oder einer Blindleistungseinheit (var, kvar) ist keine Messung. Ohne Messung in den letzten 5 Minuten ist die Grenze 0.",
           "home_battery_priority": "Ob das Laden der Hausakkus aus dem Netz oder die Autos von Cable Juice Planner den Strom zuerst bekommen. Hausakku zuerst: der Akku darf den Strom ladender Autos nehmen, die dann begrenzt werden. Dringende Autos zuerst: ein Auto unter dem täglichen Minimum oder mit einer baldigen Fahrt kommt vor dem Akku. Autos zuerst: der Akku bekommt nur, was die Autos übrig lassen.",
-          "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus zählt: nicht verfügbar oder unbekannt ändert nichts. Wird nur von Cable Juice Planner verwendet; BattMind selbst ändert nichts.",
-          "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos von Cable Juice Planner ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor oben aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt. 0 = keine Grenze im Inselbetrieb. Wird nur von Cable Juice Planner verwendet; BattMind selbst ändert nichts."
+          "grid_available_entity_id": "Optional: ein Binärsensor, der an ist, solange das Netz da ist, und aus, wenn es weg ist (ein Template-Sensor kann einen Fehler- oder Off-Grid-Sensor umkehren). Nur ein ausdrückliches Aus zählt: nicht verfügbar oder unbekannt ändert nichts. Wird von Cable Juice Planner verwendet und an den Sensoren der Hauptsicherung angezeigt; BattMind selbst ändert nichts.",
+          "offgrid_limit": "Der höchste Strom pro Phase (A), den die Autos von Cable Juice Planner ziehen dürfen, solange das Netz weg ist: was der Notstromausgang des Wechselrichters liefern kann, abzüglich dessen, was das Haus selbst braucht. Solange der Sensor oben aus ist, dürfen die Autos höchstens dies ziehen, wenn es unter der Hauptsicherung liegt. 0 = keine Grenze im Inselbetrieb. Wird von Cable Juice Planner verwendet und an den Sensoren der Hauptsicherung angezeigt; BattMind selbst ändert nichts."
         }
       },
       "consumption": {
@@ -1665,6 +1665,15 @@
       "site_grid_l3": {
         "name": "Netzstrom L3"
       },
+      "site_house_l1": {
+        "name": "Hausstrom L1"
+      },
+      "site_house_l2": {
+        "name": "Hausstrom L2"
+      },
+      "site_house_l3": {
+        "name": "Hausstrom L3"
+      },
       "site_status": {
         "name": "Status",
         "state": {
@@ -1672,7 +1681,8 @@
           "off": "Schutz aus",
           "no_sensors": "Keine Phasensensoren",
           "no_measurement": "Keine Messung",
-          "overloaded": "Über der Sicherung"
+          "overloaded": "Über der Sicherung",
+          "islanded": "Inselbetrieb"
         }
       },
       "site_load": {
@@ -1683,6 +1693,9 @@
       },
       "site_allocated": {
         "name": "Erlaubte Netzladeleistung"
+      },
+      "site_cars_allocated": {
+        "name": "Den Fahrzeugen zugeteilte Leistung"
       },
       "current_charging_rule": {
         "name": "Aktuelle Laderregel"
@@ -1763,6 +1776,9 @@
       }
     },
     "binary_sensor": {
+      "site_islanded": {
+        "name": "Inselbetrieb"
+      },
       "cheap_now": {
         "name": "Günstige Stunde jetzt"
       },

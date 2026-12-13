@@ -85,6 +85,15 @@
       "site_grid_l3": {
         "default": "mdi:transmission-tower"
       },
+      "site_house_l1": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
+      "site_house_l2": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
+      "site_house_l3": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
       "site_status": {
         "default": "mdi:shield-check-outline"
       },
@@ -96,6 +105,9 @@
       },
       "site_allocated": {
         "default": "mdi:transmission-tower-import"
+      },
+      "site_cars_allocated": {
+        "default": "mdi:car-electric"
       }
     },
     "switch": {
@@ -384,6 +396,9 @@
       }
     },
     "binary_sensor": {
+      "site_islanded": {
+        "default": "mdi:transmission-tower-off"
+      },
       "what_if_has_months": {
         "default": "mdi:calendar-month-outline"
       },
