@@ -870,6 +870,7 @@ visual editor, so no YAML is needed.
   **Solar forecast** (Solcast's sensor for today; empty uses Solcast's default names, if they exist), **Battery level** and **Battery power** (the "you are here"
   markers; empty leaves the marker out) and **With refund** (turn it on when the integration has a refund: the chart then says the buy prices are less the refund; the card cannot see it itself).
   A chart that cannot be drawn says in the card what is missing.
+  The price chart also comes in parts for a page that needs one: **Electricity prices only**, **Solar forecast** and **Prices and battery plan** (the price chart without the solar forecast).
 - **status card**, **heading card**, **markdown card**, **progress card** and **calendar card** have visual editors too.
 - In YAML a chart card is `type: custom:battmind-chart-card` with `preset: <name>` and, if you want, `entity:` and the options above. Open
   **Show code editor** after choosing a chart in the visual editor to see its name. A chart card with `series` of its own (the

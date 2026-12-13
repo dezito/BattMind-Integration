@@ -54,12 +54,37 @@ PRESET_NAMES = [
     "what_if_range_profit",
     "what_if_range_interval",
     "what_if_module_monthly_range",
+    # parts of a chart (tools/gen_presets.py SPLITS)
+    "price_only",
+    "price_solar",
+    "price_plan",
 ]
 
 
 def test_the_preset_names_are_the_ones_users_write() -> None:
     presets, _ = GEN.preset_records()
     assert list(presets) == PRESET_NAMES
+
+
+def test_a_part_of_a_chart_holds_the_series_and_axes_it_is_named_for() -> None:
+    # written out, not derived: the parity test builds both sides with the same split, so a wrong index would pass it
+    presets, texts = GEN.preset_records()
+    expected = {
+    "price_only": (["@@incl_taxes@@", "@@sell_price@@", "@@forecast@@"], ["price", "zone"], [0, 1]),
+    "price_solar": (["@@solar_forecast@@"], ["solar"], [0]),
+    "price_plan": (["@@incl_taxes@@", "@@sell_price@@", "@@forecast@@", "@@charge@@", "@@force_discharge@@"], ["price", "zone", "state"], [0, 1, 3, 4]),
+    }
+    assert list(expected) == [sp["name"] for sp in GEN.SPLITS[GEN.PREFIX]]
+    for name, (series, axes, tooltip) in expected.items():
+        record = presets[name]
+        chart = GEN.chart_of({"kind": "template" if record.get("template") else "chart", "node": record["config"]})
+        assert [s["name"] for s in chart["series"]] == series, name
+        assert [a["id"] for a in chart["yaxis"]] == axes, name
+        assert {s["yaxis_id"] for s in chart["series"]} <= set(axes), name
+        assert chart["apex_config"].get("tooltip", {}).get("enabledOnSeries") == tooltip or tooltip is None, name
+        assert all(f"preset_{name}" in texts[lang] for lang in texts if lang != "en-GB"), name
+    # the part that is the solar forecast alone cannot be drawn without a forecast sensor: the card says so instead of showing a flat 0
+    assert "solar_forecast" in presets["price_solar"]["need"]
 
 
 def test_the_generated_presets_are_up_to_date() -> None:
@@ -69,7 +94,7 @@ def test_the_generated_presets_are_up_to_date() -> None:
 
 def test_every_chart_of_the_template_is_a_preset_with_a_text_in_every_language() -> None:
     presets, texts = GEN.preset_records()
-    assert len(presets) == len(GEN.units(GEN.template())) and presets
+    assert len(presets) == len(GEN.units(GEN.template())) + len(GEN.SPLITS.get(GEN.PREFIX, [])) and presets
     for lang in [lang for lang in LANGUAGES if lang != "en-GB"]:
         assert all(f"preset_{name}" in texts[lang] for name in presets), lang
     # the keys of every language are the same (English is the fallback only of en-GB, which holds just what differs)
@@ -92,14 +117,20 @@ def _scenario(name: str, language: str, prefix: str, length: str = "km", **optio
         "price_sensor": mapping["sensor.price_chart_provider"], "solar_forecast": mapping["sensor.solcast_pv_forecast_forecast_today"],
     }
     charts = []
-    for unit, preset in zip(built, names):
+    # the parts of a chart (SPLITS) are compared with the same split of the built chart
+    parts = [(GEN.split_unit(built[names.index(sp["parent"])], sp, load_texts(language)), sp["name"]) for sp in GEN.SPLITS.get(GEN.PREFIX, [])]
+    unbuildable: list[str] = []
+    for unit, preset in [*zip(built, names), *parts]:
         record = presets[preset]
         chosen = {o["name"]: values[o["name"]] for o in record.get("options", []) if values[o["name"]]}
+        if any(n not in chosen for n in record.get("need", [])):
+            unbuildable.append(preset)  # (cannot be drawn without it: the card says so, which the needs check of the script covers)
+            continue
         if "@@forecast_span@@" in json.dumps(record["config"]):
             chosen["graph_span"] = span
         charts.append({"preset": preset, "entity": f"sensor.{prefix}_{record['entity']}", "options": chosen, "expected": GEN.cleaned(unit)})
     return {
-        "name": name, "language": language, "length": length, "charts": charts,
+        "unbuildable": unbuildable, "name": name, "language": language, "length": length, "charts": charts,
         # every sensor of the integration the dashboard names: the card finds its own sensor among them, as it does on a page of the user's own
         "sensors": sorted({c["entity"] for c in charts} | set(re.findall(rf"sensor\.{prefix}_[a-z0-9_]+", text))),
         # the plan sensor holds this many hours (the period of the plan charts follows it when the card names none)
