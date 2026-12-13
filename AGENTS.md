@@ -119,6 +119,8 @@ Read the relevant documentation before changing behavior. In particular:
     energy-unit, reactive (var) or other units, and calculation errors, give 0, never more.
   - Cuts are immediate. Raises are at most `MAX_RAISE_AMPS` per `RAISE_SECONDS`, and only while the battery uses its
     allowance. The cars' positive share counts at the start only up to `MAX_RAISE_AMPS`.
+  - The main fuse's `grid_available_entity_id` and `offgrid_limit` (island operation) are read only by Cable Juice Planner:
+    BattMind does not act on them, and the keys are a contract with it (`utils/cjp.py` pre-fills them).
   - The main fuse is BattMind's own site entry (`data.site`, at most one; `const/site.py`, `flow/site.py`, `utils/site.py`).
     Battery entries hold only `grid_battery_phases` and `grid_min_power`. All batteries are calculated together
     (`GridPool`, `allocate()`): with one battery the result is exactly `next_limit()`, the room is split by charge power,

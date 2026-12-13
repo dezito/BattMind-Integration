@@ -50,7 +50,9 @@
           "phase_l1_entity_id": "Phase sensor L1",
           "phase_l2_entity_id": "Phase sensor L2",
           "phase_l3_entity_id": "Phase sensor L3",
-          "home_battery_priority": "Home battery priority"
+          "home_battery_priority": "Home battery priority",
+          "grid_available_entity_id": "Grid available (island operation)",
+          "offgrid_limit": "Island limit"
         },
         "data_description": {
           "fuse_protection": "Limits every battery's grid charging, and Cable Juice Planner's cars, to the main fuse minus the margin. Needs a phase sensor on every phase.",
@@ -62,7 +64,9 @@
           "phase_l1_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
           "phase_l2_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
           "phase_l3_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
-          "home_battery_priority": "Whether the home batteries' charging from the grid or Cable Juice Planner's cars get the current first. Home battery first: the battery may take the current of charging cars, which are then limited. Urgent cars first: a car under the daily minimum or with a trip soon comes before the battery. Cars first: the battery only gets what the cars leave."
+          "home_battery_priority": "Whether the home batteries' charging from the grid or Cable Juice Planner's cars get the current first. Home battery first: the battery may take the current of charging cars, which are then limited. Urgent cars first: a car under the daily minimum or with a trip soon comes before the battery. Cars first: the battery only gets what the cars leave.",
+          "grid_available_entity_id": "Optional: a binary sensor that is on while the grid is there and off when it is gone (a template sensor can turn a fault or off-grid sensor around). Only an explicit off counts: unavailable or unknown changes nothing. Only used by Cable Juice Planner; BattMind itself does not change anything.",
+          "offgrid_limit": "The most current per phase (A) Cable Juice Planner's cars may draw while the grid is gone: what the inverter's backup output can give, less what the house itself needs. While the sensor above is off, the cars may draw at most this when it is lower than the main fuse. 0 = no island limit. Only used by Cable Juice Planner; BattMind itself does not change anything."
         }
       },
       "import_legacy": {
@@ -759,7 +763,9 @@
           "phase_l1_entity_id": "Phase sensor L1",
           "phase_l2_entity_id": "Phase sensor L2",
           "phase_l3_entity_id": "Phase sensor L3",
-          "home_battery_priority": "Home battery priority"
+          "home_battery_priority": "Home battery priority",
+          "grid_available_entity_id": "Grid available (island operation)",
+          "offgrid_limit": "Island limit"
         },
         "data_description": {
           "fuse_protection": "Limits every battery's grid charging, and Cable Juice Planner's cars, to the main fuse minus the margin. Needs a phase sensor on every phase.",
@@ -771,7 +777,9 @@
           "phase_l1_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
           "phase_l2_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
           "phase_l3_entity_id": "Current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) of the phase at the main meter (e.g. a HAN/P1 reader). A sensor in an energy unit (Wh, kWh) or a reactive power unit (var, kvar) is no reading. Without a reading in the last 5 minutes the limit is 0.",
-          "home_battery_priority": "Whether the home batteries' charging from the grid or Cable Juice Planner's cars get the current first. Home battery first: the battery may take the current of charging cars, which are then limited. Urgent cars first: a car under the daily minimum or with a trip soon comes before the battery. Cars first: the battery only gets what the cars leave."
+          "home_battery_priority": "Whether the home batteries' charging from the grid or Cable Juice Planner's cars get the current first. Home battery first: the battery may take the current of charging cars, which are then limited. Urgent cars first: a car under the daily minimum or with a trip soon comes before the battery. Cars first: the battery only gets what the cars leave.",
+          "grid_available_entity_id": "Optional: a binary sensor that is on while the grid is there and off when it is gone (a template sensor can turn a fault or off-grid sensor around). Only an explicit off counts: unavailable or unknown changes nothing. Only used by Cable Juice Planner; BattMind itself does not change anything.",
+          "offgrid_limit": "The most current per phase (A) Cable Juice Planner's cars may draw while the grid is gone: what the inverter's backup output can give, less what the house itself needs. While the sensor above is off, the cars may draw at most this when it is lower than the main fuse. 0 = no island limit. Only used by Cable Juice Planner; BattMind itself does not change anything."
         }
       },
       "consumption": {

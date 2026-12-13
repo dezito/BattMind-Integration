@@ -50,7 +50,9 @@
           "phase_l1_entity_id": "Fasesensor L1",
           "phase_l2_entity_id": "Fasesensor L2",
           "phase_l3_entity_id": "Fasesensor L3",
-          "home_battery_priority": "Husbatteriets prioritet"
+          "home_battery_priority": "Husbatteriets prioritet",
+          "grid_available_entity_id": "Net til stede (ødrift)",
+          "offgrid_limit": "Grænse ved ødrift"
         },
         "data_description": {
           "fuse_protection": "Begrænser alle batteriers opladning fra nettet, og Cable Juice Planners biler, til hovedsikringen minus margenen. Kræver en fasesensor på hver fase.",
@@ -62,7 +64,9 @@
           "phase_l1_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "phase_l2_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "phase_l3_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
-          "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner."
+          "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner.",
+          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller: utilgængelig eller ukendt ændrer intet. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet.",
+          "offgrid_limit": "Den største strøm pr. fase (A), Cable Juice Planners biler må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren ovenfor er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen. 0 = ingen grænse ved ødrift. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet."
         }
       },
       "import_legacy": {
@@ -759,7 +763,9 @@
           "phase_l1_entity_id": "Fasesensor L1",
           "phase_l2_entity_id": "Fasesensor L2",
           "phase_l3_entity_id": "Fasesensor L3",
-          "home_battery_priority": "Husbatteriets prioritet"
+          "home_battery_priority": "Husbatteriets prioritet",
+          "grid_available_entity_id": "Net til stede (ødrift)",
+          "offgrid_limit": "Grænse ved ødrift"
         },
         "data_description": {
           "fuse_protection": "Begrænser alle batteriers opladning fra nettet, og Cable Juice Planners biler, til hovedsikringen minus margenen. Kræver en fasesensor på hver fase.",
@@ -771,7 +777,9 @@
           "phase_l1_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "phase_l2_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "phase_l3_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
-          "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner."
+          "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner.",
+          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller: utilgængelig eller ukendt ændrer intet. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet.",
+          "offgrid_limit": "Den største strøm pr. fase (A), Cable Juice Planners biler må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren ovenfor er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen. 0 = ingen grænse ved ødrift. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet."
         }
       },
       "consumption": {

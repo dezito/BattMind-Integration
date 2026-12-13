@@ -21,6 +21,11 @@ SITE_DEFAULTS: dict[str, Any] = {
     "phase_l3_entity_id": "",
     # whether the home battery's grid charging or Cable Juice Planner's cars come first on the phases
     "home_battery_priority": "battery_first",
+    # island operation, read only by Cable Juice Planner (BattMind itself does not act on them): a binary sensor that is on while
+    # the grid is there, and the most current per phase (A) its cars may draw without it, the house taken off (0 = none). While
+    # the sensor says off, its cars may draw at most that when it is lower than the fuse
+    "grid_available_entity_id": "",
+    "offgrid_limit": 0.0,
 }
 SITE_FIELDS = list(SITE_DEFAULTS)
 # battery_first: the battery may take what the cars draw; urgent_cars_first: urgent cars ahead of it, the rest behind;

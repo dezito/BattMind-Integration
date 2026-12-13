@@ -36,7 +36,7 @@ with it.
 The main fuse is an entry of its own, shared by every BattMind battery (and by Cable Juice Planner's cars):
 *Settings → Devices & services → Add integration → BattMind → Main fuse*. It is added once; change it later under its
 own *Configure*. When Cable Juice Planner has a shared grid connection, the page is filled in with its fuse, margin,
-voltage and phase sensors.
+voltage, phase sensors and island fields.
 
 | Field | Meaning |
 |---|---|
@@ -46,6 +46,8 @@ voltage and phase sensors.
 | Phase voltage | converts between current and power (default 230 V) |
 | Phase sensor L1/L2/L3 | current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) per phase at the main meter. All three are needed while the main fuse is protected; an energy (Wh, kWh), a reactive power (var, kvar) or any other unit is no reading |
 | Home battery priority | whether the batteries or Cable Juice Planner's cars get the current first, see [below](#together-with-cable-juice-planner) |
+| Grid available (island operation) (optional) | a binary sensor that is on while the grid is there and off when it is gone. Only used by Cable Juice Planner: BattMind itself changes nothing |
+| Island limit | the most current per phase (A) Cable Juice Planner's cars may draw while the grid is gone: what the inverter's backup output can give, less what the house itself needs. 0 = none (default). While the sensor above is off, the cars may draw at most this when it is lower than the main fuse; only an explicit off counts, unavailable and unknown change nothing. See [island operation](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/docs/load-balancing.md#island-operation) |
 
 Each battery has a page of its own, in its first setup and under *Settings → Devices & services → BattMind → (the
 battery) → Configure → Main fuse*:
@@ -169,7 +171,7 @@ Other actions don't use the limit, and nothing is sent again for them when it ch
 The main fuse belongs to the house, so BattMind's main fuse is the one that counts: while it is protected, Cable
 Juice Planner's
 [shared grid connection](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/docs/load-balancing.md#home-battery-battmind)
-uses its main fuse, margin, voltage and phase sensors instead of its own, leaves those fields out of its page and
+uses its main fuse, margin, voltage, phase sensors and island fields instead of its own, leaves those fields out of its page and
 says so in a repair. When BattMind's main fuse is turned off, disabled or deleted, Cable Juice Planner uses its own
 settings again. **Home battery priority** on BattMind's main fuse decides whether the batteries or the cars get the
 current first:

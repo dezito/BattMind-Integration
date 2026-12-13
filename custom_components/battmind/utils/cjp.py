@@ -13,7 +13,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CJP_DOMAIN = "cable_juice_planner"
 # the options of CJP's site entry a new BattMind site is pre-filled with, with CJP's own defaults (its const/site.py
-# SITE_DEFAULTS): the fuse per phase (A), the margin kept free (A), the phase voltage and the phase sensors
+# SITE_DEFAULTS): the fuse per phase (A), the margin kept free (A), the phase voltage, the phase sensors and the island fields
 CJP_SITE_DEFAULTS: dict[str, Any] = {
     "fuse_l1": 25.0,
     "fuse_l2": 25.0,
@@ -23,6 +23,8 @@ CJP_SITE_DEFAULTS: dict[str, Any] = {
     "phase_l1_entity_id": "",
     "phase_l2_entity_id": "",
     "phase_l3_entity_id": "",
+    "grid_available_entity_id": "",
+    "offgrid_limit": 0.0,
 }
 # the method of CJP's running site (hass.data[CJP_DOMAIN]["site"]) that tells what its cars hand to the home battery per grid
 # phase; an older CJP has none
@@ -80,7 +82,7 @@ def cjp_charger_power_entities(hass: HomeAssistant, *, include_own_meter: bool =
 
 
 def cjp_site_options(hass: HomeAssistant) -> dict[str, Any] | None:
-    """The fuse options of Cable Juice Planner's grid connection (the site entry, data site: one at most), with CJP's
+    """The fuse and island options of Cable Juice Planner's grid connection (the site entry, data site: one at most), with CJP's
     defaults, when it is enabled; else None. Only to pre-fill BattMind's own site (flow/site.py): the fuse BattMind uses is
     always its own site's."""
     for entry in hass.config_entries.async_entries(CJP_DOMAIN):
