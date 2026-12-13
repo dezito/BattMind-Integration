@@ -1115,7 +1115,8 @@
           "notify_storm": "Sturmwarnung",
           "notify_learning": "Lernen abgeschlossen",
           "notify_summary": "Tägliche Zusammenfassung",
-          "notify_summary_hour": "Zusammenfassung ab (Uhrzeit)"
+          "notify_summary_hour": "Zusammenfassung ab (Uhrzeit)",
+          "notify_live_status": "Live-Status"
         },
         "data_description": {
           "notify_list": "Notify-Dienste (notify.mobile_app_...) und Notify-Entitäten. Leer = keine Push-Benachrichtigungen.",
@@ -1123,7 +1124,8 @@
           "notify_storm": "Eine Sturmwarnung kommt oder läuft, und wenn sie vorbei ist.",
           "notify_learning": "Je einmal: die Verbrauchsprognose, die Wirkungsgradkurven und die gemessene Kapazität sind bereit.",
           "notify_summary": "Einmal am Tag: was für morgen geplant ist (Netzladung und Verkauf). Wird gesendet, wenn die Preise für morgen bekannt sind.",
-          "notify_summary_hour": "Die Zusammenfassung geht am Ende der ersten Stunde ab dieser Uhrzeit, in der die Preise für morgen bekannt sind (0-23)."
+          "notify_summary_hour": "Die Zusammenfassung geht am Ende der ersten Stunde ab dieser Uhrzeit, in der die Preise für morgen bekannt sind (0-23).",
+          "notify_live_status": "Eine Live-Benachrichtigung (iPhone Live Activity oder Android Live Update), solange Netzladung oder ein Verkauf läuft: bis wann sowie der Stand jetzt und etwa am Ende. Sie startet mit dem Zeitfenster, wird aktualisiert, wenn sich das Ende oder der Stand (5 Punkte) ändert, und entfernt, wenn das Fenster vorbei ist oder der Plan es nicht mehr vorsieht. Nur an die Companion-App-Dienste (notify.mobile_app_...) unter den oben gewählten."
         }
       },
       "advanced": {

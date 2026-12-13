@@ -232,9 +232,9 @@ async def test_a_failing_service_is_not_counted_as_sent(hass: HomeAssistant, has
 
 
 def test_a_malformed_stored_state_is_dropped() -> None:
-    assert clean_state("garbage") == {"active": {}, "once": [], "seen": [], "summary": None}
+    assert clean_state("garbage") == {"active": {}, "once": [], "seen": [], "summary": None, "live": False}
     assert clean_state({"active": {"storm": 5.0, "nonsense": 1.0, "plan_not_followed": "x"}, "once": ["storm", 3, "nope"], "seen": "x", "summary": 7}) == {
-        "active": {"storm": 5.0}, "once": ["storm"], "seen": [], "summary": None,
+        "active": {"storm": 5.0}, "once": ["storm"], "seen": [], "summary": None, "live": False,
     }
 
 

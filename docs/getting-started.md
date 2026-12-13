@@ -372,7 +372,7 @@ made. See [Storm warning](rules/storm.md).
 ### Push notifications (optional)
 
 Under **Configure → Push notifications**. Choose the notify services or notify entities that should get the messages (for
-example the mobile app: `notify.mobile_app_<phone>`). With none chosen (default) nothing is sent. All four categories below are on by default, so choosing a service is enough; switch off
+example the mobile app: `notify.mobile_app_<phone>`). With none chosen (default) nothing is sent. All the categories below, and the live status, are on by default, so choosing a service is enough; switch off
 what you do not want. The messages are in the
 language you chose for BattMind. BattMind only informs; it controls nothing, and the messages go only to the services you chose.
 
@@ -391,6 +391,16 @@ A message is sent when something **changes**, never on a timer:
 | Learning finished | Consumption, efficiency, capacity | once each: the consumption forecast has enough history, the efficiency curves are measured, the usable capacity is measured |
 | Daily summary | Plan for tomorrow | once a day, at the end of the first hour from the one you choose in which tomorrow's prices are all known: grid charging (kWh and hours), sale, the battery level now |
 
+- **Live status** (the option *Live status*, on by default, in the same page). One live notification (iPhone Live Activity, Android
+  Live Update) while a **grid charging or a sale** from the plan is going on: until when, and the level now and about at the end of
+  the window. BattMind has no plug-in, so it follows a window: the periods in a row of the plan with the same action. It starts with
+  the window, is updated in place when the end, the kind or the level (5 points) changes, and is removed when the window is over or
+  the plan no longer does it (the plan changes with the prices and the level, so a window can be shortened, extended or cancelled).
+  The other actions fill most of the day and show nothing. The end level is a forecast from the plan ("about") and is left out
+  without a fresh level reading. A window ends at the first gap, so periods that are not next to each other (15-minute prices)
+  are separate windows, and a sale window ends at midnight. It goes only to the Companion App services (`notify.mobile_app_...`) among the ones you chose,
+  never to another service, and not through the one-message-per-event rules above. It needs the Companion App with live updates (iOS 17.2 or later; Android 16 or later for the full display); on iOS an
+  activity ends by itself after about 8 hours. Not tried on a real phone.
 - **When it is over.** A problem is followed by a message when it is over, with the same tag, so it replaces the problem on the
   phone. "Over" is only said when BattMind positively knows; missing or unclear data says nothing.
 - **Not flapping.** Some conditions have to hold for a while before the message goes (15 minutes for the temperature), and have to be

@@ -1115,7 +1115,8 @@
           "notify_storm": "Ostrzeżenie o burzy",
           "notify_learning": "Nauka zakończona",
           "notify_summary": "Podsumowanie dzienne",
-          "notify_summary_hour": "Wysyłaj podsumowanie od (godzina)"
+          "notify_summary_hour": "Wysyłaj podsumowanie od (godzina)",
+          "notify_live_status": "Status na żywo"
         },
         "data_description": {
           "notify_list": "Usługi notify (notify.mobile_app_...) i encje notify. Puste = brak powiadomień push.",
@@ -1123,7 +1124,8 @@
           "notify_storm": "Ostrzeżenie o burzy nadchodzi lub trwa, oraz gdy minie.",
           "notify_learning": "Po jednym razie: prognoza zużycia, krzywe sprawności i zmierzona pojemność są gotowe.",
           "notify_summary": "Raz dziennie: co zaplanowano na jutro (ładowanie z sieci i sprzedaż). Wysyłane, gdy znane są jutrzejsze ceny.",
-          "notify_summary_hour": "Podsumowanie idzie na końcu pierwszej godziny od tej godziny, w której znane są jutrzejsze ceny (0-23)."
+          "notify_summary_hour": "Podsumowanie idzie na końcu pierwszej godziny od tej godziny, w której znane są jutrzejsze ceny (0-23).",
+          "notify_live_status": "Jedno powiadomienie na żywo (Live Activity na iPhonie lub Live Update na Androidzie) podczas ładowania z sieci lub sprzedaży: do kiedy oraz poziom teraz i około na końcu. Zaczyna się wraz z oknem, jest aktualizowane, gdy zmieni się koniec lub poziom (o 5 punktów), i usuwane, gdy okno się skończy lub plan już tego nie przewiduje. Wysyłane tylko do usług Companion App (notify.mobile_app_...) spośród wybranych powyżej."
         }
       },
       "advanced": {

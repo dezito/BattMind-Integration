@@ -1163,7 +1163,8 @@
           "notify_storm": "Stormadvarsel",
           "notify_learning": "Læring færdig",
           "notify_summary": "Dagligt resumé",
-          "notify_summary_hour": "Send resuméet fra (time)"
+          "notify_summary_hour": "Send resuméet fra (time)",
+          "notify_live_status": "Live-status"
         },
         "data_description": {
           "notify_list": "Notify-tjenester (notify.mobile_app_...) og notify-entiteter. Tom = ingen push-beskeder.",
@@ -1171,7 +1172,8 @@
           "notify_storm": "En stormadvarsel er på vej eller i gang, og når den er forbi.",
           "notify_learning": "Én gang hver: forbrugsprognosen, effektivitetskurverne og den målte kapacitet er klar.",
           "notify_summary": "Én gang om dagen: hvad der er planlagt til i morgen (opladning fra nettet og salg). Sendes, når morgendagens priser kendes.",
-          "notify_summary_hour": "Resuméet sendes ved slutningen af den første time fra dette klokkeslæt, hvor morgendagens priser kendes (0-23)."
+          "notify_summary_hour": "Resuméet sendes ved slutningen af den første time fra dette klokkeslæt, hvor morgendagens priser kendes (0-23).",
+          "notify_live_status": "Én live-notifikation (iPhone Live Activity eller Android Live Update), mens opladning fra nettet eller et salg står på: til hvilket tidspunkt og niveauet nu og ca. ved slutningen. Den starter med vinduet, opdateres, når slutningen eller niveauet (5 point) ændres, og fjernes, når vinduet er forbi, eller planen ikke længere gør det. Sendes kun til Companion App-tjenester (notify.mobile_app_...) blandt de valgte ovenfor."
         }
       },
       "advanced": {

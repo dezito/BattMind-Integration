@@ -412,6 +412,22 @@ private agent memory). Update or remove a note when it stops being true.
   prices, not the solar sensors). The daily summary shows the plan as it is now, never a savings figure. The what-if and replay
   engines never feed the notifier. The PyScript import never turns the push notifications on (`NOT_IMPORTED_OPTIONS`). Keep
   `notify_list` at the top level of the config: the debug export redacts it by that key.
+- Live notification (`engine/live_status.py`, `PushNotifier.live_status`, option `notify_live_status`, **on by default: user decision**,
+  config flow only): one iPhone Live Activity / Android Live Update for the grid charging or sale window going on. BattMind has no
+  plug-in, so the window is the periods in a row with the same action; the engine only reports it (`JobResult.live`, read only when
+  `live_known`: a job that did not get to the action says nothing, `None` = no window). It is not a condition: it bypasses `report`
+  and its debounce, goes to `notify.mobile_app_*` services of `notify_list` only (a group, Telegram or a notify entity would show
+  "clear_notification" as text), is updated in place (same tag) for a new kind, end or 5 points of level or end level, and removed
+  (`clear_notification`, no title) when the window is over, a test action of the automation holds the action, the option is off, or
+  the calculation keeps failing (`live_status_clear`). Only whether one is on the phone is stored (`live` in the notices store), so it
+  can still be removed after a restart; the first window after a restart is sent again. The end level is the plan's forecast
+  (charge: the sessions' `battery_level` of the periods in the window added as they are; sale: their `kwh` converted, never under the
+  floor; the plan already holds only what is left of the period going on, so nothing is scaled again); a period without a figure or no
+  fresh level means no end level, never a guess; a window ends at the first gap (15-minute periods that are not next to each other
+  are separate windows) and a sale window at midnight; the notifier leaves what is on the phone alone until the first plan after a
+  start or reload has reported (`_NOT_KNOWN`), unless the option is off or no phone is chosen; a window that cannot be worked out
+  removes the old one; no money figure is shown
+  (the currency and the profit are not known here). Not tried on a real phone.
 - `updated`/`valid_until` on the action sensor are stamped only as the last step of a successful `charge_if_needed`
   (never in its except path or in `automation_test_settle()`). The blueprint's fail-safe never lifts `battery_stopped`,
   with one exception (user decision): when BattMind is not loaded after a Home Assistant start (the sensor stays

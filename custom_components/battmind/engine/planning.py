@@ -169,6 +169,7 @@ class Planning:
         )
         self.set_state("powerwall_action", action)
         self.last_powerwall_action = self._published_action = action
+        self.live_status_clear()
         self.plan_check_note(action)
         self.unblocked_hour = reset_time_to_hour(self.now())
 
@@ -309,6 +310,7 @@ class Planning:
             else:
                 self.set_charging_rule(f"🧪{t('ui.automation_test.rule', action=t(f'ui.automation_test.action.{held}'))}")
             self.set_state("powerwall_action", held or action)
+            self.live_status_update(action, held is not None)
             if self._out is not None:
                 self._out.held = held is not None
             self._published_action = held or action

@@ -19,6 +19,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   │   └── future/                      Future-period planning rules and context
 │   ├── pricing.py                       Price helpers, incl. `sell_value()`
 │   ├── storm.py / storm_warning.py      Storm warning: pure rules (window, need, level per hour) and the engine part (snapshot alert, floors, status, the rules' fix)
+│   ├── live_status.py                   The window of the live notification: the grid charging or sale periods in a row from the one going on (end, level now, end level from the plan); reported in `JobResult.live`, sent by the notifier
 │   ├── live_values.py                   The values for other consumers: the x cheapest / dearest hours of the day (real prices only), the price of the power used now and the flexible solar surplus (settings left out of the plan hash; the entities enforce how long a value counts)
 │   ├── reserve.py                       The reserve for the house that follows the consumption forecast's error (switch `forecast_error_reserve`): the need of the next 12 hours, the level, `usage_reserve_level()`
 │   ├── solar_correction.py              The solar forecast correction (switch `solar_forecast_correction`, setup option `solar_export_limited`): the hourly measuring, the factor and what is published; the rules are in `utils/solar_correction.py`
@@ -48,7 +49,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── frontend.py                      The dashboard cards: served from a static path, one extra module URL for all entries (hash in the URL), removed with the last entry
 │   ├── value_checks.py                  Pure checks of sensor values in the wrong scale (shared with Cable Juice Planner)
 │   ├── action_store.py                  The last published action, kept over restarts so a forced mode can still be ended (own store `.action`)
-│   └── notifier.py                      Push notifications to the chosen notify services: conditions, debounce, once, daily summary (own store `.notices`)
+│   └── notifier.py                      Push notifications to the chosen notify services: conditions, debounce, once, daily summary, the live notification (own store `.notices`)
 ├── frontend/                            The dashboard cards (`battmind-cards.js`): one JavaScript module, no build step; served and loaded by `management/frontend.py`
 ├── utils/                               Shared codecs, formatting, and calculations
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with Cable Juice Planner)
@@ -75,6 +76,7 @@ tests/                                   Pytest suite
 ├── test_quarter_charging.py             15 minute prices: hours chosen on hourly averages, charged in their cheapest quarters that have not ended, a session runs in its own period, a run at every quarter start, the period going on takes only what is left of it, the periods published with their ends
 ├── test_price_chart_marks.py           The price chart's charge and sale marks over their own price period (its JavaScript run in Node)
 ├── test_solar_optimizer.py / test_efficiency.py  Solar and efficiency calculations
+├── test_live_status.py                  The live notification: the window of the plan, the notifier (start, update, removal, restart, late phone), the option
 ├── test_live_values.py / test_live_entities.py  Values for other consumers: hours from real prices only, DST days, price now shares, surplus and battery reserve, missing data; the entities follow the clock and expire
 ├── test_discharge_taper.py              The discharging power at a low battery level: the EMA per band, the judgement, the trend below the measured bands, the energy of an hour, what teaches it (proven sale hours only), the switch, the plan (optimiser and the rules' cut pass)
 ├── test_extra_consumption.py            Extra consumption for a period: the period, the fields filled in, the plan, the solar surplus, the table, the price difference, the history, backfill, correction and forecast score left out, the entities, the end and the backup

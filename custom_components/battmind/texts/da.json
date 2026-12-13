@@ -86,6 +86,13 @@
     }
   },
   "ui": {
+    "live_status": {
+      "until": "Til kl. {end}",
+      "levels": "{level} % → ca. {end_level} %",
+      "level": "{level} %",
+      "grid_charging": "BattMind: lader fra nettet",
+      "force_discharge": "BattMind: sælger i de dyre timer"
+    },
     "push": {
       "battery_level_lost": {
         "title": "BattMind: batteriniveauet er mistet",

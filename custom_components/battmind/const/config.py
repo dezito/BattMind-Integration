@@ -79,6 +79,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "notify_learning": True,
     "notify_summary": True,
     "notify_summary_hour": 20,
+    # one live notification (iPhone Live Activity / Android Live Update) for the grid charging or the sale going on; on by default (user
+    # decision). Only the mobile_app_* services of notify_list get it
+    "notify_live_status": True,
     "prices": {
         "entity_ids": {
             "energidataservice_buy_entity_id": "",
@@ -165,6 +168,7 @@ OPTION_PATHS: dict[str, str] = {
     "notify_learning": "notify_learning",
     "notify_summary": "notify_summary",
     "notify_summary_hour": "notify_summary_hour",
+    "notify_live_status": "notify_live_status",
     # battery / home
     "powerwall_battery_level_entity_id": "home.entity_ids.powerwall_battery_level_entity_id",
     "powerwall_watt_flow_entity_id": "home.entity_ids.powerwall_watt_flow_entity_id",
@@ -324,7 +328,7 @@ FLOW_STEPS: dict[str, list[str]] = {
     ],
     "weather": ["hourly_service_entity_id", "daily_service_entity_id"],
     "storm": ["storm_warning_entity_id", "storm_min_level"],
-    "notifications": ["notify_list", "notify_problems", "notify_storm", "notify_learning", "notify_summary", "notify_summary_hour"],
+    "notifications": ["notify_list", "notify_problems", "notify_storm", "notify_learning", "notify_summary", "notify_summary_hour", "notify_live_status"],
     "advanced": [
         "days_to_predict",
         "cron_interval",
