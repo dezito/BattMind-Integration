@@ -11,6 +11,8 @@
 [![License](https://img.shields.io/github/license/dezito/BattMind-Integration?style=flat-square)](LICENSE)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dezito)
 
+[![Easy AI setup: paste one prompt into your AI chat](https://img.shields.io/badge/Easy%20AI%20setup-paste%20one%20prompt%20into%20your%20AI%20chat-7C4DFF?style=for-the-badge)](docs/ai-setup.md)
+
 **Home battery optimisation that aims to save and earn as much money as possible from the battery.**
 
 <p align="center">

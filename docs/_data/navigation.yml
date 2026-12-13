@@ -7,6 +7,8 @@
   pages:
     - title: "Getting started"
       url: "/getting-started.html"
+    - title: "Set up with an AI assistant"
+      url: "/ai-setup.html"
     - title: "Tested integrations"
       url: "/tested-integrations.html"
     - title: "How BattMind plans"

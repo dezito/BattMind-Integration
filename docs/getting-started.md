@@ -3,6 +3,10 @@
 This page takes you from installation to a battery that BattMind controls. Plan about 30 minutes, and a
 few days of watching the plan before you trust it.
 
+> [!TIP]
+> Rather be guided? Paste the prompt from [Set up with an AI assistant](ai-setup.md) into an AI chat. It takes
+> you through these steps with your own inverter, battery and entities.
+
 ## 1. Check what you need
 
 | You need | Why |
