@@ -119,15 +119,20 @@ Read the relevant documentation before changing behavior. In particular:
     energy-unit, reactive (var) or other units, and calculation errors, give 0, never more.
   - Cuts are immediate. Raises are at most `MAX_RAISE_AMPS` per `RAISE_SECONDS`, and only while the battery uses its
     allowance. The cars' positive share counts at the start only up to `MAX_RAISE_AMPS`.
-  - The main fuse's `grid_available_entity_id` and `offgrid_limit` (island operation) are read only by Cable Juice Planner:
-    BattMind does not act on them, and the keys are a contract with it (`utils/cjp.py` pre-fills them).
+  - The main fuse's `grid_available_entity_id` and `offgrid_limit` (island operation) are read by Cable Juice Planner and shown by the
+    main fuse's own sensors (island status and binary sensor): BattMind does not act on them, and the keys are a contract with CJP
+    (`utils/cjp.py` pre-fills them). CJP reads `BattMindSite.values.allocated` (`SiteValues.allocated`: int or None) from the site entry's
+    `runtime_data` for its `site_batteries_allocated`: keep that name, type and None-when-unknown.
   - The main fuse is BattMind's own site entry (`data.site`, at most one; `const/site.py`, `flow/site.py`, `utils/site.py`).
     Its options (`utils/site.py`, `protected_site()`, read from the config entry) stay the only source of the limit. Its runtime
     object (`coordinator/site.py`, `BattMindSite`, `entry.runtime_data`) only observes: it reads the phase sensors with the
     pool's `read_phases()` and the batteries from `GridPool`, never feeds the calculation, and owns the sensors of the main
-    fuse's own device (`site_available_l1..3`, `site_grid_l1..3`, `site_status`, `site_load`, `site_members`, `site_allocated`;
-    entity ids `sensor.battmind_<key>`; Cable Juice Planner's site has a similar set with the same keys, but it adds `site_house`
-    (house without the cars) and an island binary sensor, and its `site_allocated` is its cars' requests).
+    fuse's own device (`site_available_l1..3`, `site_grid_l1..3`, `site_house_l1..3`, `site_status`, `site_load`, `site_members`, `site_allocated`, `site_cars_allocated`, binary `site_islanded`;
+    entity ids `sensor.battmind_<key>`; Cable Juice Planner's site has the same keys; `site_house` here is the meter less the batteries and
+    less the cars (CJP's `house_current()` and `allocated_watt()` through `utils/cjp.py`, unavailable without CJP's site or a battery's
+    power), `site_allocated` is the batteries' limits there it is its cars' requests, and there is no `off` status in CJP). Island operation is
+    only shown (the grid-available sensor's last explicit state, the island limit, the protection on): status `islanded`, the phase values
+    unavailable.
     A missing, stale or unreadable phase sensor makes the numbers that need it unavailable and the status `no_measurement`:
     never 0, never the fuse. It works with no battery and with the protection off, and writes only when a shown value changed.
     Do not rename these keys without changing Cable Juice Planner.

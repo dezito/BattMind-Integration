@@ -27,7 +27,9 @@ from .const import (
     SIGNAL_SITE_VALUES,
     SITE_ALLOCATED_KEY,
     SITE_AVAILABLE_KEYS,
+    SITE_CARS_ALLOCATED_KEY,
     SITE_GRID_KEYS,
+    SITE_HOUSE_KEYS,
     SITE_LOAD_KEY,
     SITE_MEMBERS_KEY,
     SITE_SENSOR_KEYS,
@@ -125,7 +127,7 @@ class BattMindSiteSensor(SensorEntity):
             model=SITE_TITLE,
             entry_type=DeviceEntryType.SERVICE,
         )
-        if key in (*SITE_AVAILABLE_KEYS, *SITE_GRID_KEYS):
+        if key in (*SITE_AVAILABLE_KEYS, *SITE_GRID_KEYS, *SITE_HOUSE_KEYS):
             self._phase = int(key[-1]) - 1
             self._attr_device_class = SensorDeviceClass.CURRENT
             self._attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
@@ -138,7 +140,7 @@ class BattMindSiteSensor(SensorEntity):
             self._attr_native_unit_of_measurement = PERCENTAGE
             self._attr_state_class = SensorStateClass.MEASUREMENT
             self._attr_suggested_display_precision = 1
-        elif key == SITE_ALLOCATED_KEY:
+        elif key in (SITE_ALLOCATED_KEY, SITE_CARS_ALLOCATED_KEY):
             self._attr_device_class = SensorDeviceClass.POWER
             self._attr_native_unit_of_measurement = UnitOfPower.WATT
             self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -182,6 +184,10 @@ class BattMindSiteSensor(SensorEntity):
             return values.available[self._phase]
         if self._key in SITE_GRID_KEYS:
             return values.grid[self._phase]
+        if self._key in SITE_HOUSE_KEYS:
+            return values.house[self._phase]
+        if self._key == SITE_CARS_ALLOCATED_KEY:
+            return values.cars_allocated
         if self._key == SITE_STATUS_KEY:
             return values.status
         if self._key == SITE_LOAD_KEY:
@@ -196,7 +202,7 @@ class BattMindSiteSensor(SensorEntity):
         if values is None:
             return None
         if self._key == SITE_STATUS_KEY:
-            return {"protection": values.protection, "fuse": list(values.fuse), "margin": values.margin}
+            return {"protection": values.protection, "fuse": list(values.fuse), "margin": values.margin, "island_limit": values.island_limit}
         if self._key in (SITE_MEMBERS_KEY, SITE_ALLOCATED_KEY):
             return {
                 "batteries": [

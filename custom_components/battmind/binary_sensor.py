@@ -6,13 +6,17 @@ from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.const import MATCH_ALL
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
-from .const import PRICE_HOURS_KEYS, WHAT_IF_FLAGS
+from .const import DOMAIN, MANUFACTURER, PRICE_HOURS_KEYS, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
 from .coordinator import BattMindCoordinator
+from .coordinator.site import BattMindSite
 from .entity import BattMindUpdatingEntity
 
 # the entities read the coordinator's data and change nothing
@@ -20,11 +24,73 @@ PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    if isinstance(entry.runtime_data, BattMindSite):  # the main fuse (site entry): island operation
+        async_add_entities([BattMindSiteIslanded(entry.runtime_data)])
+        return
     coordinator: BattMindCoordinator = entry.runtime_data
     async_add_entities([
         *(BattMindPriceHours(coordinator, key) for key in PRICE_HOURS_KEYS),
         *(BattMindWhatIfFlag(coordinator, key, part) for key, part in WHAT_IF_FLAGS.items()),
     ])
+
+
+class BattMindSiteIslanded(BinarySensorEntity):
+    """On while the grid is gone and an island limit is set (coordinator/site.py), like Cable Juice Planner's sensor, but only while
+    the protection is on (the island fields count only then) and a reload starts from not islanded (CJP hands its state over). Off
+    otherwise, also without a grid-available sensor. Only shown: BattMind itself does not act on it."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = SITE_ISLANDED_KEY
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
+    def __init__(self, site: BattMindSite) -> None:
+        self.site = site
+        self._attr_unique_id = f"{site.entry.entry_id}_{SITE_ISLANDED_KEY}"
+        self.entity_id = f"binary_sensor.battmind_{SITE_ISLANDED_KEY}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, site.entry.entry_id)},
+            name=SITE_TITLE,
+            manufacturer=MANUFACTURER,
+            model=SITE_TITLE,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+        self._shown: tuple[Any, ...] | None = None
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+): nothing set up in
+        async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._shown = (self.available, self.is_on, self.extra_state_attributes)
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_SITE_VALUES, self._update))
+
+    @callback
+    def _update(self) -> None:
+        shown = (self.available, self.is_on, self.extra_state_attributes)
+        if shown == self._shown:
+            return
+        self._shown = shown
+        self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        return self.site.values is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        values = self.site.values
+        return None if values is None else values.islanded
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        values = self.site.values
+        if values is None:
+            return None
+        return {"island_limit": values.island_limit, "island_binds": values.islanded and any(values.island_limit < fuse for fuse in values.fuse)}
 
 
 def _local(value: Any) -> datetime.datetime | None:

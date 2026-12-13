@@ -65,8 +65,8 @@
           "phase_l2_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "phase_l3_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner.",
-          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller: utilgængelig eller ukendt ændrer intet. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet.",
-          "offgrid_limit": "Den største strøm pr. fase (A), Cable Juice Planners biler må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren ovenfor er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen. 0 = ingen grænse ved ødrift. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet."
+          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller: utilgængelig eller ukendt ændrer intet. Bruges af Cable Juice Planner og vises på hovedsikringens sensorer; BattMind ændrer selv intet.",
+          "offgrid_limit": "Den største strøm pr. fase (A), Cable Juice Planners biler må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren ovenfor er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen. 0 = ingen grænse ved ødrift. Bruges af Cable Juice Planner og vises på hovedsikringens sensorer; BattMind ændrer selv intet."
         }
       },
       "import_legacy": {
@@ -778,8 +778,8 @@
           "phase_l2_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "phase_l3_entity_id": "Fasens strøm (A, mA), effekt (W, kW) eller tilsyneladende effekt (VA, kVA, mVA) ved hovedmåleren (f.eks. en HAN/P1-måler). En sensor i en energienhed (Wh, kWh) eller en enhed for reaktiv effekt (var, kvar) er ingen måling. Uden en måling inden for de sidste 5 minutter er grænsen 0.",
           "home_battery_priority": "Om husbatteriernes opladning fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet må tage strømmen fra biler, der lader, og de begrænses så. Hastende biler først: en bil under dagligt minimum eller med en tur snart kommer før batteriet. Bilerne først: batteriet får kun det, bilerne levner.",
-          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller: utilgængelig eller ukendt ændrer intet. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet.",
-          "offgrid_limit": "Den største strøm pr. fase (A), Cable Juice Planners biler må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren ovenfor er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen. 0 = ingen grænse ved ødrift. Bruges kun af Cable Juice Planner; BattMind ændrer selv intet."
+          "grid_available_entity_id": "Valgfrit: en binær sensor, der er tændt, mens nettet er der, og slukket, når det er væk (en skabelonsensor kan vende en fejl- eller off-grid-sensor om). Kun en tydelig slukket tæller: utilgængelig eller ukendt ændrer intet. Bruges af Cable Juice Planner og vises på hovedsikringens sensorer; BattMind ændrer selv intet.",
+          "offgrid_limit": "Den største strøm pr. fase (A), Cable Juice Planners biler må trække, mens nettet er væk: det vekselretterens nødstrømsudgang kan give, minus det huset selv skal bruge. Mens sensoren ovenfor er slukket, må bilerne højst trække dette, når det er lavere end hovedsikringen. 0 = ingen grænse ved ødrift. Bruges af Cable Juice Planner og vises på hovedsikringens sensorer; BattMind ændrer selv intet."
         }
       },
       "consumption": {
@@ -1861,6 +1861,15 @@
       "site_grid_l3": {
         "name": "Netstrøm L3"
       },
+      "site_house_l1": {
+        "name": "Husets strøm L1"
+      },
+      "site_house_l2": {
+        "name": "Husets strøm L2"
+      },
+      "site_house_l3": {
+        "name": "Husets strøm L3"
+      },
       "site_status": {
         "name": "Status",
         "state": {
@@ -1868,7 +1877,8 @@
           "off": "Beskyttelse slået fra",
           "no_sensors": "Ingen fasesensorer",
           "no_measurement": "Ingen måling",
-          "overloaded": "Over sikringen"
+          "overloaded": "Over sikringen",
+          "islanded": "Ø-drift"
         }
       },
       "site_load": {
@@ -1879,6 +1889,9 @@
       },
       "site_allocated": {
         "name": "Tilladt effekt fra nettet"
+      },
+      "site_cars_allocated": {
+        "name": "Effekt givet til bilerne"
       },
       "current_charging_rule": {
         "name": "Nuværende lade regel"
@@ -1959,6 +1972,9 @@
       }
     },
     "binary_sensor": {
+      "site_islanded": {
+        "name": "Ø-drift"
+      },
       "cheap_now": {
         "name": "Billig time nu"
       },

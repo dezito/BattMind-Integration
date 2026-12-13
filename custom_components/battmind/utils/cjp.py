@@ -29,6 +29,10 @@ CJP_SITE_DEFAULTS: dict[str, Any] = {
 # the method of CJP's running site (hass.data[CJP_DOMAIN]["site"]) that tells what its cars hand to the home battery per grid
 # phase; an older CJP has none
 CJP_BATTERY_SHARE = "home_battery_share"
+# the methods of the same site that tell the house current per grid phase (the meter less its cars, the batteries still in it) and
+# the power its cars are given; an older CJP has none
+CJP_HOUSE_CURRENT = "house_current"
+CJP_CARS_ALLOCATED = "allocated_watt"
 # The option of a CJP car entry with the power sensor of its charger: charger_power_entity_id, or the old misspelled
 # power_consumtion_entity_id while CJP has not migrated the entry. Never read power_consumption_entity_id: in CJP
 # that option is the HOUSE consumption sensor.
@@ -114,3 +118,38 @@ def cjp_battery_share(hass: HomeAssistant, priority: str) -> list[float] | None:
     except (TypeError, ValueError):
         return None
     return values if all(math.isfinite(value) for value in values) else None
+
+
+def _cjp_site_call(hass: HomeAssistant, name: str) -> Any:
+    """What a method of CJP's running site gives; None when CJP runs no site, is older (no such method) or the call fails."""
+    site = (hass.data.get(CJP_DOMAIN) or {}).get("site")
+    method = getattr(site, name, None)
+    if not callable(method):
+        return None
+    try:
+        return method()
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Cable Juice Planner's site gave no %s", name, exc_info=True)
+        return None
+
+
+def cjp_house_current(hass: HomeAssistant) -> list[float] | None:
+    """The house's current per grid phase (A) by CJP's running site: what the phase sensors show less what its cars draw
+    (the home battery is still in it). None without CJP's site, with an older CJP, or while its phase sensors don't measure:
+    never 0 and never the fuse."""
+    value = _cjp_site_call(hass, CJP_HOUSE_CURRENT)
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        return None
+    try:
+        values = [float(item) for item in value]
+    except (TypeError, ValueError):
+        return None
+    return values if all(math.isfinite(item) for item in values) else None
+
+
+def cjp_cars_allocated(hass: HomeAssistant) -> int | None:
+    """The power CJP's cars are given now (W); None without CJP's site, with an older CJP or without a finite number."""
+    value = _cjp_site_call(hass, CJP_CARS_ALLOCATED)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return int(round(value))

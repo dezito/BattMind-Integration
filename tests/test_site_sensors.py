@@ -17,6 +17,7 @@ from custom_components.battmind.const import (
     SIGNAL_SITE_REFRESH,
     SIGNAL_SITE_VALUES,
     SITE_DEFAULTS,
+    SITE_ISLANDED_KEY,
     SITE_SENSOR_KEYS,
     SITE_STATUSES,
 )
@@ -24,7 +25,7 @@ from custom_components.battmind.coordinator.site import REFRESH_INTERVAL
 from custom_components.battmind.utils import grid_limit
 from custom_components.battmind.utils.site import SiteBattery, site_values
 
-from .conftest import async_advance, async_unload_and_join
+from .conftest import BATTERY_FLOW, async_advance, async_unload_and_join
 from .test_grid_limit import SENSOR, _load, _phases, _site
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "battmind"
@@ -118,6 +119,33 @@ def test_a_grid_charging_battery_without_a_limit_makes_the_total_unknown() -> No
     batteries = (SiteBattery("a", 4000, "limited", True), SiteBattery("c", None, None, True))
     assert site_values(OPTIONS, [1.0, 1.0, 1.0], batteries).allocated is None
     assert site_values(OPTIONS, [1.0, 1.0, 1.0], (SiteBattery("c", None, None, False),)).allocated == 0  # not charging: nothing
+
+
+def test_the_house_is_the_meter_less_the_cars_and_the_batteries() -> None:
+    batteries = (SiteBattery("a", 0, None, False, (2.0, 2.0, 2.0)), SiteBattery("b", 0, None, False, (-1.0, 0.0, 0.0)))
+    values = site_values(OPTIONS, [10.0, 12.0, 8.0], batteries, [9.0, 11.0, 7.0], 3000)  # 9 A without the cars
+    assert values.house == (8.0, 9.0, 5.0)  # a battery that discharges 1 A hides that much of the house from the meter
+    assert values.cars_allocated == 3000
+
+
+def test_the_house_is_unknown_when_a_part_of_it_is_unknown() -> None:
+    known = SiteBattery("a", 0, None, False, (1.0, 1.0, 1.0))
+    unknown = SiteBattery("b", 0, None, False, None)  # no power sensor, or not a fresh number: never a guess
+    assert site_values(OPTIONS, [1.0, 1.0, 1.0], (known,), None).house == (None, None, None)  # no cars' part (no site of Cable Juice Planner)
+    assert site_values(OPTIONS, [1.0, 1.0, 1.0], (known, unknown), [5.0, 5.0, 5.0]).house == (None, None, None)
+    assert site_values(OPTIONS, [1.0, 1.0, 1.0], (), [5.0, 5.0, 5.0]).house == (5.0, 5.0, 5.0)  # no battery: nothing to take off
+    assert site_values(OPTIONS, [1.0, 1.0, 1.0], (known,), [0.5, 5.0, 5.0]).house == (0.0, 4.0, 4.0)  # never below 0
+
+
+def test_island_operation_needs_the_protection_a_limit_and_a_grid_that_is_off() -> None:
+    island = {**OPTIONS, "grid_available_entity_id": "binary_sensor.grid", "offgrid_limit": 10.0}
+    values = site_values(island, [10.0, 12.0, 8.0], (), [9.0, 9.0, 9.0], 0, True)
+    assert values.islanded and values.status == "islanded" and values.island_limit == 10.0
+    # the phase sensors are on the grid side: nothing is read from them, never a valid 0
+    assert values.grid == values.available == values.house == (None, None, None) and values.load is None
+    assert not site_values(island, [10.0, 12.0, 8.0], (), None, 0, False).islanded
+    assert site_values({**island, "offgrid_limit": 0.0}, [1.0, 1.0, 1.0], grid_off=True).status == "active"  # no limit: no island
+    assert site_values({**island, "fuse_protection": False}, [1.0, 1.0, 1.0], grid_off=True).status == "off"  # the fields count only while on
 
 
 # --------------------------------------------------------------------------- #
@@ -340,8 +368,118 @@ def test_every_site_sensor_has_a_name_and_every_status_a_text(name: str) -> None
         assert sensors[key]["name"].strip(), (name, key)
     assert set(sensors["site_status"]["state"]) == set(SITE_STATUSES), name
     assert all(text.strip() for text in sensors["site_status"]["state"].values()), name
+    assert _load_json(COMPONENT / name)["entity"]["binary_sensor"][SITE_ISLANDED_KEY]["name"].strip(), name
 
 
 def test_every_site_sensor_has_an_icon() -> None:
     icons = _load_json(COMPONENT / "icons.json")["entity"]["sensor"]
     assert all(icons[key]["default"].startswith("mdi:") for key in SITE_SENSOR_KEYS)
+    assert _load_json(COMPONENT / "icons.json")["entity"]["binary_sensor"][SITE_ISLANDED_KEY]["default"].startswith("mdi:")
+
+
+class _FakeCjpSite:
+    """What Cable Juice Planner's running site gives BattMind (its house current and the power its cars are given)."""
+
+    def __init__(self, house, allocated) -> None:
+        self._house, self._allocated = house, allocated
+
+    def house_current(self):
+        return self._house
+
+    def allocated_watt(self):
+        return self._allocated
+
+
+async def test_the_house_and_the_power_given_to_the_cars_come_from_cable_juice_planners_site(hass: HomeAssistant) -> None:
+    _phases(hass, "site", (10.0, 12.0, 8.0))
+    await _start(hass)
+    assert all(value(hass, f"site_house_l{i}") == "unavailable" for i in (1, 2, 3))  # no site of Cable Juice Planner
+    assert value(hass, "site_cars_allocated") == "unavailable"
+    hass.data.setdefault("cable_juice_planner", {})["site"] = _FakeCjpSite([9.0, 11.0, 7.0], 2300)
+    async_dispatcher_send(hass, SIGNAL_SITE_REFRESH)
+    await hass.async_block_till_done()
+    assert [float(value(hass, f"site_house_l{i}")) for i in (1, 2, 3)] == [9.0, 11.0, 7.0]  # no battery: nothing to take off
+    assert value(hass, "site_cars_allocated") == "2300"
+    hass.data["cable_juice_planner"]["site"] = _FakeCjpSite(None, None)  # its phase sensors don't measure
+    async_dispatcher_send(hass, SIGNAL_SITE_REFRESH)
+    await hass.async_block_till_done()
+    assert value(hass, "site_house_l1") == "unavailable" and value(hass, "site_cars_allocated") == "unavailable"
+
+
+async def test_island_operation_is_shown_when_it_is_configured(hass: HomeAssistant) -> None:
+    grid = "binary_sensor.site_grid"
+    hass.states.async_set(grid, "on")
+    _phases(hass, "site", (10.0, 12.0, 8.0))
+    await _start(hass, grid_available_entity_id=grid, offgrid_limit=10.0)
+    island = "binary_sensor.battmind_site_islanded"
+    assert hass.states.get(island).state == "off" and value(hass, "site_status") == "active"
+    hass.states.async_set(grid, "off")
+    await hass.async_block_till_done()
+    assert hass.states.get(island).state == "on" and value(hass, "site_status") == "islanded"
+    assert hass.states.get(island).attributes["island_limit"] == 10.0 and hass.states.get(island).attributes["island_binds"] is True
+    assert value(hass, "site_load") == "unavailable" and value(hass, "site_grid_l1") == "unavailable"
+    hass.states.async_set(grid, "unavailable")  # an outage often takes the inverter's integration too: the last explicit state stays
+    await hass.async_block_till_done()
+    assert hass.states.get(island).state == "on"
+    hass.states.async_set(grid, "on")
+    await hass.async_block_till_done()
+    assert hass.states.get(island).state == "off" and value(hass, "site_status") == "active"
+
+
+async def test_without_a_grid_sensor_or_a_limit_there_is_no_island(hass: HomeAssistant) -> None:
+    hass.states.async_set("binary_sensor.site_grid", "off")
+    _phases(hass, "site", (10.0, 12.0, 8.0))
+    await _start(hass, grid_available_entity_id="binary_sensor.site_grid", offgrid_limit=0.0)  # a limit of 0 is none
+    assert hass.states.get("binary_sensor.battmind_site_islanded").state == "off" and value(hass, "site_status") == "active"
+
+
+async def test_the_house_takes_the_batteries_power_off_the_meter(hass: HomeAssistant) -> None:
+    _phases(hass, "site", (10.0, 12.0, 8.0))
+    battery = await _load(hass)
+    hass.data.setdefault("cable_juice_planner", {})["site"] = _FakeCjpSite([9.0, 11.0, 7.0], 0)
+    watt = {"unit_of_measurement": "W", "device_class": "power"}
+    try:
+        # the test battery's sensor says positive is discharging: it discharges 2070 W, 3 A on each of its three phases, so the
+        # meter shows 3 A less than the house takes
+        hass.states.async_set(BATTERY_FLOW, "2070", watt)
+        async_dispatcher_send(hass, SIGNAL_SITE_REFRESH)
+        await hass.async_block_till_done()
+        assert [float(value(hass, f"site_house_l{i}")) for i in (1, 2, 3)] == [12.0, 14.0, 10.0]
+        hass.states.async_set(BATTERY_FLOW, "unavailable", watt)  # its power is not known: neither is the house
+        async_dispatcher_send(hass, SIGNAL_SITE_REFRESH)
+        await hass.async_block_till_done()
+        assert all(value(hass, f"site_house_l{i}") == "unavailable" for i in (1, 2, 3))
+    finally:
+        await async_unload_and_join(hass, battery)
+
+
+async def test_the_house_takes_a_one_phase_batterys_power_off_its_own_phase(hass: HomeAssistant) -> None:
+    _phases(hass, "site", (10.0, 12.0, 8.0))
+    battery = await _load(hass, grid_battery_phases="l1")
+    hass.data.setdefault("cable_juice_planner", {})["site"] = _FakeCjpSite([20.0, 20.0, 20.0], 0)
+    try:
+        # the test battery's sensor says positive is discharging: -2070 W charges 2070 W on L1 alone, 9 A at 230 V
+        hass.states.async_set(BATTERY_FLOW, "-2070", {"unit_of_measurement": "W", "device_class": "power"})
+        async_dispatcher_send(hass, SIGNAL_SITE_REFRESH)
+        await hass.async_block_till_done()
+        assert [float(value(hass, f"site_house_l{i}")) for i in (1, 2, 3)] == [11.0, 20.0, 20.0]
+    finally:
+        await async_unload_and_join(hass, battery)
+
+
+async def test_there_is_no_house_while_islanded_and_no_island_without_a_grid_sensor(hass: HomeAssistant) -> None:
+    grid = "binary_sensor.site_grid"
+    hass.states.async_set(grid, "on")
+    _phases(hass, "site", (10.0, 12.0, 8.0))
+    hass.data.setdefault("cable_juice_planner", {})["site"] = _FakeCjpSite([9.0, 9.0, 9.0], 1000)
+    await _start(hass, grid_available_entity_id=grid, offgrid_limit=10.0)
+    assert value(hass, "site_house_l1") == "9.0"
+    hass.states.async_set(grid, "off")
+    await hass.async_block_till_done()
+    assert value(hass, "site_house_l1") == "unavailable" and value(hass, "site_cars_allocated") == "1000"  # the cars' power is not from the meter
+
+
+def test_island_operation_without_a_grid_sensor_is_never_on() -> None:
+    options = {**OPTIONS, "grid_available_entity_id": "", "offgrid_limit": 10.0}
+    # the runtime never says grid_off without a sensor, but nothing here depends on it: the sensor decides
+    assert site_values(options, [1.0, 1.0, 1.0], grid_off=False).islanded is False

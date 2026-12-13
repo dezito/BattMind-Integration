@@ -46,7 +46,7 @@ voltage, phase sensors and island fields.
 | Phase voltage | converts between current and power (default 230 V) |
 | Phase sensor L1/L2/L3 | current (A, mA), power (W, kW) or apparent power (VA, kVA, mVA) per phase at the main meter. All three are needed while the main fuse is protected; an energy (Wh, kWh), a reactive power (var, kvar) or any other unit is no reading |
 | Home battery priority | whether the batteries or Cable Juice Planner's cars get the current first, see [below](#together-with-cable-juice-planner) |
-| Grid available (island operation) (optional) | a binary sensor that is on while the grid is there and off when it is gone. Only used by Cable Juice Planner: BattMind itself changes nothing |
+| Grid available (island operation) (optional) | a binary sensor that is on while the grid is there and off when it is gone. Used by Cable Juice Planner and shown on the main fuse's own sensors: BattMind itself changes nothing |
 | Island limit | the most current per phase (A) Cable Juice Planner's cars may draw while the grid is gone: what the inverter's backup output can give, less what the house itself needs. 0 = none (default). While the sensor above is off, the cars may draw at most this when it is lower than the main fuse; only an explicit off counts, unavailable and unknown change nothing. See [island operation](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/docs/load-balancing.md#island-operation) |
 
 Each battery has a page of its own, in its first setup and under *Settings → Devices & services → BattMind → (the
@@ -66,21 +66,31 @@ The main fuse has a device of its own (**BattMind – main fuse**) with sensors 
 batteries do. They only show: nothing here changes a limit. They work without any battery, and with *Protect the main fuse* off
 (the status then says so). Cable Juice Planner's grid connection has a similar set (`sensor.cjp_site_…`, see its
 [sensors](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/docs/load-balancing.md#sensors)): the same keys for
-what is left, the grid current, the status, the load, the count and the power, but it adds the house current without its cars and an
-island sensor, and its power is what its cars are given.
+what is left, the grid current, the house current, the status, the island sensor, the load, the count and the power; its *Allocated*
+is what its cars are given (BattMind's is what the batteries may take), its statuses differ a little (BattMind has *Protection off*,
+Cable Juice Planner has no such status), and each shows the other's power too.
 
 | Entity | Content |
 |---|---|
 | `sensor.battmind_site_available_l1` … `l3` | the current left on each phase (A): the main fuse minus the margin minus what the phase sensor shows, never below 0 |
 | `sensor.battmind_site_grid_l1` … `l3` | the current the phase sensor shows (A, without its sign: an export counts like an import). It is everything behind the main meter: the house, the cars and the batteries together (Cable Juice Planner's *Grid current* is the same, its *House current* is without its cars) |
-| `sensor.battmind_site_status` | **Protecting the fuse** (`active`), **Protection off** (`off`), **No phase sensors** (`no_sensors`), **No measurement** (`no_measurement`: a chosen phase sensor is missing, silent for 5 minutes or in a unit that is no current, power or apparent power) or **Over the fuse** (`overloaded`: a phase shows more than its main fuse). The fuse, the margin and the switch as attributes |
+| `sensor.battmind_site_status` | **Protecting the fuse** (`active`), **Protection off** (`off`), **No phase sensors** (`no_sensors`), **No measurement** (`no_measurement`: a chosen phase sensor is missing, silent for 5 minutes or in a unit that is no current, power or apparent power), **Over the fuse** (`overloaded`: a phase shows more than its main fuse) or **Island operation** (`islanded`, see below). The fuse, the margin, the switch and the island limit as attributes |
+| `sensor.battmind_site_house_l1` … `l3` | the house's own current per phase (A): what Cable Juice Planner's site says the meter shows without its cars, less what the batteries take (their power sensor over the phases they are on; a battery that discharges hides that much of the house from the meter). **Unavailable** without Cable Juice Planner's site, with a battery whose power sensor has no fresh number, or without a fresh phase reading: never a guess. Not below 0. **Net of solar**: the meter shows the house, the cars and the batteries less what the solar produces, so with solar on the value is the house less the solar, and it is only right while every phase imports (a phase sensor has no sign here: an export reads like an import, so with export or a battery that discharges into the grid the value is too high) |
 | `sensor.battmind_site_load` | how much of the main fuse the busiest phase uses (%), above 100 when it is over |
 | `sensor.battmind_site_members` | how many batteries are behind the main fuse; each one's prefix, limit, reason and whether it charges from the grid as attributes |
 | `sensor.battmind_site_allocated` | what the batteries that charge from the grid may take together now (W): the sum of their *Grid charge limit* (the same `batteries` attribute). Unavailable while one of them has no limit yet |
+| `sensor.battmind_site_cars_allocated` | what Cable Juice Planner's cars are given together now (W), from its site. Unavailable without Cable Juice Planner's site |
+| `binary_sensor.battmind_site_islanded` | on while the grid is gone and an island limit is set: the *Grid available* sensor says **off** (explicitly: unknown and unavailable change nothing, the last explicit state stays) and the *Island limit* is above 0, while *Protect the main fuse* is on. Off otherwise. The island limit and whether it is below a fuse as attributes |
 
 A value that needs a phase sensor with no fresh number is **unavailable**, never 0 and never the whole fuse, so an automation
 that uses it can't mistake a lost meter for free room. The load is unavailable until every chosen phase is measured: the busiest
 phase can't be told before. A phase without a sensor chosen has no numbers.
+
+While the grid is gone and an island limit is set, the status says **Island operation** and the phase sensors are not read (they are on
+the grid side and show nothing of what the house and the cars draw from the backup): the grid, left, house and load values are
+unavailable. It is only shown: BattMind itself does nothing because of it, the limit for the cars is Cable Juice Planner's.
+A reload of the main fuse starts from *not islanded* until the sensor says *off* again. With *Protect the main fuse* off, Cable Juice
+Planner uses its own phase sensors and island fields, so its numbers can then differ from these.
 
 ### How the limit is calculated
 
