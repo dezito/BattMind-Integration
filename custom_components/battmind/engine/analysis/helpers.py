@@ -37,6 +37,7 @@ FORECAST_WEEKDAY_DAYS = 56  # days the consumption forecast's error per weekday 
 
 
 ANALYSIS_TABLE_DAYS = 14  # days published for the daily tables
+ANALYSIS_SCORE_DAYS = 30  # days published for the hindsight score table and calendar (the 30 day figure counts these days)
 
 
 EXPENSIVE_HOURS = 4  # the most expensive hours of a day that are checked for an empty battery

@@ -227,7 +227,7 @@ to refill), the battery cannot be modelled, the hours were recorded by an older 
 clocks go back (25 hours). An hour counts only when every one of its price periods has a real price. An hour
 without sensor readings for each period is calculated as one, at the mean of its prices. The battery level is read from the
 sensor itself, never held over from before it was lost. Days from the long-term statistics have no
-hourly prices and are not scored. Below the table the dashboard lists the days of the last 30 without a score and
+hourly prices and are not scored. The table and the calendar show every day of the last 30 that has a score. Below the table the dashboard lists the days of the last 30 without a score and
 why.
 
 When the calculation of the score changes, a day scored by an older version keeps its stored figures: it is shown
@@ -276,7 +276,7 @@ jump; the 30 day figure adds saved and possible over all days.
 One cycle = discharged kWh equal to the battery size. **Wear** = wear per kWh × charged kWh. Use it to
 check the wear you set against the battery's guarantee (e.g. 6000 cycles).
 
-Under the monthly savings chart a **calendar** shows the saved value of the hindsight score for the last 14 days:
+Under the monthly savings chart a **calendar** shows the saved value of the hindsight score for the last 30 days:
 one square per day, a column per week with Monday first, the total and the best day below. Days scored by an older
 model are faded and are not counted in the total or the best day.
 

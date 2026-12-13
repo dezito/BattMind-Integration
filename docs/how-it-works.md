@@ -142,10 +142,15 @@ before now when the weather only has an hourly forecast from now on) counts as n
 
 **Correct the solar forecast with measured production** (a switch, off by default): BattMind always compares, hour by hour, the
 production it measured with what the forecast integration said for that hour, taken before the hour started and never
-corrected (an hour with a forecast under 0.3 kWh is not measured). With the switch on, the plan multiplies the integration's
-forecast by what the sun gave over what was forecast in the last 14 days (today and the 13 before), between 0.5 and 1.5, before
+corrected (an hour with a forecast under 0.1 kWh is not measured). With the switch on, the plan multiplies the integration's
+forecast by what the sun gave over what was forecast in the last 14 days (today and the 13 before), between 0.25 and 1.5, before
 the house's consumption is taken off. It needs at least 7 days, 20 hours and 10 kWh of forecast; with less the forecast is used
-as it is. An hour with a lost solar sensor is left out (a sensor that reads 0 W counts). Normally every other hour counts
+as it is. A grey spell would take days to show in 14 days, so the same figure is also made from the last 4 days alone (today and the
+3 before; at least 3 days, 8 hours and 3 kWh of forecast), and the plan counts on the **lower** of the two, but only when the last days are clearly lower (under 90 % of the 14 day figure), so the ordinary swings of a forecast that is right on average do not move it (the figure then changes in one step, at least 10 %, and the plan is made again). A few sunny days never
+raise it above the 14 day figure (counting on sun that does not come costs more than leaving some of it to the sale), and the last
+days are only counted on once the 14 days have enough data for a factor of their own. A few dark days with a small forecast can lower
+the figure for the next, clear day until that day's own hours are measured; sun that is cut (see below) also counts as low, and
+faster than in 14 days, so turn on the setup option if your system limits its export. An hour with a lost solar sensor is left out (a sensor that reads 0 W counts). Normally every other hour counts
 as it is, also with a sell price of 0 or below or a full battery, because the power is then just sold and the sun is not
 cut.
 

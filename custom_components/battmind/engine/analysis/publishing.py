@@ -11,7 +11,7 @@ from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_st
 from ...utils.discharge_taper import discharge_band_powers, discharge_bands
 from ...utils.standby import clean_standby, standby_power
 from ...utils.taper import band_powers
-from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, FORECAST_WEEKDAY_DAYS, forecast_errors_by_weekday, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
+from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_SCORE_DAYS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, FORECAST_WEEKDAY_DAYS, forecast_errors_by_weekday, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
 from .reasons import REASON_MAX, REASON_NEAR_SCORE
 
 _LOGGER = logging.getLogger(__name__)
@@ -323,7 +323,7 @@ class AnalysisPublishing:
         scores = []
         min_possible = scaled(self.config, SCORE_MIN_POSSIBLE)
         score_missing: dict[str, int] = {}  # the closed days of the last 30 without a score, per reason
-        recent_first = (today - datetime.timedelta(days=30)).isoformat()
+        recent_first = (today - datetime.timedelta(days=ANALYSIS_SCORE_DAYS)).isoformat()
         for date, day in sorted(closed.items()):
             score = day.get("score")
             current = isinstance(score, dict) and score.get("v") == SCORE_VERSION
@@ -398,7 +398,7 @@ class AnalysisPublishing:
             "plans": plans,
             "price_forecast": price_forecast,
             "solar_forecast": {key: solar_errors(source) for key, source in (("plan", "plan_solar"), ("database", "solar_database"), ("forecast", "solar_forecast"))},
-            "scores": scores[-ANALYSIS_TABLE_DAYS:],
+            "scores": [row for row in scores if row["date"] >= recent_first],
             "score_30": round(sum(row["saved"] for row in recent_scores) / possible_30, 3) if possible_30 > min_possible else None,
             "score_days": len(recent_scores),
             "score_missing": score_missing,
