@@ -60,6 +60,28 @@ battery) → Configure → Main fuse*:
 Then choose the sensor in the [blueprint](actions.md#the-blueprint) under **Grid charge limit (main fuse)**, and use
 `{{ grid_charge_power }}` as the power in *Charge from grid* (see [per inverter](#per-inverter) below).
 
+### The main fuse's own sensors
+
+The main fuse has a device of its own (**BattMind – main fuse**) with sensors that show what the phase sensors and the
+batteries do. They only show: nothing here changes a limit. They work without any battery, and with *Protect the main fuse* off
+(the status then says so). Cable Juice Planner's grid connection has a similar set (`sensor.cjp_site_…`, see its
+[sensors](https://github.com/dezito/Cable-Juice-Planner-Integration/blob/main/docs/load-balancing.md#sensors)): the same keys for
+what is left, the grid current, the status, the load, the count and the power, but it adds the house current without its cars and an
+island sensor, and its power is what its cars are given.
+
+| Entity | Content |
+|---|---|
+| `sensor.battmind_site_available_l1` … `l3` | the current left on each phase (A): the main fuse minus the margin minus what the phase sensor shows, never below 0 |
+| `sensor.battmind_site_grid_l1` … `l3` | the current the phase sensor shows (A, without its sign: an export counts like an import). It is everything behind the main meter: the house, the cars and the batteries together (Cable Juice Planner's *Grid current* is the same, its *House current* is without its cars) |
+| `sensor.battmind_site_status` | **Protecting the fuse** (`active`), **Protection off** (`off`), **No phase sensors** (`no_sensors`), **No measurement** (`no_measurement`: a chosen phase sensor is missing, silent for 5 minutes or in a unit that is no current, power or apparent power) or **Over the fuse** (`overloaded`: a phase shows more than its main fuse). The fuse, the margin and the switch as attributes |
+| `sensor.battmind_site_load` | how much of the main fuse the busiest phase uses (%), above 100 when it is over |
+| `sensor.battmind_site_members` | how many batteries are behind the main fuse; each one's prefix, limit, reason and whether it charges from the grid as attributes |
+| `sensor.battmind_site_allocated` | what the batteries that charge from the grid may take together now (W): the sum of their *Grid charge limit* (the same `batteries` attribute). Unavailable while one of them has no limit yet |
+
+A value that needs a phase sensor with no fresh number is **unavailable**, never 0 and never the whole fuse, so an automation
+that uses it can't mistake a lost meter for free room. The load is unavailable until every chosen phase is measured: the busiest
+phase can't be told before. A phase without a sensor chosen has no numbers.
+
 ### How the limit is calculated
 
 - **Room per phase:** the fuse minus the margin minus what the phase sensor shows. The phase with the least room

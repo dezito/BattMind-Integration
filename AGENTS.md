@@ -122,6 +122,15 @@ Read the relevant documentation before changing behavior. In particular:
   - The main fuse's `grid_available_entity_id` and `offgrid_limit` (island operation) are read only by Cable Juice Planner:
     BattMind does not act on them, and the keys are a contract with it (`utils/cjp.py` pre-fills them).
   - The main fuse is BattMind's own site entry (`data.site`, at most one; `const/site.py`, `flow/site.py`, `utils/site.py`).
+    Its options (`utils/site.py`, `protected_site()`, read from the config entry) stay the only source of the limit. Its runtime
+    object (`coordinator/site.py`, `BattMindSite`, `entry.runtime_data`) only observes: it reads the phase sensors with the
+    pool's `read_phases()` and the batteries from `GridPool`, never feeds the calculation, and owns the sensors of the main
+    fuse's own device (`site_available_l1..3`, `site_grid_l1..3`, `site_status`, `site_load`, `site_members`, `site_allocated`;
+    entity ids `sensor.battmind_<key>`; Cable Juice Planner's site has a similar set with the same keys, but it adds `site_house`
+    (house without the cars) and an island binary sensor, and its `site_allocated` is its cars' requests).
+    A missing, stale or unreadable phase sensor makes the numbers that need it unavailable and the status `no_measurement`:
+    never 0, never the fuse. It works with no battery and with the protection off, and writes only when a shown value changed.
+    Do not rename these keys without changing Cable Juice Planner.
     Battery entries hold only `grid_battery_phases` and `grid_min_power`. All batteries are calculated together
     (`GridPool`, `allocate()`): with one battery the result is exactly `next_limit()`, the room is split by charge power,
     and an unknown power never counts as room (one exception: a battery that charges from the grid with a limit at or above

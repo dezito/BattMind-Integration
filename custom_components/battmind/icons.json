@@ -66,6 +66,36 @@
       },
       "grid_charge_limit": {
         "default": "mdi:transmission-tower-import"
+      },
+      "site_available_l1": {
+        "default": "mdi:current-ac"
+      },
+      "site_available_l2": {
+        "default": "mdi:current-ac"
+      },
+      "site_available_l3": {
+        "default": "mdi:current-ac"
+      },
+      "site_grid_l1": {
+        "default": "mdi:transmission-tower"
+      },
+      "site_grid_l2": {
+        "default": "mdi:transmission-tower"
+      },
+      "site_grid_l3": {
+        "default": "mdi:transmission-tower"
+      },
+      "site_status": {
+        "default": "mdi:shield-check-outline"
+      },
+      "site_load": {
+        "default": "mdi:gauge"
+      },
+      "site_members": {
+        "default": "mdi:home-battery-outline"
+      },
+      "site_allocated": {
+        "default": "mdi:transmission-tower-import"
       }
     },
     "switch": {

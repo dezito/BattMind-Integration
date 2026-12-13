@@ -24,7 +24,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from ..const import DOMAIN, SIGNAL_SITE_UPDATE
+from ..const import DOMAIN, SIGNAL_SITE_REFRESH, SIGNAL_SITE_UPDATE
 from ..engine.analysis.plan_check import hour_key
 from ..utils.cjp import cjp_battery_share
 from ..utils.grid_limit import BATTERY_PHASES, Battery, FuseSettings, LimitState, allocate, fresh, phase_amps
@@ -80,6 +80,26 @@ def _site_values(site: dict[str, Any]) -> tuple[tuple[float, float, float], floa
     return fuses, margin, voltage if voltage > 0 else 230.0, entities  # type: ignore[return-value]
 
 
+def read_phases(
+    hass: HomeAssistant, entities: tuple[str, str, str], voltage: float, now_ts: float
+) -> tuple[list[float | None], list[float | None]]:
+    """The current per phase sensor (A) and how old each reading is (seconds). A sensor that is missing or has not reported
+    within STALE_SECONDS gives None for both; one with no number or a unit that is no current gives no reading (None) with its
+    age: no measurement, never 0. The pool and the site's entities (coordinator/site.py) read the sensors with this one rule."""
+    readings: list[float | None] = []
+    ages: list[float | None] = []  # how old each reading is: a start or a raise counts until the meter shows it
+    for entity_id in entities:
+        state = hass.states.get(entity_id) if entity_id else None
+        if state is None or not fresh(_reported(state), now_ts):
+            readings.append(None)
+            ages.append(None)
+        else:
+            reading = phase_amps(state.state, state.attributes.get("unit_of_measurement"), voltage)
+            readings.append(reading)
+            ages.append(max(now_ts - _reported(state), 0.0))
+    return readings, ages
+
+
 class GridPool:
     """Every battery behind the main fuse, calculated together (allocate): a battery that calculated alone could take the
     room another one was just given. Made by the first limiter, dropped with the last one."""
@@ -114,11 +134,18 @@ class GridPool:
                 self._unsub = None
             if self.hass.data.get(DOMAIN, {}).get(POOL_KEY) is self:
                 del self.hass.data[DOMAIN][POOL_KEY]
+            async_dispatcher_send(self.hass, SIGNAL_SITE_REFRESH)  # no battery is behind the fuse now
         else:
             self.evaluate()  # what it was given is free again
 
     @callback
     def evaluate(self) -> None:
+        """Calculate every battery's limit now (see _calculate), then tell the site's entities (coordinator/site.py) that
+        there are new numbers to read. They only observe: nothing they do reaches the calculation."""
+        self._calculate()
+        async_dispatcher_send(self.hass, SIGNAL_SITE_REFRESH)
+
+    def _calculate(self) -> None:
         """Calculate every battery's limit now. Without a site that protects the fuse each shows its charge power. An error
         gives every battery 0 (reason ``error``): a limit that can't be calculated must not stay at its last, maybe higher
         value, and one battery left out would leave its room to the others."""
@@ -133,16 +160,7 @@ class GridPool:
         try:
             fuses, margin, voltage, entities = _site_values(site)
             now_ts = dt_util.utcnow().timestamp()
-            readings: list[float | None] = []
-            ages: list[float | None] = []  # how old each reading is: a start or a raise counts until the meter shows it
-            for entity_id in entities:
-                state = self.hass.states.get(entity_id) if entity_id else None
-                if state is None or not fresh(_reported(state), now_ts):
-                    readings.append(None)
-                    ages.append(None)
-                else:
-                    readings.append(phase_amps(state.state, state.attributes.get("unit_of_measurement"), voltage))
-                    ages.append(max(now_ts - _reported(state), 0.0))
+            readings, ages = read_phases(self.hass, entities, voltage, now_ts)
             share = cjp_battery_share(self.hass, site["home_battery_priority"]) or [0.0, 0.0, 0.0]
             shared = len(limiters) > 1
             batteries = [limiter.battery(fuses, margin, voltage, entities, now_ts, shared) for limiter in limiters]

@@ -6,8 +6,10 @@ import math
 from typing import Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import MATCH_ALL, PERCENTAGE, UnitOfEnergy, UnitOfPower
+from homeassistant.const import MATCH_ALL, PERCENTAGE, UnitOfElectricCurrent, UnitOfEnergy, UnitOfPower
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -15,11 +17,23 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     AUTOMATION_TEST_STATUSES,
+    DOMAIN,
     EXTRA_CONSUMPTION_SENSOR_KEY,
     EXTRA_CONSUMPTION_STATUSES,
     LIVE_SENSOR_KEYS,
+    MANUFACTURER,
     POWERWALL_ACTION_STATES,
     SENSOR_KEYS,
+    SIGNAL_SITE_VALUES,
+    SITE_ALLOCATED_KEY,
+    SITE_AVAILABLE_KEYS,
+    SITE_GRID_KEYS,
+    SITE_LOAD_KEY,
+    SITE_MEMBERS_KEY,
+    SITE_SENSOR_KEYS,
+    SITE_STATUS_KEY,
+    SITE_STATUSES,
+    SITE_TITLE,
     STORM_SENSOR_KEY,
     STORM_STATUSES,
     WHAT_IF_STATUSES,
@@ -27,6 +41,7 @@ from .const import (
 )
 from .coordinator import BattMindCoordinator
 from .coordinator.grid_limit import GRID_LIMIT_KEY
+from .coordinator.site import BattMindSite
 from .entity import BattMindUpdatingEntity, remove_entity
 
 # the entities read the coordinator's data and change only the integration's own settings
@@ -36,6 +51,9 @@ MAX_STATE_LENGTH = 255
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    if isinstance(entry.runtime_data, BattMindSite):  # the main fuse (site entry): its own sensors
+        async_add_entities(BattMindSiteSensor(entry.runtime_data, key) for key in SITE_SENSOR_KEYS)
+        return
     coordinator: BattMindCoordinator = entry.runtime_data
     entities: list[SensorEntity] = [
         BattMindSensor(coordinator, key) for key in SENSOR_KEYS if key != "kwh_charged_by_solar"
@@ -81,6 +99,112 @@ class BattMindGridLimitSensor(BattMindUpdatingEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         return self.coordinator.attributes.get(GRID_LIMIT_KEY)
+
+
+class BattMindSiteSensor(SensorEntity):
+    """A value of the main fuse (the site entry, coordinator/site.py): the current left and measured per phase, the status, the
+    load of the busiest phase, the batteries behind the fuse and what they may take from the grid now. Unavailable while the value
+    can't be told (a missing or stale phase sensor): never 0, never the fuse."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    # the batteries and the fuse change with the values: only the value is for the recorder
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
+    def __init__(self, site: BattMindSite, key: str) -> None:
+        self.site = site
+        self._key = key
+        self._shown: tuple[Any, ...] | None = None  # what was last written (see _update)
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{site.entry.entry_id}_{key}"
+        self.entity_id = f"sensor.battmind_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, site.entry.entry_id)},
+            name=SITE_TITLE,
+            manufacturer=MANUFACTURER,
+            model=SITE_TITLE,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+        if key in (*SITE_AVAILABLE_KEYS, *SITE_GRID_KEYS):
+            self._phase = int(key[-1]) - 1
+            self._attr_device_class = SensorDeviceClass.CURRENT
+            self._attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_suggested_display_precision = 1
+        elif key == SITE_STATUS_KEY:
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = list(SITE_STATUSES)
+        elif key == SITE_LOAD_KEY:
+            self._attr_native_unit_of_measurement = PERCENTAGE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_suggested_display_precision = 1
+        elif key == SITE_ALLOCATED_KEY:
+            self._attr_device_class = SensorDeviceClass.POWER
+            self._attr_native_unit_of_measurement = UnitOfPower.WATT
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        elif key == SITE_MEMBERS_KEY:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: nothing set up in async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._shown = (self.available, self.native_value, self.extra_state_attributes)  # the first state is written on adding
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_SITE_VALUES, self._update))
+
+    @callback
+    def _update(self) -> None:
+        """Write only when what this entity shows changed: the signal is shared by all of the site's entities, and a battery's
+        limit or another phase moving is nothing new for this one."""
+        shown = (self.available, self.native_value, self.extra_state_attributes)
+        if shown == self._shown:
+            return
+        self._shown = shown
+        self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        values = self.site.values
+        if values is None:
+            return False
+        return self.native_value is not None
+
+    @property
+    def native_value(self) -> float | int | str | None:
+        values = self.site.values
+        if values is None:
+            return None
+        if self._key in SITE_AVAILABLE_KEYS:
+            return values.available[self._phase]
+        if self._key in SITE_GRID_KEYS:
+            return values.grid[self._phase]
+        if self._key == SITE_STATUS_KEY:
+            return values.status
+        if self._key == SITE_LOAD_KEY:
+            return values.load
+        if self._key == SITE_MEMBERS_KEY:
+            return values.members
+        return values.allocated
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        values = self.site.values
+        if values is None:
+            return None
+        if self._key == SITE_STATUS_KEY:
+            return {"protection": values.protection, "fuse": list(values.fuse), "margin": values.margin}
+        if self._key in (SITE_MEMBERS_KEY, SITE_ALLOCATED_KEY):
+            return {
+                "batteries": [
+                    {"prefix": battery.prefix, "limit": battery.limit, "reason": battery.reason, "grid_charging": battery.grid_charging}
+                    for battery in values.batteries
+                ]
+            }
+        return None
 
 
 class BattMindLiveSensor(BattMindUpdatingEntity, SensorEntity):
