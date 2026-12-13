@@ -15,7 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.battmind.const import DOMAIN, SIGNAL_SITE_UPDATE, SITE_DEFAULTS
 from custom_components.battmind.coordinator.grid_limit import GRID_LIMIT_KEY, POWER_HOLD_SECONDS, battery_charge_watt
-from custom_components.battmind.flow.site import SITE_SELECTORS, site_errors, site_options
+from custom_components.battmind.flow.site import SITE_SELECTORS, site_defaults, site_errors, site_options
 from custom_components.battmind.utils import grid_limit
 from custom_components.battmind.utils.cjp import CJP_DOMAIN, cjp_battery_share, cjp_site_options
 from custom_components.battmind.utils.site import protected_site
@@ -797,7 +797,63 @@ def test_the_site_has_the_fields_and_ranges_of_cable_juice_planners_grid_connect
     assert set(SITE_DEFAULTS) == {
         "fuse_protection", "fuse_l1", "fuse_l2", "fuse_l3", "margin", "voltage",
         "phase_l1_entity_id", "phase_l2_entity_id", "phase_l3_entity_id", "home_battery_priority",
+        "grid_available_entity_id", "offgrid_limit",
     }
+
+
+async def test_the_island_fields_of_cable_juice_planners_grid_connection_fill_a_new_site(hass: HomeAssistant) -> None:
+    _cjp_site(hass, grid_available_entity_id="binary_sensor.cjp_grid", offgrid_limit=12.0)
+    values = form_defaults(await _start_site(hass))
+    assert values["offgrid_limit"] == 12.0
+    assert site_defaults(hass)["grid_available_entity_id"] == "binary_sensor.cjp_grid"
+
+
+async def test_a_grid_connection_without_island_fields_gives_none(hass: HomeAssistant) -> None:
+    _cjp_site(hass)
+    values = site_defaults(hass)
+    assert values["grid_available_entity_id"] == "" and values["offgrid_limit"] == 0.0
+
+
+async def test_a_main_fuse_saved_before_the_island_fields_still_loads(hass: HomeAssistant) -> None:
+    old = {key: value for key, value in {**SITE_DEFAULTS, **SITE_PHASES}.items() if key not in ("grid_available_entity_id", "offgrid_limit")}
+    entry = MockConfigEntry(domain=DOMAIN, title="BattMind – main fuse", data={"site": True}, options=old)
+    entry.add_to_hass(hass)
+    options = site_options_of(hass)
+    assert options["grid_available_entity_id"] == "" and options["offgrid_limit"] == 0.0 and options["fuse_protection"] is True
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "site" and form_defaults(result)["offgrid_limit"] == 0.0
+    saved = await hass.config_entries.options.async_configure(result["flow_id"], {**form_defaults(result), "offgrid_limit": 9})
+    assert saved["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["offgrid_limit"] == 9.0 and entry.options["grid_available_entity_id"] == ""  # cleared sensor: saved as ""
+
+
+async def test_the_page_of_an_older_main_fuse_starts_from_cable_juice_planners_island_settings(hass: HomeAssistant) -> None:
+    """Saving the page for the first time must not clear island settings made on Cable Juice Planner's page."""
+    _cjp_site(hass, grid_available_entity_id="binary_sensor.cjp_grid", offgrid_limit=12.0)
+    old = {key: value for key, value in {**SITE_DEFAULTS, **SITE_PHASES}.items() if key not in ("grid_available_entity_id", "offgrid_limit")}
+    entry = MockConfigEntry(domain=DOMAIN, title="BattMind – main fuse", data={"site": True}, options=old)
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form_defaults(result)["offgrid_limit"] == 12.0 and _suggested(result, "grid_available_entity_id") == "binary_sensor.cjp_grid"
+    saved = await hass.config_entries.options.async_configure(result["flow_id"], form_defaults(result))
+    assert saved["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["offgrid_limit"] == 12.0 and entry.options["grid_available_entity_id"] == "binary_sensor.cjp_grid"
+    # one that has the fields keeps its own, whatever Cable Juice Planner has
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "offgrid_limit": 3.0})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form_defaults(result)["offgrid_limit"] == 3.0
+
+
+def test_the_island_fields_are_stored_and_do_not_need_a_value() -> None:
+    """Read only by Cable Juice Planner (BattMind acts on neither): a sensor and a limit per phase, 0 and none by default, and
+    neither one changes what the page accepts."""
+    assert SITE_DEFAULTS["grid_available_entity_id"] == "" and SITE_DEFAULTS["offgrid_limit"] == 0.0
+    assert SITE_SELECTORS["offgrid_limit"].config["min"] == 0 and SITE_SELECTORS["offgrid_limit"].config["max"] == 400
+    stored = site_options({**SITE_DEFAULTS, **SITE_PHASES, "grid_available_entity_id": " binary_sensor.grid ", "offgrid_limit": 12})
+    assert stored["grid_available_entity_id"] == "binary_sensor.grid" and stored["offgrid_limit"] == 12.0
+    assert site_errors(stored) == {}
+    cleared = site_options({**SITE_DEFAULTS, **SITE_PHASES})
+    assert cleared["grid_available_entity_id"] == "" and cleared["offgrid_limit"] == 0.0 and site_errors(cleared) == {}
 
 
 async def _fuse_page(hass: HomeAssistant, entry):

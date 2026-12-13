@@ -560,7 +560,9 @@
           "phase_l1_entity_id": "Czujnik fazy L1",
           "phase_l2_entity_id": "Czujnik fazy L2",
           "phase_l3_entity_id": "Czujnik fazy L3",
-          "home_battery_priority": "Priorytet magazynu energii"
+          "home_battery_priority": "Priorytet magazynu energii",
+          "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
+          "offgrid_limit": "Limit pracy wyspowej"
         },
         "data_description": {
           "fuse_protection": "Ogranicza ładowanie z sieci każdego magazynu oraz auta Cable Juice Planner do zabezpieczenia głównego minus zapas. Wymaga czujnika na każdej fazie.",
@@ -572,7 +574,9 @@
           "phase_l1_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
           "phase_l2_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
           "phase_l3_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
-          "home_battery_priority": "Czy ładowanie magazynów energii z sieci, czy auta Cable Juice Planner dostają prąd jako pierwsze. Najpierw magazyn energii: magazyn może wziąć prąd ładujących się aut, które są wtedy ograniczane. Najpierw pilne auta: auto poniżej dziennego minimum lub z bliską podróżą idzie przed magazynem. Najpierw auta: magazyn dostaje tylko to, co zostawią auta."
+          "home_battery_priority": "Czy ładowanie magazynów energii z sieci, czy auta Cable Juice Planner dostają prąd jako pierwsze. Najpierw magazyn energii: magazyn może wziąć prąd ładujących się aut, które są wtedy ograniczane. Najpierw pilne auta: auto poniżej dziennego minimum lub z bliską podróżą idzie przed magazynem. Najpierw auta: magazyn dostaje tylko to, co zostawią auta.",
+          "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Liczy się tylko wyraźne wyłączenie: niedostępny lub nieznany niczego nie zmienia. Używane tylko przez Cable Juice Planner; sam BattMind niczego nie zmienia.",
+          "offgrid_limit": "Największy prąd na fazę (A), jaki samochody Cable Juice Planner mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy powyższy czujnik jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne. 0 = brak limitu pracy wyspowej. Używane tylko przez Cable Juice Planner; sam BattMind niczego nie zmienia."
         }
       }
     },
@@ -711,7 +715,9 @@
           "phase_l1_entity_id": "Czujnik fazy L1",
           "phase_l2_entity_id": "Czujnik fazy L2",
           "phase_l3_entity_id": "Czujnik fazy L3",
-          "home_battery_priority": "Priorytet magazynu energii"
+          "home_battery_priority": "Priorytet magazynu energii",
+          "grid_available_entity_id": "Sieć dostępna (praca wyspowa)",
+          "offgrid_limit": "Limit pracy wyspowej"
         },
         "data_description": {
           "fuse_protection": "Ogranicza ładowanie z sieci każdego magazynu oraz auta Cable Juice Planner do zabezpieczenia głównego minus zapas. Wymaga czujnika na każdej fazie.",
@@ -723,7 +729,9 @@
           "phase_l1_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
           "phase_l2_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
           "phase_l3_entity_id": "Prąd (A, mA), moc (W, kW) lub moc pozorna (VA, kVA, mVA) fazy przy liczniku głównym (np. czytnik HAN/P1). Czujnik w jednostce energii (Wh, kWh) lub mocy biernej (var, kvar) nie jest pomiarem. Bez pomiaru w ostatnich 5 minutach limit wynosi 0.",
-          "home_battery_priority": "Czy ładowanie magazynów energii z sieci, czy auta Cable Juice Planner dostają prąd jako pierwsze. Najpierw magazyn energii: magazyn może wziąć prąd ładujących się aut, które są wtedy ograniczane. Najpierw pilne auta: auto poniżej dziennego minimum lub z bliską podróżą idzie przed magazynem. Najpierw auta: magazyn dostaje tylko to, co zostawią auta."
+          "home_battery_priority": "Czy ładowanie magazynów energii z sieci, czy auta Cable Juice Planner dostają prąd jako pierwsze. Najpierw magazyn energii: magazyn może wziąć prąd ładujących się aut, które są wtedy ograniczane. Najpierw pilne auta: auto poniżej dziennego minimum lub z bliską podróżą idzie przed magazynem. Najpierw auta: magazyn dostaje tylko to, co zostawią auta.",
+          "grid_available_entity_id": "Opcjonalnie: czujnik binarny, który jest włączony, gdy sieć jest, i wyłączony, gdy jej nie ma (czujnik szablonowy może odwrócić czujnik awarii lub off-grid). Liczy się tylko wyraźne wyłączenie: niedostępny lub nieznany niczego nie zmienia. Używane tylko przez Cable Juice Planner; sam BattMind niczego nie zmienia.",
+          "offgrid_limit": "Największy prąd na fazę (A), jaki samochody Cable Juice Planner mogą pobierać, gdy nie ma sieci: tyle, ile może dać wyjście awaryjne falownika, minus to, czego potrzebuje sam dom. Gdy powyższy czujnik jest wyłączony, samochody mogą pobierać najwyżej tyle, jeśli jest to mniej niż zabezpieczenie główne. 0 = brak limitu pracy wyspowej. Używane tylko przez Cable Juice Planner; sam BattMind niczego nie zmienia."
         }
       },
       "consumption": {

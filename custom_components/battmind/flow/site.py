@@ -18,6 +18,7 @@ from ..utils.cjp import cjp_site_options
 from .schema import BOOLEAN, _entity, _number
 
 SITE_STEP = "site"
+ISLAND_FIELDS = ("grid_available_entity_id", "offgrid_limit")
 PHASE_SENSOR_CLASSES = ["current", "power", "apparent_power"]
 SITE_SELECTORS: dict[str, Any] = {
     "fuse_protection": BOOLEAN,
@@ -35,12 +36,14 @@ SITE_SELECTORS: dict[str, Any] = {
             options=list(HOME_BATTERY_PRIORITIES), translation_key="home_battery_priority", mode=selector.SelectSelectorMode.DROPDOWN
         )
     ),
+    "grid_available_entity_id": _entity("binary_sensor"),
+    "offgrid_limit": _number(0, 400, 1, "A"),
 }
 
 
 def site_defaults(hass: HomeAssistant) -> dict[str, Any]:
-    """The values of a new site: Cable Juice Planner's grid connection where it has one (its fuse, margin, voltage and
-    phase sensors), else the defaults."""
+    """The values of a new site: Cable Juice Planner's grid connection where it has one (its fuse, margin, voltage,
+    phase sensors and island fields), else the defaults."""
     values = dict(SITE_DEFAULTS)
     cjp = cjp_site_options(hass) or {}
     for key in SITE_FIELDS:
@@ -99,7 +102,11 @@ class BattMindSiteOptionsFlow(OptionsFlow):
 
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        values = {**SITE_DEFAULTS, **self.config_entry.options}
+        # a main fuse saved before the island fields has none: its page starts from Cable Juice Planner's own, so the first save
+        # does not clear island settings made there (the site uses BattMind's once BattMind protects the main fuse)
+        cjp = cjp_site_options(self.hass) or {}
+        island = {key: cjp[key] for key in ISLAND_FIELDS if key in cjp and key not in self.config_entry.options}
+        values = {**SITE_DEFAULTS, **island, **self.config_entry.options}
         if user_input is not None:
             options = site_options(user_input)
             if not (errors := site_errors(options)):
