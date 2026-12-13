@@ -6,7 +6,6 @@ import re
 import probatio
 import pytest
 
-from homeassistant import config_entries
 from homeassistant.data_entry_flow import InvalidData
 
 from homeassistant.core import HomeAssistant
@@ -14,7 +13,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
 from custom_components.battmind.flow.schema import provider_of
-from custom_components.battmind.const import DOMAIN
 from custom_components.battmind.const.config import build_config, default_options
 
 from .conftest import form_defaults, providers_input, start_battery_flow

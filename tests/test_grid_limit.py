@@ -892,7 +892,7 @@ def _suggested(result, key: str):
 
 def test_cable_juice_planners_fuse_is_read_to_pre_fill_the_site(hass: HomeAssistant) -> None:
     assert cjp_site_options(hass) is None
-    entry = _cjp_site(hass, fuse_l1=16, phase_l3_entity_id="")
+    _cjp_site(hass, fuse_l1=16, phase_l3_entity_id="")
     options = cjp_site_options(hass)
     assert options["fuse_l1"] == 16 and options["fuse_l2"] == 25.0 and options["margin"] == 1.0 and options["voltage"] == 230.0
     assert options["phase_l3_entity_id"] == ""

@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.auth.models import User
 from homeassistant.core import Context, HomeAssistant, State

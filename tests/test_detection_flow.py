@@ -5,12 +5,11 @@ import shutil
 from pathlib import Path
 
 import pytest
-from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN
+from custom_components.battmind.const import CONF_ENTITY_PREFIX
 from custom_components.battmind.flow import pages
 from custom_components.battmind.flow.detection import Detection, Verdict
 
