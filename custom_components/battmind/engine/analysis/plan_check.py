@@ -51,14 +51,16 @@ def level_margin(battery_kwh: float) -> float:
 
 def judge_hour(
     seconds: dict[str, float], row: dict, level_start: float | None, level_min: float, level_max: float, ambiguous: bool = False,
-    margin: float = PLAN_CHECK_LEVEL_MARGIN,
+    margin: float = PLAN_CHECK_LEVEL_MARGIN, fuse_held: float = 0.0,
 ) -> dict | None:
     """The verdict of one hour, or None when there is nothing to judge (normal operation, or no action known).
 
     seconds: the time each published action held in the hour; row: the hour's measurement (kWh, like
     analysis_db["hours"]); level_start: the battery level when the hour started, None when a sensor had no numbers
     (then nothing is judged); level_min/level_max: the lowest level the battery discharges to (the usage reserve
-    counts) and the highest it charges to; ambiguous: the hour comes twice (the end of summer time).
+    counts) and the highest it charges to; ambiguous: the hour comes twice (the end of summer time); fuse_held: the
+    seconds of the hour in which grid charging was held at 0 by the main fuse limit (the automation charged from the sun
+    only then, as it should).
     Returns {"a": action, "c": kWh charged, "d": kWh discharged, "ok": True/False, "skip": reason when ok is None}.
     """
     known = {action: value for action, value in seconds.items() if isinstance(value, (int, float)) and value > 0}
@@ -108,7 +110,13 @@ def judge_hour(
         if full:
             entry["skip"] = "limit"
         elif charge < PLAN_CHECK_MIN_KWH:
-            entry["ok"] = False
+            # a main fuse that left no room is no plan that was not followed: judged only when grid charging was possible
+            # for as much of the hour as an action must hold (the rule of "changed")
+            allowed = held - max(fuse_held, 0.0) if _is_num(fuse_held) and math.isfinite(fuse_held) else held
+            if allowed < PLAN_CHECK_MIN_SHARE * HOUR_SECONDS:
+                entry["skip"] = "fuse"
+            else:
+                entry["ok"] = False
         elif net_charge - could_charge_from_sun >= PLAN_CHECK_MIN_KWH:
             entry["ok"] = True  # more than the sun could have charged
         else:
@@ -254,6 +262,7 @@ class PlanCheck:
         entry = judge_hour(
             seconds, row, self._plan_check_level(start), level_min, float(solar["powerwall_battery_level_max"]),
             self._plan_check_ambiguous(start), level_margin(self.battery_size_used()[0]),
+            float((getattr(self._snap, "fuse_held", None) or {}).get(key, 0.0)),
         )
         table = self.analysis_db["plan_check"]
         if entry is None:

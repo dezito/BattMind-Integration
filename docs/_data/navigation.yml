@@ -13,6 +13,8 @@
       url: "/how-it-works.html"
     - title: "Actions and battery control"
       url: "/actions.html"
+    - title: "Main fuse"
+      url: "/main-fuse.html"
 - title: "Rules"
   pages:
     - title: "Whole period optimisation"

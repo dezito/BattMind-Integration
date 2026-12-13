@@ -14,7 +14,7 @@ from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN
 from custom_components.battmind.flow import pages
 from custom_components.battmind.flow.detection import Detection, Verdict
 
-from .conftest import BATTERY_FLOW, BATTERY_LEVEL, CONSUMPTION, PRICE, form_defaults
+from .conftest import BATTERY_FLOW, BATTERY_LEVEL, CONSUMPTION, PRICE, form_defaults, start_battery_flow
 from .test_config_flow import BATTERY_SPECS, FIXTURES
 
 INVERT = "invert_powerwall_watt_flow_entity_id"
@@ -50,13 +50,14 @@ def detector(monkeypatch) -> Detector:
 
 
 async def _to_review(hass: HomeAssistant):
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await start_battery_flow(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: "bmflow", "language": "da"})
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"powerwall_battery_level_entity_id": BATTERY_LEVEL, "powerwall_watt_flow_entity_id": BATTERY_FLOW}
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], BATTERY_SPECS)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"unsupported_actions": []})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})  # the battery behind the main fuse
     return await hass.config_entries.flow.async_configure(result["flow_id"], {"power_consumption_entity_id": CONSUMPTION})
 
 
@@ -146,7 +147,7 @@ async def test_an_import_keeps_its_values_and_nothing_is_looked_at(hass: HomeAss
     """The PyScript file has invert: true; the sensors are the imported ones, so nothing is detected and nothing overwritten."""
     shutil.copy(FIXTURES / "battmind_config.yaml", tmp_path / "battmind_config.yaml")
     hass.config.config_dir = str(tmp_path)
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await start_battery_flow(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: "bmflow", "language": "da"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"import_source": "battmind"})
     while result["step_id"] != "detection_review":

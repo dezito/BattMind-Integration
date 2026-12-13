@@ -80,6 +80,9 @@ class BattMindOptionsFlow(BattMindFlowPages, OptionsFlow):
     async def async_step_menu_battery(self, user_input=None) -> ConfigFlowResult:
         return await self._async_menu("battery")
 
+    async def async_step_menu_grid_fuse(self, user_input=None) -> ConfigFlowResult:
+        return await self._async_menu("grid_fuse")
+
     async def async_step_menu_consumption(self, user_input=None) -> ConfigFlowResult:
         return await self._async_menu("consumption")
 

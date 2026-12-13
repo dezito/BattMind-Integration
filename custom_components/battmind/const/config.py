@@ -144,6 +144,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "battery_discharging_efficiency_curve": {},
         "powerwall_wear_cost_per_kwh": 0.1,
     },
+    # this battery behind the main fuse (utils/grid_limit.py, coordinator/grid_limit.py). The fuse, the margin, the voltage
+    # and the phase sensors are the site entry's (const/site.py), shared by every battery; without a site that protects the
+    # fuse the sensor grid_charge_limit shows the charge power
+    "grid": {
+        # the grid phases the battery charges on: three (the same current on each) or one of l1, l2, l3
+        "battery_phases": "three",
+        # the least power worth charging from the grid with (W): below it the limit is 0 and the automation does not charge
+        "min_power": 500.0,
+    },
 }
 
 # Config flow option key -> path in DEFAULT_CONFIG
@@ -181,6 +190,9 @@ OPTION_PATHS: dict[str, str] = {
     "unsupported_actions": "home.unsupported_actions",
     "storm_warning_entity_id": "home.entity_ids.storm_warning_entity_id",
     "storm_min_level": "home.storm_min_level",
+    # this battery behind the main fuse (the fuse itself is the site entry's)
+    "grid_battery_phases": "grid.battery_phases",
+    "grid_min_power": "grid.min_power",
     # prices
     "energidataservice_buy_entity_id": "prices.entity_ids.energidataservice_buy_entity_id",
     "energidataservice_sell_entity_id": "prices.entity_ids.energidataservice_sell_entity_id",
@@ -258,6 +270,8 @@ FLOW_STEPS: dict[str, list[str]] = {
         "battery_discharging_efficiency_curve",
     ],
     "battery_actions": ["unsupported_actions"],
+    # the battery behind the main fuse (the fuse, the margin and the phase sensors are on the site entry)
+    "grid_fuse": ["grid_battery_phases", "grid_min_power"],
     "consumption": [
         "power_consumption_entity_id",
         "ignore_consumption_from_entity_ids",
@@ -344,6 +358,8 @@ PRICE_PROVIDER_KEYS: dict[str, list[str]] = {
 OPTIONS_MENU: dict[str, list[str]] = {
     "general": ["general"],
     "battery": ["battery_entities", "battery_specs", "battery_actions", "detection_review"],
+    # the battery behind the main fuse (also a page of the first setup)
+    "grid_fuse": ["grid_fuse"],
     "consumption": ["consumption", "detection_review"],
     "prices": [
         "price_provider",

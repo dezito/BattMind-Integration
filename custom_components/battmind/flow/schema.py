@@ -24,6 +24,7 @@ from ..const import (
 )
 from ..utils.helpers import get_dict_value_with_path
 from ..utils.efficiency import parse_efficiency_curve
+from ..utils.grid_limit import BATTERY_PHASES
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..utils.solcast import SOLCAST_PLATFORM
 
@@ -79,6 +80,7 @@ CONFIG_FLOW_STEPS = [
     "battery_entities",
     "battery_specs",
     "battery_actions",
+    "grid_fuse",
     "consumption",
     "detection_review",
     "country",
@@ -174,6 +176,13 @@ SELECTORS: dict[str, Any] = {
             translation_key="unsupported_actions",
         )
     ),
+    # the battery behind the main fuse (the fuse itself is the site entry's, flow/site.py)
+    "grid_battery_phases": selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=list(BATTERY_PHASES), mode=selector.SelectSelectorMode.DROPDOWN, translation_key="grid_battery_phases"
+        )
+    ),
+    "grid_min_power": _number(0, 100000, 100, "W"),
     # consumption
     "power_consumption_entity_id": _entity("sensor", device_class="power"),
     "power_consumption_entity_id_include_powerwall_charging": BOOLEAN,
@@ -355,6 +364,8 @@ def build_schema(keys: list[str], values: dict[str, Any], currency: str | None =
         elif key == "dashboard_icon":
             # no default: a cleared field is left out by the frontend, and a default would bring back the old icon
             schema[vol.Optional(key, description={"suggested_value": value or dashboard_icon(None)})] = field
+        elif key == "grid_battery_phases":
+            schema[vol.Optional(key, default=value if value in BATTERY_PHASES else "three")] = field
         elif isinstance(field, selector.NumberSelector):
             schema[vol.Optional(key, default=value)] = field  # not the switch below: bool(3) is True, which the field refuses
         else:

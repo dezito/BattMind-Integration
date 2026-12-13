@@ -17,7 +17,7 @@ from custom_components.battmind.flow.schema import provider_of
 from custom_components.battmind.const import DOMAIN
 from custom_components.battmind.const.config import build_config, default_options
 
-from .conftest import form_defaults, providers_input
+from .conftest import form_defaults, providers_input, start_battery_flow
 from .test_config_flow import _to_country, _to_price_provider
 
 
@@ -35,8 +35,8 @@ def _sections(result) -> dict[str, list[str]]:
     return {str(key): list(next(iter(part.schema.schema.values())).config["options"]) for key, part in result["data_schema"].schema.items()}
 
 async def _first_page(hass: HomeAssistant):
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    assert result["step_id"] == "user"
+    result = await start_battery_flow(hass)
+    assert result["step_id"] == "battery"
     return result
 
 

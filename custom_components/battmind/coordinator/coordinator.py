@@ -80,6 +80,8 @@ class BattMindCoordinator(
         # the push notifications (management/notifier.py), made in async_setup when the texts are loaded
         self.notifier: PushNotifier | None = None
         self.action_store: ActionStore | None = None
+        # the main fuse protection of grid charging (coordinator/grid_limit.py), made in async_setup
+        self.grid_limiter: Any = None
 
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"battmind_{self.prefix}_worker")
         # the what-if simulation (minutes to hours) runs on a thread of its own, on an engine of its own, so the worker

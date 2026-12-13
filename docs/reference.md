@@ -29,6 +29,7 @@ The plan is recalculated 5 seconds after a setting is changed. The values are ke
 | `sensor.battmind_kwh_charged_by_solar` | kWh charged by solar (only with solar panels) |
 | `sensor.battmind_storm_warning` | The status of the [storm warning](rules/storm.md) and the level it keeps as attributes (only with a storm warning entity chosen) |
 | `sensor.battmind_extra_consumption` | No period, planned or active; the hours of the [period of extra consumption](how-it-works.md#extra-consumption-for-a-period) with the normal and the new forecast, what the plan does and the price difference (`cost`), as attributes (`table` is shown on the dashboard) |
+| `sensor.battmind_grid_charge_limit` | The most power the battery may take from the grid now (W), from the [main fuse](main-fuse.md) and the phase sensors; the max charging power while the protection is off. Why, the room per phase and the cars' share as attributes |
 | `sensor.battmind_last_full_charge` | When the battery last reached its maximum level (minus 1 %), the base of the [full charge](rules/charging.md#-full-charge) |
 | `sensor.battmind_analysis` | Savings this month (in Home Assistant's currency); the analysis per month and day as attributes (used by the dashboard) |
 | `sensor.battmind_overview` | Overview and plan (markdown in the `overview` attribute) |

@@ -5,3 +5,4 @@ from .base import *  # noqa: F401,F403
 from .config import *  # noqa: F401,F403
 from .settings import *  # noqa: F401,F403
 from .signals import *  # noqa: F401,F403
+from .site import *  # noqa: F401,F403

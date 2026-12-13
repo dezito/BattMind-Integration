@@ -20,7 +20,7 @@ from custom_components.battmind.flow.detection import Detection
 from custom_components.battmind.management.backup import BACKUP_DIR
 from custom_components.battmind.utils.formatting import format_charging_rule
 
-from .conftest import BATTERY_FLOW, BATTERY_LEVEL, CONSUMPTION, PRICE, PRODUCTION, form_defaults, providers_input
+from .conftest import BATTERY_FLOW, BATTERY_LEVEL, CONSUMPTION, PRICE, PRODUCTION, form_defaults, providers_input, start_battery_flow
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -38,9 +38,9 @@ BATTERY_SPECS = {
 
 
 async def _start(hass: HomeAssistant, prefix: str = "bmflow", **extra):
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await start_battery_flow(hass)
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
+    assert result["step_id"] == "battery"
     return await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: prefix, "language": "da", **extra})
 
 
@@ -68,6 +68,7 @@ async def _to_country(hass: HomeAssistant, **extra):
     )
     result = await _configure(hass, result, "battery_specs", BATTERY_SPECS)
     result = await _configure(hass, result, "battery_actions", {"unsupported_actions": ["blocked_solar_charge"]})
+    result = await _configure(hass, result, "grid_fuse", {})
     result = await _configure(hass, result, "consumption", {"power_consumption_entity_id": CONSUMPTION})
     # no recorder in the tests: nothing is suggested, the user decides
     return await _configure(hass, result, "detection_review", {"invert_powerwall_watt_flow_entity_id": True})
@@ -461,6 +462,7 @@ async def _to_solar(hass: HomeAssistant, result: dict, battery: str = ENERGY_BAT
     )
     result = await _configure(hass, result, "battery_specs", BATTERY_SPECS)
     result = await _configure(hass, result, "battery_actions", {"unsupported_actions": []})
+    result = await _configure(hass, result, "grid_fuse", {})
     result = await _configure(hass, result, "consumption", {"power_consumption_entity_id": CONSUMPTION})
     result = await _configure(hass, result, "detection_review", {"invert_powerwall_watt_flow_entity_id": True})
     result = await _configure(hass, result, "country", {})
@@ -742,7 +744,7 @@ async def test_options_flow_dashboard_icon(hass: HomeAssistant, loaded_entry) ->
 
 async def test_config_flow_rejects_an_invalid_dashboard_icon(hass: HomeAssistant) -> None:
     result = await _start(hass, dashboard_icon="battery")
-    assert result["step_id"] == "user"
+    assert result["step_id"] == "battery"
     assert result["errors"] == {"dashboard_icon": "invalid_icon"}
     # the icon is optional: left out it is the default one
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: "bmflow", "language": "da"})

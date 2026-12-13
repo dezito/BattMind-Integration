@@ -67,6 +67,7 @@ inverter can copy it.
 | Repeat interval | run the current action again with this interval (default 5 minutes, 0 = off). See [below](#repeat-interval) |
 | Custom triggers | extra triggers that run the current action again, e.g. a change on an inverter entity |
 | Fail-safe, Wait for an unavailable action | end a forced mode when BattMind stops. See [Fail-safe](#fail-safe) |
+| Grid charge limit (main fuse) | optional: `sensor.<prefix>_grid_charge_limit`. *Charge from grid* then charges with `{{ grid_charge_power }}` (W) and is sent again when the limit changes; at 0 *Solar charging only* runs instead. See [Main fuse](main-fuse.md) |
 
 ### Actions
 
@@ -87,7 +88,8 @@ Tips per action:
 
 - **Charge from grid** – if the inverter's forced charge needs a duration or a target level, use a long
   duration (e.g. 120 min) and a target of 100 %. BattMind stops the charge by changing action when the
-  planned kWh are in.
+  planned kWh are in. Choose the power so the house and a car still fit within the main fuse, or let the
+  [main fuse limit](main-fuse.md) set it.
 - **Forced discharge** – the same: BattMind changes action when the sale is over.
 - **Discharge allowed** – stop any forced charge/discharge and set the charge and discharge power back to
   max. Without this, a forced mode from an earlier action keeps running.
@@ -131,7 +133,8 @@ Change it if your inverter needs something else:
 
 The repetition starts over every time BattMind changes action, and also when Home Assistant starts or the
 automations are reloaded (not with 0). With 0 nothing is sent then, but the fail-safe below watches a forced mode
-again, so a reload does not stop it.
+again, so a reload does not stop it. Charging from the grid with the [main fuse limit](main-fuse.md) is the exception:
+it is sent again with the limit of now, also with 0.
 
 ### Fail-safe
 
@@ -192,7 +195,7 @@ The fail-safe is part of the automation. It does nothing
   starts it again. For a step that may fail now and then (e.g. a cloud command), set `continue_on_error:
   true` on it in the YAML editor
 - with the repeat off, after the automation was reloaded, edited or its blueprint updated, until the action
-  changes
+  changes (not while it charges from the grid with the main fuse limit: that is sent again at once)
 
 Keep the inverter's forced modes limited in time (see the tips above) as the last line of defence.
 
@@ -259,6 +262,9 @@ An hour is **skipped, never counted as a match or a mismatch**, when it can't pr
   "did not discharge", or no solar surplus for "did not charge".
 - **Car:** an ignored consumer (e.g. the car, see *EV* above) used power during an hour with solar charging
   blocked. The blueprint runs *While the car is charging* then, so the hour isn't judged.
+- **Main fuse:** the battery did not charge, and the [main fuse limit](main-fuse.md) left room for *Charge from grid*
+  for less than three quarters of the hour (the rest it was 0 for lack of room): the automation ran *Solar charging
+  only* as it should.
 - **Summer time:** the hour that comes twice when the clocks go back.
 - **Test:** you ran the [test of your automation](#test-your-automation) in that hour. The battery moved because of
   the test, not because of the plan.

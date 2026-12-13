@@ -1,9 +1,32 @@
-"""The chargers of Cable Juice Planner, whose consumption BattMind leaves out of the house consumption."""
+"""The chargers of Cable Juice Planner, whose consumption BattMind leaves out of the house consumption, and its grid
+connection (the "site" entry): what its cars hand to the home battery (coordinator/grid_limit.py), and its fuse to pre-fill
+BattMind's own site. With BattMind's site protecting the fuse, Cable Juice Planner reads that site instead of its own fields."""
 from __future__ import annotations
+
+import logging
+import math
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+_LOGGER = logging.getLogger(__name__)
+
 CJP_DOMAIN = "cable_juice_planner"
+# the options of CJP's site entry a new BattMind site is pre-filled with, with CJP's own defaults (its const/site.py
+# SITE_DEFAULTS): the fuse per phase (A), the margin kept free (A), the phase voltage and the phase sensors
+CJP_SITE_DEFAULTS: dict[str, Any] = {
+    "fuse_l1": 25.0,
+    "fuse_l2": 25.0,
+    "fuse_l3": 25.0,
+    "margin": 1.0,
+    "voltage": 230.0,
+    "phase_l1_entity_id": "",
+    "phase_l2_entity_id": "",
+    "phase_l3_entity_id": "",
+}
+# the method of CJP's running site (hass.data[CJP_DOMAIN]["site"]) that tells what its cars hand to the home battery per grid
+# phase; an older CJP has none
+CJP_BATTERY_SHARE = "home_battery_share"
 # The option of a CJP car entry with the power sensor of its charger: charger_power_entity_id, or the old misspelled
 # power_consumtion_entity_id while CJP has not migrated the entry. Never read power_consumption_entity_id: in CJP
 # that option is the HOUSE consumption sensor.
@@ -54,3 +77,38 @@ def cjp_charger_power_entities(hass: HomeAssistant, *, include_own_meter: bool =
             continue
         found.add(entity_id.strip())
     return sorted(found)
+
+
+def cjp_site_options(hass: HomeAssistant) -> dict[str, Any] | None:
+    """The fuse options of Cable Juice Planner's grid connection (the site entry, data site: one at most), with CJP's
+    defaults, when it is enabled; else None. Only to pre-fill BattMind's own site (flow/site.py): the fuse BattMind uses is
+    always its own site's."""
+    for entry in hass.config_entries.async_entries(CJP_DOMAIN):
+        if not entry.data.get("site") or entry.disabled_by:
+            continue
+        return {**CJP_SITE_DEFAULTS, **{key: entry.options[key] for key in CJP_SITE_DEFAULTS if key in entry.options}}
+    return None
+
+
+def cjp_battery_share(hass: HomeAssistant, priority: str) -> list[float] | None:
+    """What Cable Juice Planner's cars hand to the home battery per grid phase (A), from CJP's running site: positive what the
+    cars behind the battery draw now (CJP limits them when the battery takes it), negative what cars ahead of it still
+    want. priority: BattMind's site's home battery priority (which cars are ahead of the battery), passed to CJP. None
+    when CJP does not run a site, is older (no such method) or gives no three finite numbers: the battery then shares the
+    fuse with the cars as they are, it takes nothing from them."""
+    site = (hass.data.get(CJP_DOMAIN) or {}).get("site")
+    method = getattr(site, CJP_BATTERY_SHARE, None)
+    if not callable(method):
+        return None
+    try:
+        share = method(priority)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Cable Juice Planner gave no share for the home battery", exc_info=True)
+        return None
+    if not isinstance(share, (list, tuple)) or len(share) != 3:
+        return None
+    try:
+        values = [float(value) for value in share]
+    except (TypeError, ValueError):
+        return None
+    return values if all(math.isfinite(value) for value in values) else None

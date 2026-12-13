@@ -21,7 +21,7 @@ from custom_components.battmind.management import backup
 from custom_components.battmind.management.backup import BACKUP_DIR, async_get_stored_state
 from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN
 
-from .conftest import PREFIX, async_join_workers, async_unload_and_join, form_defaults
+from .conftest import PREFIX, async_join_workers, async_unload_and_join, form_defaults, start_battery_flow
 
 SWITCH = f"switch.{PREFIX}_cheapest_hour_fill_up"
 NUMBER = f"number.{PREFIX}_cheap_price_periods"
@@ -158,7 +158,7 @@ async def test_deleted_entry_is_restored_by_the_config_flow(
     assert f"{DOMAIN}.{entry_id}.power_values" not in hass_storage
 
     hass.config.country = "DE"  # the backup shows its own country (Denmark), not the one of Home Assistant
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await start_battery_flow(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ENTITY_PREFIX: "restored", "language": "da"})
     assert result["step_id"] == "restore_backup"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"backup": backups[0]})
