@@ -669,6 +669,29 @@ def test_the_published_score_uses_possible_at_the_start_level_and_counts_the_day
     assert analysis["score_days"] == 2
 
 
+def test_every_scored_day_of_the_30_days_is_published_for_the_table_and_the_calendar() -> None:
+    """User decision: the score table and the calendar show all days the 30 day figure counts, not the last 14 only."""
+    engine = _engine()
+    day = lambda back: (DAY - datetime.timedelta(days=back)).isoformat()  # noqa: E731
+    for back in range(1, 41):
+        engine.analysis_db["days"][day(back)] = {"final": True, "score": {"actual": 10.0, "no_battery": 18.0, "optimal": 8.0, "optimal_neutral": 10.0, "v": SCORE_VERSION}}
+    result = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(0, 5)), 50.0), engine.publish_analysis)
+    analysis = result.attributes["analysis"]
+    dates = [row["date"] for row in analysis["scores"]]
+    assert dates == [day(back) for back in range(30, 0, -1)]
+    assert analysis["score_days"] == len(dates) == 30
+    assert analysis["score_30"] == pytest.approx(0.75)
+
+
+def test_scored_days_older_than_30_days_are_not_published_and_an_empty_period_gives_no_rows() -> None:
+    engine = _engine()
+    old = (DAY - datetime.timedelta(days=45)).isoformat()
+    engine.analysis_db["days"][old] = {"final": True, "score": {"actual": 10.0, "no_battery": 18.0, "optimal": 8.0, "optimal_neutral": 10.0, "v": SCORE_VERSION}}
+    result = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(0, 5)), 50.0), engine.publish_analysis)
+    analysis = result.attributes["analysis"]
+    assert analysis["scores"] == [] and analysis["score_30"] is None and analysis["score_days"] == 0
+
+
 def test_a_score_of_an_older_model_is_shown_marked_by_its_own_formula_outside_the_30_days() -> None:
     engine = _engine()
     days = engine.analysis_db["days"]

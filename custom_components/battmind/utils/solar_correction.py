@@ -10,6 +10,12 @@ Decided with the user:
    and the switch say; only with the option set are those hours left out of the factor. Hours stored without the field count.
  * The factor is what was measured over what was forecast in the used hours of the last SOLAR_CORRECTION_DAYS days, kept between
    SOLAR_CORRECTION_LOW and SOLAR_CORRECTION_HIGH. Too little data gives 1.0 (no correction), never a guess.
+ * The same is measured over the last SOLAR_RECENT_DAYS days alone (the "recent" factor). A grey spell makes the forecast too high for a
+   few days and the 14 days answer too late. The plan counts on the recent factor only when it is below SOLAR_RECENT_MARGIN of the 14
+   day one (so ordinary swings around a right forecast do not move it, at the price of a step of at least 10 % when it is crossed),
+   so a sunny few days never raise it above the 14
+   day factor (an asymmetric rule: counting on sun that does not come costs more than leaving some of it to the sale). Too little recent
+   data leaves the 14 day factor as it is, and without a 14 day factor (under 7 days) the recent one is only shown, never counted on.
 """
 from __future__ import annotations
 
@@ -20,9 +26,14 @@ SOLAR_CORRECTION_DAYS = 14  # days (today and the 13 before it) the factor is ma
 SOLAR_CORRECTION_MIN_DAYS = 7  # days with at least one used hour needed before the forecast is corrected
 SOLAR_CORRECTION_MIN_HOURS = 20  # used hours needed
 SOLAR_CORRECTION_MIN_KWH = 10.0  # forecast kWh of the used hours needed (a dark week should not decide the factor)
-SOLAR_CORRECTION_MIN_HOUR_KWH = 0.3  # a forecast hour below this (dawn, dusk) is not measured: noise decides its ratio
-SOLAR_CORRECTION_LOW = 0.5  # the factor is kept between these
+SOLAR_CORRECTION_MIN_HOUR_KWH = 0.1  # a forecast hour below this (dawn, dusk) is not measured: noise decides its ratio (winter days are mostly weak hours)
+SOLAR_CORRECTION_LOW = 0.25  # the factor is kept between these (a dark winter week gives a quarter of the forecast or less)
 SOLAR_CORRECTION_HIGH = 1.5
+SOLAR_RECENT_DAYS = 4  # days (today and the 3 before it) the recent factor is made from
+SOLAR_RECENT_MIN_DAYS = 3  # days with at least one used hour needed
+SOLAR_RECENT_MIN_HOURS = 8  # used hours needed
+SOLAR_RECENT_MIN_KWH = 3.0  # forecast kWh of the used hours needed
+SOLAR_RECENT_MARGIN = 0.9  # the recent factor counts only when it is below this share of the 14 day one: a forecast that is right on average swings around it
 KEY_FORMAT = "%Y-%m-%dT%H"  # an hour in the stored data (naive local time, like the analysis hours)
 # How the forecast was read for the stored hours. Without it, hours of Forecast.Solar may be from Home Assistant 2026.11 or later read
 # one hour early (its keys moved, utils/solar_forecast.py), so there they are dropped once (user decision).
@@ -40,14 +51,8 @@ def _number(value) -> float | None:
     return float(value)
 
 
-def solar_factor(pairs: dict, today: datetime.date, export_limited: bool = False) -> dict:
-    """The factor of the closed hours (key -> {"raw", "meas", optional "skip" and "limit"}) of today and the 13 days before it.
-    export_limited: the hours with a "limit" are left out as well.
-
-    Returns the factor (1.0 without enough data), the status ("ok" or "too_little"), whether it was capped, the days and hours it is
-    made from, their forecast and measured kWh, and how many hours were left out for each reason.
-    """
-    first = (today - datetime.timedelta(days=SOLAR_CORRECTION_DAYS - 1)).isoformat()
+def _window(pairs: dict, first: str, export_limited: bool) -> dict:
+    """The used hours (key -> {"raw", "meas", optional "skip" and "limit"}) from the date `first` on, summed."""
     raw = measured = 0.0
     hours = 0
     days: set[str] = set()
@@ -65,14 +70,46 @@ def solar_factor(pairs: dict, today: datetime.date, export_limited: bool = False
         measured += meas
         hours += 1
         days.add(key[:10])
+    return {"days": len(days), "hours": hours, "raw": raw, "measured": measured, "excluded": dict(sorted(excluded.items()))}
+
+
+def _bounded(window: dict, min_days: int, min_hours: int, min_kwh: float) -> tuple[float, bool, bool]:
+    """(factor, enough data, capped) of a window: 1.0 without enough data, else the ratio kept between the limits."""
+    if window["days"] < min_days or window["hours"] < min_hours or window["raw"] < min_kwh:
+        return 1.0, False, False
+    ratio = window["measured"] / window["raw"]
+    factor = min(max(ratio, SOLAR_CORRECTION_LOW), SOLAR_CORRECTION_HIGH)
+    return factor, True, factor != ratio
+
+
+def solar_factor(pairs: dict, today: datetime.date, export_limited: bool = False) -> dict:
+    """The factor of the closed hours (key -> {"raw", "meas", optional "skip" and "limit"}) of today and the 13 days before it, replaced by
+    the factor of today and the 3 days before it when that is below SOLAR_RECENT_MARGIN of it (only when the 14 days have enough data
+    for a factor).
+    export_limited: the hours with a "limit" are left out as well.
+
+    Returns the factor (1.0 without enough data), the status ("ok" or "too_little"), whether it was capped, the days and hours of the 14 days
+    it is made from, their forecast and measured kWh, how many hours were left out for each reason, the "recent" figures of the last days
+    and the "basis" of the factor ("recent" when the last days gave clearly less, else "long"; "capped" then belongs to the recent factor).
+    """
+    day = datetime.timedelta(days=1)
+    long = _window(pairs, (today - (SOLAR_CORRECTION_DAYS - 1) * day).isoformat(), export_limited)
+    recent = _window(pairs, (today - (SOLAR_RECENT_DAYS - 1) * day).isoformat(), export_limited)
     result = {
-        "factor": 1.0, "status": "too_little", "capped": False, "days": len(days), "hours": hours,
-        "raw_kwh": round(raw, 2), "measured_kwh": round(measured, 2), "excluded": dict(sorted(excluded.items())),
+        "factor": 1.0, "status": "too_little", "capped": False, "days": long["days"], "hours": long["hours"],
+        "raw_kwh": round(long["raw"], 2), "measured_kwh": round(long["measured"], 2), "excluded": long["excluded"],
     }
-    if len(days) >= SOLAR_CORRECTION_MIN_DAYS and hours >= SOLAR_CORRECTION_MIN_HOURS and raw >= SOLAR_CORRECTION_MIN_KWH:
-        ratio = measured / raw
-        factor = min(max(ratio, SOLAR_CORRECTION_LOW), SOLAR_CORRECTION_HIGH)
-        result.update(factor=round(factor, 3), status="ok", capped=factor != ratio)
+    factor, enough, capped = _bounded(long, SOLAR_CORRECTION_MIN_DAYS, SOLAR_CORRECTION_MIN_HOURS, SOLAR_CORRECTION_MIN_KWH)
+    if enough:
+        result.update(factor=round(factor, 3), status="ok", capped=capped)
+    recent_factor, recent_enough, recent_capped = _bounded(recent, SOLAR_RECENT_MIN_DAYS, SOLAR_RECENT_MIN_HOURS, SOLAR_RECENT_MIN_KWH)
+    result["recent"] = {
+        "factor": round(recent_factor, 3), "status": "ok" if recent_enough else "too_little", "capped": recent_capped, "days": recent["days"],
+        "hours": recent["hours"], "raw_kwh": round(recent["raw"], 2), "measured_kwh": round(recent["measured"], 2),
+    }
+    result["basis"] = "long"
+    if result["status"] == "ok" and recent_enough and recent_factor < result["factor"] * SOLAR_RECENT_MARGIN:  # it only lowers a factor that exists
+        result.update(factor=round(recent_factor, 3), capped=recent_capped, basis="recent")
     return result
 
 

@@ -360,7 +360,8 @@ private agent memory). Update or remove a note when it stops being true.
   energy that does not add up, the 25-hour day or hours of an older version gets `no_score` with a reason, published
   as `score_missing`. Raise `SCORE_VERSION` whenever the model changes. A score of an older version is then still shown,
   marked as old (🔄), and is not part of the 30 day figure (user decision); it cannot be calculated again, because the
-  hours are kept only a day. `optimal` is capped at `actual`, so tests of the model use
+  hours are kept only a day. The attribute `scores` holds every scored day of the last 30 (`ANALYSIS_SCORE_DAYS`, the days of the 30 day
+  figure); the dashboard's score table and calendar show all of them (user decision). `optimal` is capped at `actual`, so tests of the model use
   `optimal_raw`: `tests/test_hindsight_score.py` requires that a best possible plan scores 100 % when the day ends
   higher, ends lower, loses energy in standby, feeds an ignored consumer, or has loads and surpluses smaller than a
   level step. Keep a new case of that kind with any model change.
@@ -797,8 +798,14 @@ Keep these invariants when touching any planner rule:
   "the sun could be taken". Hours stored without the field count. Not caught: curtailment at full charge power, a cap that
   bites before the battery is full, negative prices.
   The factor is the
-  measured over the forecast kWh of the last 14 days, between 0.5 and 1.5, with at least 7 days, 20 hours and 10 kWh, else exactly
-  1.0. It multiplies `pv_estimate` before the house consumption is taken off. A new forecast source starts the data again.
+  measured over the forecast kWh of the last 14 days, between 0.25 and 1.5, with at least 7 days, 20 hours and 10 kWh, else exactly
+  1.0; a forecast hour from 0.1 kWh is measured (winter days are mostly weak hours). The same ratio of the last 4 days alone
+  (`SOLAR_RECENT_DAYS`, at least 3 days, 8 hours and 3 kWh; published as `recent`) can only lower it: the plan counts on it only when
+  it is below `SOLAR_RECENT_MARGIN` (0.9) of the 14 day factor, so the swings of a forecast that is right on average do not move the
+  plan (`basis` says which one is used). A sunny spell never raises the factor above the 14 day one, and without a 14 day factor
+  (under 7 days) the recent one is shown, never counted on (user decisions). Known limits: curtailment that is not caught
+  (option `solar_export_limited` off) counts as low sun and can hold the factor down, and a few dark days with a small forecast
+  can lower the next clear day until its own hours are measured. It multiplies `pv_estimate` before the house consumption is taken off. A new forecast source starts the data again.
   Data of Forecast.Solar stored without `reading` (`SOLAR_CORRECTION_READING`) is dropped once on Home Assistant 2026.11
   or later (user decision: it may have been measured against hours read one early). The
   what-if replay and the score keep the forecast as it is; with the switch off the plan, the hash and the attributes are as before,

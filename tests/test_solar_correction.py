@@ -25,6 +25,11 @@ from custom_components.battmind.utils.solar_correction import (
     SOLAR_CORRECTION_LOW,
     SOLAR_CORRECTION_MIN_HOUR_KWH,
     SOLAR_CORRECTION_READING,
+    SOLAR_RECENT_DAYS,
+    SOLAR_RECENT_MARGIN,
+    SOLAR_RECENT_MIN_DAYS,
+    SOLAR_RECENT_MIN_HOURS,
+    SOLAR_RECENT_MIN_KWH,
     clean_solar_correction,
     skip_reason,
     solar_factor,
@@ -151,7 +156,137 @@ def test_the_window_is_today_and_the_13_days_before() -> None:
 def test_today_counts() -> None:
     noon = {key(hour): {"raw": 2.0, "meas": 1.0} for hour in range(9, 12)}
     result = solar_factor({**pairs(1.0, days=7), **noon}, DAY)
-    assert result["days"] == 8 and result["factor"] == pytest.approx((7 * 12.0 + 3.0) / (7 * 12.0 + 6.0), abs=0.001)
+    assert result["days"] == 8 and result["measured_kwh"] == pytest.approx(7 * 12.0 + 3.0) and result["raw_kwh"] == pytest.approx(7 * 12.0 + 6.0)
+
+
+# --- the recent factor: a grey spell is counted on at once, a sunny one is not ------------------------------------------------------
+
+LAST = SOLAR_RECENT_DAYS - 1  # the days before today inside the recent window (today has no pairs in these helpers)
+
+
+def recent_days(ratio: float, **kwargs) -> dict:
+    """The three closed days before today, which are inside the recent window."""
+    return pairs(ratio, days=LAST, **kwargs)
+
+
+def older_days(ratio: float, days: int = 6) -> dict:
+    """Days in the 14 day window but outside the recent one."""
+    return pairs(ratio, days=days, first=SOLAR_RECENT_DAYS)
+
+
+def test_a_grey_spell_lowers_the_factor_below_what_the_14_days_say() -> None:
+    """The 14 days gave a good deal more, the last days only 0.3: the plan counts on what the last days gave."""
+    result = solar_factor({**recent_days(0.3), **older_days(1.0)}, DAY)
+    assert result["basis"] == "recent" and result["factor"] == pytest.approx(0.3) and result["capped"] is False
+    assert result["recent"] == {
+        "factor": pytest.approx(0.3), "status": "ok", "capped": False, "days": LAST, "hours": 18, "raw_kwh": pytest.approx(36.0), "measured_kwh": pytest.approx(10.8),
+    }
+    assert result["status"] == "ok" and result["days"] == LAST + 6  # the 14 day figures stay those of the 14 days
+    assert solar_factor({**recent_days(1.0), **older_days(1.0)}, DAY)["factor"] == pytest.approx(1.0)
+
+
+def test_a_sunny_spell_never_raises_the_factor_above_the_14_days() -> None:
+    result = solar_factor({**recent_days(1.4), **older_days(0.6)}, DAY)
+    expected = (LAST * 6 * 2.0 * 1.4 + 6 * 6 * 2.0 * 0.6) / ((LAST + 6) * 6 * 2.0)  # what the 14 days say, the sunny days included
+    assert result["basis"] == "long" and result["recent"]["factor"] > result["factor"] and result["factor"] == pytest.approx(expected, abs=0.001)
+
+
+def test_the_recent_days_are_today_and_the_three_before() -> None:
+    assert solar_factor({**recent_days(0.4), **older_days(1.0)}, DAY)["recent"]["factor"] == pytest.approx(0.4)
+    one_more = {**pairs(0.4, days=LAST + 1), **older_days(1.0, days=5)}  # the 4th day before today is outside the window: it is not counted
+    result = solar_factor(one_more, DAY)["recent"]
+    assert result["days"] == LAST and result["factor"] == pytest.approx(0.4)
+    today = {key(hour): {"raw": 2.0, "meas": 0.0} for hour in range(9, 15)}  # today counts
+    assert solar_factor({**recent_days(1.0), **today}, DAY)["recent"]["days"] == SOLAR_RECENT_DAYS
+
+
+@pytest.mark.parametrize(
+    "recent",
+    [pairs(0.1, days=2), pairs(0.1, days=LAST, hours=range(9, 10)), pairs(0.1, days=LAST, raw=0.1)],
+    ids=["days", "hours", "kwh"],
+)
+def test_too_little_recent_data_leaves_the_14_day_factor_as_it_is(recent: dict) -> None:
+    result = solar_factor({**recent, **older_days(0.9)}, DAY)
+    assert result["recent"]["status"] == "too_little" and result["recent"]["factor"] == 1.0
+    assert result["basis"] == "long" and result["factor"] > 0.5
+
+
+def test_the_recent_factor_never_works_alone_under_7_days_there_is_no_correction() -> None:
+    """User decision from the 14 days stays: under 7 days of data the factor is exactly 1.0 (the recent figures are only shown)."""
+    result = solar_factor(pairs(0.4, days=LAST), DAY)
+    assert result["status"] == "too_little" and result["basis"] == "long" and result["factor"] == 1.0
+    assert result["recent"]["status"] == "ok" and result["recent"]["factor"] == pytest.approx(0.4)
+
+
+def test_the_recent_factor_leaves_out_the_hours_the_14_days_leave_out() -> None:
+    data = {**recent_days(0.5), key(15, DAY - datetime.timedelta(days=1)): {"raw": 2.0, "meas": 0.0, "skip": "gap"}}
+    result = solar_factor(data, DAY)
+    assert result["recent"]["factor"] == pytest.approx(0.5) and result["recent"]["hours"] == 18
+
+
+def test_the_limits_are_these_figures() -> None:
+    """Pinned as numbers, not through the constants (user decisions)."""
+    assert (SOLAR_CORRECTION_LOW, SOLAR_CORRECTION_HIGH, SOLAR_CORRECTION_MIN_HOUR_KWH) == (0.25, 1.5, 0.1)
+    assert SOLAR_RECENT_DAYS == 4 and SOLAR_RECENT_MARGIN == 0.9
+    assert (SOLAR_RECENT_MIN_DAYS, SOLAR_RECENT_MIN_HOURS, SOLAR_RECENT_MIN_KWH) == (3, 8, 3.0)
+
+
+def test_the_recent_factor_must_be_clearly_lower_before_it_counts() -> None:
+    """A forecast that is right on average gives a 4 day ratio that swings around the 14 day one: that is no grey spell."""
+    older = older_days(1.0)
+    # the recent days are part of the 14 days: with 3 recent and 6 older days the 14 day factor is (6 + 3 x r) / 9
+    just_over = solar_factor({**recent_days(0.87), **older}, DAY)  # 0.87 is 0.909 of 0.957: not clearly lower
+    assert just_over["basis"] == "long" and just_over["recent"]["factor"] < just_over["factor"]
+    just_under = solar_factor({**recent_days(0.84), **older}, DAY)  # 0.84 is 0.887 of 0.947: clearly lower
+    assert just_under["basis"] == "recent" and just_under["factor"] == pytest.approx(0.84)
+    assert solar_factor({**recent_days(0.95), **older}, DAY)["basis"] == "long"
+
+
+def test_the_published_cap_belongs_to_the_factor_in_use() -> None:
+    floor = solar_factor({**recent_days(0.05), **older_days(1.0)}, DAY)
+    assert floor["basis"] == "recent" and floor["factor"] == pytest.approx(SOLAR_CORRECTION_LOW) and floor["capped"] is True
+    # the 14 days are above the top limit, the recent days are not: the factor in use is not capped
+    top = solar_factor({**recent_days(0.5), **older_days(4.0)}, DAY)
+    assert top["basis"] == "recent" and top["factor"] == pytest.approx(0.5) and top["capped"] is False
+    assert solar_factor({**recent_days(4.0), **older_days(4.0)}, DAY)["capped"] is True
+
+
+@pytest.mark.parametrize(
+    ("hours_per_day", "status"),
+    [((3, 3, 2), "ok"), ((3, 3, 1), "too_little"), ((6, 6), "too_little"), ((6, 6, 1), "ok"), ((1, 1, 1), "too_little")],
+    ids=["8 hours", "7 hours", "2 days", "3 days", "3 hours"],
+)
+def test_the_recent_minimums_are_3_days_and_8_hours(hours_per_day: tuple, status: str) -> None:
+    recent = {
+        key(hour, DAY - datetime.timedelta(days=day)): {"raw": 2.0, "meas": 0.2}
+        for day, count in enumerate(hours_per_day, start=1) for hour in range(9, 9 + count)
+    }
+    assert solar_factor({**recent, **older_days(1.0)}, DAY)["recent"]["status"] == status
+
+
+def test_with_the_export_limit_option_the_recent_factor_leaves_out_the_marked_hours_too() -> None:
+    marked = {k: {**v, "limit": "full"} for k, v in recent_days(0.2).items()}
+    older = older_days(1.0, days=7)  # the 14 days alone are enough for a factor (7 days)
+    counted = solar_factor({**marked, **older}, DAY, export_limited=False)
+    assert counted["basis"] == "recent" and counted["factor"] == pytest.approx(SOLAR_CORRECTION_LOW) and counted["capped"] is True
+    result = solar_factor({**marked, **older}, DAY, export_limited=True)
+    assert result["status"] == "ok" and result["recent"]["hours"] == 0 and result["recent"]["status"] == "too_little"
+    assert result["basis"] == "long" and result["factor"] == pytest.approx(1.0)
+
+
+def test_a_dark_week_can_go_under_the_old_floor_of_one_half() -> None:
+    result = solar_factor(pairs(0.3, days=8), DAY)
+    assert result["factor"] == pytest.approx(0.3) and result["capped"] is False
+    capped = solar_factor(pairs(0.05, days=8), DAY)
+    assert capped["factor"] == pytest.approx(SOLAR_CORRECTION_LOW) and capped["capped"] is True and SOLAR_CORRECTION_LOW < 0.5
+
+
+def test_the_plan_counts_on_the_recent_factor_in_the_forecast() -> None:
+    noon = datetime.datetime.combine(DAY, datetime.time(12))
+    engine = engine_with({"source": "solcast", "pairs": {**recent_days(0.4), **older_days(1.0)}, "pending": {}})
+    # the house uses 0.6 kWh at noon: the forecast of 2.0 kWh x 0.4 = 0.8 is 0.2 surplus (the 14 days alone, factor 0.8, would give 1.0; switch off: 1.4)
+    assert forecast_of(engine, {SWITCH: True})[noon][0] == pytest.approx(0.2)
+    assert forecast_of(engine, {SWITCH: False})[noon][0] == pytest.approx(1.4)
 
 
 # --- the measuring ----------------------------------------------------------------------------------------------------------------
@@ -479,7 +614,8 @@ def test_the_correction_is_published_and_taken_away_when_the_switch_is_turned_of
     published = engine.run_job(plan_snapshot({SWITCH: True}), engine.charge_if_needed, True).attributes["powerwall_action"]["solar_correction"]
     assert published == {
         "factor": pytest.approx(0.8), "status": "ok", "capped": False, "days": 8, "hours": 48, "raw_kwh": pytest.approx(96.0),
-        "measured_kwh": pytest.approx(76.8), "excluded": {}, "source": "solcast",
+        "measured_kwh": pytest.approx(76.8), "excluded": {}, "source": "solcast", "basis": "long",
+        "recent": {"factor": pytest.approx(0.8), "status": "ok", "capped": False, "days": 3, "hours": 18, "raw_kwh": pytest.approx(36.0), "measured_kwh": pytest.approx(28.8)},
     }
     assert engine.run_job(plan_snapshot({}), engine.charge_if_needed, True).attributes["powerwall_action"]["solar_correction"] is None
     assert "solar_correction" not in engine.run_job(plan_snapshot({}), engine.charge_if_needed, True).attributes["powerwall_action"]
