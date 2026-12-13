@@ -44,7 +44,7 @@ files but never changes them, and stores its own data in `.storage`.
 - Solar surplus always charges first, and the loss is split evenly between charging and discharging.
 - An [analysis](dashboard-analysis.md#analysis) of the economy and the planning.
 - Backup and restore of data and settings.
-- [Push notifications](getting-started.md#push-notifications-optional) of problems, a storm, what was learned and a daily summary.
+- [Push notifications](getting-started.md#push-notifications-optional) of problems, a storm, what was learned, a daily summary and a live status of the grid charging and sale.
 - The calculations run in their own thread, so Home Assistant isn't blocked.
 
 ## Fixes compared to the PyScript version

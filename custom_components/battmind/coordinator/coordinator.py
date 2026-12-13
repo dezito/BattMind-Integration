@@ -273,6 +273,8 @@ class BattMindCoordinator(
             notifier.report(kind, active, **params)
         for kind, ready in result.ready.items():
             notifier.report_ready(kind, ready)
+        if result.live_known:
+            notifier.live_status(result.live)
         if result.summary:
             notifier.report_summary(result.summary["date"], **{key: value for key, value in result.summary.items() if key != "date"})
         notifier.tick()

@@ -86,6 +86,13 @@
     }
   },
   "ui": {
+    "live_status": {
+      "until": "Do {end}",
+      "levels": "{level} % → ok. {end_level} %",
+      "level": "{level} %",
+      "grid_charging": "BattMind: ładuje z sieci",
+      "force_discharge": "BattMind: sprzedaje w drogich godzinach"
+    },
     "push": {
       "battery_level_lost": {
         "title": "BattMind: utracono poziom baterii",

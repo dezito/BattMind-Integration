@@ -9,6 +9,11 @@ BattMind only informs; nothing here controls the battery or the inverter. A push
 - a one time event (report_ready): "learned" kinds, sent once when something that was not ready becomes ready. What is already
   ready when the notifier first sees it is only noted, so an update never sends "ready" for something that has been ready for weeks.
 - the daily summary (report_summary): once per date.
+- the live notification (live_status, option notify_live_status): one iPhone Live Activity / Android Live Update for the grid charging
+  or the sale going on now. It is not a condition: it is sent once when a window starts, updated in place (the same tag) when its
+  end or its level moves, and removed (clear_notification) when the window is over. It only goes to the Companion App services
+  (notify.mobile_app_*) of the chosen ones, never to a service that would show "clear_notification" as text, and it has no debounce
+  (a window is the plan's own stable unit). What the phone shows is kept in the store (only that it is on), so a restart can remove it.
 
 A push counts as sent only when a service took it. A service that is not there yet (the mobile app registers its notify service
 after Home Assistant started) leaves the push pending, and it is tried again at the next call of tick(). What was sent is kept in
@@ -35,6 +40,13 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 SAVE_DELAY = 1.0
 SEND_TIMEOUT = 15.0
+# the level (and the end level) moved this many points since the last live notification sent
+LIVE_LEVEL_STEP = 5.0
+# the live notification goes to these services only (the Companion App); the tag is the same for start, update and removal
+LIVE_SERVICE_PREFIX = "mobile_app_"
+# what is wanted before the first plan has said (after a start or a reload): the notification on the phone is left alone, not removed
+# and sent again a moment later
+_NOT_KNOWN = object()
 RETRY_AFTER = 300.0  # seconds before a push that could not be delivered is tried again
 
 # kind -> category (the option notify_<category> switches the category on or off)
@@ -85,6 +97,7 @@ def clean_state(data: Any) -> dict:
         "once": sorted({kind for kind in (data.get("once") if isinstance(data.get("once"), list) else []) if kind in CATEGORIES}),
         "seen": sorted({kind for kind in (data.get("seen") if isinstance(data.get("seen"), list) else []) if kind in CATEGORIES}),
         "summary": data["summary"] if isinstance(data.get("summary"), str) else None,
+        "live": data.get("live") is True,
     }
 
 
@@ -114,6 +127,13 @@ class PushNotifier:
             str(name).removeprefix("notify.") for name in ([chosen] if isinstance(chosen, str) else chosen) if str(name).strip()
         ]
         self._enabled = {category: bool(options.get(option)) for category, option in CATEGORY_OPTIONS.items()}
+        self._live_enabled = options.get("notify_live_status", True) is not False
+        # what is wanted now (None = no window) and what the phone was last sent (None = nothing, or not known after a restart)
+        self._live_want: dict | None | object = _NOT_KNOWN
+        self._live_sent: dict | None = None
+        self._live_retry_at = 0.0
+        self._live_task: asyncio.Task | None = None
+        self._live_progress = False
         self._store: Store = Store(hass, STORE_VERSION, store_key(entry_id), private=True, atomic_writes=True)
         self.state: dict = clean_state(None)
         # kind -> {"phase" (problem, resolved, once or summary), "since", "params"}: what is owed and not yet delivered
@@ -249,6 +269,116 @@ class PushNotifier:
                 self._pending.pop(kind, None)
                 continue
             self._evaluate(kind)
+        self._live_kick()
+
+    # ------------------------------------------------------------------ #
+    # The live notification
+    # ------------------------------------------------------------------ #
+
+    def live_status(self, want: dict | None) -> None:
+        """The window going on now ({"kind", "end", "level", "end_level"}, engine/live_status.py), None = none."""
+        if self._closed:
+            return
+        self._live_want = want if self._live_enabled and self._live_services_chosen() else None
+        self._live_kick()
+
+    def _live_names(self) -> list[str]:
+        return [name for name in self._targets if name.startswith(LIVE_SERVICE_PREFIX)]
+
+    def _live_services_chosen(self) -> bool:
+        return bool(self._live_names())
+
+    @staticmethod
+    def _live_moved(old: float | None, new: float | None) -> bool:
+        if old is None and new is None:
+            return False
+        return old is None or new is None or abs(old - new) >= LIVE_LEVEL_STEP
+
+    def _live_tag(self) -> str:
+        return "".join(char if char.isalnum() or char in "_-" else "_" for char in f"battmind_{self._prefix}_live")[:64]
+
+    def _live_next(self) -> dict | None:
+        """What to send now ({"payload", "sent": the window it shows or None for a removal}), None when the phone is up to date."""
+        want, active = self._live_want, self.state["live"]
+        if want is _NOT_KNOWN:
+            if self._live_enabled and self._live_services_chosen():
+                return None  # the first plan has not said what is going on
+            want = None  # (the option is off or no phone is chosen: nothing may stay)
+        if want is None:
+            if not active:
+                return None
+            return {"payload": {"message": "clear_notification", "data": {"tag": self._live_tag()}}, "sent": None}
+        sent = self._live_sent
+        if (
+            active
+            and sent is not None
+            and sent["kind"] == want["kind"]
+            and sent["end"] == want["end"]
+            and not self._live_moved(sent["level"], want["level"])
+            and not self._live_moved(sent["end_level"], want["end_level"])
+        ):
+            return None
+        kind, level, end_level = want["kind"], want["level"], want["end_level"]
+        lines = [self._t("ui.live_status.until", "until", end=want["end"])]
+        data: dict[str, Any] = {"tag": self._live_tag(), "live_update": True}
+        if level is not None:
+            data["critical_text"] = f"{level:.0f} %"
+            if end_level is not None:
+                lines.append(self._t("ui.live_status.levels", "levels", level=f"{level:.0f}", end_level=f"{end_level:.0f}"))
+                if kind == "grid_charging" and end_level > level:
+                    data["progress"], data["progress_max"] = int(round(level)), int(round(end_level))
+            else:
+                lines.append(self._t("ui.live_status.level", "level", level=f"{level:.0f}"))
+        payload = {"title": self._t(f"ui.live_status.{kind}", f"BattMind ({self._prefix})"), "message": "\n".join(lines), "data": data}
+        return {"payload": payload, "sent": dict(want)}
+
+    def _live_kick(self) -> None:
+        """Start the delivery of what the phone misses (one at a time, so the order is kept)."""
+        if self._closed or self._live_task is not None or self._now() < self._live_retry_at:
+            return
+        if self.state["live"] and not self._live_names():
+            # the phones were taken out of the list: there is nobody to send the removal to
+            self.state["live"], self._live_sent = False, None
+            self._save()
+        if self._live_next() is None:
+            return
+        task = self._hass.async_create_background_task(self._async_live(), f"battmind_{self._prefix}_push_live")
+        self._live_task = task
+        self._tasks.add(task)
+        task.add_done_callback(self._live_finished)
+
+    def _live_finished(self, task: asyncio.Task) -> None:
+        self._tasks.discard(task)
+        if self._live_task is task:
+            self._live_task = None
+            if self._live_progress:  # (what came in while it was sent; never after a send that got nowhere: that would loop)
+                self._live_progress = False
+                self._live_kick()
+
+    async def _async_live(self) -> None:
+        for _ in range(10):  # (a window that changes while it is sent is followed, but never forever)
+            item = self._live_next()
+            if item is None or self._closed:
+                return
+            services = [name for name in self._live_names() if self._hass.services.has_service("notify", name)]
+            if not services:
+                return  # the Companion App has not registered its service yet: the timer tries again
+            delivered = False
+            for name in services:
+                try:
+                    async with asyncio.timeout(SEND_TIMEOUT):
+                        await self._hass.services.async_call("notify", name, item["payload"], blocking=True)
+                    delivered = True
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.warning("Could not send the live notification (%s): %s", self._prefix, err)
+            if not delivered:
+                self._live_retry_at = self._now() + RETRY_AFTER
+                return
+            self._live_retry_at = 0.0
+            self._live_sent = item["sent"]
+            self._live_progress = True
+            self.state["live"] = item["sent"] is not None
+            self._save()
 
     # ------------------------------------------------------------------ #
     # Sending

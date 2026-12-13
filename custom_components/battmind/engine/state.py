@@ -51,6 +51,10 @@ class JobResult:
     conditions: dict[str, tuple[bool | None, dict[str, Any]]] = field(default_factory=dict)
     # something learned: kind -> whether it is ready now
     ready: dict[str, bool | None] = field(default_factory=dict)
+    # the live notification (management/notifier.py): the window going on now (engine/live_status.py), None = none; only read when
+    # live_known (a job that did not get to the action says nothing, and nothing changes)
+    live: dict[str, Any] | None = None
+    live_known: bool = False
     # the daily summary of a date: {"date": iso date, ...text parameters}, None when there is none to send
     summary: dict[str, Any] | None = None
     db_saves: dict[str, Any] = field(default_factory=dict)

@@ -240,6 +240,7 @@ SELECTORS: dict[str, Any] = {
     "notify_storm": BOOLEAN,
     "notify_learning": BOOLEAN,
     "notify_summary": BOOLEAN,
+    "notify_live_status": BOOLEAN,
     "notify_summary_hour": _number(0, 23, 1, "h"),
     # advanced / database
     "cron_interval": selector.SelectSelector(
@@ -300,7 +301,7 @@ REQUIRED_KEYS = {
 }
 # the PyScript version had a notify_list of its own: the push notifications of this one are not turned on by an import (they are
 # chosen on the page Push notifications)
-NOT_IMPORTED_OPTIONS = {"notify_list", "notify_problems", "notify_storm", "notify_learning", "notify_summary", "notify_summary_hour"}
+NOT_IMPORTED_OPTIONS = {"notify_list", "notify_problems", "notify_storm", "notify_learning", "notify_summary", "notify_summary_hour", "notify_live_status"}
 LIST_KEYS = {"ignore_consumption_from_entity_ids", "unsupported_actions", "notify_list"}
 # a field shown only while a field of the same page has a value (Home Assistant 2026.11+); a hidden field is left out of
 # the submitted form and keeps its saved value

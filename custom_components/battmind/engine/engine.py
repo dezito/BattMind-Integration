@@ -38,6 +38,7 @@ from .automation_test import AutomationTest
 from .energy.energy import Energy
 from .extra_consumption import ExtraConsumption
 from .full_charge import FullCharge
+from .live_status import LiveStatus
 from .live_values import LiveValues
 from .reserve import ForecastReserve
 from .solar_correction import SolarCorrection
@@ -69,7 +70,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, ExtraConsumption):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
