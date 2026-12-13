@@ -93,6 +93,47 @@ const make = (cfg, hass) => { const card = new defined[tag('chart-card')](); car
   const stubNone = defined[tag('chart-card')].getStubConfig(hassFor('en', false));
   check('the stub config without a sensor is still a preset', !!stubNone.preset && stubNone.entity === undefined, stubNone);
 
+  // a chart built again (its plan changed) keeps what the user did to it: hidden series, zoom, the picked column
+  let rev = 1;
+  api.presets.engine_rev = {
+    entity: 'engine_probe',
+    build: (o) => ({
+      graph_span: rev >= 5 ? '14d' : '7d', apex_config: { chart: { height: 200 } },
+      series: [
+        { entity: o.entity, name: rev >= 4 ? 'renamed' : 'one', type: 'column', data_generator: `return []; // rev ${rev}` },
+        { entity: o.entity, name: 'two', type: 'column', data_generator: 'return [];' },
+        ...(rev >= 3 ? [{ entity: o.entity, name: 'three', type: 'column', data_generator: 'return [];' }] : []),
+      ],
+    }),
+  };
+  card = make({ preset: 'engine_rev', entity: ID }, hassFor('en'));
+  card._watch = [ID];   // the generated presets name the sensors they follow; this hand-written one is told to
+  card._hidden.add(1); card._zoom = 6 * 3600000; card._pan = 3600000; card._sel = Date.now();
+  const keptSel = card._sel;
+  rev = 2;
+  const changed = hassFor('en'); changed.states[ID] = { entity_id: ID, state: 'changed', attributes: {} };
+  card.hass = changed;
+  check('the chart is built again when its sensor changes', card._cfg.series[0].data_generator.endsWith('rev 2'), card._cfg.series[0].data_generator);
+  check('a rebuilt chart keeps the hidden series, the zoom and the pan', card._hidden.has(1) && card._zoom === 6 * 3600000 && card._pan === 3600000, { h: [...card._hidden], z: card._zoom, p: card._pan });
+  check('a rebuilt chart keeps the picked column', card._sel === keptSel, card._sel);
+  // a chart with another number of series starts over: the old indexes mean nothing
+  rev = 3; card._watch = [ID];   // a hand-written preset names no sensors of its own, so it is told again
+  const changed2 = hassFor('en'); changed2.states[ID] = { entity_id: ID, state: 'changed again', attributes: {} };
+  card.hass = changed2;
+  check('a rebuilt chart with other series starts over', card._cfg.series.length === 3 && !card._hidden.has(1) && card._pan === 0 && card._zoom === null && card._sel === null, { n: card._cfg.series.length, h: [...card._hidden], p: card._pan });
+
+  card._hidden.add(1); card._pan = 7200000;
+  rev = 4; card._watch = [ID];
+  const changed3 = hassFor('en'); changed3.states[ID] = { entity_id: ID, state: 'changed a third time', attributes: {} };
+  card.hass = changed3;
+  check('a rebuilt chart with a renamed series starts over', card._cfg.series[0].name === 'renamed' && !card._hidden.has(1) && card._pan === 0, { h: [...card._hidden], p: card._pan });
+  // the same series over another period: a zoom of the old period means nothing
+  card._hidden.add(1); card._zoom = 6 * 3600000; card._pan = 3600000;
+  rev = 5; card._watch = [ID];
+  const changed4 = hassFor('en'); changed4.states[ID] = { entity_id: ID, state: 'a fourth time', attributes: {} };
+  card.hass = changed4;
+  check('a rebuilt chart with another period starts over', card._cfg.graph_span === '14d' && !card._hidden.has(1) && card._zoom === null && card._pan === 0, { s: card._cfg.graph_span, z: card._zoom, p: card._pan });
+
   // the form of the visual editor
   const form = await defined[tag('chart-card')].getConfigForm();
   const names = form.schema.map((s) => s.name);

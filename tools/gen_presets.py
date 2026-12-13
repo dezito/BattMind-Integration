@@ -170,6 +170,33 @@ LABELS = {
     "battmind": {16: "what_if_module_monthly_title", 17: "what_if_module_payback_title", 19: "what_if_chart", 20: "what_if_interval_chart"},
     "cjp": {},
 }
+# Charts that are a part of another chart, for a page of the user's own that needs one of them only: the parent's chart with some of
+# its series (index in the parent's series list), the axes and per-series options that belong to them, and optionally a title of
+# its own (key of an existing dashboard text). The dashboard keeps the whole chart; the template stays the one source.
+# The names are user API (tests/test_generated_presets.py pins them): add a split at the end, never rename one.
+SPLITS = {
+    "battmind": [
+        {"name": "price_only", "parent": "price", "keep": [0, 1, 3]},
+        {"name": "price_solar", "parent": "price", "keep": [2], "title": "solar_forecast", "need": ["solar_forecast"]},
+        {"name": "price_plan", "parent": "price", "keep": [0, 1, 3, 4, 5]},
+    ],
+    "cjp": [
+        {"name": "price_only", "parent": "price", "keep": [0, 1, 3]},
+        {"name": "price_solar", "parent": "price", "keep": [2], "title": "solar_forecast", "need": ["solar_forecast"]},
+        {"name": "price_plan", "parent": "price", "keep": [0, 1, 3, 4]},
+        {"name": "battery_level", "parent": "battery_forecast", "keep": [1, 2]},
+        {"name": "battery_distance", "parent": "battery_forecast", "keep": [0], "title": "distance_per_day"},
+    ],
+}
+# the dropdown text of a split that has no title of its own (one with a title uses that text); en-GB holds only what differs from English
+SPLIT_LABELS = {
+    "price_only": {"da": "Kun elpriser", "en": "Electricity prices only", "de": "Nur Strompreise", "pl": "Tylko ceny prądu", "uk": "Лише ціни на електроенергію"},
+    "price_plan": {
+        "cjp": {"da": "Priser og ladeplan", "en": "Prices and charging plan", "de": "Preise und Ladeplan", "pl": "Ceny i plan ładowania", "uk": "Ціни та план заряджання"},
+        "battmind": {"da": "Priser og batteriplan", "en": "Prices and battery plan", "de": "Preise und Batterieplan", "pl": "Ceny i plan pracy baterii", "uk": "Ціни та план роботи батареї"},
+    },
+    "battery_level": {"da": "Batteriniveau og opladning", "en": "Battery level and charging", "de": "Akkustand und Laden", "pl": "Poziom baterii i ładowanie", "uk": "Рівень батареї та заряджання"},
+}
 # the options of a preset: the name is also the key in the config of the card
 OPTIONS = {
     "price_unit": {"text": {}},
@@ -292,26 +319,75 @@ def cleaned(unit: dict) -> dict:
     return node
 
 
+def split_label(name: str, lang: str) -> str:
+    labels = SPLIT_LABELS[name]
+    labels = labels.get(PREFIX, labels)
+    return labels.get(lang) or labels["en"]
+
+
+def split_unit(unit: dict, split: dict, texts: dict[str, str] | None = None) -> dict:
+    """A unit with some of the series of its chart: the axes of the others, their per-series options and the tooltip's list follow.
+
+    texts: the dashboard's texts when the unit is a built chart (its title is text, not a @@placeholder@@).
+    """
+    node = copy.deepcopy(unit["node"])
+    chart = chart_of({"kind": unit["kind"], "node": node})
+    series, keep = chart.get("series"), split["keep"]
+    if not keep or len(set(keep)) != len(keep) or min(keep) < 0:
+        raise SystemExit(f"split {split['name']}: keep must be a list of different series indexes: {keep}")
+    if not isinstance(series, list) or max(keep) >= len(series):
+        raise SystemExit(f"split {split['name']}: the series of {split['parent']} are not a list that holds {keep}")
+    chart["series"] = [series[i] for i in keep]
+    used = {s.get("yaxis_id") for s in chart["series"]}
+    axes = chart.get("yaxis")
+    if isinstance(axes, list):
+        # (a series without an axis id sits on the first axis)
+        chart["yaxis"] = [y for n, y in enumerate(axes) if y.get("id") in used or (n == 0 and None in used)]
+    apex = chart.get("apex_config") or {}
+    tip = apex.get("tooltip") or {}
+    if isinstance(tip.get("enabledOnSeries"), list):
+        tip["enabledOnSeries"] = [keep.index(i) for i in tip["enabledOnSeries"] if i in keep]
+    for group in ("stroke", "markers", "fill"):
+        for key, value in (apex.get(group) or {}).items():
+            if isinstance(value, list) and len(value) == len(series):
+                apex[group][key] = [value[i] for i in keep]
+    if split.get("title"):
+        title = texts[f"dashboard.{split['title']}"] if texts else f"@@{split['title']}@@"
+        chart["header"] = {**(chart.get("header") or {}), "title": title}
+    return {"kind": unit["kind"], "node": node}
+
+
+def split_units(all_units: list[dict], names: list[str]) -> list[tuple[dict, dict]]:
+    """(split, unit) of every split of this integration."""
+    return [(sp, split_unit(all_units[names.index(sp["parent"])], sp)) for sp in SPLITS.get(PREFIX, [])]
+
+
 def preset_records() -> tuple[dict[str, dict], dict[str, dict[str, str]]]:
     base = base_default()
     all_units = units(template())
     names = main_names(all_units, base, NAMES.get(PREFIX, {}))
     labels = LABELS.get(PREFIX, {})
+    splits = split_units(all_units, names)
+    parent_entity = {sp['name']: own_key(all_units[names.index(sp['parent'])], base) for sp, _ in splits}
+    entries = [(name, unit, None) for name, unit in zip(names, all_units)] + [(sp['name'], unit, sp) for sp, unit in splits]
     en = flat_texts("en")
     presets: dict[str, dict] = {}
     keys: dict[str, str] = {}  # preset -> key of the text of its dropdown entry
     needed: set[str] = set(SELF_TEXTS)
-    for index, (unit, name) in enumerate(zip(all_units, names)):
-        entity = own_key(unit, base)
+    for index, (name, unit, split) in enumerate(entries):
+        # (a part of a chart finds the integration by the sensor of its parent: it may read none of the integration's own)
+        entity = parent_entity[name] if split else own_key(unit, base)
         if not entity:
             raise SystemExit(f"chart {index} ({name}) reads none of the integration's sensors")
-        label = labels.get(index) or title_key(unit)
-        if not label or label not in en:
+        label = (split.get("title") if split else labels.get(index) or title_key(unit))
+        if not label and not split or label and label not in en:
             raise SystemExit(f"chart {index} ({name}) has no dashboard text for its dropdown entry: {label}")
-        keys[name] = label
+        if label:
+            keys[name] = label
         ph = placeholders(unit)
         needed.update(p for p in ph if p not in SPECIAL and p not in UNIT_PLACEHOLDERS)
-        needed.add(label)
+        if label:
+            needed.add(label)
         options: list[str] = []
         used_externals: dict[str, str] = {}
         for ext in externals(unit, base):
@@ -334,6 +410,8 @@ def preset_records() -> tuple[dict[str, dict], dict[str, dict[str, str]]]:
             record["options"] = [{"name": o, "selector": OPTIONS[o]} for o in dict.fromkeys(options)]
         if used_externals:
             record["externals"] = used_externals
+        if split:
+            need += split.get("need", [])
         if need:
             record["need"] = list(dict.fromkeys(need))
         if axis:
@@ -360,6 +438,9 @@ def preset_records() -> tuple[dict[str, dict], dict[str, dict[str, str]]]:
         table.update(common)
         for name, label in keys.items():
             table[f"preset_{name}"] = plain_label(flat[label], common)
+        for sp, _ in splits:
+            if not sp.get("title"):
+                table[f"preset_{sp['name']}"] = split_label(sp["name"], lang.split("-")[0])
         if lang == "en-GB":  # only what differs from English
             table = {k: v for k, v in table.items() if v != texts["en"][k]}
         texts[lang] = table

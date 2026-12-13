@@ -81,8 +81,14 @@ except for the names in the examples.
   builder leaves them. A preset's `need` (the sensor that is the entity of its series, `price_unit` when its title names the unit)
   must be set, else the card says which one. A chart inside a template card (`template: true`, possibly inside a conditional card)
   is evaluated with `evalVariables` and `resolveTemplates`, its condition is left out, and it is built again when a sensor of its
-  `entities` or the plan changes (an error then replaces the chart). Not replicated from the builder: the texts it swaps for a
-  virtual car (`history_battery_virtual`, `soc_power_*_virtual`). Preset names are user API: `tests/test_generated_presets.py`
+  `entities` or the plan changes (an error then replaces the chart). The builder's text swaps for a virtual car
+  (`history_battery_virtual`, `soc_power_*_virtual`) need nothing in a preset: those texts sit in a history-style card (its own `title`),
+  in a markdown table and in a "Read more" text (`soc_power_virtual_explain`), and no preset chart uses them (Cable Juice Planner's `tests/test_generated_presets.py` pins that). A chart that is a part of another (`SPLITS` in `tools/gen_presets.py`: the parent's series by index, with their axes, the tooltip's
+  `enabledOnSeries` and per-series apex lists following, and optionally the title of one series as its own) is a preset of its own; the dashboard
+  keeps the whole chart. Its dropdown text is in `SPLIT_LABELS` (all languages), it finds the integration by its parent's sensor, and
+  the parity test compares it with the same split of the built chart. Add a split at the end, never rename one. The provider warning
+  next to the price chart is a markdown card, not a chart, so it is not a preset. A preset chart built again (its plan or sensor changed) keeps the user's hidden series, zoom, pan and picked column while its
+  period and its series (name and entity) are the same; otherwise it starts over. Preset names are user API: `tests/test_generated_presets.py`
   pins them. `tests/test_generated_presets.py` renders the dashboard in several languages, units and prefixes and
   `tests/frontend/generated_parity.js` compares each chart with the preset card's (with the sensor named and with only the preset chosen),
   and checks the texts of the visual editor. A hand-written preset (`build(options, texts, context)`) is possible and is how

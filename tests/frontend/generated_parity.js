@@ -47,7 +47,7 @@ for (const sc of cases.scenarios) {
   for (const id of sc.sensors) { hass.states[id] = { entity_id: id, state: 'ok', attributes: {} }; hass.entities[id] = { platform: cases.domain }; }
   const names = Object.keys(api.presets);
   // every chart of the template is a preset, and every preset a chart of the template
-  const missing = sc.charts.map((c) => c.preset).filter((n) => !names.includes(n)), extra = names.filter((n) => !sc.charts.some((c) => c.preset === n));
+  const missing = sc.charts.map((c) => c.preset).filter((n) => !names.includes(n)), extra = names.filter((n) => !sc.charts.some((c) => c.preset === n) && !(sc.unbuildable || []).includes(n));
   count++;
   if (missing.length || extra.length) { bad++; console.log(`FAILED ${sc.name}: presets and charts differ`, { missing, extra }); }
   // the visual editor in this language: every preset and every option has its text (not the bare key)
