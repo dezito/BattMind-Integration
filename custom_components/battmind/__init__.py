@@ -31,6 +31,7 @@ from .const import (
     SERVICE_RECALC_HISTORY_TODAY,
     SERVICE_WHAT_IF,
     SIGNAL_SITE_UPDATE,
+    SITE_PLATFORMS,
     WHAT_IF_SWITCHES,
     is_site_entry,
     upgrade_options,
@@ -38,6 +39,7 @@ from .const import (
 from .management.backup import BACKUP_DIR, async_export, async_import
 from .management.blueprint_install import async_install_blueprints
 from .coordinator import BattMindCoordinator
+from .coordinator.site import BattMindSite
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
 from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, clear_old_cards_issue
 from .management.frontend import async_load_cards, async_unload_cards
@@ -605,10 +607,15 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> bool:
     if is_site_entry(entry):
-        # the main fuse: only options, read by the batteries' limits (utils/site.py) and by Cable Juice Planner; a change
-        # is calculated at once (also a removal or disabling, which unloads it)
+        # the main fuse: its options are read by the batteries' limits (utils/site.py) and by Cable Juice Planner; a change
+        # is calculated at once (also a removal or disabling, which unloads it). Its runtime object only observes (the phase
+        # sensors and the batteries' calculation) and owns the sensors of the main fuse's device (coordinator/site.py)
+        site = BattMindSite(hass, entry)
+        entry.runtime_data = site
         entry.async_on_unload(entry.add_update_listener(_async_site_changed))
+        entry.async_on_unload(site.start())
         entry.async_on_unload(lambda: async_dispatcher_send(hass, SIGNAL_SITE_UPDATE))
+        await hass.config_entries.async_forward_entry_setups(entry, SITE_PLATFORMS)
         async_dispatcher_send(hass, SIGNAL_SITE_UPDATE)
         return True
     coordinator = BattMindCoordinator(hass, entry)
@@ -637,7 +644,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> 
 
 async def async_unload_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> bool:
     if is_site_entry(entry):
-        return True
+        return await hass.config_entries.async_unload_platforms(entry, SITE_PLATFORMS)
     # a running test of the automation puts BattMind's own action back first: with the entities gone nothing can publish it
     if (coordinator := getattr(entry, "runtime_data", None)) is not None:
         await coordinator.async_unload_automation_test()

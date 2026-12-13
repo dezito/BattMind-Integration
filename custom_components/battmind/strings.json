@@ -1843,6 +1843,43 @@
       "grid_charge_limit": {
         "name": "Grid charge limit"
       },
+      "site_available_l1": {
+        "name": "Available current L1"
+      },
+      "site_available_l2": {
+        "name": "Available current L2"
+      },
+      "site_available_l3": {
+        "name": "Available current L3"
+      },
+      "site_grid_l1": {
+        "name": "Grid current L1"
+      },
+      "site_grid_l2": {
+        "name": "Grid current L2"
+      },
+      "site_grid_l3": {
+        "name": "Grid current L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Protecting the fuse",
+          "off": "Protection off",
+          "no_sensors": "No phase sensors",
+          "no_measurement": "No measurement",
+          "overloaded": "Over the fuse"
+        }
+      },
+      "site_load": {
+        "name": "Fuse load"
+      },
+      "site_members": {
+        "name": "Batteries behind the fuse"
+      },
+      "site_allocated": {
+        "name": "Power allowed for grid charging"
+      },
       "current_charging_rule": {
         "name": "Current charging rule"
       },

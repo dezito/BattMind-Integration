@@ -1647,6 +1647,43 @@
       "grid_charge_limit": {
         "name": "Limit ładowania z sieci"
       },
+      "site_available_l1": {
+        "name": "Dostępny prąd L1"
+      },
+      "site_available_l2": {
+        "name": "Dostępny prąd L2"
+      },
+      "site_available_l3": {
+        "name": "Dostępny prąd L3"
+      },
+      "site_grid_l1": {
+        "name": "Prąd na liczniku głównym L1"
+      },
+      "site_grid_l2": {
+        "name": "Prąd na liczniku głównym L2"
+      },
+      "site_grid_l3": {
+        "name": "Prąd na liczniku głównym L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Chroni bezpiecznik",
+          "off": "Ochrona wyłączona",
+          "no_sensors": "Brak czujników faz",
+          "no_measurement": "Brak pomiaru",
+          "overloaded": "Powyżej bezpiecznika"
+        }
+      },
+      "site_load": {
+        "name": "Obciążenie bezpiecznika"
+      },
+      "site_members": {
+        "name": "Baterie za bezpiecznikiem"
+      },
+      "site_allocated": {
+        "name": "Dozwolona moc ładowania z sieci"
+      },
       "current_charging_rule": {
         "name": "Aktualna reguła ładowania"
       },

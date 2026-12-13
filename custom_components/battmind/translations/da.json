@@ -1843,6 +1843,43 @@
       "grid_charge_limit": {
         "name": "Grænse for opladning fra nettet"
       },
+      "site_available_l1": {
+        "name": "Ledig strøm L1"
+      },
+      "site_available_l2": {
+        "name": "Ledig strøm L2"
+      },
+      "site_available_l3": {
+        "name": "Ledig strøm L3"
+      },
+      "site_grid_l1": {
+        "name": "Netstrøm L1"
+      },
+      "site_grid_l2": {
+        "name": "Netstrøm L2"
+      },
+      "site_grid_l3": {
+        "name": "Netstrøm L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Beskytter sikringen",
+          "off": "Beskyttelse slået fra",
+          "no_sensors": "Ingen fasesensorer",
+          "no_measurement": "Ingen måling",
+          "overloaded": "Over sikringen"
+        }
+      },
+      "site_load": {
+        "name": "Belastning af sikring"
+      },
+      "site_members": {
+        "name": "Batterier bag sikringen"
+      },
+      "site_allocated": {
+        "name": "Tilladt effekt fra nettet"
+      },
       "current_charging_rule": {
         "name": "Nuværende lade regel"
       },
