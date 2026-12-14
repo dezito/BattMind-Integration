@@ -320,3 +320,32 @@ def test_every_language_has_the_repair_texts(language: str) -> None:
     issue = json.loads((ROOT / "custom_components" / "battmind" / "translations" / f"{language}.json").read_text(encoding="utf-8"))["issues"]["dashboard_old_cards"]
     assert issue["title"] and issue["description"] and "{prefix}" in issue["title"]
     assert "Mushroom" not in issue["description"] and "card-mod" not in issue["description"]
+
+
+@pytest.mark.parametrize("days", [0, 1, 15, 16, 30])
+def test_the_hindsight_score_table_folds_the_days_after_the_newest_15(days: int) -> None:
+    """15 days or fewer: one table. More: the 15 newest, then the older days in a collapsed list with its own header."""
+    import jinja2
+
+    texts = load_texts("en")
+    views = views_of(render_dashboard(config_for("en"), "battmind"))
+    card = next(node for node in walk(views["analysis"]) if node.get("type") == MARKDOWN and "score_rows_shown" in node.get("content", ""))
+    scores = [{"date": f"2026-11-{day:02d}", "score": 0.8, "saved": 1.0, "possible": 2.0} for day in range(1, days + 1)]
+    attributes = {"scores": scores, "score_30": 0.8, "score_days": days, "score_missing": {}}
+    states = {"sensor": {"battmind_analysis": {"attributes": attributes}}}
+    text = jinja2.Environment().from_string(card["content"]).render(states=states)
+    rows = [line for line in text.splitlines() if re.match(r"\| \d\d/\d\d \|", line)]
+    assert len(rows) == days
+    older = texts["dashboard.score_older"]
+    if days <= 15:
+        assert "<details" not in text and "</details>" not in text
+        return
+    folded = days - 15
+    assert text.count("<details>") == 1 and text.count("</details>") == 1
+    assert f"<summary>{older} ({folded})</summary>" in text
+    before, inside = text.split("<details>")
+    assert before.endswith("\n\n") and len(re.findall(r"^\| \d\d/\d\d \|", before, re.M)) == 15
+    assert len(re.findall(r"^\| \d\d/\d\d \|", inside, re.M)) == folded
+    assert "|:---|---:|---:|---:|:---|" in before and "|:---|---:|---:|---:|:---|" in inside  # the header is repeated
+    assert "\n\n</details>" in text
+    assert rows[0].startswith(f"| {days:02d}/11 |")  # newest first
