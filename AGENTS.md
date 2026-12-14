@@ -1354,3 +1354,7 @@ tests `develop` weekly against the newest Home Assistant; it warns and does not 
    and that the AI setup prompt in `docs/ai-setup.md` is still right.
 6. Report which checks ran and their results, and disclose any validation that
    could not be run.
+
+## Lessons learned
+
+When a command or approach fails because of something specific to this repository and you find out why, add one short line here (problem -> solution) so it does not happen again. This file is public: no secrets, personal data, local paths or host details. Ask first if you are unsure. Workspace and tooling lessons belong in the workspace root AGENTS.md, not here.
