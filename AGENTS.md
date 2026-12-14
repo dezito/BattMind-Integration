@@ -377,7 +377,7 @@ private agent memory). Update or remove a note when it stops being true.
   as `score_missing`. Raise `SCORE_VERSION` whenever the model changes. A score of an older version is then still shown,
   marked as old (🔄), and is not part of the 30 day figure (user decision); it cannot be calculated again, because the
   hours are kept only a day. The attribute `scores` holds every scored day of the last 30 (`ANALYSIS_SCORE_DAYS`, the days of the 30 day
-  figure); the dashboard's score table and calendar show all of them (user decision). `optimal` is capped at `actual`, so tests of the model use
+  figure); the dashboard's score table and calendar show all of them (user decision); the table lists the 15 newest days and folds the older ones in a collapsed `<details>` (`score_older`) with a repeated header, so none is left out. `optimal` is capped at `actual`, so tests of the model use
   `optimal_raw`: `tests/test_hindsight_score.py` requires that a best possible plan scores 100 % when the day ends
   higher, ends lower, loses energy in standby, feeds an ignored consumer, or has loads and surpluses smaller than a
   level step. Keep a new case of that kind with any model change.

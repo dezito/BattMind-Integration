@@ -234,7 +234,7 @@ to refill), the battery cannot be modelled, the hours were recorded by an older 
 clocks go back (25 hours). An hour counts only when every one of its price periods has a real price. An hour
 without sensor readings for each period is calculated as one, at the mean of its prices. The battery level is read from the
 sensor itself, never held over from before it was lost. Days from the long-term statistics have no
-hourly prices and are not scored. The table and the calendar show every day of the last 30 that has a score. Below the table the dashboard lists the days of the last 30 without a score and
+hourly prices and are not scored. The table and the calendar show every day of the last 30 that has a score; the table lists the 15 newest and folds the older ones under *Older days*. Below the table the dashboard lists the days of the last 30 without a score and
 why.
 
 When the calculation of the score changes, a day scored by an older version keeps its stored figures: it is shown
