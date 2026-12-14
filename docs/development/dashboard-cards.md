@@ -99,6 +99,8 @@ except for the names in the examples.
   the "you are here" markers (`live` on the charts, both) and BattMind's status card (`live`: battery level, battery
   power, house consumption, solar production; a sensor that is not configured is left out). Cable Juice Planner's
   status card gets `hero` while the simulation is on; otherwise its rows' units and names decide.
+- A row of the status card (an entry of `entities` given as an object) can have `hide_unavailable: true`: the row is left out
+  while its entity is unavailable (an entity that exists only for some set-ups, e.g. the charger select of a car). Shared code.
 - Battery power under `BAT_IDLE_W` (100 W) is the battery's own standby use, from 100 W it charges or discharges: the
   status card's gauge says idle, the chip says Battery in the neutral colour, and the gauge glow, stripe, sky, icon
   motion and flow dots stay off (the aurora keeps its neutral colours). Shared code.
