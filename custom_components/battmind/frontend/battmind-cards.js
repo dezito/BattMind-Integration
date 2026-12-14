@@ -1817,7 +1817,8 @@ class EmStatusCard extends HTMLElement {
   getGridOptions() { return { columns: 12, min_columns: 6, rows: 'auto' }; }
   get _lang() { const h = this._h || {}; return (h.locale && h.locale.language) || h.language || 'da'; }
   get _T() { return STATUS_TXT[this._lang.slice(0, 2)] || STATUS_TXT.en; }
-  _rows() { return this._c.entities.map((r) => (typeof r === 'string' ? { entity: r } : r)).filter((r) => r && r.entity && this._h.states[r.entity]); }
+  // hide_unavailable: true leaves a row out while its entity is unavailable (an entity that is only there for some set-ups)
+  _rows() { return this._c.entities.map((r) => (typeof r === 'string' ? { entity: r } : r)).filter((r) => r && r.entity && this._h.states[r.entity] && !(r.hide_unavailable && this._h.states[r.entity].state === 'unavailable')); }
   _device(id) { const h = this._h, reg = h.entities && h.entities[id], dev = reg && reg.device_id && h.devices && h.devices[reg.device_id]; return dev ? dev.name_by_user || dev.name : null; }
   _name(r, st) {
     if (typeof r.name === 'string') return r.name;
