@@ -209,12 +209,16 @@ settings again. **Home battery priority** on BattMind's main fuse decides whethe
 current first:
 
 - **Home battery first** (the default): the current that charging cars draw, up to what Cable Juice Planner gave them,
-  counts as room for the battery. When the battery takes it, the phase goes above the fuse, and Cable Juice Planner
-  limits the last charging car at once. The battery takes the cars' current by at most 2 A per phase a minute, also
-  when it starts, so a phase can briefly be up to 2 A above the main fuse. With a least charging power above 2 A per
+  counts as room for the battery, but not the current a car was given a moment ago (under 2 minutes) and does not
+  draw yet (what another car draws does not cancel that). When the battery takes it, the phase can go above the fuse less the margin, and Cable Juice Planner
+  limits the last charging car at once (it checks against the fuse less the margin, like BattMind). The battery takes
+  the cars' current by at most 2 A per phase a minute, also when it starts, so a phase can briefly be above the main
+  fuse less the margin. The protection is reactive, so it can't promise that a phase never goes above it: keep a margin
+  of a few amps. With a least charging power above 2 A per
   phase (e.g. the default 500 W on one phase, 2.2 A), the battery only starts when the free room plus 2 A reaches it.
 - **Urgent cars first, then the home battery:** a car below its daily minimum or with a trip soon keeps the room it
-  asks for, the other cars give theirs to the battery.
+  asks for, the other cars give theirs to the battery (on a phase where more than 0.5 A is kept free for such a car,
+  the battery gets none of the other cars' current).
 - **Cars first:** the battery gets only what is left, and leaves room for what a car's plan asks for but does not
   draw yet (also a car that was stopped for lack of room).
 
