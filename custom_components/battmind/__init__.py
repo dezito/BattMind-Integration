@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
+    FLEXIBLE_PLATFORMS,
     OPTIONS_VERSION,
     PLATFORMS,
     SERVICE_DEBUG_INFO,
@@ -33,12 +34,15 @@ from .const import (
     SIGNAL_SITE_UPDATE,
     SITE_PLATFORMS,
     WHAT_IF_SWITCHES,
+    is_battery_entry,
+    is_flexible_entry,
     is_site_entry,
     upgrade_options,
 )
 from .management.backup import BACKUP_DIR, async_export, async_import
 from .management.blueprint_install import async_install_blueprints
 from .coordinator import BattMindCoordinator
+from .coordinator.flexible import BattMindFlexibleLoad, async_remove_flexible_store
 from .coordinator.site import BattMindSite
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
 from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, clear_old_cards_issue
@@ -344,9 +348,13 @@ def _validation_error(err: HomeAssistantError | str) -> ServiceValidationError:
 
 def _coordinators(hass: HomeAssistant, call: ServiceCall) -> list[BattMindCoordinator]:
     entry_id = call.data.get("config_entry_id")
-    # the main fuse (site entry) has no battery to act on
-    entries = [entry for entry in hass.config_entries.async_loaded_entries(DOMAIN) if not is_site_entry(entry)]
+    # the main fuse (site entry) and a flexible load have no battery to act on
+    entries = [entry for entry in hass.config_entries.async_loaded_entries(DOMAIN) if is_battery_entry(entry)]
     if entry_id:
+        if (named := hass.config_entries.async_get_entry(entry_id)) is not None and named.domain == DOMAIN and not is_battery_entry(named):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="not_an_entry", translation_placeholders={"entry_id": entry_id}
+            )
         entries = [entry for entry in entries if entry.entry_id == entry_id]
         if not entries:
             raise ServiceValidationError(
@@ -521,10 +529,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def _import_data(call: ServiceCall) -> None:
         entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
-        if entry is None or entry.domain != DOMAIN or is_site_entry(entry):  # the main fuse has no data to import
+        if entry is None or entry.domain != DOMAIN or not is_battery_entry(entry):
+            # the main fuse and a flexible load have no data to import; an id that is no BattMind entry at all is answered like
+            # the other actions do (_coordinators())
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
-                translation_key="not_an_entry",
+                translation_key="entry_not_loaded" if entry is None or entry.domain != DOMAIN else "not_an_entry",
                 translation_placeholders={"entry_id": call.data["config_entry_id"]},
             )
         try:
@@ -598,9 +608,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.version > 1:
         return False
     if entry.minor_version < OPTIONS_VERSION:
-        hass.config_entries.async_update_entry(
-            entry, options=upgrade_options(entry.options, entry.minor_version), minor_version=OPTIONS_VERSION
-        )
+        # only a battery's options are upgraded: the main fuse and a flexible load have options of their own
+        options = upgrade_options(entry.options, entry.minor_version) if is_battery_entry(entry) else dict(entry.options)
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=OPTIONS_VERSION)
         _LOGGER.debug("Migrated %s to version 1.%s", entry.title, OPTIONS_VERSION)
     return True
 
@@ -617,6 +627,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> 
         entry.async_on_unload(lambda: async_dispatcher_send(hass, SIGNAL_SITE_UPDATE))
         await hass.config_entries.async_forward_entry_setups(entry, SITE_PLATFORMS)
         async_dispatcher_send(hass, SIGNAL_SITE_UPDATE)
+        return True
+    if is_flexible_entry(entry):
+        # a flexible load: plans when it runs on the real prices of the battery it names (coordinator/flexible.py) and owns the
+        # entities of its own device; it never switches the load. A change of its options reloads it
+        load = BattMindFlexibleLoad(hass, entry)
+        entry.runtime_data = load
+        # the counters first: the entities' first state is then the restored one (never the full hours, never off in a lock)
+        await load.async_restore()
+        await hass.config_entries.async_forward_entry_setups(entry, FLEXIBLE_PLATFORMS)
+        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+        await load.async_start()
         return True
     coordinator = BattMindCoordinator(hass, entry)
     entry.runtime_data = coordinator
@@ -645,6 +666,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> 
 async def async_unload_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> bool:
     if is_site_entry(entry):
         return await hass.config_entries.async_unload_platforms(entry, SITE_PLATFORMS)
+    if is_flexible_entry(entry):
+        unloaded = await hass.config_entries.async_unload_platforms(entry, FLEXIBLE_PLATFORMS)
+        if unloaded and isinstance(load := getattr(entry, "runtime_data", None), BattMindFlexibleLoad):
+            await load.async_stop()
+        return unloaded
     # a running test of the automation puts BattMind's own action back first: with the entities gone nothing can publish it
     if (coordinator := getattr(entry, "runtime_data", None)) is not None:
         await coordinator.async_unload_automation_test()
@@ -663,6 +689,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
     remove_issues(hass, entry.entry_id)
     if is_site_entry(entry):
         return  # no data of its own
+    if is_flexible_entry(entry):
+        # only its run time (no databases, no backup)
+        try:
+            await async_remove_flexible_store(hass, entry.entry_id)
+        except (OSError, HomeAssistantError) as err:
+            _LOGGER.warning("Could not delete the stored run time of BattMind %s: %s", entry.title, err)
+        return
     try:
         await async_remove_health_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:  # the removal goes on: the backup and the databases matter more

@@ -11,7 +11,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.event import async_track_point_in_time
+from homeassistant.helpers.event import async_track_point_in_time, async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
@@ -20,6 +20,11 @@ from .const import (
     DOMAIN,
     EXTRA_CONSUMPTION_SENSOR_KEY,
     EXTRA_CONSUMPTION_STATUSES,
+    FLEXIBLE_NEXT_START_KEY,
+    FLEXIBLE_PLANNED_COST_KEY,
+    FLEXIBLE_PLANNED_ENERGY_KEY,
+    FLEXIBLE_POWER_SENSOR_KEYS,
+    FLEXIBLE_SENSOR_KEYS,
     LIVE_SENSOR_KEYS,
     MANUFACTURER,
     POWERWALL_ACTION_STATES,
@@ -43,8 +48,9 @@ from .const import (
 )
 from .coordinator import BattMindCoordinator
 from .coordinator.grid_limit import GRID_LIMIT_KEY
+from .coordinator.flexible import BattMindFlexibleLoad
 from .coordinator.site import BattMindSite
-from .entity import BattMindUpdatingEntity, remove_entity
+from .entity import BattMindFlexibleEntity, BattMindUpdatingEntity, remove_entity, remove_entry_entity
 
 # the entities read the coordinator's data and change only the integration's own settings
 PARALLEL_UPDATES = 0
@@ -55,6 +61,15 @@ MAX_STATE_LENGTH = 255
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     if isinstance(entry.runtime_data, BattMindSite):  # the main fuse (site entry): its own sensors
         async_add_entities(BattMindSiteSensor(entry.runtime_data, key) for key in SITE_SENSOR_KEYS)
+        return
+    if isinstance(entry.runtime_data, BattMindFlexibleLoad):  # a flexible load: its next start and the run time it still needs
+        load = entry.runtime_data
+        async_add_entities(BattMindFlexibleSensor(load, key) for key in FLEXIBLE_SENSOR_KEYS)
+        if load.power_kw is not None:  # the planned cost and energy: only with a power
+            async_add_entities(BattMindFlexibleSensor(load, key) for key in FLEXIBLE_POWER_SENSOR_KEYS)
+        else:  # no power (any more): their entities are taken out of the registry, not left behind as restored ones
+            for key in FLEXIBLE_POWER_SENSOR_KEYS:
+                remove_entry_entity(hass, "sensor", load.entry.entry_id, key)
         return
     coordinator: BattMindCoordinator = entry.runtime_data
     entities: list[SensorEntity] = [
@@ -101,6 +116,69 @@ class BattMindGridLimitSensor(BattMindUpdatingEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         return self.coordinator.attributes.get(GRID_LIMIT_KEY)
+
+
+class BattMindFlexibleSensor(BattMindFlexibleEntity, SensorEntity):
+    """A value of a flexible load (coordinator/flexible.py): the next planned start (unknown without one), or the run time the
+    load still needs in its window (hours less what it has run; unknown while the settings can't be planned)."""
+
+    def __init__(self, load: BattMindFlexibleLoad, key: str) -> None:
+        super().__init__(load, "sensor", key)
+        if key == FLEXIBLE_NEXT_START_KEY:
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        elif key == FLEXIBLE_PLANNED_COST_KEY:
+            # the planned cost of the remaining runs: monetary, in the currency of the battery's prices (see native_unit_of_measurement)
+            self._attr_device_class = SensorDeviceClass.MONETARY
+            self._attr_suggested_display_precision = 2
+        elif key == FLEXIBLE_PLANNED_ENERGY_KEY:
+            # the planned energy of the remaining runs: no state_class, so it is not a meter for the energy dashboard or statistics
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            self._attr_suggested_display_precision = 2
+        else:
+            self._attr_device_class = SensorDeviceClass.DURATION
+            self._attr_native_unit_of_measurement = "h"
+            self._attr_suggested_display_precision = 2
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and adding
+        the entity again: the timer set up in async_added_to_hass is not keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._key in FLEXIBLE_POWER_SENSOR_KEYS:
+            # a run in progress costs less with every minute: the value is looked at every minute and written only when it changed
+            self.async_on_remove(async_track_time_interval(self.hass, self._minute, datetime.timedelta(minutes=1)))
+
+    @callback
+    def _minute(self, _now: datetime.datetime) -> None:
+        self._update()
+
+    @property
+    def native_unit_of_measurement(self):
+        if self._key == FLEXIBLE_PLANNED_COST_KEY:
+            # the unit of the battery's price sensors; Home Assistant's currency only when that can't be told
+            return self.load.price_currency() or self.load.hass.config.currency
+        return super().native_unit_of_measurement
+
+    def _what_is_shown(self) -> tuple[Any, ...]:
+        # the unit too: the currency of the cost comes with the battery's price sensors, after the value may have stayed the same
+        return (self.native_value, self.native_unit_of_measurement)
+
+    @property
+    def native_value(self) -> datetime.datetime | float | None:
+        load = self.load
+        if self._key in FLEXIBLE_POWER_SENSOR_KEYS:
+            # the remaining planned runs in real time (utils/flexible_power.py): unknown without a power, a plan or a price
+            cost, energy = load.planned_figures_now()
+            value = cost if self._key == FLEXIBLE_PLANNED_COST_KEY else energy
+            return None if value is None else round(value, 2)
+        if self._key == FLEXIBLE_NEXT_START_KEY:
+            return load.upcoming(load.next_start(load.now_local()))  # in the repeated autumn hour: the pass still to come
+        need = load.need_seconds()
+        return None if need is None else round(need / 3600, 2)
 
 
 class BattMindSiteSensor(SensorEntity):

@@ -14,6 +14,7 @@ if TYPE_CHECKING:  # annotations only: Undefined is new in Home Assistant 2026.1
 
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import BattMindCoordinator
+from .coordinator.flexible import BattMindFlexibleLoad
 
 # Platform -> helper domain used by the PyScript version (values are migrated once)
 LEGACY_DOMAINS = {
@@ -27,8 +28,13 @@ LEGACY_DOMAINS = {
 
 def remove_entity(hass, platform: str, coordinator: BattMindCoordinator, key: str) -> None:
     """Take an entity of this entry out of the entity registry (an optional entity whose option was cleared)."""
+    remove_entry_entity(hass, platform, coordinator.entry.entry_id, key)
+
+
+def remove_entry_entity(hass, platform: str, entry_id: str, key: str) -> None:
+    """The same for an entry that is not a battery (a flexible load): its entity is taken out, never left as a restored one."""
     registry = er.async_get(hass)
-    entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{coordinator.entry.entry_id}_{key}")
+    entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{entry_id}_{key}")
     if entity_id:
         registry.async_remove(entity_id)
 
@@ -84,6 +90,51 @@ class BattMindEntity(Entity):
         if (value := self.coordinator.restore_settings.get(f"{self._platform_domain}.{self._key}")) is not None:
             return State(self.entity_id, value)
         return await self.async_get_last_state()  # type: ignore[attr-defined]
+
+
+class BattMindFlexibleEntity(Entity):
+    """An entity of a flexible load entry (coordinator/flexible.py): on the load's own device, named from the translations,
+    written only when what it shows changed."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, load: BattMindFlexibleLoad, platform: str, key: str) -> None:
+        self.load = load
+        self._key = key
+        self._shown: tuple[Any, ...] | None = None
+        self._attr_translation_key = f"flexible_{key}"
+        self._attr_unique_id = f"{load.entry.entry_id}_{key}"
+        self.entity_id = f"{platform}.{load.prefix}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, load.entry.entry_id)},
+            name=load.entry.title,
+            manufacturer=MANUFACTURER,
+            model="BattMind flexible load",
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+): nothing set up in
+        async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    def _what_is_shown(self) -> tuple[Any, ...]:
+        raise NotImplementedError
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._shown = self._what_is_shown()  # the first state is written on adding
+        self.async_on_remove(async_dispatcher_connect(self.hass, self.load.signal, self._update))
+
+    @callback
+    def _update(self) -> None:
+        shown = self._what_is_shown()
+        if shown == self._shown:
+            return
+        self._shown = shown
+        self.async_write_ha_state()
 
 
 class BattMindUpdatingEntity(BattMindEntity):

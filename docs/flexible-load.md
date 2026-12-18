@@ -1,0 +1,315 @@
+# Flexible load
+
+A flexible load is a consumer that has to run a number of hours a day, but not at a fixed time: a pool pump, a
+water heater, a washing machine. BattMind picks the cheapest part of a time window you choose, and turns a binary
+sensor on while the load should run. **BattMind never switches the load itself**: your own automation follows the
+binary sensor and turns the device on and off.
+
+Each load is a BattMind entry of its own, with its own device and entities. It uses the electricity prices of one of
+your BattMind home batteries, so a home battery must be set up first.
+
+## Set it up
+
+1. *Settings → Devices & services → Add integration → BattMind*. The first page is a menu: choose
+   **Flexible load (pool pump, water heater …)**. The choice is only there once a home battery exists.
+2. Fill in the page (see the fields below) and submit. The device is called after the name, e.g. *BattMind – Pool
+   pump*.
+3. Make the automation that switches the device (see [Use it in an automation](#use-it-in-an-automation)).
+
+Change the settings later under the entry's own **Configure**. The entity prefix stays; the entry reloads when you
+save, and the plan is made again.
+
+## The fields
+
+| Field | What it does |
+|---|---|
+| Entity prefix | starts the entity ids of the load, e.g. `pool_pump` gives `binary_sensor.pool_pump_run_now`. It cannot be another BattMind entry's prefix, and it cannot be changed later |
+| Name | the name of the device, e.g. *Pool pump* |
+| Prices from | the home battery whose prices are used. Only its published prices count, with its *Refund* taken off (see [Prices](#how-the-plan-is-made)) |
+| Run time per window | how long the load must run in each window: 0.25 to 24 hours, in steps of 0.25 |
+| Window start / Window end | the daily window the hours must lie in. An end before the start crosses midnight (22:00 to 06:00 is one night). The same start and end is the whole day, from that time to the same time the next day |
+| Minimum run time | a run lasts at least this long once it has started (0 to 720 minutes, 0 = no minimum). It protects a device that must not start and stop often |
+| In one go | all the hours in one block: one start per window |
+| Most starts per window | at most this many runs per window (0 to 10, 0 = no limit). Ignored with *In one go* |
+| Power (kW, optional) | the power of the load, e.g. `1.5`: more than 0 and at most 100 kW. Leave it empty when it is not known; 0 is not accepted. It only adds the planned cost and energy sensors (see [Cost and energy](#cost-and-energy)) and does not change the plan |
+| Running sensor (optional) | a switch, binary sensor, input boolean or light that is on while the load really runs. The time it is on counts as run time. Without it, the time the binary sensor *Run now* is on counts |
+
+The page refuses a window that is shorter than the run time.
+
+## How the plan is made
+
+- **Prices.** Only the real, published buy prices of the chosen home battery are used, with its *Refund* taken off,
+  on the same price interval as the battery (15 minutes when the price integration gives prices per 15 minutes). A
+  price forecast or a price from BattMind's price history is never used.
+- **The cheapest time.** The plan takes the cheapest periods of the window that together give the run time that is
+  still needed, with the minimum run time, *In one go* and the most starts as rules. It plans whole price periods, so
+  it can run up to one period longer than needed (more only when the minimum run time asks for it). Of equally cheap
+  plans the shorter, then the earlier one wins. A negative price is a price like any other: the load does not run
+  longer because power is free or paid for.
+- **Prices that are not known yet.** A period without a price is never guessed and never counts as cheap. While part
+  of the window has no price yet (tomorrow's prices usually come in the afternoon), BattMind only plans the part that
+  has to lie in the periods with a known price whatever the missing prices turn out to be: status `prices_pending`.
+  Often that is nothing yet, and the load waits for the prices. When the rest of the prices come, the plan is made
+  again.
+- **Run time already used.** The time the load has run in the window counts, so after a run in the evening only the
+  rest is planned. A run that has started goes on until the minimum run time is reached, also when the run time is
+  already covered or the next price is not known yet.
+- **Very large settings.** The search for the cheapest plan grows quickly with a fine price grid (e.g. 5 minutes), a
+  long run time, a long minimum run time and many starts. Over a fixed size BattMind plans on groups of neighbouring
+  price periods instead of each period, and `resolution_minutes` shows the group length: the price period times 2, 4,
+  8 and so on (e.g. 30 or 60 minutes on a grid of 15). The plan is still correct and follows every rule above, but it
+  is less fine-grained: runs start and end only at the edges of a group, so a run can be up to one group longer than
+  needed, and the price differences inside a group are not used. The group length is chosen for the whole window from
+  its prices and your settings, so it does not change while the window goes on; late in the window it can therefore
+  be coarser than strictly needed. With ordinary settings the attribute is empty. If the prices have so many gaps that
+  even that is not enough, time without a price is planned together with priced time and the plan waits with the
+  reason `work_budget` (see [Troubleshooting](#troubleshooting)).
+- **A window that crosses midnight** belongs to the day it starts: 22:00 to 06:00 is one window, with one run time.
+- **Daylight saving time.** The window follows real time. On the spring day the missing hour is no time at all: a
+  window edge in it is the jump (02:30 becomes 03:00). On the autumn day the repeated hour has one price, so it is
+  planned as one hour, but a run in it can last two real hours; a window edge in the repeated hour means its first
+  pass, and once a window has ended the plan never goes back to it in the second pass. `window_start`, `window_end`,
+  `next_start` and `next_change` show the real UTC offset, and for the repeated hour the pass that is still to come.
+  Each edge in `runs` has the offset of the pass it lies in. To control something, use the state of the binary
+  sensor, not your own reading of `runs`. A run that crosses the autumn change (the wall clock going back) can show its
+  `runs` and `next_change` one hour off until the plan is made again at that change (at the latest at the change itself);
+  the state is right all the time. When the UTC offset changes, the plan is made again, and the old plan is not followed
+  until the new one is ready.
+- **Known limits at the autumn change.** These are not fixed. The plan is made again at the change, and the status and
+  reason are right after that:
+  - Unpriced, the repeated hour counts as two real hours of waiting, priced as one. For a window that contains both passes
+    of a priced repeated hour, this can show `insufficient_window` (`window_too_short`) until the plan is made at the change,
+    although the real time is there.
+  - A lock that started before the change is held by the plan to 03:00 (the end of the first pass), and the second pass is
+    not counted when the window ends at 03:00 or a priced slot follows. Example: window 00:00 to 03:00, now 00:20 UTC
+    (02:20 CEST), running since 00:00 UTC, minimum run 90 minutes (real end 01:30 UTC, 02:30 CET), a priced 02:20 to 02:30
+    and 0.9 h needed: 2400 s are planned against 6000 real seconds, so the status is `insufficient_window` until the plan
+    is made at the change.
+  - A priced 02:00 to 02:30 with 02:30 to 03:00 missing: the unpriced hole counts 5400 s, against 3600 real seconds,
+    because the second pass of the priced half hour is counted as unpriced.
+  - A priced repeated hour is one price for two real hours, but the planner counts it as one hour when it chooses runs (known
+    limitation, not fixed: the planner and the coordinator are unchanged). So a run through a cheap repeated hour can look
+    cheaper than it is, and in rare cases the plan takes it over a really cheaper alternative. Example: 00:00 to 04:00 on
+    the autumn day, 02:00 at 0.1 and the other hours at 0.5: the plan takes 02:00 once and one 0.5 hour (cost 0.6), where
+    both passes of 02:00 (cost 0.2) would be the cheapest. Only the one day a year is affected, and only when the repeated
+    hour is priced. The planner's own figures (`cost_index`, `planned_hours`, the choice of runs) show this; the sensors
+    `planned_cost` and `planned_energy` do not, because they count both passes in real time (see
+    [Cost and energy](#cost-and-energy)).
+- **When it is planned again:** after every calculation of the home battery, when the battery entry is reloaded,
+  when a run starts or stops, at the end of the window, when the running sensor changes, when the UTC offset changes
+  (daylight saving), and at least every 5 minutes.
+
+## The entities
+
+The entity ids start with the load's own prefix, here `pool_pump`.
+
+| Entity | Content |
+|---|---|
+| `binary_sensor.pool_pump_run_now` | **on** while the load should run. Off outside the planned runs, after the window and while there is no plan. The one exception is a run that has already started and not yet reached its minimum run time: it stays on until then, also without a plan (see [Run time and restarts](#run-time-and-restarts)) |
+| `sensor.pool_pump_next_start` | when the next planned run starts (a time); unknown when no further run is planned. While a run goes on, it is the start of the run after it |
+| `sensor.pool_pump_remaining` | the run time still needed in this window (hours): the run time less what the load has run so far |
+| `sensor.pool_pump_planned_cost` | only with a power: the cost of the remaining planned runs, in the currency of the battery's prices (Home Assistant's currency when no unit tells it). Unknown in the cases listed under [Cost and energy](#cost-and-energy) |
+| `sensor.pool_pump_planned_energy` | only with a power: the energy of the remaining planned runs (kWh). Unknown in the same cases as the cost |
+
+The binary sensor has these attributes:
+
+| Attribute | Content |
+|---|---|
+| `status`, `reason` | the state of the plan and why (see [Troubleshooting](#troubleshooting)) |
+| `window_start`, `window_end` | the window planned: the one going on, or the next one when the time is outside the window, with the real UTC offset |
+| `runs` | the planned runs, start and end, each with the offset of the pass it lies in (not stored in the recorder). To control something, use the state, `next_change` and `next_start` instead of reading this list |
+| `need_hours` | the run time still needed |
+| `planned_hours` | the run time planned from now on |
+| `remaining_hours` | what is still needed and not planned yet (e.g. while the prices are pending) |
+| `done_hours`, `starts_used` | the run time and the number of runs used in this window |
+| `cost_index` | the sum of price × hours of the planned runs: what the plan costs for a load of 1 kW (empty when nothing is planned or part of it has no price) |
+| `mandatory_only` | true while only the part that has to lie in the known prices is planned |
+| `known_until` | the end of the last known price in the window |
+| `resolution_minutes` | empty normally. A number when the plan was made on groups of neighbouring price periods of that many minutes instead of each period on its own (see [How the plan is made](#how-the-plan-is-made)) |
+| `next_change` | when the binary sensor changes next |
+
+## Cost and energy
+
+Set **Power (kW)** on the page to get two more sensors: `sensor.<prefix>_planned_cost` (the cost of the remaining
+planned runs, in the currency of the battery's prices, read from the unit of its price sensors; Home Assistant's currency is
+used only when no unit tells it) and `sensor.<prefix>_planned_energy` (the energy of the same
+runs, in kWh). Without a power they do not exist, and clearing the field removes them again.
+
+- **How they are counted.** BattMind counts them from the planned runs, not inside the planner. Energy is the power
+  times the real hours of the remaining runs. Cost is the power times the sum of price × real hours for each price
+  period a run covers. The prices are the plan's own prices, with the refund taken off. Only runs still to come count,
+  and a run in progress counts from now.
+- **Unknown, not zero.** Both sensors are unknown while a price is missing or pending for a remaining run; when the time is
+  outside the window and the window has no price yet (`waiting`); when there is no plan; when the window still holds unpriced
+  real time (`insufficient_window`: a missing hour counts too); and while a planned run is cut by an autumn change (below). A
+  gap is never filled with 0. With prices known and nothing left to run, the figures are 0. Between an autumn change and the
+  plan made after it, the figures are unknown too: the UTC offset differs from the one the plan was made with.
+- **A run cut by an autumn change.** Its figures are unknown until a plan without such a run is made (see [Known limits at the
+  autumn change](#how-the-plan-is-made)). The plan is made again at the change at the latest. A plan made earlier can already be
+  one without it, since the plan is made again at least every 5 minutes; then the figures show at once.
+- **Updated** at least every minute, and again when the plan is made.
+- **Negative prices** give a negative cost, as the price itself does.
+- **Compared with `cost_index`.** The `cost_index` attribute on the binary sensor (per 1 kW) and `planned_hours` are the planner's
+  own figures. On the autumn day, with a priced repeated hour, they count that hour once, while a run through it lasts two real
+  hours. So the sensors can differ from them: the sensors count both passes in real time (price × real hours). Compared with
+  `cost_index` × power, a positive price makes the sensor's cost larger (the repeated hour counts twice) and a negative price
+  makes it more negative. This is a known limit of the planner (see [Known limits at the autumn change](#how-the-plan-is-made)),
+  not an error; the sensors are the figures to use for cost.
+- **Not for the Energy dashboard.** The sensors have no state class, so no long-term statistics are kept for them. They
+  show what the remaining plan will cost and use, not what has been used.
+
+## Use it in an automation
+
+BattMind does not switch anything. Make an automation that follows `binary_sensor.<prefix>_run_now`. For a pool pump
+or a water heater on a switch:
+
+```yaml
+alias: Pool pump follows BattMind
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.pool_pump_run_now
+    to:
+      - "on"
+      - "off"
+  - trigger: homeassistant
+    event: start
+actions:
+  - if:
+      - condition: state
+        entity_id: binary_sensor.pool_pump_run_now
+        state: "on"
+    then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.pool_pump
+    else:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.pool_pump
+mode: restart
+```
+
+- **What a restart or a reload does to the sensor.** The binary sensor is never restored from its old state. After a
+  Home Assistant restart, or a reload of the entry (e.g. after saving *Configure*), it is **off** until the home battery
+  has made its first calculation (usually within a few minutes), except while a restored run is still inside its minimum
+  run time: then it is **on** for the rest of that time (see [Run time and restarts](#run-time-and-restarts)). It is
+  never on by a guess. When the plan is made, the sensor follows it: on if the time now lies in a planned run, else off.
+- The example above is still the recommended pattern for a device that can be stopped for a few minutes. A state
+  trigger without `from` also fires when the entity is added, so after a restart or a reload the device is switched
+  to the sensor's first state (off, or on during a restored minimum run time) and then follows every change; the
+  `homeassistant` trigger covers a start where the automation is ready after the sensor. A device that should no longer
+  run is never left on. The price is that a restart can interrupt a run for the minutes until the plan is back; if
+  the plan then says on, the sensor turns on and the device starts again. BattMind counts that as the same run, not a
+  new start, when the plan is back within 10 minutes (see below); the minutes the device was off are not run time.
+- If the device must not be interrupted by a restart, use two triggers instead, `from: "off"` `to: "on"` and
+  `from: "on"` `to: "off"`, and leave out the `homeassistant` trigger. The device is then left alone over a
+  restart, but one that should have stopped by then keeps running until the sensor next turns on and off again. Set a
+  **Running sensor**, so BattMind sees that the device still runs.
+- Choose the device's own switch, or a sensor of the device, as the **Running sensor**: the run time is then what
+  the device really ran, also when you start it by hand.
+- A washing machine or a dishwasher that runs its programme by itself: start it when the sensor turns on, and don't
+  switch it off when the sensor turns off. Set the run time to the programme's length and turn on *In one go*.
+
+## Run time and restarts
+
+- The run time is counted in real time, only inside the window. It starts again at 0 when a new window begins.
+- It is kept in `.storage/battmind.<entry id>.flexible` (written at once when a run starts or stops and when a new
+  window begins, at least once a minute while a run goes on, and when Home Assistant stops or the entry unloads).
+  Deleting the entry deletes the file.
+- After a restart the run time comes back only for the window that is still going on. A run that went on when Home
+  Assistant stopped is only continued, with its minimum run time, when it was last written at most 10 minutes ago
+  (the time Home Assistant was down included); the time it was down does not count as run time. After a longer stop the
+  run counts as ended when it was last written. A restart or a reload never makes a hold longer: all the holds in a row
+  last 10 minutes at the most. A restored run counts run time only from when it is seen running again (the running
+  sensor on, or without one the binary sensor on). If it is not known whether the start of that run was already
+  counted, it is counted again: the number of starts is never too low. The run time is restored before the entities
+  are added, so the binary sensor's first state already shows a restored minimum run time.
+- The state of the binary sensor itself is never restored: the plan is made again.
+- **A run is held, not ended, while there is no plan.** If the home battery is missing, not loaded (also while it
+  reloads), has no prices yet, or the calculation fails (`reason` on the binary sensor says which), BattMind plans without
+  any price: nothing new starts, and the binary sensor is on only for the rest of the minimum run time of a run that
+  is going on. That run is held: it does not count as stopped and does not use up another start, until a plan is made
+  again or 10 minutes have passed since the last plan (after a restart: since it was last written). While a run is
+  held, the time is not run time. Without a *Running sensor*, when the minimum run time is over and the binary sensor
+  is off, the load has really stopped: if it runs again before the hold ends, it is the same run and not a new start,
+  but it gets a new minimum run time from then. With a *Running sensor*, off from that sensor is a real stop, also
+  during a hold: the run ends at once. Nothing is held when nothing runs.
+- **A running sensor that is unknown or unavailable** (a short Wi-Fi drop, or a restart before its integration is
+  loaded) keeps the state the run had: the run is held and its time is not counted. If it stays unknown for 10 minutes
+  without a break, the run counts as stopped from the time the sensor was last known.
+- With the example automation above, a restart or reload switches the device off (unless a restored minimum run time
+  keeps the sensor on), so the run going on is interrupted there; it goes on as the same run if the plan turns the sensor
+  on again within the 10 minutes. A run can only go on over a restart when the device keeps running (the automation
+  with two triggers); choose a running sensor, so BattMind sees that it still runs.
+- **Known limitation.** A run counts as ended when its minimum run time is over and the home battery has been without a
+  plan for more than 10 minutes (or Home Assistant was down for more than 10 minutes). That start has then been used.
+  With *In one go*, or when it was the last allowed start, no new run can start in the same window: `status`
+  `insufficient_window` with `reason` `no_starts_left`, and the rest of the run time is not run until the next window.
+  If that matters, use *Most starts per window* with a spare start instead of *In one go* where the device allows it.
+- **Known asymmetry with a running sensor.** Without a *Running sensor*, a run whose minimum run time is over is held while
+  the binary sensor is off and there is no plan (see above), so it can go on and is not a new start. With a *Running
+  sensor* it is not held: the sensor's own state decides. On keeps the run going (and counted); off ends it at once, and
+  that stop is counted. So if the device is switched off while there is no plan (the home battery is missing), *In one
+  go* allows no new run when the plan comes back, and the rest of the window does not run (`no_starts_left`). The
+  automation's switch-off is not swallowed by the hold. Choose the running sensor when a switched-off device must count as
+  stopped; without one, a run still going when there is no plan is held for up to 10 minutes.
+
+## Several loads
+
+Add one entry per load, each with its own prefix. Each load is planned on its own: two loads can choose the same
+cheap periods. BattMind does not check that the loads fit under the main fuse together, and the home battery's plan
+does not know about them beyond the house consumption it measures.
+
+## Flexible load or cheap hours?
+
+The home battery also publishes `binary_sensor.<prefix>_cheap_now` and `binary_sensor.<prefix>_expensive_now`
+([Values for other consumers](actions.md#values-for-other-consumers)): the same cheapest and most expensive whole
+hours of each day for every consumer. Use them for a simple rule such as a heat pump's SG Ready input. Use a flexible
+load when a device has to run a number of hours within its own window: it counts the time the device has run, keeps a
+minimum run time and the number of starts, and uses the price interval of your prices.
+
+## Troubleshooting
+
+`status` on the binary sensor:
+
+| `status` | Meaning |
+|---|---|
+| `planned` | the run time is planned in the cheapest known periods |
+| `done` | the run time of this window is covered (`reason` `need_covered`; `min_run_lock` while a started run finishes its minimum run time) |
+| `prices_pending` | part of the window has no price yet: only what has to lie in the known prices is planned. `reason` `waiting_for_prices`, `waiting_for_prices_constraints` (with *In one go*, the most starts or the minimum run time nothing can be planned safely yet) or `continue_running_block` (the run going on is the last start and carries the rest) |
+| `no_prices` | there is no known price in the rest of the window (`no_real_prices`) |
+| `waiting` | the time is outside the window and the next window has no price yet (`window_not_priced`), or not enough of it to plan anything (`waiting_for_prices`) |
+| `insufficient_window` | the run time still needed no longer fits in what is left of the window, with the minimum run time and the most starts. Everything that still fits is planned. `reason` `window_too_short` or `no_starts_left` (all starts used, e.g. after a run ended by a long outage: see [Run time and restarts](#run-time-and-restarts)) |
+
+`reason` `work_budget` comes with `prices_pending`, `no_prices` or `waiting`. The prices have so many gaps that the
+calculation was kept small by planning time without a price together with priced time, so the plan waits instead of
+planning part of the window (`resolution_minutes` shows the group length). It goes away when the missing prices are
+published. A lower *Most starts per window*, *In one go* or a shorter *Minimum run time* also makes the calculation
+smaller.
+
+When no plan can be made from the home battery's prices, `reason` says why first (below). `status` is then that of a plan
+without any price: typically `no_prices` (`waiting` outside the window, `done` when the run time is covered or a minimum
+run time still runs), and `runs` holds at most the rest of a started run's minimum run time. `status` is empty only right
+after the start, before the first calculation, and with invalid settings.
+
+| `reason` | Meaning |
+|---|---|
+| `starting` | the entry has just started |
+| `no_battery` | the home battery chosen under *Prices from* no longer exists: choose another under *Configure* |
+| `battery_not_loaded` | the home battery is not loaded (yet), e.g. right after a restart or while it is disabled |
+| `no_price_provider` | the home battery's prices are not ready yet |
+| `invalid_settings` | the stored settings cannot be planned: open *Configure* and save them again |
+| `error` | the calculation failed: see the log |
+
+**The binary sensor is off right after a restart.** It comes on again when the plan has been made and says the load
+should run now, which needs the home battery to be loaded and to have made its first calculation (usually within a few
+minutes). Only a restored run that is still inside its minimum run time keeps it on in between.
+
+**A battery action gives "is not a BattMind config entry".** The actions of the home battery, e.g.
+`battmind.enforce_planning`, work on home batteries only. A flexible load (like the main fuse) is not one: with its
+entry as `config_entry_id` they give this error, and without a `config_entry_id` they skip it. `battmind.import_data`
+gives the same error for a flexible load. An id that is no BattMind entry at all, or a home battery that is not
+loaded, answers "BattMind config entry ... is not loaded".
+
+**Nothing is planned for tonight.** Look at `status`: with `prices_pending` or `waiting` the prices of the rest of
+the window are not published yet. The plan is made as soon as they are.

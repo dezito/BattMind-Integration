@@ -1,6 +1,36 @@
 {
   "config": {
     "step": {
+      "flexible_load": {
+        "title": "Flexible load",
+        "description": "A load that can run whenever it is cheapest inside a daily window: a pool pump, a water heater, a washing machine. BattMind plans its run time on the published electricity prices of the chosen home battery and turns the binary sensor `binary_sensor.PREFIX_run_now` on while the load should run. BattMind never switches the load: your own automation follows the binary sensor.\n\n**Entity prefix** is used in the entity ids of the load. It cannot be changed later.",
+        "data": {
+          "entity_prefix": "Entity prefix",
+          "name": "Name",
+          "battery_entry_id": "Prices from",
+          "hours": "Run time per window",
+          "window_start": "Window start",
+          "window_end": "Window end",
+          "min_run_minutes": "Minimum run time",
+          "contiguous": "In one go",
+          "max_starts": "Most starts per window",
+          "running_entity_id": "Running sensor (optional)",
+          "power_kw": "Power in kW (optional)"
+        },
+        "data_description": {
+          "entity_prefix": "For example pool_pump or water_heater. Not used by another BattMind entry.",
+          "name": "Shown as the device name, for example Pool pump.",
+          "battery_entry_id": "The home battery whose electricity prices are used (only published prices, with its refund). Without them there is no plan and the binary sensor stays off.",
+          "hours": "How long the load must run in each window (0.25 to 24 hours, in steps of 0.25).",
+          "window_start": "When the window starts each day. The same start and end is the whole day.",
+          "window_end": "When the window ends. An end before the start crosses midnight (for example 22:00 to 06:00).",
+          "min_run_minutes": "Once started, a run lasts at least this long, also when the prices after it are not known yet. 0 = no minimum.",
+          "contiguous": "Run all the hours in one block.",
+          "max_starts": "The most runs per window. 0 = no limit.",
+          "running_entity_id": "A switch, binary sensor, input boolean or light that is on while the load runs: the time it is on counts as run time. Without it, the time the binary sensor Run now is on counts.",
+          "power_kw": "The power of the load while it runs. With it BattMind shows the planned cost and energy of the remaining runs. The plan does not change. Leave empty for none."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solar forecast",
         "description": "Which solar forecast do you use? Without solar panels or a forecast, choose No forecast.\n\n🧪 = not yet confirmed with real data. You can still choose it: compare the forecast on the dashboard after the setup.",
@@ -17,10 +47,11 @@
       },
       "user": {
         "title": "Add BattMind",
-        "description": "Add a home battery, or the main fuse that every battery (and Cable Juice Planner's cars) share. The main fuse is added once.",
+        "description": "Add a home battery, the main fuse that every battery (and Cable Juice Planner's cars) share, or a flexible load (a pool pump, a water heater …) that runs in the cheapest part of a daily window. The main fuse is added once; a flexible load needs a home battery, whose prices it uses.",
         "menu_options": {
           "battery": "Home battery",
-          "site": "Main fuse"
+          "site": "Main fuse",
+          "flexible_load": "Flexible load (pool pump, water heater …)"
         }
       },
       "battery": {
@@ -581,6 +612,15 @@
       }
     },
     "error": {
+      "name_required": "Enter a name.",
+      "battery_required": "Choose one of BattMind's home batteries.",
+      "invalid_hours": "Use 0.25 to 24 hours, in steps of 0.25.",
+      "invalid_window": "Use a time of day like 22:00.",
+      "invalid_min_run": "Use 0 to 720 minutes.",
+      "invalid_power": "Use more than 0 and at most 100 kW.",
+      "power_entities_exist": "The planned cost and energy entities of this prefix already exist from something else. Rename or remove them first.",
+      "invalid_max_starts": "Use 0 to 10 (0 = no limit).",
+      "window_too_short": "The window is shorter than the run time.",
       "price_sensor_required": "Choose this sensor. If you don't have it, submit again without it to go back to the price providers.",
       "price_sensor_not_chosen": "A required price sensor was not chosen. Untick the provider without a sensor, or keep it and choose the sensor on its page.",
       "solcast_check_again": "Some Solcast sensors of the chosen one are not ready (see the list). Submit again to continue anyway.",
@@ -616,12 +656,41 @@
       "fuse_below_margin": "The fuse must be larger than the margin."
     },
     "abort": {
+      "no_battery": "Add a home battery first: a flexible load is planned on the electricity prices of a BattMind home battery.",
       "already_configured": "Already configured",
       "site_exists": "The main fuse is already added: change it under its own Configure."
     }
   },
   "options": {
     "step": {
+      "flexible_load": {
+        "title": "Flexible load",
+        "description": "Change the flexible load **{prefix}** (the entity prefix stays). The entry is reloaded when you save, and the plan is made again.",
+        "data": {
+          "name": "Name",
+          "battery_entry_id": "Prices from",
+          "hours": "Run time per window",
+          "window_start": "Window start",
+          "window_end": "Window end",
+          "min_run_minutes": "Minimum run time",
+          "contiguous": "In one go",
+          "max_starts": "Most starts per window",
+          "running_entity_id": "Running sensor (optional)",
+          "power_kw": "Power in kW (optional)"
+        },
+        "data_description": {
+          "name": "Shown as the device name, for example Pool pump.",
+          "battery_entry_id": "The home battery whose electricity prices are used (only published prices, with its refund). Without them there is no plan and the binary sensor stays off.",
+          "hours": "How long the load must run in each window (0.25 to 24 hours, in steps of 0.25).",
+          "window_start": "When the window starts each day. The same start and end is the whole day.",
+          "window_end": "When the window ends. An end before the start crosses midnight (for example 22:00 to 06:00).",
+          "min_run_minutes": "Once started, a run lasts at least this long, also when the prices after it are not known yet. 0 = no minimum.",
+          "contiguous": "Run all the hours in one block.",
+          "max_starts": "The most runs per window. 0 = no limit.",
+          "running_entity_id": "A switch, binary sensor, input boolean or light that is on while the load runs: the time it is on counts as run time. Without it, the time the binary sensor Run now is on counts.",
+          "power_kw": "The power of the load while it runs. With it BattMind shows the planned cost and energy of the remaining runs. The plan does not change. Leave empty for none."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solar forecast",
         "description": "Which solar forecast do you use? Without solar panels or a forecast, choose No forecast.\n\n🧪 = not yet confirmed with real data. You can still choose it: compare the forecast on the dashboard after the setup.",
@@ -1229,6 +1298,15 @@
       }
     },
     "error": {
+      "name_required": "Enter a name.",
+      "battery_required": "Choose one of BattMind's home batteries.",
+      "invalid_hours": "Use 0.25 to 24 hours, in steps of 0.25.",
+      "invalid_window": "Use a time of day like 22:00.",
+      "invalid_min_run": "Use 0 to 720 minutes.",
+      "invalid_power": "Use more than 0 and at most 100 kW.",
+      "power_entities_exist": "The planned cost and energy entities of this prefix already exist from something else. Rename or remove them first.",
+      "invalid_max_starts": "Use 0 to 10 (0 = no limit).",
+      "window_too_short": "The window is shorter than the run time.",
       "price_sensor_required": "Choose this sensor. If you don't have it, submit again without it to go back to the price providers.",
       "price_sensor_not_chosen": "A required price sensor was not chosen. Untick the provider without a sensor, or keep it and choose the sensor on its page.",
       "solcast_check_again": "Some Solcast sensors of the chosen one are not ready (see the list). Submit again to continue anyway.",
@@ -1834,6 +1912,18 @@
       }
     },
     "sensor": {
+      "flexible_next_start": {
+        "name": "Next start"
+      },
+      "flexible_remaining": {
+        "name": "Run time left"
+      },
+      "flexible_planned_cost": {
+        "name": "Planned cost of the remaining runs"
+      },
+      "flexible_planned_energy": {
+        "name": "Planned energy of the remaining runs"
+      },
       "price_now": {
         "name": "Price of power now"
       },
@@ -1972,6 +2062,9 @@
       }
     },
     "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Run now"
+      },
       "site_islanded": {
         "name": "Island operation"
       },

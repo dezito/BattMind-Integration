@@ -1,6 +1,36 @@
 {
   "config": {
     "step": {
+      "flexible_load": {
+        "title": "Elastyczny odbiornik",
+        "description": "Odbiornik, który może pracować wtedy, gdy jest najtaniej w ramach dziennego okna czasowego: pompa basenowa, podgrzewacz wody, pralka. BattMind planuje jego czas pracy na podstawie opublikowanych cen energii wybranego magazynu energii i włącza czujnik binarny `binary_sensor.PREFIX_run_now`, gdy odbiornik ma pracować. BattMind nigdy sam nie włącza ani nie wyłącza odbiornika: Twoja własna automatyzacja podąża za czujnikiem binarnym.\n\n**Prefiks encji** jest używany w identyfikatorach encji odbiornika. Nie można go później zmienić.",
+        "data": {
+          "entity_prefix": "Prefiks encji",
+          "name": "Nazwa",
+          "battery_entry_id": "Ceny z",
+          "hours": "Czas pracy na okno",
+          "window_start": "Początek okna",
+          "window_end": "Koniec okna",
+          "min_run_minutes": "Minimalny czas pracy",
+          "contiguous": "W jednym ciągu",
+          "max_starts": "Maksymalna liczba uruchomień na okno",
+          "running_entity_id": "Czujnik pracy (opcjonalnie)",
+          "power_kw": "Moc w kW (opcjonalnie)"
+        },
+        "data_description": {
+          "entity_prefix": "Na przykład pool_pump lub water_heater. Nie może być używany przez inny wpis BattMind.",
+          "name": "Wyświetlana jako nazwa urządzenia, na przykład Pompa basenowa.",
+          "battery_entry_id": "Magazyn energii, którego ceny energii są używane (tylko opublikowane ceny, z jego zwrotem). Bez nich nie ma planu, a czujnik binarny pozostaje wyłączony.",
+          "hours": "Jak długo odbiornik musi pracować w każdym oknie (od 0,25 do 24 godzin, w krokach co 0,25).",
+          "window_start": "Kiedy okno zaczyna się każdego dnia. Ten sam początek i koniec oznacza całą dobę.",
+          "window_end": "Kiedy okno się kończy. Koniec przed początkiem przechodzi przez północ (na przykład od 22:00 do 06:00).",
+          "min_run_minutes": "Po uruchomieniu praca trwa co najmniej tyle, także gdy ceny po niej nie są jeszcze znane. 0 = bez minimum.",
+          "contiguous": "Przepracuj wszystkie godziny w jednym bloku.",
+          "max_starts": "Największa liczba uruchomień na okno. 0 = bez limitu.",
+          "running_entity_id": "Przełącznik, czujnik binarny, input boolean lub światło, które jest włączone, gdy odbiornik pracuje: czas, w którym jest włączone, liczy się jako czas pracy. Bez niego liczy się czas, w którym czujnik binarny „Uruchom teraz” jest włączony.",
+          "power_kw": "Moc odbiornika, gdy pracuje. Dzięki niej BattMind pokazuje planowany koszt i energię pozostałych cykli. Plan się nie zmienia. Zostaw puste, jeśli nie dotyczy."
+        }
+      },
       "solar_forecast_source": {
         "title": "Prognoza solarna",
         "description": "Z której prognozy solarnej korzystasz? Jeśli nie masz paneli lub prognozy, wybierz Bez prognozy.\n\n🧪 = jeszcze niepotwierdzona na prawdziwych danych. Można ją wybrać: po konfiguracji porównaj prognozę na pulpicie.",
@@ -527,10 +557,11 @@
       },
       "user": {
         "title": "Dodaj BattMind",
-        "description": "Dodaj magazyn energii albo zabezpieczenie główne, które dzielą wszystkie magazyny (i auta Cable Juice Planner). Zabezpieczenie główne dodaje się raz.",
+        "description": "Dodaj magazyn energii, zabezpieczenie główne, które dzielą wszystkie magazyny (i auta Cable Juice Planner), albo elastyczny odbiornik (pompę basenową, podgrzewacz wody …), który pracuje w najtańszej części dziennego okna czasowego. Zabezpieczenie główne dodaje się raz; elastyczny odbiornik wymaga magazynu energii, z którego cen korzysta.",
         "menu_options": {
           "battery": "Magazyn energii",
-          "site": "Zabezpieczenie główne"
+          "site": "Zabezpieczenie główne",
+          "flexible_load": "Elastyczny odbiornik (pompa basenowa, podgrzewacz wody …)"
         }
       },
       "battery": {
@@ -581,10 +612,20 @@
       }
     },
     "abort": {
+      "no_battery": "Najpierw dodaj magazyn energii: elastyczny odbiornik jest planowany na podstawie cen energii magazynu energii BattMind.",
       "already_configured": "Już skonfigurowano",
       "site_exists": "Zabezpieczenie główne jest już dodane: zmień je w jego własnym Konfiguruj."
     },
     "error": {
+      "name_required": "Wpisz nazwę.",
+      "battery_required": "Wybierz jeden z magazynów energii BattMind.",
+      "invalid_hours": "Użyj od 0,25 do 24 godzin, w krokach co 0,25.",
+      "invalid_window": "Użyj godziny, na przykład 22:00.",
+      "invalid_min_run": "Użyj od 0 do 720 minut.",
+      "invalid_power": "Użyj wartości większej niż 0 i najwyżej 100 kW.",
+      "power_entities_exist": "Encje planowanego kosztu i energii z tym prefiksem już istnieją i należą do czegoś innego. Najpierw zmień ich nazwę lub je usuń.",
+      "invalid_max_starts": "Użyj od 0 do 10 (0 = bez limitu).",
+      "window_too_short": "Okno jest krótsze niż czas pracy.",
       "price_sensor_required": "Wybierz ten czujnik. Jeśli go nie masz, zatwierdź ponownie bez niego, aby wrócić do dostawców cen.",
       "price_sensor_not_chosen": "Nie wybrano wymaganego czujnika ceny. Odznacz dostawcę bez czujnika albo zostaw go i wybierz czujnik na jego stronie.",
       "solcast_check_again": "Niektóre czujniki Solcast do wybranego nie są gotowe (zobacz listę). Zatwierdź ponownie, aby mimo to kontynuować.",
@@ -622,6 +663,34 @@
   },
   "options": {
     "step": {
+      "flexible_load": {
+        "title": "Elastyczny odbiornik",
+        "description": "Zmień elastyczny odbiornik **{prefix}** (prefiks encji pozostaje). Wpis jest przeładowywany po zapisaniu, a plan jest tworzony od nowa.",
+        "data": {
+          "name": "Nazwa",
+          "battery_entry_id": "Ceny z",
+          "hours": "Czas pracy na okno",
+          "window_start": "Początek okna",
+          "window_end": "Koniec okna",
+          "min_run_minutes": "Minimalny czas pracy",
+          "contiguous": "W jednym ciągu",
+          "max_starts": "Maksymalna liczba uruchomień na okno",
+          "running_entity_id": "Czujnik pracy (opcjonalnie)",
+          "power_kw": "Moc w kW (opcjonalnie)"
+        },
+        "data_description": {
+          "name": "Wyświetlana jako nazwa urządzenia, na przykład Pompa basenowa.",
+          "battery_entry_id": "Magazyn energii, którego ceny energii są używane (tylko opublikowane ceny, z jego zwrotem). Bez nich nie ma planu, a czujnik binarny pozostaje wyłączony.",
+          "hours": "Jak długo odbiornik musi pracować w każdym oknie (od 0,25 do 24 godzin, w krokach co 0,25).",
+          "window_start": "Kiedy okno zaczyna się każdego dnia. Ten sam początek i koniec oznacza całą dobę.",
+          "window_end": "Kiedy okno się kończy. Koniec przed początkiem przechodzi przez północ (na przykład od 22:00 do 06:00).",
+          "min_run_minutes": "Po uruchomieniu praca trwa co najmniej tyle, także gdy ceny po niej nie są jeszcze znane. 0 = bez minimum.",
+          "contiguous": "Przepracuj wszystkie godziny w jednym bloku.",
+          "max_starts": "Największa liczba uruchomień na okno. 0 = bez limitu.",
+          "running_entity_id": "Przełącznik, czujnik binarny, input boolean lub światło, które jest włączone, gdy odbiornik pracuje: czas, w którym jest włączone, liczy się jako czas pracy. Bez niego liczy się czas, w którym czujnik binarny „Uruchom teraz” jest włączony.",
+          "power_kw": "Moc odbiornika, gdy pracuje. Dzięki niej BattMind pokazuje planowany koszt i energię pozostałych cykli. Plan się nie zmienia. Zostaw puste, jeśli nie dotyczy."
+        }
+      },
       "solar_forecast_source": {
         "title": "Prognoza solarna",
         "description": "Z której prognozy solarnej korzystasz? Jeśli nie masz paneli lub prognozy, wybierz Bez prognozy.\n\n🧪 = jeszcze niepotwierdzona na prawdziwych danych. Można ją wybrać: po konfiguracji porównaj prognozę na pulpicie.",
@@ -1234,6 +1303,15 @@
       "backup_failed": "Import nie powiódł się: {error}"
     },
     "error": {
+      "name_required": "Wpisz nazwę.",
+      "battery_required": "Wybierz jeden z magazynów energii BattMind.",
+      "invalid_hours": "Użyj od 0,25 do 24 godzin, w krokach co 0,25.",
+      "invalid_window": "Użyj godziny, na przykład 22:00.",
+      "invalid_min_run": "Użyj od 0 do 720 minut.",
+      "invalid_power": "Użyj wartości większej niż 0 i najwyżej 100 kW.",
+      "power_entities_exist": "Encje planowanego kosztu i energii z tym prefiksem już istnieją i należą do czegoś innego. Najpierw zmień ich nazwę lub je usuń.",
+      "invalid_max_starts": "Użyj od 0 do 10 (0 = bez limitu).",
+      "window_too_short": "Okno jest krótsze niż czas pracy.",
       "price_sensor_required": "Wybierz ten czujnik. Jeśli go nie masz, zatwierdź ponownie bez niego, aby wrócić do dostawców cen.",
       "price_sensor_not_chosen": "Nie wybrano wymaganego czujnika ceny. Odznacz dostawcę bez czujnika albo zostaw go i wybierz czujnik na jego stronie.",
       "solcast_check_again": "Niektóre czujniki Solcast do wybranego nie są gotowe (zobacz listę). Zatwierdź ponownie, aby mimo to kontynuować.",
@@ -1638,6 +1716,18 @@
       }
     },
     "sensor": {
+      "flexible_next_start": {
+        "name": "Następne uruchomienie"
+      },
+      "flexible_remaining": {
+        "name": "Pozostały czas pracy"
+      },
+      "flexible_planned_cost": {
+        "name": "Planowany koszt pozostałych cykli"
+      },
+      "flexible_planned_energy": {
+        "name": "Planowana energia pozostałych cykli"
+      },
       "price_now": {
         "name": "Cena prądu teraz"
       },
@@ -1776,6 +1866,9 @@
       }
     },
     "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Uruchom teraz"
+      },
       "site_islanded": {
         "name": "Praca wyspowa"
       },

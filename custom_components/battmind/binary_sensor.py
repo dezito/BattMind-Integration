@@ -14,10 +14,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, MANUFACTURER, PRICE_HOURS_KEYS, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
+from .const import DOMAIN, FLEXIBLE_RUN_NOW_KEY, MANUFACTURER, PRICE_HOURS_KEYS, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
 from .coordinator import BattMindCoordinator
+from .coordinator.flexible import BattMindFlexibleLoad
 from .coordinator.site import BattMindSite
-from .entity import BattMindUpdatingEntity
+from .entity import BattMindFlexibleEntity, BattMindUpdatingEntity
 
 # the entities read the coordinator's data and change nothing
 PARALLEL_UPDATES = 0
@@ -26,6 +27,9 @@ PARALLEL_UPDATES = 0
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     if isinstance(entry.runtime_data, BattMindSite):  # the main fuse (site entry): island operation
         async_add_entities([BattMindSiteIslanded(entry.runtime_data)])
+        return
+    if isinstance(entry.runtime_data, BattMindFlexibleLoad):  # a flexible load: whether it should run now
+        async_add_entities([BattMindFlexibleRunNow(entry.runtime_data)])
         return
     coordinator: BattMindCoordinator = entry.runtime_data
     async_add_entities([
@@ -91,6 +95,60 @@ class BattMindSiteIslanded(BinarySensorEntity):
         if values is None:
             return None
         return {"island_limit": values.island_limit, "island_binds": values.islanded and any(values.island_limit < fuse for fuse in values.fuse)}
+
+
+class BattMindFlexibleRunNow(BattMindFlexibleEntity, BinarySensorEntity):
+    """On while the flexible load should run (coordinator/flexible.py): inside a run of the plan, which the runtime follows with
+    the clock. Off without a plan (no battery, no price provider, a failed calculation, invalid settings; `reason` says which),
+    except for the min run lock of a block that runs (an automation that follows it turns the load off until the battery's
+    first plan, never on by a guess), outside the runs and after the window. The user's automation switches the load; BattMind
+    never does."""
+
+    # the runs of the window are the large part: not for the recorder (the rest are a few scalars)
+    _unrecorded_attributes = frozenset({"runs"})
+
+    def __init__(self, load: BattMindFlexibleLoad) -> None:
+        super().__init__(load, "binary_sensor", FLEXIBLE_RUN_NOW_KEY)
+
+    def _what_is_shown(self) -> tuple[Any, ...]:
+        return (self.is_on, self.extra_state_attributes)
+
+    @property
+    def is_on(self) -> bool:
+        return self.load.is_on_at(self.load.now_local())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        load = self.load
+        plan = load.plan
+        now = load.now_local()
+        need = load.need_seconds()
+
+        def hours(seconds: float | None) -> float | None:
+            return None if seconds is None else round(seconds / 3600, 2)
+
+        return {
+            "status": plan.status if plan else None,
+            # why there is no plan (the runtime's reason) before what the planner says
+            "reason": load.reason if load.reason is not None or plan is None else plan.reason,
+            "window_start": load.iso(plan.window_start if plan else load.window_start),
+            "window_end": load.iso(plan.window_end if plan else load.window_end),
+            # each edge with the offset of the pass it really lies in (the repeated autumn hour). For control, follow the state
+            # itself: a run that crosses the autumn change has its runs and next_change settled only once the plan is made again
+            # at the change
+            "runs": load.runs_iso(),
+            "need_hours": hours(plan.need_seconds) if plan else hours(need),
+            "planned_hours": hours(plan.planned_seconds) if plan else None,
+            "remaining_hours": hours(plan.remaining_seconds) if plan else None,
+            "done_hours": hours(load.done_seconds) if load.settings is not None else None,
+            "starts_used": load.starts_used,
+            "cost_index": None if plan is None or plan.cost_index is None else round(plan.cost_index, 4),
+            "mandatory_only": plan.mandatory_only if plan else None,
+            "known_until": load.iso(plan.known_until) if plan else None,
+            # None: every price slot could be chosen; else the plan was made on groups of this many minutes (the work budget)
+            "resolution_minutes": plan.resolution_minutes if plan else None,
+            "next_change": None if (change := load.upcoming(load.next_change(now))) is None else change.isoformat(timespec="minutes"),
+        }
 
 
 def _local(value: Any) -> datetime.datetime | None:

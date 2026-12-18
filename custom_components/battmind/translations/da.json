@@ -1,6 +1,36 @@
 {
   "config": {
     "step": {
+      "flexible_load": {
+        "title": "Fleksibel forbruger",
+        "description": "En forbruger, der kan køre, når det er billigst inden for et dagligt tidsvindue: en poolpumpe, en varmtvandsbeholder, en vaskemaskine. BattMind planlægger driftstiden ud fra de offentliggjorte elpriser fra det valgte husbatteri og tænder binary sensoren `binary_sensor.PREFIX_run_now`, mens forbrugeren skal køre. BattMind tænder og slukker aldrig selv for forbrugeren: din egen automation følger binary sensoren.\n\n**Entity-prefix** bruges i forbrugerens entity id’er. Det kan ikke ændres senere.",
+        "data": {
+          "entity_prefix": "Entity-prefix",
+          "name": "Navn",
+          "battery_entry_id": "Priser fra",
+          "hours": "Driftstid pr. vindue",
+          "window_start": "Vinduets start",
+          "window_end": "Vinduets slutning",
+          "min_run_minutes": "Mindste driftstid",
+          "contiguous": "I ét stræk",
+          "max_starts": "Maks. antal starter pr. vindue",
+          "running_entity_id": "Driftsensor (valgfri)",
+          "power_kw": "Effekt i kW (valgfri)"
+        },
+        "data_description": {
+          "entity_prefix": "F.eks. pool_pump eller water_heater. Må ikke bruges af en anden BattMind-instans.",
+          "name": "Vises som enhedens navn, f.eks. Poolpumpe.",
+          "battery_entry_id": "Husbatteriet, hvis elpriser bruges (kun offentliggjorte priser, med dets refusion). Uden dem er der ingen plan, og binary sensoren forbliver slukket.",
+          "hours": "Hvor længe forbrugeren skal køre i hvert vindue (0,25 til 24 timer, i trin på 0,25).",
+          "window_start": "Hvornår vinduet starter hver dag. Samme start og slutning er hele døgnet.",
+          "window_end": "Hvornår vinduet slutter. En slutning før starten går over midnat (f.eks. 22:00 til 06:00).",
+          "min_run_minutes": "Når forbrugeren først er startet, kører den mindst så længe, også når priserne derefter endnu ikke kendes. 0 = intet minimum.",
+          "contiguous": "Kør alle timerne i ét stræk.",
+          "max_starts": "Højst så mange kørsler pr. vindue. 0 = ingen grænse.",
+          "running_entity_id": "En kontakt, binary sensor, input boolean eller lampe, der er tændt, mens forbrugeren kører: den tid, den er tændt, tæller som driftstid. Uden den tæller den tid, binary sensoren “Kør nu” er tændt.",
+          "power_kw": "Lastens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solcelleprognose",
         "description": "Hvilken solcelleprognose bruger du? Vælg Ingen prognose, hvis du ikke har solceller eller en prognose.\n\n🧪 = endnu ikke bekræftet med rigtige data. Du kan godt vælge den: sammenlign prognosen på dashboardet efter opsætningen.",
@@ -17,10 +47,11 @@
       },
       "user": {
         "title": "Tilføj BattMind",
-        "description": "Tilføj et husbatteri, eller hovedsikringen, som alle batterier (og Cable Juice Planners biler) deler. Hovedsikringen tilføjes én gang.",
+        "description": "Tilføj et husbatteri, hovedsikringen, som alle batterier (og Cable Juice Planners biler) deler, eller en fleksibel forbruger (en poolpumpe, en varmtvandsbeholder …), der kører i den billigste del af et dagligt tidsvindue. Hovedsikringen tilføjes én gang; en fleksibel forbruger kræver et husbatteri, hvis priser den bruger.",
         "menu_options": {
           "battery": "Husbatteri",
-          "site": "Hovedsikring"
+          "site": "Hovedsikring",
+          "flexible_load": "Fleksibel forbruger (poolpumpe, varmtvandsbeholder …)"
         }
       },
       "battery": {
@@ -581,6 +612,15 @@
       }
     },
     "error": {
+      "name_required": "Angiv et navn.",
+      "battery_required": "Vælg et af BattMinds husbatterier.",
+      "invalid_hours": "Brug 0,25 til 24 timer, i trin på 0,25.",
+      "invalid_window": "Brug et klokkeslæt som 22:00.",
+      "invalid_min_run": "Brug 0 til 720 minutter.",
+      "invalid_power": "Brug mere end 0 og højst 100 kW.",
+      "power_entities_exist": "Entiteterne for planlagt pris og energi med dette prefix findes allerede fra noget andet. Omdøb eller fjern dem først.",
+      "invalid_max_starts": "Brug 0 til 10 (0 = ingen grænse).",
+      "window_too_short": "Vinduet er kortere end driftstiden.",
       "price_sensor_required": "Vælg denne sensor. Har du den ikke, så send igen uden den for at gå tilbage til prisudbyderne.",
       "price_sensor_not_chosen": "En påkrævet prissensor blev ikke valgt. Fjern fluebenet ved udbyderen uden sensor, eller behold den og vælg sensoren på dens side.",
       "solcast_check_again": "Nogle Solcast-sensorer til den valgte er ikke klar (se listen). Send igen for at fortsætte alligevel.",
@@ -616,12 +656,41 @@
       "fuse_below_margin": "Sikringen skal være større end margenen."
     },
     "abort": {
+      "no_battery": "Tilføj først et husbatteri: en fleksibel forbruger planlægges ud fra elpriserne fra et BattMind-husbatteri.",
       "already_configured": "Allerede konfigureret",
       "site_exists": "Hovedsikringen er allerede tilføjet: ret den under dens egen Konfigurer."
     }
   },
   "options": {
     "step": {
+      "flexible_load": {
+        "title": "Fleksibel forbruger",
+        "description": "Ret den fleksible forbruger **{prefix}** (entity-prefixet bevares). Instansen genindlæses, når du gemmer, og planen laves igen.",
+        "data": {
+          "name": "Navn",
+          "battery_entry_id": "Priser fra",
+          "hours": "Driftstid pr. vindue",
+          "window_start": "Vinduets start",
+          "window_end": "Vinduets slutning",
+          "min_run_minutes": "Mindste driftstid",
+          "contiguous": "I ét stræk",
+          "max_starts": "Maks. antal starter pr. vindue",
+          "running_entity_id": "Driftsensor (valgfri)",
+          "power_kw": "Effekt i kW (valgfri)"
+        },
+        "data_description": {
+          "name": "Vises som enhedens navn, f.eks. Poolpumpe.",
+          "battery_entry_id": "Husbatteriet, hvis elpriser bruges (kun offentliggjorte priser, med dets refusion). Uden dem er der ingen plan, og binary sensoren forbliver slukket.",
+          "hours": "Hvor længe forbrugeren skal køre i hvert vindue (0,25 til 24 timer, i trin på 0,25).",
+          "window_start": "Hvornår vinduet starter hver dag. Samme start og slutning er hele døgnet.",
+          "window_end": "Hvornår vinduet slutter. En slutning før starten går over midnat (f.eks. 22:00 til 06:00).",
+          "min_run_minutes": "Når forbrugeren først er startet, kører den mindst så længe, også når priserne derefter endnu ikke kendes. 0 = intet minimum.",
+          "contiguous": "Kør alle timerne i ét stræk.",
+          "max_starts": "Højst så mange kørsler pr. vindue. 0 = ingen grænse.",
+          "running_entity_id": "En kontakt, binary sensor, input boolean eller lampe, der er tændt, mens forbrugeren kører: den tid, den er tændt, tæller som driftstid. Uden den tæller den tid, binary sensoren “Kør nu” er tændt.",
+          "power_kw": "Lastens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solcelleprognose",
         "description": "Hvilken solcelleprognose bruger du? Vælg Ingen prognose, hvis du ikke har solceller eller en prognose.\n\n🧪 = endnu ikke bekræftet med rigtige data. Du kan godt vælge den: sammenlign prognosen på dashboardet efter opsætningen.",
@@ -1229,6 +1298,15 @@
       }
     },
     "error": {
+      "name_required": "Angiv et navn.",
+      "battery_required": "Vælg et af BattMinds husbatterier.",
+      "invalid_hours": "Brug 0,25 til 24 timer, i trin på 0,25.",
+      "invalid_window": "Brug et klokkeslæt som 22:00.",
+      "invalid_min_run": "Brug 0 til 720 minutter.",
+      "invalid_power": "Brug mere end 0 og højst 100 kW.",
+      "power_entities_exist": "Entiteterne for planlagt pris og energi med dette prefix findes allerede fra noget andet. Omdøb eller fjern dem først.",
+      "invalid_max_starts": "Brug 0 til 10 (0 = ingen grænse).",
+      "window_too_short": "Vinduet er kortere end driftstiden.",
       "price_sensor_required": "Vælg denne sensor. Har du den ikke, så send igen uden den for at gå tilbage til prisudbyderne.",
       "price_sensor_not_chosen": "En påkrævet prissensor blev ikke valgt. Fjern fluebenet ved udbyderen uden sensor, eller behold den og vælg sensoren på dens side.",
       "solcast_check_again": "Nogle Solcast-sensorer til den valgte er ikke klar (se listen). Send igen for at fortsætte alligevel.",
@@ -1834,6 +1912,18 @@
       }
     },
     "sensor": {
+      "flexible_next_start": {
+        "name": "Næste start"
+      },
+      "flexible_remaining": {
+        "name": "Resterende driftstid"
+      },
+      "flexible_planned_cost": {
+        "name": "Planlagt omkostning for de resterende kørsler"
+      },
+      "flexible_planned_energy": {
+        "name": "Planlagt energi for de resterende kørsler"
+      },
       "price_now": {
         "name": "Pris på strøm nu"
       },
@@ -1972,6 +2062,9 @@
       }
     },
     "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Kør nu"
+      },
       "site_islanded": {
         "name": "Ø-drift"
       },
