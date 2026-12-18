@@ -553,13 +553,21 @@ async def test_a_plan_made_while_the_hold_ended_is_not_used(hass: HomeAssistant,
     monkeypatch.setattr(flexible_module, "_utcnow", lambda: clock["now"])
     real_plan = flexible_module.plan_flexible
     racing = {"on": False}
+    ticked = threading.Event()
+
+    def tick_then_signal(load) -> None:
+        load._tick(False)
+        ticked.set()
 
     def plan(when, slots, *args, **kwargs):
         result = real_plan(when, slots, *args, **kwargs)  # made for the block that is still held
         if slots and racing["on"]:
             racing["on"] = False
             clock["now"] = dt_util.as_utc(_at(DAY, 10, 31))  # meanwhile the hold ends by its timer: the block has stopped
-            hass.loop.call_soon_threadsafe(_load(entry)._tick, False)
+            # the tick runs on the loop and this plan is handed back only after it ran: the order is forced by the event, not by
+            # thread timing (this executor thread waits, the loop is free)
+            hass.loop.call_soon_threadsafe(tick_then_signal, _load(entry))
+            assert ticked.wait(10)
         return result
 
     monkeypatch.setattr(flexible_module, "plan_flexible", plan)
