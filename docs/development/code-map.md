@@ -91,6 +91,7 @@ tests/                                   Pytest suite
 ├── test_analysis.py / test_debug_states.py      Analysis and published state
 ├── test_hindsight_score.py                         Hindsight score: best plan, baseline, unscored days, real hourly prices
 ├── test_recorder_history.py             Recorder fallbacks for what-if data
+├── test_recorder_attributes.py          Guard: every entity with extra state attributes has MATCH_ALL (or is listed as small), so the recorder never drops a state for its size
 ├── test_privacy_and_permissions.py      What the debug export removes and keeps; who may run the exports
 ├── test_failure_paths.py                Lost battery level, retried hour end, loss that can't be measured, failing calculation
 ├── test_restart_forced_mode.py          A forced mode from before a restart: stored, ended, never sent again
@@ -117,3 +118,16 @@ pytest.ini / requirements_test.txt       Pytest configuration and pinned test de
 
 Use this as a map, not an exhaustive inventory; check the current files before
 editing.
+
+Flexible loads (a separate config entry per load, `data["flexible_load"] = True`):
+
+```text
+custom_components/battmind/const/flexible.py      Entry type helpers (`is_flexible_entry`, `is_battery_entry`), option defaults and limits, entity keys, the update signal
+custom_components/battmind/flow/flexible.py       The form for a flexible load and its options flow; the menu choice and prefix checks are in `flow/entry.py`
+custom_components/battmind/utils/flexible_options.py  Pure: normalises and checks the form, builds `FlexibleSettings`
+custom_components/battmind/utils/flexible_power.py    Pure: the planned cost and energy of the remaining runs from the power, the prices and the real hours
+custom_components/battmind/coordinator/flexible.py    `BattMindFlexibleLoad`: reads the battery entry's real prices, plans with `utils/flexible.py` in the executor, counts run time and keeps it in `.storage/battmind.<entry id>.flexible`
+tests/test_flexible_entry.py                      Menu, form, prefix rules, options flow, the CJP contract key
+tests/test_flexible_power.py                      The power option, the planned cost and energy (pure and the autumn-day case)
+tests/test_flexible_runtime.py                    Runtime: real prices only, battery reload, window reset, running entity, restart, removal, DST, diagnostics
+```

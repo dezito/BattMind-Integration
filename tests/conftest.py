@@ -100,10 +100,11 @@ def _schema_defaults(schema) -> dict[str, Any]:
 
 
 async def start_battery_flow(hass: HomeAssistant) -> dict[str, Any]:
-    """The config flow at the battery's first page (prefix and language): through the menu while there is no site."""
+    """The config flow at the battery's first page (prefix and language): through the menu while there is no site, or a
+    battery already exists (a flexible load can be added then)."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     if result["type"] == "menu":
-        assert result["menu_options"] == ["battery", "site"]
+        assert result["menu_options"] in (["battery", "site"], ["battery", "site", "flexible_load"], ["battery", "flexible_load"])
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "battery"})
     return result
 

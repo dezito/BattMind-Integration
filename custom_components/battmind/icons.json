@@ -108,6 +108,18 @@
       },
       "site_cars_allocated": {
         "default": "mdi:car-electric"
+      },
+      "flexible_next_start": {
+        "default": "mdi:clock-start"
+      },
+      "flexible_remaining": {
+        "default": "mdi:timer-sand"
+      },
+      "flexible_planned_cost": {
+        "default": "mdi:cash-clock"
+      },
+      "flexible_planned_energy": {
+        "default": "mdi:lightning-bolt-outline"
       }
     },
     "switch": {
@@ -413,6 +425,12 @@
       },
       "expensive_now": {
         "default": "mdi:arrow-up-bold-circle-outline"
+      },
+      "flexible_run_now": {
+        "default": "mdi:power-plug-off-outline",
+        "state": {
+          "on": "mdi:power-plug-outline"
+        }
       }
     }
   },

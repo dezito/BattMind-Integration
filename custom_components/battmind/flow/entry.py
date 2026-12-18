@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from ..management.backup import BACKUP_DIR, async_load_backup, backup_dir, backup_options, list_backups
-from ..const import CONF_ENTITY_PREFIX, CONF_SITE, DEFAULT_ENTITY_PREFIX, DOMAIN, NUMBER_SETTINGS, OPTIONS_VERSION, SENSOR_KEYS, SITE_TITLE, dashboard_icon, default_options, is_site_entry, normalize_language, price_scale, strip_removed_options
+from ..const import CONF_ENTITY_PREFIX, CONF_FLEXIBLE_LOAD, CONF_SITE, DEFAULT_ENTITY_PREFIX, DOMAIN, FLEXIBLE_POWER_SENSOR_KEYS, FLEXIBLE_RUN_NOW_KEY, FLEXIBLE_SENSOR_KEYS, NUMBER_SETTINGS, OPTIONS_VERSION, SENSOR_KEYS, SITE_TITLE, dashboard_icon, default_options, is_battery_entry, is_flexible_entry, is_site_entry, normalize_language, price_scale, strip_removed_options
 from ..management.storage import find_legacy_sources, load_legacy_config
 from ..prices import providers_from_options
 from .energy_prefs import async_energy_suggestions
@@ -19,6 +19,7 @@ from .pages import BattMindFlowPages
 from .options import BattMindOptionsFlow
 from .schema import CONFIG_FLOW_STEPS, normalize_input, validate_step, IMPORT_NONE, PREFIX_RE, SELECTORS, options_from_legacy
 from .site import SITE_STEP, BattMindSiteOptionsFlow, site_defaults, site_errors, site_options, site_schema
+from .flexible import FLEXIBLE_STEP, BattMindFlexibleOptionsFlow, battery_entries, flexible_defaults, flexible_options, flexible_page_errors, flexible_schema, flexible_title, foreign_entity_ids
 
 # the Energy dashboard's suggestions (flow/energy_prefs.py) and the option each one fills
 ENERGY_OPTION_KEYS = {
@@ -53,6 +54,8 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         if is_site_entry(config_entry):
             return BattMindSiteOptionsFlow()
+        if is_flexible_entry(config_entry):
+            return BattMindFlexibleOptionsFlow()
         return BattMindOptionsFlow()
 
     def _placeholders(self) -> dict[str, str]:
@@ -69,14 +72,69 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
                 found.append(entity_id)
         return found
 
+    def _foreign_flexible_entities(self, prefix: str) -> list[str]:
+        """The entity ids of a flexible load with this prefix that already belong to something else, the planned cost and energy
+        too: power_kw may be set later, and then they are made."""
+        return foreign_entity_ids(
+            self.hass,
+            (
+                f"binary_sensor.{prefix}_{FLEXIBLE_RUN_NOW_KEY}",
+                *(f"sensor.{prefix}_{key}" for key in (*FLEXIBLE_SENSOR_KEYS, *FLEXIBLE_POWER_SENSOR_KEYS)),
+            ),
+        )
+
+    def _used_prefixes(self) -> set[str]:
+        """The prefixes of every entry that has one (the batteries and the flexible loads): a prefix is used once."""
+        return {
+            entry.data.get(CONF_ENTITY_PREFIX)
+            for entry in self._async_current_entries()
+            if is_battery_entry(entry) or is_flexible_entry(entry)
+        }
+
     def _site_exists(self) -> bool:
         return any(is_site_entry(entry) for entry in self._async_current_entries())
 
+    def _battery_exists(self) -> bool:
+        """A battery a flexible load can be planned on (a disabled one has no prices)."""
+        return bool(battery_entries(self.hass))
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """A battery, or the main fuse (once), which every battery shares (as Cable Juice Planner's grid connection)."""
-        if self._site_exists():
+        """A battery, the main fuse (once), which every battery shares (as Cable Juice Planner's grid connection), or a
+        flexible load (only with a battery: its prices are the battery's). Only the battery left: straight to its page."""
+        menu = ["battery"]
+        if not self._site_exists():
+            menu.append("site")
+        if self._battery_exists():
+            menu.append(FLEXIBLE_STEP)
+        if menu == ["battery"]:
             return await self.async_step_battery()
-        return self.async_show_menu(step_id="user", menu_options=["battery", "site"])
+        return self.async_show_menu(step_id="user", menu_options=menu)
+
+    async def async_step_flexible_load(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A flexible load: its own entry, planned on the real prices of the battery it names."""
+        if not self._battery_exists():
+            return self.async_abort(reason="no_battery")
+        errors: dict[str, str] = {}
+        values = flexible_defaults(self.hass)
+        prefix = ""
+        if user_input is not None:
+            prefix = str(user_input.get(CONF_ENTITY_PREFIX) or "").strip().lower()
+            options = flexible_options(user_input)
+            errors = flexible_page_errors(self.hass, options)
+            if not PREFIX_RE.match(prefix):
+                errors[CONF_ENTITY_PREFIX] = "invalid_prefix"
+            elif prefix in self._used_prefixes():
+                errors[CONF_ENTITY_PREFIX] = "prefix_in_use"
+            elif self._foreign_flexible_entities(prefix):
+                errors[CONF_ENTITY_PREFIX] = "prefix_entities_exist"
+            if not errors:
+                return self.async_create_entry(
+                    title=flexible_title(options["name"]),
+                    data={CONF_FLEXIBLE_LOAD: True, CONF_ENTITY_PREFIX: prefix},
+                    options=options,
+                )
+            values = {**values, **options}
+        return self.async_show_form(step_id=FLEXIBLE_STEP, data_schema=flexible_schema(self.hass, values, prefix=prefix), errors=errors)
 
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._site_exists():
@@ -94,7 +152,7 @@ class BattMindConfigFlow(BattMindFlowPages, ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             prefix = user_input[CONF_ENTITY_PREFIX].strip().lower()
-            used = {entry.data.get(CONF_ENTITY_PREFIX) for entry in self._async_current_entries() if not is_site_entry(entry)}
+            used = self._used_prefixes()
             icon = normalize_input(["dashboard_icon"], user_input)
             if errors := validate_step("user", icon):
                 pass

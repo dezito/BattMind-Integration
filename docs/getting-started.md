@@ -39,8 +39,10 @@ primary safety system.
 
 1. Open **HACS**, search for **BattMind**, install it, and restart Home Assistant.
 2. **Settings → Devices & services → Add integration → BattMind**, and choose **Home battery**. (**Main fuse** adds
-   the house's main fuse, shared by every battery: see [Main fuse](main-fuse.md). The choice is only shown until the
-   main fuse is added.)
+   the house's main fuse, shared by every battery: see [Main fuse](main-fuse.md); it is offered until it is added.
+   **Flexible load** adds a pool pump, a water heater or another load that runs in the cheapest part of a daily
+   window: see [Flexible load](flexible-load.md); it is offered once a home battery exists. With the main fuse added
+   and no home battery yet, the setup goes straight to the home battery.)
 
 
 Not in the HACS search? Add it as a custom repository first: **HACS** → ⋮ → **Custom repositories** →
@@ -475,6 +477,7 @@ yours. The easiest way is the blueprint that comes with the integration:
 
 - [What-if simulator](what-if-simulator.md) - replay your history with another battery, controller (rules or optimisation) or planning settings
 - [Main fuse](main-fuse.md) – keep charging from the grid within the main fuse, with a fixed power or the live limit
+- [Flexible load](flexible-load.md) – let a pool pump, a water heater or a washing machine run its hours in the cheapest part of a daily window
 
 - [How BattMind plans](how-it-works.md) – the model behind the decisions
 - [Recipes](cookbook.md) – settings for typical setups

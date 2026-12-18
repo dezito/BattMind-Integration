@@ -159,6 +159,30 @@ Read the relevant documentation before changing behavior. In particular:
     (below_minimum, or limited at 0 with a least charging power of 0) for longer than PLAN_CHECK_MIN_SHARE allows.
     no_measurement and error still count as not followed. The held time is counted on the event loop (held_seconds) and
     reaches the engine through Snapshot.fuse_held.
+- Flexible load entries (`data.flexible_load: True`, `CONF_FLEXIBLE_LOAD` in `const/flexible.py`; `utils/flexible.py` plans,
+  `coordinator/flexible.py` runs it; docs in `docs/flexible-load.md`):
+  - Cable Juice Planner counts every BattMind entry that is neither the main fuse nor a flexible load as a battery
+    (`is_battmind_battery_entry()` in CJP). Keep the key and its value, and change both repositories together.
+  - Pick BattMind's home batteries with `is_battery_entry()` (prices, `GridPool`, prefixes, services, backups, CJP readers),
+    never with `not is_site_entry()` alone: a new entry type would count as a battery.
+  - `plan_flexible()` is pure and CPU-heavy: it runs in the executor, one calculation at a time, with HA's time zone (the only exception is the slot-less placeholder plan, which is cheap and may run on the event loop).
+    It plans only on REAL buy prices with the refund and never guesses a missing one (only the part that must run in the known
+    prices is planned, status `prices_pending`). A running block keeps its minimum-run lock even when no plan can be made.
+  - The run time of a window lives only in the store `battmind.<entry_id>.flexible` (UTC times; not in backups or the debug
+    export). It is restored only for the same window instance and a running block only after a short gap; the binary sensor's
+    own state is never restored. The store is deleted with the entry and named in the README's removal section.
+  - Planned cost and energy (`power_kw`) are computed outside the planner, in real time, from the remaining planned runs.
+    They are unknown, never 0, when a price is missing or pending, when the time is outside the window and the window has no
+    price yet (`waiting`), when there is no plan, when unpriced real time is left in the window (`insufficient_window`), when a
+    planned run is cut by an autumn change until a plan without such a run exists, and between an autumn change and the plan
+    made after it (the UTC offset differs from the plan's). With prices known and nothing left to run they are 0.
+    The cost unit is the currency of the battery's price-sensor unit (only currencies the integration knows; `kr` is DKK
+    unless Home Assistant's currency is a krone), with Home Assistant's currency only when no unit tells it.
+  - Known limitation: the planner deliberately counts a priced repeated autumn hour once (one price key, two real hours). It is
+    documented in `docs/flexible-load.md`; the sensors `planned_cost` and `planned_energy` count both passes in real time.
+  - Timelines and test oracles count real minutes, never wall-clock minutes. Fold is part of a time: `datetime` ignores fold in
+    `==`, `<`, subtraction and hashing (naive and `ZoneInfo`-aware alike); only conversion to UTC tells the two passes apart.
+    Order and group by real UTC time.
 - The integration supports Home Assistant from the `hacs.json` minimum
   version up to the newest release. Use a fallback when a Home Assistant API
   changes. For example, read stored restore states only through

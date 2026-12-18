@@ -1,6 +1,36 @@
 {
   "config": {
     "step": {
+      "flexible_load": {
+        "title": "Flexibler Verbraucher",
+        "description": "Ein Verbraucher, der laufen kann, wann immer es innerhalb eines täglichen Zeitfensters am günstigsten ist: eine Poolpumpe, ein Warmwasserspeicher, eine Waschmaschine. BattMind plant seine Laufzeit anhand der veröffentlichten Strompreise des gewählten Hausakkus und schaltet den Binärsensor `binary_sensor.PREFIX_run_now` ein, solange der Verbraucher laufen soll. BattMind schaltet den Verbraucher nie selbst: Deine eigene Automation folgt dem Binärsensor.\n\n**Entitäts-Präfix** wird in den Entity-IDs des Verbrauchers genutzt. Es kann später nicht geändert werden.",
+        "data": {
+          "entity_prefix": "Entitäts-Präfix",
+          "name": "Name",
+          "battery_entry_id": "Preise von",
+          "hours": "Laufzeit pro Fenster",
+          "window_start": "Fensterbeginn",
+          "window_end": "Fensterende",
+          "min_run_minutes": "Mindestlaufzeit",
+          "contiguous": "Am Stück",
+          "max_starts": "Maximale Starts pro Fenster",
+          "running_entity_id": "Betriebssensor (optional)",
+          "power_kw": "Leistung in kW (optional)"
+        },
+        "data_description": {
+          "entity_prefix": "Zum Beispiel pool_pump oder water_heater. Darf nicht von einem anderen BattMind-Eintrag genutzt werden.",
+          "name": "Wird als Gerätename angezeigt, zum Beispiel Poolpumpe.",
+          "battery_entry_id": "Der Hausakku, dessen Strompreise verwendet werden (nur veröffentlichte Preise, mit seiner Erstattung). Ohne sie gibt es keinen Plan, und der Binärsensor bleibt aus.",
+          "hours": "Wie lange der Verbraucher in jedem Fenster laufen muss (0,25 bis 24 Stunden, in Schritten von 0,25).",
+          "window_start": "Wann das Fenster jeden Tag beginnt. Gleicher Beginn und gleiches Ende bedeuten den ganzen Tag.",
+          "window_end": "Wann das Fenster endet. Ein Ende vor dem Beginn geht über Mitternacht (zum Beispiel 22:00 bis 06:00).",
+          "min_run_minutes": "Einmal gestartet, läuft der Verbraucher mindestens so lange, auch wenn die Preise danach noch nicht bekannt sind. 0 = kein Minimum.",
+          "contiguous": "Alle Stunden in einem Block laufen lassen.",
+          "max_starts": "Die höchste Zahl an Läufen pro Fenster. 0 = keine Grenze.",
+          "running_entity_id": "Ein Schalter, Binärsensor, Input Boolean oder Licht, der an ist, solange der Verbraucher läuft: Die Zeit, in der er an ist, zählt als Laufzeit. Ohne ihn zählt die Zeit, in der der Binärsensor „Jetzt laufen lassen“ an ist.",
+          "power_kw": "Leistung der Last, während sie läuft. Damit zeigt BattMind die geplanten Kosten und die Energie der verbleibenden Läufe. Der Plan ändert sich nicht. Leer lassen, wenn nicht nötig."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solarprognose",
         "description": "Welche Solarprognose nutzt du? Wähle Keine Prognose, wenn du keine Solarmodule oder keine Prognose hast.\n\n🧪 = noch nicht mit echten Daten bestätigt. Du kannst sie trotzdem wählen: Vergleiche die Prognose nach der Einrichtung auf dem Dashboard.",
@@ -527,10 +557,11 @@
       },
       "user": {
         "title": "BattMind hinzufügen",
-        "description": "Füge einen Hausakku hinzu oder die Hauptsicherung, die sich alle Akkus (und die Autos von Cable Juice Planner) teilen. Die Hauptsicherung wird einmal hinzugefügt.",
+        "description": "Füge einen Hausakku hinzu, die Hauptsicherung, die sich alle Akkus (und die Autos von Cable Juice Planner) teilen, oder einen flexiblen Verbraucher (eine Poolpumpe, einen Warmwasserspeicher …), der im günstigsten Teil eines täglichen Zeitfensters läuft. Die Hauptsicherung wird einmal hinzugefügt; ein flexibler Verbraucher braucht einen Hausakku, dessen Preise er verwendet.",
         "menu_options": {
           "battery": "Hausakku",
-          "site": "Hauptsicherung"
+          "site": "Hauptsicherung",
+          "flexible_load": "Flexibler Verbraucher (Poolpumpe, Warmwasserspeicher …)"
         }
       },
       "battery": {
@@ -581,10 +612,20 @@
       }
     },
     "abort": {
+      "no_battery": "Füge zuerst einen Hausakku hinzu: Ein flexibler Verbraucher wird anhand der Strompreise eines BattMind-Hausakkus geplant.",
       "already_configured": "Bereits eingerichtet",
       "site_exists": "Die Hauptsicherung ist schon hinzugefügt: ändere sie über ihr eigenes Konfigurieren."
     },
     "error": {
+      "name_required": "Gib einen Namen ein.",
+      "battery_required": "Wähle einen der Hausakkus von BattMind.",
+      "invalid_hours": "Verwende 0,25 bis 24 Stunden, in Schritten von 0,25.",
+      "invalid_window": "Verwende eine Uhrzeit wie 22:00.",
+      "invalid_min_run": "Verwende 0 bis 720 Minuten.",
+      "invalid_power": "Verwende mehr als 0 und höchstens 100 kW.",
+      "power_entities_exist": "Die Entitäten für geplante Kosten und Energie mit diesem Präfix gibt es bereits von etwas anderem. Benenne oder entferne sie zuerst.",
+      "invalid_max_starts": "Verwende 0 bis 10 (0 = keine Grenze).",
+      "window_too_short": "Das Fenster ist kürzer als die Laufzeit.",
       "price_sensor_required": "Wähle diesen Sensor. Hast du ihn nicht, sende erneut ohne ihn ab, um zu den Preisanbietern zurückzugehen.",
       "price_sensor_not_chosen": "Ein erforderlicher Preissensor wurde nicht gewählt. Entferne den Haken beim Anbieter ohne Sensor, oder behalte ihn und wähle den Sensor auf seiner Seite.",
       "solcast_check_again": "Einige Solcast-Sensoren zum gewählten sind nicht bereit (siehe Liste). Sende erneut ab, um trotzdem fortzufahren.",
@@ -622,6 +663,34 @@
   },
   "options": {
     "step": {
+      "flexible_load": {
+        "title": "Flexibler Verbraucher",
+        "description": "Ändere den flexiblen Verbraucher **{prefix}** (das Entitäts-Präfix bleibt). Der Eintrag wird beim Speichern neu geladen, und der Plan wird neu erstellt.",
+        "data": {
+          "name": "Name",
+          "battery_entry_id": "Preise von",
+          "hours": "Laufzeit pro Fenster",
+          "window_start": "Fensterbeginn",
+          "window_end": "Fensterende",
+          "min_run_minutes": "Mindestlaufzeit",
+          "contiguous": "Am Stück",
+          "max_starts": "Maximale Starts pro Fenster",
+          "running_entity_id": "Betriebssensor (optional)",
+          "power_kw": "Leistung in kW (optional)"
+        },
+        "data_description": {
+          "name": "Wird als Gerätename angezeigt, zum Beispiel Poolpumpe.",
+          "battery_entry_id": "Der Hausakku, dessen Strompreise verwendet werden (nur veröffentlichte Preise, mit seiner Erstattung). Ohne sie gibt es keinen Plan, und der Binärsensor bleibt aus.",
+          "hours": "Wie lange der Verbraucher in jedem Fenster laufen muss (0,25 bis 24 Stunden, in Schritten von 0,25).",
+          "window_start": "Wann das Fenster jeden Tag beginnt. Gleicher Beginn und gleiches Ende bedeuten den ganzen Tag.",
+          "window_end": "Wann das Fenster endet. Ein Ende vor dem Beginn geht über Mitternacht (zum Beispiel 22:00 bis 06:00).",
+          "min_run_minutes": "Einmal gestartet, läuft der Verbraucher mindestens so lange, auch wenn die Preise danach noch nicht bekannt sind. 0 = kein Minimum.",
+          "contiguous": "Alle Stunden in einem Block laufen lassen.",
+          "max_starts": "Die höchste Zahl an Läufen pro Fenster. 0 = keine Grenze.",
+          "running_entity_id": "Ein Schalter, Binärsensor, Input Boolean oder Licht, der an ist, solange der Verbraucher läuft: Die Zeit, in der er an ist, zählt als Laufzeit. Ohne ihn zählt die Zeit, in der der Binärsensor „Jetzt laufen lassen“ an ist.",
+          "power_kw": "Leistung der Last, während sie läuft. Damit zeigt BattMind die geplanten Kosten und die Energie der verbleibenden Läufe. Der Plan ändert sich nicht. Leer lassen, wenn nicht nötig."
+        }
+      },
       "solar_forecast_source": {
         "title": "Solarprognose",
         "description": "Welche Solarprognose nutzt du? Wähle Keine Prognose, wenn du keine Solarmodule oder keine Prognose hast.\n\n🧪 = noch nicht mit echten Daten bestätigt. Du kannst sie trotzdem wählen: Vergleiche die Prognose nach der Einrichtung auf dem Dashboard.",
@@ -1234,6 +1303,15 @@
       "backup_failed": "Der Import ist fehlgeschlagen: {error}"
     },
     "error": {
+      "name_required": "Gib einen Namen ein.",
+      "battery_required": "Wähle einen der Hausakkus von BattMind.",
+      "invalid_hours": "Verwende 0,25 bis 24 Stunden, in Schritten von 0,25.",
+      "invalid_window": "Verwende eine Uhrzeit wie 22:00.",
+      "invalid_min_run": "Verwende 0 bis 720 Minuten.",
+      "invalid_power": "Verwende mehr als 0 und höchstens 100 kW.",
+      "power_entities_exist": "Die Entitäten für geplante Kosten und Energie mit diesem Präfix gibt es bereits von etwas anderem. Benenne oder entferne sie zuerst.",
+      "invalid_max_starts": "Verwende 0 bis 10 (0 = keine Grenze).",
+      "window_too_short": "Das Fenster ist kürzer als die Laufzeit.",
       "price_sensor_required": "Wähle diesen Sensor. Hast du ihn nicht, sende erneut ohne ihn ab, um zu den Preisanbietern zurückzugehen.",
       "price_sensor_not_chosen": "Ein erforderlicher Preissensor wurde nicht gewählt. Entferne den Haken beim Anbieter ohne Sensor, oder behalte ihn und wähle den Sensor auf seiner Seite.",
       "solcast_check_again": "Einige Solcast-Sensoren zum gewählten sind nicht bereit (siehe Liste). Sende erneut ab, um trotzdem fortzufahren.",
@@ -1638,6 +1716,18 @@
       }
     },
     "sensor": {
+      "flexible_next_start": {
+        "name": "Nächster Start"
+      },
+      "flexible_remaining": {
+        "name": "Verbleibende Laufzeit"
+      },
+      "flexible_planned_cost": {
+        "name": "Geplante Kosten der verbleibenden Läufe"
+      },
+      "flexible_planned_energy": {
+        "name": "Geplante Energie der verbleibenden Läufe"
+      },
       "price_now": {
         "name": "Strompreis jetzt"
       },
@@ -1776,6 +1866,9 @@
       }
     },
     "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Jetzt laufen lassen"
+      },
       "site_islanded": {
         "name": "Inselbetrieb"
       },

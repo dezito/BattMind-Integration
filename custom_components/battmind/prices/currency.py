@@ -270,6 +270,39 @@ def price_currency_errors(options: Mapping[str, Any], page_keys: Any, get_state:
     return {key: "price_currency_mismatch" for key in page_keys if key in currencies}
 
 
+_KRONE_CODES = ("DKK", "SEK", "NOK", "ISK")
+
+
+def _price_currency_of_unit(unit: Any, ha_currency: str | None) -> str | None:
+    """The currency of one price unit, only when it is one the integration knows (CURRENCY_PRICE_SCALE): Kč, lei and Ft are
+    not guessed. A bare "kr" is kroner: Home Assistant's currency when that is a krone, else DKK (the price scale of the
+    planner reads "kr" as DKK too)."""
+    code = currency_of_unit(unit)
+    if code is None or code not in CURRENCY_PRICE_SCALE:
+        return None
+    token = unit.rsplit("/", 1)[0].strip().upper()
+    if token in ("KR", "KR."):
+        return ha_currency if ha_currency in _KRONE_CODES else code
+    return code
+
+
+def price_currency_of(options: Mapping[str, Any], get_state: Callable[[str], Any], ha_currency: str | None = None) -> str | None:
+    """The currency of the prices: the currency of the first price sensor (in the order detect_price_scale() reads them) whose
+    unit names a currency the integration knows (subunits such as øre, cent or ct are skipped, Wattcast's ct is euro, Octopus is
+    GBP). None when no sensor says it: the currency is not guessed from Home Assistant's own setting (it is EUR by default)."""
+    for name in PRICE_PROVIDER_PRIORITY:
+        provider = PROVIDER_CLASSES[name]
+        for key in (provider.buy_key, *(key for key in PRICE_PROVIDER_KEYS[name] if key != provider.buy_key)):
+            entity_id = options.get(key) if key else None
+            state = get_state(entity_id) if entity_id else None
+            if state is None:
+                continue
+            currency = _price_currency_of_unit(_unit_of(key, state), ha_currency)
+            if currency is not None:
+                return currency
+    return None
+
+
 def detect_price_scale(options: Mapping[str, Any], get_state: Callable[[str], Any]) -> float | None:
     """The scale of the first price sensor with a known unit, else None: per provider in priority order its buy sensor first,
     then its other sensors (the sell sensor, the tariffs); a sensor without a unit (a binary sensor, not loaded) is skipped.

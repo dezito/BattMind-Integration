@@ -75,6 +75,7 @@ The full list is in [Features](docs/features.md).
   - So far only Solcast is [confirmed with real data](docs/tested-integrations.md)
 - **[Cost price of the battery's energy](docs/how-it-works.md#the-cost-of-a-kwh-from-the-battery)** including source, loss and wear
 - **[Main fuse](docs/main-fuse.md) (optional):** a live limit for charging from the grid from the phase sensors at the main meter, shared by several batteries and with Cable Juice Planner's cars (home battery or cars first)
+- **[Flexible load](docs/flexible-load.md) (optional):** a pool pump, a water heater or a washing machine runs its hours in the cheapest part of a daily window; BattMind turns a binary sensor on and your own automation switches the device. With a power in kW it also shows the planned cost and energy
 - **[Values for other consumers](docs/actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of power now and the solar surplus, for your own automations or the included blueprints for a relay by price (also SG Ready) and a consumer on the solar surplus
 - **Price providers** (one or more):
   - **Current prices and forecast:**
@@ -196,7 +197,8 @@ Setup is done in the UI, split into small pages with help texts: prefix and lang
 (sensors, size, levels, power, loss, wear, controllable modes and how it sits behind the main fuse), consumption,
 price providers, solar panels and weather, advanced settings (days to plan, interval, dashboard, diagnostic file log)
 and the database. The house's [main fuse](docs/main-fuse.md) is an entry of its own (**Add integration → BattMind →
-Main fuse**), shared by every battery and by Cable Juice Planner.
+Main fuse**), shared by every battery and by Cable Juice Planner. Each [flexible load](docs/flexible-load.md) is an
+entry of its own too (**Flexible load**, once a home battery exists).
 Everything can be changed afterwards under **Configure** on the integration, and it reloads when you save.
 [Getting started](docs/getting-started.md) goes through every page and how to set the values.
 
@@ -257,7 +259,8 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
    entry's data to `battmind_backups/<prefix>_<time>_deleted.json`, so it can be imported again in a new entry, and then
    removes its databases, its health-check data (`.storage/battmind.<entry id>.health`), its push notification state
    (`.storage/battmind.<entry id>.notices`), the last battery action (`.storage/battmind.<entry id>.action`), its
-   repairs and its dashboard.
+   repairs and its dashboard. Deleting a flexible load removes its run-time record
+   (`.storage/battmind.<entry id>.flexible`).
 2. Delete the automations that control the home battery, or switch them to other entities: they stop working without
    BattMind's entities.
 3. **HACS** → BattMind → ⋮ → **Remove**, then restart Home Assistant.

@@ -23,7 +23,7 @@ from homeassistant.helpers.restore_state import StoredState, async_get as async_
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import load_json
 
-from ..const import CONF_ENTITY_PREFIX, DOMAIN, OPTIONS_VERSION, default_options, strip_removed_options, upgrade_options
+from ..const import CONF_ENTITY_PREFIX, DOMAIN, OPTIONS_VERSION, default_options, is_battery_entry, strip_removed_options, upgrade_options
 from .storage import DB_NAMES, BattMindStorage
 
 _LOGGER = logging.getLogger(__name__)
@@ -84,7 +84,12 @@ def _collect_settings(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
 
 
 async def async_export(hass: HomeAssistant, entry: ConfigEntry, reason: str = "export") -> str:
-    """Write the backup of entry, returns the file name (in backup_dir)."""
+    """Write the backup of entry, returns the file name (in backup_dir). Only a battery has data to back up: the main fuse
+    and a flexible load are refused (their stores are not a battery's databases)."""
+    if not is_battery_entry(entry):
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="not_an_entry", translation_placeholders={"entry_id": entry.entry_id}
+        )
     if entry.state is ConfigEntryState.LOADED:
         storage = entry.runtime_data.storage
     else:
