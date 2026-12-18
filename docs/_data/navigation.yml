@@ -69,3 +69,5 @@
   pages:
     - title: "The story behind BattMind"
       url: "/history.html"
+    - title: "Roadmap"
+      url: "/roadmap.html"

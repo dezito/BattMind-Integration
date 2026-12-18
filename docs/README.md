@@ -59,3 +59,4 @@ or in an [issue](https://github.com/dezito/BattMind-Integration/issues), so a pa
 | Page | Content |
 |---|---|
 | [The story behind BattMind](history.md) | from the PyScript version, cloned from Cable Juice Planner's code, to the HACS integration |
+| [Roadmap](roadmap.md) | what may come, e.g. an electric car as a battery (V2H and V2G), and what has to be in place first |
