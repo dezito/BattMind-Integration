@@ -1424,12 +1424,22 @@ views:
               {% if f.last_30 -%}
               @@forecast_intro@@ ({{ f.last_30.hours }} @@hours@@)
 
-              | @@forecast_type@@ | @@forecast_avg@@ | @@mae@@ 7 @@days@@ | @@mae@@ 30 @@days@@ | @@relative@@ | @@bias@@ |
-              |:---|---:|---:|---:|---:|---:|
-              | 📏 @@forecast_actual@@ | {{ n(f.last_30.actual) }} | | | | |
-              {% for kind, label in labels.items() -%}
-              | {{ '✅ ' if kind == f.selected }}{{ '⭐ ' if kind == f.best }}{{ label }} | {{ n(f.last_30[kind].forecast) }} | {{ n(f.last_7[kind].mae if f.last_7 else none) }} | {{ n(f.last_30[kind].mae) }} | {{ (f.last_30[kind].relative * 100) | round(0) | int ~ ' %' if f.last_30[kind].relative is number else '–' }} | {{ n(f.last_30[kind].bias) }} |
-              {% endfor %}
+              {% set bt = f.backtest or {} %}
+              {% set bk = bt.kinds or {} %}
+              {% set bl = bt.baselines or {} %}
+              | @@forecast_type@@ | @@forecast_avg@@ | @@mae@@ 7 @@days@@ | @@mae@@ 30 @@days@@ | @@relative@@ | @@bias@@ | @@forecast_mae_pure@@ | @@forecast_rmse@@ | @@forecast_skill@@ |
+              |:---|---:|---:|---:|---:|---:|---:|---:|---:|
+              | 📏 @@forecast_actual@@ | {{ n(f.last_30.actual) }} | | | | | | | |
+              {% for kind, label in labels.items() -%}{% set sy = (bk.get(kind) or {}).skill_yesterday -%}{% set sw = (bk.get(kind) or {}).skill_last_week -%}
+              | {{ '✅ ' if kind == f.selected }}{{ '⭐ ' if kind == f.best }}{{ label }} | {{ n(f.last_30[kind].forecast) }} | {{ n(f.last_7[kind].mae if f.last_7 else none) }} | {{ n(f.last_30[kind].mae) }} | {{ (f.last_30[kind].relative * 100) | round(0) | int ~ ' %' if f.last_30[kind].relative is number else '–' }} | {{ n(f.last_30[kind].bias) }} | {{ n((bk.get(kind) or {}).mae) }} | {{ n((bk.get(kind) or {}).rmse) }} | {{ (sy * 100) | round(0) | int ~ ' %' if sy is number else '–' }} / {{ (sw * 100) | round(0) | int ~ ' %' if sw is number else '–' }} |
+              {% endfor -%}
+              | @@forecast_naive_yesterday@@ | | | | | | {{ n((bl.yesterday or {}).mae) }} | {{ n((bl.yesterday or {}).rmse) }} | |
+              | @@forecast_naive_last_week@@ | | | | | | {{ n((bl.last_week or {}).mae) }} | {{ n((bl.last_week or {}).rmse) }} | |
+              {% if bt.n %}
+
+              {% set note %}@@forecast_backtest_note@@{% endset %}
+              {{ note | replace('{days}', bt.days | string) | replace('{hours}', bt.n | string) }}
+              {% endif %}
               {% if f.auto and f.auto_waiting %}
               {% set msg %}@@forecast_auto_waiting@@{% endset %}
               <ha-alert alert-type="info">{{ msg | replace('{days}', f.auto_min_days | string) | replace('{manual}', labels[f.manual]) }}</ha-alert>

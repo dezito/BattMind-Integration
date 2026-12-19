@@ -42,6 +42,10 @@ class AnalysisRecording:
             self._analysis_record_taper(timestamp.replace(minute=0, second=0, microsecond=0))
             self._analysis_record_capacity(timestamp.replace(minute=0, second=0, microsecond=0))
             self._analysis_record_standby(timestamp.replace(minute=0, second=0, microsecond=0))
+            try:
+                self.forecast_backtest_update()
+            except Exception:  # noqa: BLE001 - the backtest never fails the hour
+                _LOGGER.exception("The forecast backtest of the hour %s failed", timestamp)
             self.reasons_hour_end(timestamp)
             self._notice_hour_end(timestamp)
         except Exception:  # noqa: BLE001
