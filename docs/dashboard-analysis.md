@@ -339,7 +339,7 @@ hours, and the kWh and money bought from the grid in them. Many such days sugges
 The average error per hour between the consumption the plan expected and the measured one, for each
 forecast type. ✅ marks the type the plan uses, ⭐ the most accurate the last 30 days. Each hour is predicted from the
 same weekday once the history has at least 4 measurements of that hour on that weekday, until then from every day (see
-[Consumption forecast](how-it-works.md#consumption-forecast)), so the table judges the forecast the plan really used.
+[Consumption forecast](how-it-works.md#consumption-forecast)), so the live columns judge the forecast the plan really used; the pure columns (below) replay the same rule on the stored history.
 
 | Column | Meaning |
 |---|---|
@@ -347,6 +347,10 @@ same weekday once the history has at least 4 measurements of that hour on that w
 | Error 7 / 30 days | the average error per hour in kWh |
 | Relative | the error as a share of the consumption |
 | Bias | > 0: the plan expected too much on average |
+| MAE (pure) | the mean absolute error of the pure forecast in kWh per hour (see below) |
+| RMSE (pure) | the root mean square error of the pure forecast in kWh per hour; never below the MAE (pure) of the same row, and it weighs big misses more |
+| Skill (yesterday / last week) | 1 minus the MAE (pure) of the forecast divided by the MAE (pure) of the naive forecast on the same hours: 0 % is as good as the naive one, 100 % is perfect, below 0 % is worse; empty below 30 hours or when the naive MAE is 0 |
+| Naive rows | the same hour yesterday and the same weekday last week, measured on the same hours as the pure forecast; the reference of the skill |
 
 The error is counted hour by hour, so a type can hit the average and still miss a lot in the single
 hours: the type closest to the actual average is not always ⭐. When another type is more accurate, a
@@ -368,6 +372,26 @@ with a column per type and weekday, Monday first (its dashed average line is the
 unless it is hidden). It shows whether e.g. Saturdays are hit worse than weekdays. It is also shown when the last 30
 days have no recorded forecast. Days recorded before the forecast read the same weekday were judged against the
 forecast from every day, so for up to 8 weeks after that update the figures mix both.
+
+**Pure forecast (MAE, RMSE and skill).** The live columns (error 7 / 30 days, bias) measure the forecast the plan uses. That
+forecast is multiplied by the correction factor of the last 48 hours. The factor is measured on the 48 hours before the hour
+being forecast, so the measured hour is never part of its own correction: the live figures are out of sample. They differ
+from the pure figures in three ways: the correction factor, the window (7 and 30 days against all measured days with at least 7 earlier days) and the
+depth of history each forecast had.
+
+The MAE, RMSE and skill columns measure the **pure forecast**: the same forecast without the correction factor. BattMind
+replays it once a day on the stored consumption history, over the days the history keeps (56 by default). Each hour is
+predicted from the earlier days only: from the same weekday once there are 4 such days, else from every day. Two limits follow:
+
+- A target with fewer than 28 earlier days usually has fewer than 4 days of its own weekday, so it is predicted from every
+  day. For 56 kept days these are the first 21 of the 49 target days, so the pure figures mix both rules, while the plan with
+  its full history uses the weekday rule.
+- The measurement covers the targets with at least 7 earlier days (7 to 55 earlier rows for 56 kept days), not all 56.
+
+An hour counts only when both naive rows exist for it (the same hour yesterday and the same weekday last week). The skill
+compares the pure MAE with that of the two naive forecasts on the same hours; it is shown from 30 hours and only when the naive
+MAE is not zero. The figures are kWh per hour and for information only: they do not change the forecast type the plan uses,
+nor the automatic choice. A figure based on few target days is noisy; compare it with the hours shown in the note under the table.
 
 <details markdown="1">
 <summary>Screenshot</summary>

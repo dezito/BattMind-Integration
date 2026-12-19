@@ -40,10 +40,15 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
+from typing import Any
 
 from ...const import price_decimals, scaled
-from ..energy.energy import derive_power_values
+from ..energy.energy import CONSUMPTION_KEY, derive_power_values
 from ...utils.capacity import clean_capacity
+from ...utils.consumption_history import weekday_rows
+from ...utils.forecast_metrics import BASELINE_DAYS, backtest as forecast_backtest
+from ...utils.helpers import average, calculate_ema, calculate_trend
 from ..extra_consumption import DB_KEY as EXTRA_CONSUMPTION_KEY, clean_hours as clean_extra_consumption_hours
 from ...utils.standby import clean_standby
 from ...utils.power import unique_entity_ids, unit_factor_to_w
@@ -57,6 +62,38 @@ from .helpers import ANALYSIS_DAYS, ANALYSIS_BACKFILL_VERSION, DAY_SUMS, FLOWS_S
 
 _LOGGER = logging.getLogger(__name__)
 
+# the consumption forecast types of the plan (planner.py consumption_forecast_kwh), in W: the pure-forecast backtest uses them
+FORECASTERS = {
+    "ema": calculate_ema,
+    "trend": lambda values: max(calculate_trend(values), 0.0),
+    "average": average,
+}
+
+
+def _stored_number(value: Any) -> bool:
+    """A figure of the stored backtest: None (no ratio, no error) or a finite number that is not a bool."""
+    return value is None or (isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value))
+
+
+def _stored_measures(entry: Any) -> bool:
+    return isinstance(entry, dict) and all(_stored_number(value) for value in entry.values())
+
+
+def clean_forecast_backtest(known: Any) -> dict | None:
+    """The stored pure-forecast backtest ({date, result}) when its structure is the one forecast_backtest_update() writes:
+    n and days are whole numbers (no bool), kinds maps each type to a dict of finite figures or None, baselines holds a
+    dict of such figures per naive baseline. Else None."""
+    if not (isinstance(known, dict) and isinstance(known.get("date"), str) and isinstance(known.get("result"), dict)):
+        return None
+    result = known["result"]
+    if not all(isinstance(result.get(key), int) and not isinstance(result.get(key), bool) and result[key] >= 0 for key in ("n", "days")):
+        return None
+    kinds, baselines = result.get("kinds"), result.get("baselines")
+    if not (isinstance(kinds, dict) and all(_stored_measures(entry) for entry in kinds.values())):
+        return None
+    if not (isinstance(baselines, dict) and all(_stored_measures(baselines.get(name)) for name in BASELINE_DAYS)):
+        return None
+    return known
 
 class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck):
     """The analysis database and sensor.<prefix>_analysis."""
@@ -81,6 +118,9 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         db["solar_correction"] = clean_solar_correction(db.get("solar_correction"), forecast_solar_keys_by_start())
         # the hours with extra consumption kept out of the consumption history (engine/extra_consumption.py); an old backup has none
         db[EXTRA_CONSUMPTION_KEY] = clean_extra_consumption_hours(db.get(EXTRA_CONSUMPTION_KEY))
+        # the pure-forecast backtest (forecast_backtest_update()); an old backup has none, a malformed one is dropped
+        if clean_forecast_backtest(db.get("forecast_backtest")) is None:
+            db.pop("forecast_backtest", None)
         self.analysis_db = db
         self._job_cache.pop("battery_size", None)
 
@@ -134,6 +174,18 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
 
     def analysis_backfilled(self) -> bool:
         return self.analysis_db.get("backfilled") == ANALYSIS_BACKFILL_VERSION
+
+    def forecast_backtest_update(self) -> None:
+        """The pure-forecast backtest of the consumption history (utils/forecast_metrics.py), at most once a day, stored with
+        its date in analysis_db["forecast_backtest"]. Called at the end of an hour on the worker thread; the publishing only
+        reads it. The plan and the automatic type choice never read it."""
+        today = self.now().date().isoformat()
+        known = self.analysis_db.get("forecast_backtest")
+        if isinstance(known, dict) and known.get("date") == today:
+            return
+        rows_by_hour = {hour: (self.power_values_db.get(hour) or {}).get(CONSUMPTION_KEY) or [] for hour in range(24)}
+        self.analysis_db["forecast_backtest"] = {"date": today, "result": forecast_backtest(rows_by_hour, FORECASTERS, weekday_rows)}
+        self.mark_dirty("analysis")
 
     # hourly ------------------------------------------------------------ #
 

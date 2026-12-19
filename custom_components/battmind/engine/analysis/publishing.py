@@ -214,6 +214,7 @@ class AnalysisPublishing:
         # consumption forecast per type ----------------------------------------
         forecast_30 = forecast_errors(last_30)
         auto = bool(self.enabled("auto_forecast_type"))
+        backtest = self.analysis_db.get("forecast_backtest")
         forecast = {
             # the type the plan uses: with auto_forecast_type on the automatic choice, else the select's
             "selected": self.get_forecast_type(),
@@ -232,6 +233,8 @@ class AnalysisPublishing:
             # the same per weekday, the last 8 weeks (the plan forecasts an hour from the same weekday)
             "weekday_days": FORECAST_WEEKDAY_DAYS,
             "weekdays": forecast_errors_by_weekday(closed, today - datetime.timedelta(days=FORECAST_WEEKDAY_DAYS)),
+            # the pure forecast (no 48 hour factor) measured on the history, once a day: skill and RMSE against naive baselines
+            "backtest": None if not backtest else {**backtest["result"], "label": "pure", "date": backtest["date"]},
         }
 
         self.published_forecast_state = self.forecast_state()
