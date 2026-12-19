@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -118,18 +119,24 @@ class StromligningPriceProvider(BasePriceProvider):
         return self._forecast(self.sell_forecasts, self.sell_tomorrow_available, sell=True)
 
     def _state(self, entity_id: str) -> float:
-        value = self.values.get(entity_id, 0.0) if self._has(entity_id) else 0.0
-        # a missing tariff is 0 as before; NaN or infinity is kept on purpose: the sell price is then dropped (CombinedPriceProvider)
-        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+        if not entity_id:
+            return 0.0  # a tariff sensor the user did not select: nothing to take off, as the user set it up
+        value = self.values.get(entity_id)
+        # a selected sensor that gives no number (gone, unavailable, text) is an unknown tariff, not 0: NaN (like NaN or infinity
+        # from the sensor itself) drops the sell price (CombinedPriceProvider) instead of making it too high
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else math.nan
 
     def _distribution(self, timestamp: datetime.datetime) -> float:
+        if not self.sell_distribution:
+            return 0.0  # not selected: as above
         found = price_at(self._distribution_prices, timestamp)
         if found is None and self._distribution_prices:
             # The sensor only has today's tariffs, but tomorrow's and the forecast prices include
             # them too. The tariff follows the time of day: use the latest known day's period.
             latest = max(self._distribution_prices).date()
             found = price_at(self._distribution_prices, datetime.datetime.combine(latest, timestamp.time()))
-        return found[1] if found else 0.0
+        # unavailable, no valid rows, or no row for this time of day on the latest known day: an unknown tariff, not 0
+        return found[1] if found else math.nan
 
     def get_tariffs(self, timestamp):
         # Same keys as Energi Data Service: "tariffs" is the grid company's tariff of the

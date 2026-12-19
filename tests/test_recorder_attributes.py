@@ -33,7 +33,7 @@ SMALL_ATTRIBUTES: dict[str, str] = {
     # the planned runs of the window are the large part and are excluded by name; the rest is a few scalars
     "BattMindFlexibleRunNow": "scalars (status, reason, window, hours, known_until, next_change ...) once `runs` is excluded",
     # the end of the next run: one short ISO time (next_end); the other flexible sensors have no attributes
-    "BattMindFlexibleSensor": "one short ISO time (next_end) of the next start",
+    "BattMindFlexibleSensor": "one short ISO time (next_end) of the next start, with its planned cost and unit (next_cost, next_cost_unit)",
 }
 # Classes in SMALL_ATTRIBUTES whose one heavy attribute must be named in _unrecorded_attributes.
 PARTLY_UNRECORDED: dict[str, str] = {"BattMindPriceHours": "hours", "BattMindFlexibleRunNow": "runs"}

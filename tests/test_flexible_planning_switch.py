@@ -27,6 +27,11 @@ CHEAP = {datetime.time(1, 0), datetime.time(1, 15), datetime.time(1, 30), dateti
 DAY = datetime.date(2026, 12, 20)
 
 
+def _row(section: str) -> str:
+    """The one line of a load in a rendered section (the rows start with '- ')."""
+    return next(line for line in section.splitlines() if line.startswith("- "))
+
+
 async def _planned(hass: HomeAssistant, freezer, **options):
     _battery(hass, _provider(_quarters(DAY, CHEAP)))
     return await _start(hass, freezer, _at(DAY, 0, 30), hours=3, **options)
@@ -166,8 +171,8 @@ def test_without_the_switch_entity_the_row_is_left_out() -> None:
 
 def test_the_paused_status_reads_as_paused_and_not_as_none_planned() -> None:
     texts = load_texts("en")
-    line = render_section([FlexibleSummary("Pool", status="paused", reason="paused")],
-                          lambda key, default=None, **fmt: texts.get(key, key), datetime.date(2026, 12, 19)).splitlines()[1]
+    line = _row(render_section([FlexibleSummary("Pool", status="paused", reason="paused")],
+                          lambda key, default=None, **fmt: texts.get(key, key), datetime.date(2026, 12, 19)))
     assert line.endswith(texts["dashboard.flex_status_paused"]) and "none planned" not in line
 
 

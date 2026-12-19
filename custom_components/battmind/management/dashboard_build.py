@@ -464,8 +464,9 @@ def _flexible_entities(index: int, view: FlexibleView, texts: dict[str, str]) ->
 
 def _flexible_content(index: int, view: FlexibleView, texts: dict[str, str]) -> str:
     """The Markdown under the entities of one flexible load: what the entities do not show. The next start is written as its
-    run (start and end, the end's date only when it is another day), the status and reason words are translated (an unknown
-    code is shown as it is), and the window and the hours done and planned. Unknown or unavailable values show '–'."""
+    run (start and end, the end's date only when it is another day) and, when it is known, the planned cost of that run with
+    its unit (2 decimals, as the overview writes it), the status and reason words are translated (an unknown code is shown as
+    it is), and the window and the hours done and planned. Unknown or unavailable values show '–'."""
     run = _flexible_token(index, FLEXIBLE_RUN_NOW_KEY)
 
     def label(key: str) -> str:
@@ -493,7 +494,14 @@ def _flexible_content(index: int, view: FlexibleView, texts: dict[str, str]) -> 
         known = f"states('{token}') not in ['unknown', 'unavailable'] and state_attr('{token}', 'next_end')"
         same_day = f"{end}.strftime('%Y-%m-%d') == {start}.strftime('%Y-%m-%d')"
         end_text = f"({end}.strftime('%H:%M') if {same_day} else {end}.strftime('%Y-%m-%d %H:%M'))"
-        rows.append(f"- **{label('next_start')}:** " + jinja(f"({start}.strftime('%Y-%m-%d %H:%M') ~ '–' ~ {end_text}) if {known} else '–'"))
+        # the cost of that run is written only when the next-start sensor has it with its unit (never 0 for an unknown cost)
+        cost = f"state_attr('{token}', 'next_cost')"
+        cost_known = f"{cost} is number and state_attr('{token}', 'next_cost_unit')"
+        cost_text = f"' · ' ~ '%.2f' | format({cost}) ~ ' ' ~ state_attr('{token}', 'next_cost_unit')"
+        rows.append(
+            f"- **{label('next_start')}:** "
+            + jinja(f"(({start}.strftime('%Y-%m-%d %H:%M') ~ '–' ~ {end_text}) ~ (({cost_text}) if {cost_known} else '')) if {known} else '–'")
+        )
     rows.append(
         f"- **{label('window')}:** "
         + jinja(

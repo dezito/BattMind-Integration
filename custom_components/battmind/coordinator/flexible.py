@@ -599,6 +599,13 @@ class BattMindFlexibleLoad:
         power or a plan, while a price is missing or pending, when the window still holds unpriced time after a plan that did not
         cover the need (insufficient_window before the last known price), and when a planned run is cut by an autumn change: the
         plan is made again at that change, so the figures wait for it."""
+        if self._figures_unknown(now):
+            return None, None
+        return planned_figures(self.runs_real(), self._plan_slots, self.power_kw, self.tz, now)
+
+    def _figures_unknown(self, now: datetime.datetime) -> bool:
+        """True when the planned cost and energy are unknown at `now`: the guards of planned_remaining(), which the planned cost of
+        the next run shares (next_run_and_cost())."""
         plan = self.plan
         if self.power_kw is None or plan is None or plan.mandatory_only or plan.status in (
             STATUS_NO_PRICES,
@@ -606,14 +613,23 @@ class BattMindFlexibleLoad:
             STATUS_WAITING,
             STATUS_PRICES_PENDING,
         ):
-            return None, None
+            return True
         if self._plan_offset is not None and now.astimezone(self.tz).utcoffset() != self._plan_offset:
-            return None, None  # the UTC offset changed and the plan is not made again yet: its wall-clock runs mean other times now
+            return True  # the UTC offset changed and the plan is not made again yet: its wall-clock runs mean other times now
         if plan.status == STATUS_INSUFFICIENT and self._unpriced_left(plan, now):
-            return None, None
-        if self._run_cut_at_change(now):
-            return None, None
-        return planned_figures(self.runs_real(), self._plan_slots, self.power_kw, self.tz, now)
+            return True
+        return self._run_cut_at_change(now)
+
+    def next_run_and_cost(self, now: datetime.datetime | None = None) -> tuple[tuple[datetime.datetime, datetime.datetime] | None, float | None]:
+        """The next run (next_run()) and its planned cost in the currency of the prices, both from the same `now` (the clock by
+        default): the cost of that one run, with the guards of planned_remaining(). (run, None) when the cost is unknown, rounded
+        to 2 decimals as the planned cost sensor writes it."""
+        moment = _utcnow() if now is None else now
+        run = self.next_run(moment)
+        if run is None or self._figures_unknown(moment):
+            return run, None
+        cost = planned_figures([run], self._plan_slots, self.power_kw, self.tz, moment)[0]
+        return run, None if cost is None else round(cost, 2) + 0.0  # + 0.0: no -0.0 in the state
 
     def _unpriced_left(self, plan: FlexiblePlan, now: datetime.datetime) -> bool:
         """True when some real time from now to the real end of the window has no price, a missing hour included (the planned
@@ -646,6 +662,10 @@ class BattMindFlexibleLoad:
         """The currency of the battery's prices, from the unit of its price sensors (None when it can't be told)."""
         battery = self.hass.config_entries.async_get_entry(self.battery_entry_id)
         return None if battery is None else price_currency_of(battery.options, self.hass.states.get, self.hass.config.currency)
+
+    def cost_unit(self) -> str:
+        """The unit of the planned cost: the currency of the battery's price sensors, Home Assistant's currency only when no unit tells it."""
+        return self.price_currency() or self.hass.config.currency
 
     @callback
     def _battery_published(self, key: Any) -> None:

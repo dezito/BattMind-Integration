@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
 
 from ...utils.consumption_history import weekday_rows
 from ...utils.flexible_overview import without_marker
@@ -30,6 +31,26 @@ from .future import FutureCharging
 
 _LOGGER = logging.getLogger(__name__)
 FUNC_NAME = "cheap_grid_charge_hours"
+
+# The 48 hour consumption correction stays inside these limits (user decision). A house that stands empty or fills up again
+# moves the whole forecast of the plan, so the factor is capped: the lower limit keeps the plan from selling energy the house
+# still needs, the upper one from holding back far more than the house can use.
+CONSUMPTION_CORRECTION_MIN = 0.5
+CONSUMPTION_CORRECTION_MAX = 3.0
+
+
+def consumption_correction_factor(pairs: list[tuple[float, float]]) -> float:
+    """What the house used over what the forecast said, for the (measured, forecast) pairs of the past hours that have a forecast.
+
+    The sums are compared, so an hour with a small forecast and a big measurement counts by its energy and not as a ratio of
+    its own. A pair with a number that is not finite is left out (a bad reading is no hour to compare, the others still count).
+    1.0 without any pair (nothing to correct, also never a guess); never outside CONSUMPTION_CORRECTION_MIN..MAX."""
+    pairs = [(measured, forecast) for measured, forecast in pairs if math.isfinite(measured) and math.isfinite(forecast)]
+    forecast = sum(forecast for _, forecast in pairs)
+    if not pairs or forecast <= 0.0:
+        return 1.0
+    factor = sum(measured for measured, _ in pairs) / forecast
+    return min(max(factor, CONSUMPTION_CORRECTION_MIN), CONSUMPTION_CORRECTION_MAX)
 
 
 class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
@@ -127,8 +148,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         # ------------------------------------------------------------------ #
         # Build the base plan
         # ------------------------------------------------------------------ #
-        diff_procent = []
-        diff_all_days = []  # the same for the forecast from every day, shown beside it on the dashboard (never planned with)
+        diff_pairs: list[tuple[float, float]] = []  # (measured, forecast) of each past hour the correction is made from
+        diff_all_days: list[tuple[float, float]] = []  # the same for the forecast from every day, shown beside it on the dashboard (never planned with)
         for hour in range(48):
             dt = current_hour - datetime.timedelta(hours=hour + 1)
             consumption = self.power_values(from_timestamp=dt, to_timestamp=dt + datetime.timedelta(hours=1))[
@@ -141,18 +162,20 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             if self.extra_consumption_hour(dt):
                 continue
             # an hour of the day without history has no forecast to correct (counting it as 0 pulled
-            # the factor towards 0 on a new installation); a forecast of 0 W from the history is a
-            # real 0, but the ratio is undefined and the factor doesn't change it anyway
+            # the factor towards 0 on a new installation); an hour without history also reads 0 W, so a forecast of 0 W
+            # is left out too: it cannot tell a real 0 from no history
             # the forecast that hour had: of its own weekday's rows when there are enough (utils/consumption_history.py)
             rows = self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion")
             if (forecast_all_days := self.get_forecast_value(rows)) > 0.0:
-                diff_all_days.append(consumption / forecast_all_days)
+                diff_all_days.append((consumption, forecast_all_days))
             forecast = self.get_forecast_value(weekday_rows(rows, dt))
             if forecast <= 0.0:
                 continue
-            diff_procent.append(consumption / forecast)
-        correction_factor = sum(diff_procent) / len(diff_procent) if diff_procent else 1.0
-        correction_all_days = sum(diff_all_days) / len(diff_all_days) if diff_all_days else 1.0
+            diff_pairs.append((consumption, forecast))
+        # the sum of the measured hours over the sum of their forecasts, kept within the limits above (never a mean of the hours'
+        # own ratios: one hour with a small forecast would pull every hour of the plan up)
+        correction_factor = consumption_correction_factor(diff_pairs)
+        correction_all_days = consumption_correction_factor(diff_all_days)
 
         extra_period = self.extra_consumption_period()
         # hour start -> (extra kWh of the plan's forecast type, solar surplus before the extra took it): the optimiser plans these

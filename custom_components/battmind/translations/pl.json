@@ -1961,7 +1961,7 @@
     },
     "stromligning_entities": {
       "title": "Czujniki Strømligning potrzebne dla BattMind są niedostępne ({prefix})",
-      "description": "BattMind ({prefix}) używa czujników Strømligning, które są wyłączone lub których Strømligning nie udostępnia. Brakująca taryfa sprzedaży liczy się jako 0, przez co obliczona cena sprzedaży jest za wysoka, a bez czujników cen używane są zapisane ceny.\n\nWyłączone w Home Assistant (Strømligning domyślnie wyłącza czujniki bez VAT – włącz je w **Ustawienia → Urządzenia i usługi → Encje** z opcją *Pokaż wyłączone encje*):\n{disabled}\n\nNiedostarczane przez Strømligning (np. prognozy cen są wyłączone w jego opcjach):\n{not_provided}\n\nTa naprawa zniknie sama, gdy czujniki znów będą działać."
+      "description": "BattMind ({prefix}) używa czujników Strømligning, które są wyłączone lub których Strømligning nie udostępnia. Dopóki wybrany przez ciebie czujnik taryfy sprzedaży nie podaje liczby, obliczona cena sprzedaży jest odrzucana zamiast być zawyżona (może ją zastąpić cena z innego źródła lub zapisane ceny), a bez czujników cen używane są zapisane ceny.\n\nWyłączone w Home Assistant (Strømligning domyślnie wyłącza czujniki bez VAT – włącz je w **Ustawienia → Urządzenia i usługi → Encje** z opcją *Pokaż wyłączone encje*):\n{disabled}\n\nNiedostarczane przez Strømligning (np. prognozy cen są wyłączone w jego opcjach):\n{not_provided}\n\nTa naprawa zniknie sama, gdy czujniki znów będą działać."
     },
     "solcast_entities": {
       "title": "Czujniki prognozy Solcast potrzebne dla BattMind są niedostępne ({prefix})",

@@ -883,14 +883,14 @@ def test_the_dashboard_gets_the_forecast_from_every_day_beside_the_plans_weekday
     assert engine.plan[1]["hour_cost_prediction"]["average"][18]["kwh"] == pytest.approx(0.6)
     # every day: 12:00 forecasts 800 W and 18:00 943 W (8 Thursdays among 56 days), the other 44 hours 600 W
     every_day_18 = (8 * 3000.0 + 48 * 600.0) / 56
-    correction = (44 + 2 * 600.0 / every_day_18 + 2 * 600.0 / 800.0) / 48
-    assert correction == pytest.approx(0.9744, abs=0.0001)
+    correction = (48 * 600.0) / (44 * 600.0 + 2 * every_day_18 + 2 * 800.0)  # the energy used over the energy forecast
+    assert correction == pytest.approx(0.9637, abs=0.0001)
 
     published = result.attributes["powerwall_action"]["hour_cost_prediction_all_days"]
     by_hour = {(stamp.date(), stamp.hour): value for stamp, value in published.items()}
     tomorrow = DAY + datetime.timedelta(days=1)
     assert by_hour[(DAY, 3)] == round(0.6 * correction, 2) == 0.58
-    assert by_hour[(DAY, 18)] == round(every_day_18 / 1000 * correction, 2) == 0.92
+    assert by_hour[(DAY, 18)] == round(every_day_18 / 1000 * correction, 2) == 0.91
     assert by_hour[(tomorrow, 18)] == by_hour[(DAY, 18)]  # the same for every weekday
 
 

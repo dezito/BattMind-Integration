@@ -160,14 +160,17 @@ class BattMindFlexibleSensor(BattMindFlexibleEntity, SensorEntity):
     def native_unit_of_measurement(self):
         if self._key == FLEXIBLE_PLANNED_COST_KEY:
             # the unit of the battery's price sensors; Home Assistant's currency only when that can't be told
-            return self.load.price_currency() or self.load.hass.config.currency
+            return self.load.cost_unit()
         return super().native_unit_of_measurement
 
     _run: tuple | None = None  # the next run of the write in progress (set by _what_is_shown())
+    _next_cost: float | None = None  # the planned cost of that run (None when unknown)
 
     def _what_is_shown(self) -> tuple[Any, ...]:
-        # the next run is worked out once per write: the state and its next_end come from the same run
-        self._run = self.load.next_run() if self._key == FLEXIBLE_NEXT_START_KEY else None
+        # the next run is worked out once per write: the state, its next_end and its next_cost come from the same run
+        self._run, self._next_cost = None, None
+        if self._key == FLEXIBLE_NEXT_START_KEY:
+            self._run, self._next_cost = self.load.next_run_and_cost()
         # the unit too: the currency of the cost comes with the battery's price sensors, after the value may have stayed the same;
         # the end of the next run comes with its start (the same run)
         return (self.native_value, self.native_unit_of_measurement, self.extra_state_attributes)
@@ -178,7 +181,12 @@ class BattMindFlexibleSensor(BattMindFlexibleEntity, SensorEntity):
             return None
         # the end of the run the next start is (BattMindFlexibleLoad.next_run(), the same run, in real time); None without a run
         run = self._run
-        return {"next_end": None if run is None else run[1].isoformat(timespec="minutes")}
+        attributes: dict[str, Any] = {"next_end": None if run is None else run[1].isoformat(timespec="minutes")}
+        if self._next_cost is not None:
+            # the planned cost of that one run, with its unit (both or neither: the overview and the dashboard read them together)
+            attributes["next_cost"] = self._next_cost
+            attributes["next_cost_unit"] = self.load.cost_unit()
+        return attributes
 
     @property
     def native_value(self) -> datetime.datetime | float | None:

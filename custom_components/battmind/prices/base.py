@@ -339,12 +339,15 @@ class CombinedPriceProvider:
             if state is None or getattr(state, "state", None) in ("unavailable", "unknown"):
                 unavailable.append(entity_id)  # the self test of the providers can't judge it
             if state is None:
+                if entity_id in tariff_entities:
+                    values[entity_id] = math.nan  # a selected tariff sensor that is gone: the tariff is unknown, not 0
                 continue
             attributes[entity_id] = dict(state.attributes)
             if entity_id in tariff_entities:
                 value = float_or_none(state.state)
-                # unavailable: 0 as before. NaN or infinity stays: it gives a sell price that is dropped, not a too high one
-                values[entity_id] = value if value is not None else 0.0
+                # unavailable, unknown or text: the tariff is unknown, not 0. NaN (like NaN or infinity from the sensor itself)
+                # gives a sell price that is dropped, not a too high one
+                values[entity_id] = value if value is not None else math.nan
         return {"attributes": attributes, "values": values, "unavailable": unavailable}
 
     def price_unit_divisors(self, get_state: GetState) -> dict[str, float | None]:

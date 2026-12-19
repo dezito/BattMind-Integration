@@ -7,6 +7,7 @@ changes. Without a marker (the default text) the section is added at the end. Wi
 from __future__ import annotations
 
 import datetime
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -14,6 +15,7 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 FLEXIBLE_OVERVIEW_MARKER = "<!--battmind-flexible-->"
+FLEXIBLE_OVERVIEW_ICON = "🔌"  # the heading's icon, as the other overview headings have theirs in the code
 # the statuses that say why nothing is planned (translated as the dashboard does)
 WAITING_STATUSES = frozenset({"prices_pending", "no_prices", "waiting", "insufficient_window", "invalid_settings", "paused"})
 # the runtime reasons of a load without a plan: its plan is unknown, not "nothing planned"
@@ -33,12 +35,23 @@ class FlexibleSummary:
     status: str | None = None
     reason: str | None = None
     next_known: bool = True  # False when the next start is unavailable: then no "none planned" is written
+    next_cost: float | None = None  # the planned cost of the next run (None when unknown; only with next_run)
+    cost_unit: str | None = None  # its unit, with next_cost
 
 
 def _when(value: Any) -> datetime.datetime | None:
     """An ISO time as an aware local time (None when unreadable)."""
     moment = dt_util.parse_datetime(value) if isinstance(value, str) else None
     return None if moment is None else dt_util.as_local(moment)
+
+
+def _cost(attributes: Any) -> tuple[float | None, str | None]:
+    """The planned cost of the next run and its unit, as the next-start sensor writes them (both or neither)."""
+    cost = attributes.get("next_cost")
+    unit = attributes.get("next_cost_unit")
+    if isinstance(cost, bool) or not isinstance(cost, (int, float)) or not math.isfinite(cost) or not isinstance(unit, str) or not unit.strip():
+        return None, None
+    return round(float(cost), 2) + 0.0, unit
 
 
 def summary_from_states(title: str, run: Any, next_start: Any, now: datetime.datetime) -> FlexibleSummary:
@@ -58,6 +71,7 @@ def summary_from_states(title: str, run: Any, next_start: Any, now: datetime.dat
         if run.state == "on":
             running_until = next((end for start, end in runs if start <= now < end), None)
     next_run = None
+    next_cost = cost_unit = None
     next_known = run is not None  # the run entity says what is planned; without it nothing is known
     if next_start is not None:
         # the next-start sensor: a time, or unknown (no next run) or unavailable (not known)
@@ -66,11 +80,13 @@ def summary_from_states(title: str, run: Any, next_start: Any, now: datetime.dat
             start, end = _when(next_start.state), _when(next_start.attributes.get("next_end"))
             if start is not None and end is not None:
                 next_run = (start, end)
+                next_cost, cost_unit = _cost(next_start.attributes)
     elif runs:
-        # the next-start entity is disabled or missing: the first run of the run-now entity that is still to come
+        # the next-start entity is disabled or missing: the first run of the run-now entity that is still to come (no cost: it is
+        # not known which of the runs the next start would be)
         upcoming = [(start, end) for start, end in runs if start >= now]
         next_run = min(upcoming, default=None)
-    return FlexibleSummary(title, running_until, next_run, status, reason, next_known)
+    return FlexibleSummary(title, running_until, next_run, status, reason, next_known, next_cost, cost_unit)
 
 
 def _end_text(start: datetime.datetime, end: datetime.datetime) -> str:
@@ -88,6 +104,8 @@ def _line(summary: FlexibleSummary, t: Callable[..., str], today: datetime.date)
     if summary.next_run is not None:
         start, end = summary.next_run
         next_text = f"{start.strftime('%Y-%m-%d %H:%M')}–{_end_text(start, end)}"
+        if summary.next_cost is not None and summary.cost_unit:
+            next_text += f" · {summary.next_cost:.2f} {summary.cost_unit}"  # the cost of this run, as the planned cost sensor rounds it
     if summary.running_until is not None:
         end = summary.running_until
         until = end.strftime("%H:%M") if end.date() == today else end.strftime("%Y-%m-%d %H:%M")
@@ -105,11 +123,13 @@ def _line(summary: FlexibleSummary, t: Callable[..., str], today: datetime.date)
 
 
 def render_section(loads: Sequence[FlexibleSummary], t: Callable[..., str], today: datetime.date) -> str:
-    """The section (a bold heading and one line per load), or "" without a load."""
+    """The section, or "" without a load. It is written like the other sections of the overview: a centred block with a
+    `## icon title ##` heading, the list of loads, and a rule (`***`) after it."""
     if not loads:
         return ""
-    lines = [f"**{t('ui.flexible_overview.heading')}**"]
+    lines = ["<center>", "", f"## {FLEXIBLE_OVERVIEW_ICON} {t('ui.flexible_overview.heading')} ##", ""]
     lines.extend(f"- **{_markdown(load.title)}**: {_line(load, t, today)}" for load in loads)
+    lines += ["", "</center>", "", "***"]
     return "\n".join(lines)
 
 
