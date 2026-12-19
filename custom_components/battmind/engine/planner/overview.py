@@ -7,6 +7,7 @@ import math
 from collections import defaultdict
 
 from ...const import price_decimals
+from ...utils.flexible_overview import FLEXIBLE_OVERVIEW_MARKER
 from ...utils.formatting import emoji_parse, emoji_text_format
 from ...utils.helpers import day_of_week_text, float_or_none, reset_time_to_hour
 from ._helpers import _group_hour_rules, _join_timestamps_by_hour, _joined_reason
@@ -495,6 +496,7 @@ class Overview:
             _LOGGER.error("Failed to calculate battery level cost: %s", err)
 
         self._plan_overview(overview, charging_plan, days)
+        overview.append(FLEXIBLE_OVERVIEW_MARKER)  # the flexible loads: the coordinator fills it in on the event loop
 
         try:
             if self.is_solar_configured():

@@ -592,6 +592,16 @@ def _write(folder: str, name: str, prefix: str, data: dict[str, Any], redactor: 
     return os.path.getsize(path)
 
 
+def _exported_attributes(coordinator: Any) -> dict[str, Any]:
+    """The battery's attributes for the export. The overview's flexible section is left out: it names the user's loads and
+    their run times (the plan text without it is kept in _overview_raw)."""
+    attributes = {key: dict(value) for key, value in coordinator.attributes.items()}
+    raw = getattr(coordinator, "_overview_raw", None)
+    if isinstance(raw, str) and isinstance(attributes.get("overview"), dict):
+        attributes["overview"]["overview"] = raw
+    return attributes
+
+
 async def async_debug_data(
     hass: HomeAssistant, coordinator: BattMindCoordinator, now: datetime.datetime, databases: bool = True
 ) -> tuple[dict[str, Any], Redactor]:
@@ -640,7 +650,7 @@ async def async_debug_data(
         "blueprints": blueprints,
         "settings": dict(coordinator.settings),
         "states": dict(coordinator.data),
-        "attributes": {key: dict(value) for key, value in coordinator.attributes.items()},
+        "attributes": _exported_attributes(coordinator),
         "jobs": list(recorder.jobs),
         "snapshots": snapshots,
         "failed_job": {**failed, "snapshot": snapshot_dict(failed["snapshot"])} if failed else None,

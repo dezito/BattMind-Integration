@@ -56,13 +56,16 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from ..const import CONF_ENTITY_PREFIX, DOMAIN, FLEXIBLE_DEFAULTS, SIGNAL_FLEXIBLE_UPDATE, SIGNAL_UPDATE, is_battery_entry
+from ..const import (
+    CONF_ENTITY_PREFIX, DOMAIN, FLEXIBLE_DEFAULTS, SIGNAL_FLEXIBLE_OVERVIEW, SIGNAL_FLEXIBLE_UPDATE, SIGNAL_UPDATE, is_battery_entry,
+)
 from ..prices.currency import price_currency_of
 from ..prices.intervals import naive_timestamp, price_grid_minutes
 from ..utils.flexible import (
     STATUS_INSUFFICIENT,
     STATUS_INVALID,
     STATUS_NO_PRICES,
+    STATUS_PAUSED,
     STATUS_PRICES_PENDING,
     STATUS_WAITING,
     FlexiblePlan,
@@ -151,6 +154,10 @@ class BattMindFlexibleLoad:
         # the plan of the window instance, or None with the reason there is none
         self.plan: FlexiblePlan | None = None
         self.reason: str | None = "starting"
+        # the planning switch (FLEXIBLE_PLANNING_KEY): off pauses the load; kept in the store, on when the store has none
+        self.planning = True
+        # counts every change of the planning switch: a calculation made before a change is never used (_calculate())
+        self._generation = 0
         # the run state of the window instance [window_start, window_end) (naive local); the times of a block are UTC
         self.window_start: datetime.datetime | None = None
         self.window_end: datetime.datetime | None = None
@@ -316,6 +323,7 @@ class BattMindFlexibleLoad:
         if self._task is not None and not self._task.done():
             self._task.cancel()
         await self._async_save_now()
+        async_dispatcher_send(self.hass, SIGNAL_FLEXIBLE_OVERVIEW.format(entry_id=self.battery_entry_id))
 
     async def _on_ha_stop(self, _event: Event) -> None:
         self._ha_stop_unsub = None  # fired: a listener once is gone by itself
@@ -335,6 +343,7 @@ class BattMindFlexibleLoad:
             "window_start": None if self._real_start is None else self._real_start.isoformat(),
             "done_seconds": round(self.done_seconds, 1),
             "starts_used": self.starts_used,
+            "planning": self.planning,
             "running_since": self.running_since.isoformat() if running else None,
             "block_counted": self._block_counted if running else None,
             # a held block (see the module): why, and until when the hold lasts (a restart never makes it longer)
@@ -367,9 +376,15 @@ class BattMindFlexibleLoad:
             self._save_unsub = None
 
     async def _async_save_now(self) -> None:
-        if self.settings is None:
-            return  # invalid settings: nothing is planned, and the stored counters are kept for when they are fixed
         try:
+            if self.settings is None:
+                # invalid settings: nothing is planned and no run state is written (the stored counters are kept for when they are
+                # fixed), but the planning switch is written: it must survive a restart
+                stored = await self._store.async_load()
+                data = dict(stored) if isinstance(stored, dict) else {}
+                data["planning"] = self.planning
+                await self._store.async_save(data)
+                return
             await self._store.async_save(self._data())
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Could not store the run time of %s", self.entry.title)
@@ -377,14 +392,15 @@ class BattMindFlexibleLoad:
     async def _restore(self, now: datetime.datetime) -> None:
         """The counters of the window instance going on now; a running block only after a short gap (see the module)."""
         self._last = now
-        if self.settings is None:
-            return
         try:
             data = await self._store.async_load()
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Could not read the stored run time of %s", self.entry.title)
             data = None
         if not isinstance(data, dict):
+            return
+        self.planning = data.get("planning") is not False  # a store from before the switch: on
+        if self.settings is None:
             return
         start, end = window_instance(now, self.settings.window_start, self.settings.window_end, self.tz)
         if _parse_utc(data.get("window_start")) != self._utc(start):
@@ -394,7 +410,8 @@ class BattMindFlexibleLoad:
         starts = data.get("starts_used")
         self.starts_used = starts if isinstance(starts, int) and not isinstance(starts, bool) and starts > 0 else 0
         since, saved_at = _parse_utc(data.get("running_since")), _parse_utc(data.get("saved_at"))
-        if since is not None and saved_at is not None and since <= saved_at and datetime.timedelta(0) <= now - saved_at <= RESTORE_MAX_GAP:
+        # a block is restored only while planning is on: a paused load never runs (run_now stays off, status paused)
+        if self.planning and since is not None and saved_at is not None and since <= saved_at and datetime.timedelta(0) <= now - saved_at <= RESTORE_MAX_GAP:
             # the block goes on (the min run time still holds); the gap is not counted as run time. It is held, its time not
             # counted, until it is seen running (the first plan, or the running entity once it is known again), and until a
             # plan is made (the battery may still be loading) at most for what is left of the restore gap or of a hold that
@@ -408,6 +425,9 @@ class BattMindFlexibleLoad:
             hold_until = saved_at + RESTORE_MAX_GAP
             stored_hold = _parse_utc(data.get("hold_until"))
             self._hold_until = hold_until if stored_hold is None else min(hold_until, stored_hold)
+        elif not self.planning and since is not None:
+            # a paused load runs nothing: the block stored when it was saved is over (its time is in done_seconds), so it is written off
+            await self._async_save_now()
         # else: a block that was running ended when it was saved (its time up to then is in done_seconds)
 
     # ------------------------------------------------------------------ #
@@ -477,6 +497,14 @@ class BattMindFlexibleLoad:
         """Follow what runs now: a start or a stop. True when it changed (holding a block or letting it go on is neither).
 
         Called after the run time is counted up to now (_advance), so a pause starts and ends at `now`."""
+        if not self.planning:  # paused: a run that is on stops now and none starts (the load is not controlled)
+            if not self.running:
+                return False
+            self._account(now)
+            self.running, self.running_since = False, None
+            self.paused, self._pause_kind, self._hold_until = False, None, None
+            self._block_counted = False
+            return True
         observed = self._observed_running(now)
         if observed is None:  # the running entity can't be told: the block stays as it is, its time not counted
             if self._unknown_since is None:
@@ -529,15 +557,23 @@ class BattMindFlexibleLoad:
         """Inside a planned run (naive local). The runs are bounded by the window and, but for the min run lock of a running
         block, by the last real price."""
         plan = self.plan
-        if plan is None or moment >= plan.window_end:
+        if plan is None or moment >= plan.window_end:  # paused: the plan is None (_show), so nothing runs
             return False
         return any(start <= moment < end for start, end in plan.runs)
 
-    def next_start(self, moment: datetime.datetime) -> datetime.datetime | None:
-        plan = self.plan
-        if plan is None:
+    def next_run(self, now: datetime.datetime | None = None) -> tuple[datetime.datetime, datetime.datetime] | None:
+        """The next run in real time: the run whose real start (runs_real()) is the first at or after `now` (aware UTC, the clock by
+        default), as its start and its end in aware local times. The choice is made on real times, so a run of the repeated
+        autumn hour that is still to come in the second pass is found while the wall clock is still in the first pass. None
+        without a run."""
+        if self.plan is None:
             return None
-        return min((start for start, _end in plan.runs if start > moment), default=None)
+        moment = _utcnow() if now is None else now
+        runs = self.runs_real()
+        if self.running and runs and runs[0][0] <= moment:
+            runs = runs[1:]  # the block that runs now is the first run and has started: it is not the next one
+        upcoming = [run for run in runs if run[0] >= moment]
+        return min(upcoming, key=lambda run: run[0], default=None)
 
     def next_change(self, moment: datetime.datetime) -> datetime.datetime | None:
         plan = self.plan
@@ -652,6 +688,7 @@ class BattMindFlexibleLoad:
         self._save(at_once)
         self._schedule_edge(now)
         async_dispatcher_send(self.hass, self.signal)
+        async_dispatcher_send(self.hass, SIGNAL_FLEXIBLE_OVERVIEW.format(entry_id=self.battery_entry_id))
         if at_once and recalculate_on_change:
             self.request()
 
@@ -660,6 +697,22 @@ class BattMindFlexibleLoad:
     # ------------------------------------------------------------------ #
 
     @callback
+    def set_planning(self, enabled: bool) -> None:
+        """The planning switch. On: planned again at once, with the clock now (not at the next edge). Off: paused, nothing is
+        planned and a run that is on stops now; the run time counted so far stays. The state is stored at once."""
+        if self._stopped or enabled == self.planning:
+            return
+        self.planning = enabled
+        self._generation += 1
+        if enabled:
+            # until the plan is made again the state is neutral ("starting"), never "paused" while the switch is on
+            self.reason = "starting"
+            self.request()
+        else:
+            self._show(None, STATUS_PAUSED, at_once=True)
+        self._save(True)  # after the state is final: what is stored is never a pause with a run going on
+        async_dispatcher_send(self.hass, self.signal)
+
     def request(self) -> None:
         """Plan again: at once when no calculation runs, else once after it."""
         if self._stopped:
@@ -720,6 +773,9 @@ class BattMindFlexibleLoad:
     async def _calculate(self) -> None:
         now = _utcnow()
         at_once = self._advance(now)
+        if not self.planning:  # paused: no price is read and nothing is planned
+            self._show(None, STATUS_PAUSED, at_once)
+            return
         if self.settings is None:
             self._show(None, "invalid_settings", at_once)
             return
@@ -728,7 +784,7 @@ class BattMindFlexibleLoad:
             self._show(None, reason, at_once)
             return
         slots = self.price_slots(provider)
-        before = self._snapshot()
+        before, generation = self._snapshot(), self._generation
         plan = await self.hass.async_add_executor_job(
             functools.partial(plan_flexible, tz=self.tz, window=(self.window_start, self.window_end)),
             now.astimezone(self.tz), slots, self.settings, self.run_state(),
@@ -736,9 +792,10 @@ class BattMindFlexibleLoad:
         if self._stopped:
             return
         self.calculations += 1
-        if self._snapshot() != before:
-            # the window, a start or a stop (the running entity, a timer at the end of a hold) changed while the plan was made:
-            # it was made for a run state that is gone, so it is made again (the window is passed: this can't repeat by itself)
+        if self._snapshot() != before or self._generation != generation:
+            # the window, a start or a stop (the running entity, a timer at the end of a hold), or the planning switch (even one
+            # switched off and on again while the plan was made) changed: it was made for a state that is gone, so it is never
+            # shown and is made again (the window is passed: this can not repeat by itself)
             self._dirty = True
             return
         self._plan_slots = slots
@@ -746,7 +803,7 @@ class BattMindFlexibleLoad:
 
     def _snapshot(self) -> tuple:
         """What a plan is made for, but the run time (which grows all the time)."""
-        return (self.window_start, self.running, self.running_since, self.starts_used, self.paused)
+        return (self.window_start, self.running, self.running_since, self.starts_used, self.paused, self.planning)
 
     def _placeholder(self, now: datetime.datetime) -> FlexiblePlan | None:
         """What is shown without a plan: the planner with no price at all and the run state, so a running block keeps its min
@@ -779,17 +836,18 @@ class BattMindFlexibleLoad:
             self._real_plan = True
             self._hold_until = None
         else:
-            if self._real_plan and self.running:  # a plan was shown until now: the running block is held from here
+            if self._real_plan and self.running and reason != STATUS_PAUSED:  # a plan was shown until now: the block is held from here
                 self._hold_until = now + HOLD_MAX_GAP
             self._real_plan = False
             self._plan_slots = []  # the placeholder has no prices: nothing is counted on the slots of a plan that is gone
-            self.plan = self._placeholder(now)
+            self.plan = None if reason == STATUS_PAUSED else self._placeholder(now)
         # the offset the plan was made with (its own moment, not the time it is shown: a change during the calculation counts)
         self._plan_offset = (now if made is None else made).astimezone(self.tz).utcoffset()
         changed = self._sync_running(now)
         self._save(at_once or changed)
         self._schedule_edge(now)
         async_dispatcher_send(self.hass, self.signal)
+        async_dispatcher_send(self.hass, SIGNAL_FLEXIBLE_OVERVIEW.format(entry_id=self.battery_entry_id))
         # a start or a stop: the plan is made again with the block (min run time, starts). Never more than twice in a row, so
         # plans that disagree with and without the block can't keep the calculation busy
         self._chain = self._chain + 1 if changed and real else 0

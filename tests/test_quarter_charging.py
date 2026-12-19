@@ -154,9 +154,13 @@ def test_the_planner_runs_at_every_price_period_start(monkeypatch, interval: str
     from custom_components.battmind.coordinator import events
 
     calls = []
+    signals = []
     monkeypatch.setattr(events, "async_track_time_change", lambda hass, action, **kwargs: calls.append(kwargs) or (lambda: None))
-    coordinator = SimpleNamespace(config={"cron_interval": interval}, hass=None, _unsubs=[], _handle_cron=None, _handle_hour_end=None, _handle_price_update=None, _handle_period_start=None)
+    monkeypatch.setattr(events, "async_dispatcher_connect", lambda hass, signal, action: signals.append((signal, action)) or (lambda: None))
+    overview_handler = object()  # the battery's handler of a load change: the listener must be this one, not a stand-in
+    coordinator = SimpleNamespace(config={"cron_interval": interval}, hass=None, entry=SimpleNamespace(entry_id="entry-1"), _unsubs=[], _handle_cron=None, _handle_hour_end=None, _handle_price_update=None, _handle_period_start=None, _flexible_overview_changed=overview_handler)
     events.CoordinatorEvents._register_triggers(coordinator)
+    assert signals == [(events.SIGNAL_FLEXIBLE_OVERVIEW.format(entry_id="entry-1"), overview_handler)]
     cron = [kwargs["minute"] for kwargs in calls if kwargs["minute"] not in (59, 2)]
     assert cron[0] == f"/{interval}"
     assert (cron[1] if len(cron) > 1 else None) == extra

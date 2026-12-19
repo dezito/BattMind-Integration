@@ -39,6 +39,7 @@ def _flexible_diagnostics(entry: ConfigEntry) -> dict[str, Any]:
         "starts_used": load.starts_used,
         "running": load.running,
         "held": load.paused,
+        "planning": load.planning,  # the planning switch: on or off
         "running_since": None if load.running_since is None else load.running_since.isoformat(),
         "reason": load.reason,
         "calculations": load.calculations,

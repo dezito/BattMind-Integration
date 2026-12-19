@@ -105,11 +105,12 @@ The entity ids start with the load's own prefix, here `pool_pump`.
 
 | Entity | Content |
 |---|---|
-| `binary_sensor.pool_pump_run_now` | **on** while the load should run. Off outside the planned runs, after the window and while there is no plan. The one exception is a run that has already started and not yet reached its minimum run time: it stays on until then, also without a plan (see [Run time and restarts](#run-time-and-restarts)) |
-| `sensor.pool_pump_next_start` | when the next planned run starts (a time); unknown when no further run is planned. While a run goes on, it is the start of the run after it |
+| `binary_sensor.pool_pump_run_now` | **on** while the load should run. Off outside the planned runs, after the window, while there is no plan and while the planning switch is off. The one exception is a run that has already started and not yet reached its minimum run time: it stays on until then, also without a plan (see [Run time and restarts](#run-time-and-restarts)) |
+| `sensor.pool_pump_next_start` | when the next planned run starts (a time); unknown when no further run is planned. While a run goes on, it is the start of the run after it. Its attribute `next_end` is the end of that same run (a time with its real offset, `None` without a run) |
 | `sensor.pool_pump_remaining` | the run time still needed in this window (hours): the run time less what the load has run so far |
 | `sensor.pool_pump_planned_cost` | only with a power: the cost of the remaining planned runs, in the currency of the battery's prices (Home Assistant's currency when no unit tells it). Unknown in the cases listed under [Cost and energy](#cost-and-energy) |
 | `sensor.pool_pump_planned_energy` | only with a power: the energy of the remaining planned runs (kWh). Unknown in the same cases as the cost |
+| `switch.pool_pump_planning` | the planning switch, **on** by default. Off pauses the load: nothing is planned or run and `status` is `paused` (see [Pause the planning](#pause-the-planning)). It keeps its state across a restart and a reload |
 
 The binary sensor has these attributes:
 
@@ -157,6 +158,33 @@ runs, in kWh). Without a power they do not exist, and clearing the field removes
   not an error; the sensors are the figures to use for cost.
 - **Not for the Energy dashboard.** The sensors have no state class, so no long-term statistics are kept for them. They
   show what the remaining plan will cost and use, not what has been used.
+
+## On the dashboard
+
+The home battery whose prices a load uses shows its flexible loads in the **Settings** view, in the group *Flexible loads*.
+All enabled loads of the battery share one section, *Runs and planned cost*. Each load has two cards in it, its entity rows (a card titled with the load's name) and then its Markdown:
+
+- **Entity rows**: *Planning* (the switch), *Run now*, *Next start*, *Run time left* and, only when the load has a power, the planned cost and energy
+  of the remaining runs. A row is tapped to open its entity (more-info). A row whose entity is missing or disabled is left out.
+- **Markdown** under the rows, for what the rows do not show: *Next start* as the next run's start and end (for example
+  `2026-12-20 01:00–04:00`; the end shows its date only when it is another day), the status and reason, the planned window
+  and the hours done and planned. The next run's end is the `next_end` attribute of the next-start sensor, from the same run.
+
+Unknown or unavailable values show –. The Read more of the section explains each row and what the Markdown shows. The
+section is only there while an enabled flexible load uses that battery; with none, the group does not show. A load that is
+renamed, disabled, set up, changed or removed is followed when the dashboard is made again (the battery's dashboard is not
+reloaded). A dashboard you have edited in the UI keeps your copy until you reset it.
+
+## In the battery's overview
+
+The overview of the home battery (the `overview` attribute of its overview sensor) has a short **Flexible loads** section after
+the plan: one line per enabled load of that battery. While the load runs it says until when (`running now until 16:00`); the
+next run is written as start and end, as on the dashboard; `none planned` means a plan without a run; a load that waits, or
+has no prices yet, shows its status in short (a paused load shows `paused`); `unknown` means its plan is not known (for example no prices or no battery).
+Without a flexible load the overview has no such section.
+
+The section is written from the entities of the loads on the event loop whenever a load changes, so it does not wait for the
+next plan of the battery. It is not part of the plan history that the overview keeps.
 
 ## Use it in an automation
 
@@ -206,9 +234,47 @@ mode: restart
   restart, but one that should have stopped by then keeps running until the sensor next turns on and off again. Set a
   **Running sensor**, so BattMind sees that the device still runs.
 - Choose the device's own switch, or a sensor of the device, as the **Running sensor**: the run time is then what
-  the device really ran, also when you start it by hand.
+  the device really ran, also when you start it by hand (but not while the planning is paused, see [Pause the planning](#pause-the-planning)).
 - A washing machine or a dishwasher that runs its programme by itself: start it when the sensor turns on, and don't
   switch it off when the sensor turns off. Set the run time to the programme's length and turn on *In one go*.
+
+## Pause the planning
+
+The switch `switch.<prefix>_planning` on the load's device turns the planning on and off. It is **on** by default, and you can use it in your own automations, e.g. to plan only when a condition holds.
+
+- **Off** pauses the load: no run is planned and none starts. The binary sensor *Run now* is off, and a run that is going on stops at once (your automation then switches the device off, as above). `status` is `paused` and `reason` `paused`. The next start and the planned cost and energy are unknown, not zero. The run time already done in this window is kept and is not planned again.
+  While paused BattMind counts no run time at all: a run by hand, or one that the running sensor shows, is not counted during the pause, because BattMind does not follow the load then. After the switch is on again a run that is going on is counted from then on when a running sensor shows it; without a running sensor only the planned runs count, so a run by hand is never counted.
+- **On** plans the rest of the window at once, not at the next hour. A plan made before the pause is never used again, and a calculation that was still running while the switch changed is never shown either: it is made again.
+- A run that is going on when the switch is turned off ends there. Switching on again is a new start: it counts against *Most starts per window*, and the minimum run time of the run that ended does not hold it. With *In one go*, or when it was the last allowed start, the rest of the window may not run at all.
+- The diagnostics download of a flexible load shows the switch as `runtime.planning` (`true` = planning on). The battery's debug export leaves out the section of the flexible loads in its overview text (their names and run times); no other flexible-load data is added to it.
+- The switch keeps its state across a Home Assistant restart and a reload of the entry. It is not in a backup: a load that is set up again after a restore starts with the switch on, and an existing load keeps its state.
+
+An example that plans the pump only while the pool cover is open:
+
+```yaml
+alias: Pool pump planned only while the cover is open
+triggers:
+  - trigger: state
+    entity_id: cover.pool_cover
+  - trigger: homeassistant
+    event: start
+actions:
+  - if:
+      - condition: state
+        entity_id: cover.pool_cover
+        state: "open"
+    then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.pool_pump_planning
+    else:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.pool_pump_planning
+mode: restart
+```
+
+When the cover closes during a run, the switch goes off and that run ends there (your automation switches the pump off, as above). When the cover opens again the switch goes on and the rest of the window is planned as a new start: it counts against *Most starts per window*, and with *In one go* or as the last allowed start it may not run at all.
 
 ## Run time and restarts
 
@@ -224,7 +290,7 @@ mode: restart
   sensor on, or without one the binary sensor on). If it is not known whether the start of that run was already
   counted, it is counted again: the number of starts is never too low. The run time is restored before the entities
   are added, so the binary sensor's first state already shows a restored minimum run time.
-- The state of the binary sensor itself is never restored: the plan is made again.
+- The state of the binary sensor itself is never restored: the plan is made again. The planning switch is kept in the same file, so it survives a restart and a reload, also while the settings are invalid (then only the switch is written, no run time). It is not in a backup: a load set up again after a restore starts with the switch on.
 - **A run is held, not ended, while there is no plan.** If the home battery is missing, not loaded (also while it
   reloads), has no prices yet, or the calculation fails (`reason` on the binary sensor says which), BattMind plans without
   any price: nothing new starts, and the binary sensor is on only for the rest of the minimum run time of a run that
@@ -280,6 +346,7 @@ minimum run time and the number of starts, and uses the price interval of your p
 | `no_prices` | there is no known price in the rest of the window (`no_real_prices`) |
 | `waiting` | the time is outside the window and the next window has no price yet (`window_not_priced`), or not enough of it to plan anything (`waiting_for_prices`) |
 | `insufficient_window` | the run time still needed no longer fits in what is left of the window, with the minimum run time and the most starts. Everything that still fits is planned. `reason` `window_too_short` or `no_starts_left` (all starts used, e.g. after a run ended by a long outage: see [Run time and restarts](#run-time-and-restarts)) |
+| `paused` | the planning switch is off (`reason` `paused`): nothing is planned or run, and the run time already done in this window is kept. Switch planning on to plan the rest of the window at once |
 
 `reason` `work_budget` comes with `prices_pending`, `no_prices` or `waiting`. The prices have so many gaps that the
 calculation was kept small by planning time without a price together with priced time, so the plan waits instead of
@@ -300,6 +367,7 @@ after the start, before the first calculation, and with invalid settings.
 | `no_price_provider` | the home battery's prices are not ready yet |
 | `invalid_settings` | the stored settings cannot be planned: open *Configure* and save them again |
 | `error` | the calculation failed: see the log |
+| `paused` | the planning switch is off (see [Pause the planning](#pause-the-planning)) |
 
 **The binary sensor is off right after a restart.** It comes on again when the plan has been made and says the load
 should run now, which needs the home battery to be loaded and to have made its first calculation (usually within a few

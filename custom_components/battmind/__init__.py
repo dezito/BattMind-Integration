@@ -45,7 +45,13 @@ from .coordinator import BattMindCoordinator
 from .coordinator.flexible import BattMindFlexibleLoad, async_remove_flexible_store
 from .coordinator.site import BattMindSite
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
-from .management.dashboard_build import async_remove_dashboard_file, async_setup_dashboard, clear_old_cards_issue
+from .management.dashboard_build import (
+    async_listen_flexible_registry,
+    async_refresh_flexible_dashboards,
+    async_remove_dashboard_file,
+    async_setup_dashboard,
+    clear_old_cards_issue,
+)
 from .management.frontend import async_load_cards, async_unload_cards
 from .management.dependency_checks import remove_issues
 from .management.action_store import async_remove_action_store
@@ -636,8 +642,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> 
         # the counters first: the entities' first state is then the restored one (never the full hours, never off in a lock)
         await load.async_restore()
         await hass.config_entries.async_forward_entry_setups(entry, FLEXIBLE_PLATFORMS)
+        entry.async_on_unload(async_listen_flexible_registry(hass, entry))
         entry.async_on_unload(entry.add_update_listener(_async_update_listener))
         await load.async_start()
+        # the battery's dashboard names this load's entities: its section is made again (their ids exist now)
+        await async_refresh_flexible_dashboards(hass)
         return True
     coordinator = BattMindCoordinator(hass, entry)
     entry.runtime_data = coordinator
@@ -670,6 +679,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
         unloaded = await hass.config_entries.async_unload_platforms(entry, FLEXIBLE_PLATFORMS)
         if unloaded and isinstance(load := getattr(entry, "runtime_data", None), BattMindFlexibleLoad):
             await load.async_stop()
+        if unloaded:  # its section goes from the batteries' dashboards (this entry is left out even while its entities are registered)
+            await async_refresh_flexible_dashboards(hass, exclude_entry_id=entry.entry_id)
         return unloaded
     # a running test of the automation puts BattMind's own action back first: with the entities gone nothing can publish it
     if (coordinator := getattr(entry, "runtime_data", None)) is not None:

@@ -28,7 +28,7 @@
           "contiguous": "Kør alle timerne i ét stræk.",
           "max_starts": "Højst så mange kørsler pr. vindue. 0 = ingen grænse.",
           "running_entity_id": "En kontakt, binary sensor, input boolean eller lampe, der er tændt, mens forbrugeren kører: den tid, den er tændt, tæller som driftstid. Uden den tæller den tid, binary sensoren “Kør nu” er tændt.",
-          "power_kw": "Lastens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
+          "power_kw": "Forbrugerens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
         }
       },
       "solar_forecast_source": {
@@ -688,7 +688,7 @@
           "contiguous": "Kør alle timerne i ét stræk.",
           "max_starts": "Højst så mange kørsler pr. vindue. 0 = ingen grænse.",
           "running_entity_id": "En kontakt, binary sensor, input boolean eller lampe, der er tændt, mens forbrugeren kører: den tid, den er tændt, tæller som driftstid. Uden den tæller den tid, binary sensoren “Kør nu” er tændt.",
-          "power_kw": "Lastens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
+          "power_kw": "Forbrugerens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
         }
       },
       "solar_forecast_source": {
@@ -1545,6 +1545,9 @@
   },
   "entity": {
     "switch": {
+      "flexible_planning": {
+        "name": "Planlægning"
+      },
       "surplus_battery_first": {
         "name": "Husbatteriet først i soloverskuddet"
       },

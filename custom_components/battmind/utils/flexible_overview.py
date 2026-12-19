@@ -1,0 +1,130 @@
+"""The flexible loads of a battery in its overview text: one short line per load, after the plan section.
+
+The lines are built on the event loop from the entities of the loads (the values the dashboard shows), never in the worker
+thread: the engine writes FLEXIBLE_OVERVIEW_MARKER where the section goes, and the coordinator replaces it whenever a load
+changes. Without a marker (the default text) the section is added at the end. With no load the text is unchanged."""
+
+from __future__ import annotations
+
+import datetime
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.util import dt as dt_util
+
+FLEXIBLE_OVERVIEW_MARKER = "<!--battmind-flexible-->"
+# the statuses that say why nothing is planned (translated as the dashboard does)
+WAITING_STATUSES = frozenset({"prices_pending", "no_prices", "waiting", "insufficient_window", "invalid_settings", "paused"})
+# the runtime reasons of a load without a plan: its plan is unknown, not "nothing planned"
+NO_PLAN_REASONS = frozenset({"no_battery", "battery_not_loaded", "no_price_provider", "error"})
+_UNKNOWN_STATES = ("unknown", "unavailable")
+# characters that Markdown or HTML would read in a load's title (and a line break, which would end the list item)
+_MARKDOWN_SPECIAL = str.maketrans({"\\": "\\\\", "`": "\\`", "*": "\\*", "_": "\\_", "[": "\\[", "]": "\\]", "|": "\\|", "<": "&lt;", ">": "&gt;", "\n": " ", "\r": " "})
+
+
+@dataclass(frozen=True)
+class FlexibleSummary:
+    """One load as the overview shows it: plain values, read from its entities on the event loop."""
+
+    title: str
+    running_until: datetime.datetime | None = None  # the local end of the run that is on now
+    next_run: tuple[datetime.datetime, datetime.datetime] | None = None  # the local start and end of the next run
+    status: str | None = None
+    reason: str | None = None
+    next_known: bool = True  # False when the next start is unavailable: then no "none planned" is written
+
+
+def _when(value: Any) -> datetime.datetime | None:
+    """An ISO time as an aware local time (None when unreadable)."""
+    moment = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    return None if moment is None else dt_util.as_local(moment)
+
+
+def summary_from_states(title: str, run: Any, next_start: Any, now: datetime.datetime) -> FlexibleSummary:
+    """The summary of one load from its run-now entity (binary sensor) and next-start sensor (None when the state is missing).
+    The next run is the next-start state with its next_end attribute; the running end is the end of the block in the run
+    list that holds now. Both are the same values the dashboard shows."""
+    running_until = None
+    status = reason = None
+    runs: list[tuple[datetime.datetime, datetime.datetime]] = []
+    if run is not None:
+        status = run.attributes.get("status")
+        reason = run.attributes.get("reason")
+        for pair in run.attributes.get("runs") or ():
+            start, end = (_when(pair[0]), _when(pair[1])) if isinstance(pair, (list, tuple)) and len(pair) == 2 else (None, None)
+            if start is not None and end is not None:
+                runs.append((start, end))
+        if run.state == "on":
+            running_until = next((end for start, end in runs if start <= now < end), None)
+    next_run = None
+    next_known = run is not None  # the run entity says what is planned; without it nothing is known
+    if next_start is not None:
+        # the next-start sensor: a time, or unknown (no next run) or unavailable (not known)
+        next_known = next_start.state != "unavailable"
+        if next_start.state not in _UNKNOWN_STATES:
+            start, end = _when(next_start.state), _when(next_start.attributes.get("next_end"))
+            if start is not None and end is not None:
+                next_run = (start, end)
+    elif runs:
+        # the next-start entity is disabled or missing: the first run of the run-now entity that is still to come
+        upcoming = [(start, end) for start, end in runs if start >= now]
+        next_run = min(upcoming, default=None)
+    return FlexibleSummary(title, running_until, next_run, status, reason, next_known)
+
+
+def _end_text(start: datetime.datetime, end: datetime.datetime) -> str:
+    """The end of a run as the dashboard writes it: the clock, with its date only when it is another day than the start."""
+    return end.strftime("%H:%M") if end.date() == start.date() else end.strftime("%Y-%m-%d %H:%M")
+
+
+def _markdown(text: str) -> str:
+    """A title as plain text in the Markdown of the overview: its special characters are escaped, a line break is a space."""
+    return text.translate(_MARKDOWN_SPECIAL)
+
+
+def _line(summary: FlexibleSummary, t: Callable[..., str], today: datetime.date) -> str:
+    next_text = None
+    if summary.next_run is not None:
+        start, end = summary.next_run
+        next_text = f"{start.strftime('%Y-%m-%d %H:%M')}–{_end_text(start, end)}"
+    if summary.running_until is not None:
+        end = summary.running_until
+        until = end.strftime("%H:%M") if end.date() == today else end.strftime("%Y-%m-%d %H:%M")
+        running = t("ui.flexible_overview.running_until", end=until)
+        return f"{running} · {next_text}" if next_text else running
+    if next_text is not None:
+        return next_text
+    if summary.reason in NO_PLAN_REASONS:  # a battery that is missing or not ready: unknown, not "no prices" or "none planned"
+        return t("ui.flexible_overview.unknown")
+    if summary.status in WAITING_STATUSES:
+        return t(f"dashboard.flex_status_{summary.status}")
+    if summary.status in ("planned", "done") and summary.next_known:
+        return t("ui.flexible_overview.none_planned")
+    return t("ui.flexible_overview.unknown")
+
+
+def render_section(loads: Sequence[FlexibleSummary], t: Callable[..., str], today: datetime.date) -> str:
+    """The section (a bold heading and one line per load), or "" without a load."""
+    if not loads:
+        return ""
+    lines = [f"**{t('ui.flexible_overview.heading')}**"]
+    lines.extend(f"- **{_markdown(load.title)}**: {_line(load, t, today)}" for load in loads)
+    return "\n".join(lines)
+
+
+def with_section(text: str, section: str) -> str:
+    """The overview text with its flexible section: in place of the marker (its line is removed with the marker when the section
+    is empty, so the text is the same as without a marker); without a marker the section is added at the end."""
+    if FLEXIBLE_OVERVIEW_MARKER not in text:
+        return f"{text}\n{section}" if section else text
+    if section:
+        return text.replace(FLEXIBLE_OVERVIEW_MARKER, section, 1)
+    if f"{FLEXIBLE_OVERVIEW_MARKER}\n" in text:
+        return text.replace(f"{FLEXIBLE_OVERVIEW_MARKER}\n", "", 1)
+    return text.replace(FLEXIBLE_OVERVIEW_MARKER, "", 1)
+
+
+def without_marker(text: str) -> str:
+    """The text as the history keeps it: the marker removed (the section is not part of the plan's own text)."""
+    return with_section(text, "")

@@ -1,8 +1,8 @@
 # Dashboard cards (bundled frontend)
 
 Plan and reference for moving the generated dashboard off third-party Lovelace cards and onto cards that ship inside
-the integration. BattMind and Cable Juice Planner follow the same plan; this file is the same in both repositories
-except for the names in the examples.
+the integration. BattMind and Cable Juice Planner follow the same plan; each repository has its own copy of this file
+with its own integration's names, and the copies are developed independently.
 
 ## Decisions (user)
 
@@ -12,8 +12,8 @@ except for the names in the examples.
 - The cards ship inside the integration and are available whenever it is installed. They are never published as a
   separate HACS or marketplace card, and the integration never writes Lovelace resources.
 - BattMind and Cable Juice Planner each have their own copy of the cards (`battmind-*` and `cjp-*` elements), even
-  where they do the same. The copies look and behave the same: general changes are made in both repositories in the
-  same change; only integration-specific parts differ.
+  where they do the same. Each copy is changed in its own repository, when that integration needs the change; nothing
+  keeps the two in step, and the integration-specific parts differ.
 - The overview has no separate card for `sensor.<prefix>_current_charging_rule`. The status card takes its place, and
   the charging history (`sensor.<prefix>_charging_history`) takes the status card's old place.
 - Headings have two levels in both dashboards: a group heading is `heading_style: title` (a span 4 section of its own),
@@ -23,7 +23,7 @@ except for the names in the examples.
   exists; its content shows while the boolean is on.
 - A user's saved copy of the dashboard is not rewritten. When the generated dashboard changes card types and the user
   has a saved copy, a repair tells them to reset the dashboard to get the new cards.
-- The card tests (JavaScript) live in the repository (`tests/frontend/`, the same folder in both).
+- The card tests (JavaScript) live in the repository (`tests/frontend/`).
 
 ## Architecture
 
@@ -35,21 +35,21 @@ except for the names in the examples.
   content, so a new release is not served from the browser cache.
 - Registry swap: Home Assistant frontends before 20261028 (Core before 2026.11) could run the extra modules before their
   scoped registry polyfill replaced `window.customElements`, so the elements sat in a registry the dashboard no longer
-  reads (*Custom element doesn't exist*). The shared code watches `window.customElements` for a minute and, when it is
+  reads (*Custom element doesn't exist*). The general code watches `window.customElements` for a minute and, when it is
   swapped, defines every element again in the new registry with the same class, then stops (`tests/frontend/registry_swap_test.js`).
 - Elements (BattMind): `battmind-chart-card` (apexcharts-card compatible config and history-graph style config),
   `battmind-template-card` (config-template-card compatible), `battmind-status-card`, `battmind-calendar-card`,
   `battmind-demo-card` and `battmind-effects-panel` (the debug tab), and the view strategy
   `ll-strategy-view-battmind-effects`, and `battmind-markdown-card`, `battmind-heading-card` and
   `battmind-progress-card`. Cable Juice Planner has the same set with the `cjp-` prefix, without the calendar (the progress
-  card is registered too, as shared code, but its dashboard has no progress bar).
+  card is registered too, as general code, but its dashboard has no progress bar).
 - Global names (the `window` helper object, `window.customCards` entries, the localStorage key for the demo toggles)
   carry the integration prefix. The synced-cursor window event `em-cursor` is shared on purpose, so charts of both
-  integrations on one page follow each other; its detail format is identical in both files.
+  integrations on one page follow each other only while both use the same event name and detail format.
 - Card picker: the chart and status cards' `window.customCards` entries carry `getEntitySuggestion` (Home Assistant
   2026.6+), so the picker suggests them for an entity: only for a sensor of the integration itself (its entity
   registry platform), the chart card with the sensor's history for a number or a sensor with a unit, the status card
-  for a battery level or a power. Shared code; the other cards have no suggestion.
+  for a battery level or a power. General code; the other cards have no suggestion.
 - Column detail: a click on a column of a chart with column series picks it (`_sel`, one timestamp). The other columns fade to
   30 % and a panel replaces the key-figure tiles above the plot: a tile per series with its value there and the change from the
   point before it, and the total of a stack. A series with `show.in_chart: false` is listed in the panel without being drawn, which
@@ -57,12 +57,12 @@ except for the names in the examples.
   charts with columns (not the forecast error heatmap); `detail: true` / `false` overrides it. The running month or day is not
   compared with a whole one (the tile says so), and a chart with an x formatter of its own (stand-in dates) has no comparison.
   The panel or the tiles sit in a fixed `.slot` element before the plot: the morphing render pairs children by position, so an
-  element that comes and goes in front of the plot would hand the plot's listeners to another element. Shared code; the tests
+  element that comes and goes in front of the plot would hand the plot's listeners to another element. General code; the tests
   are in `tests/frontend/detail_test.js`.
 - Presets and the visual editor: a chart card with `preset: <name>` (and optionally `entity:`) needs no series, axes or code of its
   own, so the cards are usable on a page of the user's own. Every card has a visual editor (`static getConfigForm()` with
   `assertConfig`, which sends a card with series of its own, or a status row with options of its own, to the YAML editor). The
-  engine is shared code: `expandPreset(config, hass)` builds the full chart config once `hass` exists (the card shows why when it
+  engine is general code: `expandPreset(config, hass)` builds the full chart config once `hass` exists (the card shows why when it
   cannot: no sensor, a sensor of another kind, no plan yet) and retries when the entity registry or a sensor it waits for changes;
   keys the user sets win over the preset's (`merge`). The chosen sensor must end in the preset's key (`sensor.<base>_<key>`); the
   base of its name decides the sibling sensors and renames the preset's default names (`SPEC.baseDefault`), so a second entry (instance,
@@ -93,17 +93,17 @@ except for the names in the examples.
   `tests/frontend/generated_parity.js` compares each chart with the preset card's (with the sensor named and with only the preset chosen),
   and checks the texts of the visual editor. A hand-written preset (`build(options, texts, context)`) is possible and is how
   `tests/frontend/preset_engine_test.js` tests the engine on its own.
-- Shared code sits between `/* ---- shared ---- */` and `/* ---- end shared ---- */`. Integration-specific code (status
+- General code sits between `/* ---- general ---- */` and `/* ---- end general ---- */`. Integration-specific code (status
   tiles and insights, calendar, demo scenarios, element names) is outside those regions.
 - Live values come from the card config that the dashboard builder writes from the config entry, not from guessing:
   the "you are here" markers (`live` on the charts, both) and BattMind's status card (`live`: battery level, battery
   power, house consumption, solar production; a sensor that is not configured is left out). Cable Juice Planner's
   status card gets `hero` while the simulation is on; otherwise its rows' units and names decide.
 - A row of the status card (an entry of `entities` given as an object) can have `hide_unavailable: true`: the row is left out
-  while its entity is unavailable (an entity that exists only for some set-ups, e.g. the charger select of a car). Shared code.
+  while its entity is unavailable (an entity that exists only for some set-ups, e.g. the charger select of a car). General code.
 - Battery power under `BAT_IDLE_W` (100 W) is the battery's own standby use, from 100 W it charges or discharges: the
   status card's gauge says idle, the chip says Battery in the neutral colour, and the gauge glow, stripe, sky, icon
-  motion and flow dots stay off (the aurora keeps its neutral colours). Shared code.
+  motion and flow dots stay off (the aurora keeps its neutral colours). General code.
 - Analysis charts carry `analysis: true` in the template; the analysis-only effects need it.
 - In-card texts are tables inside the JavaScript, in every dashboard language (`da`, `de`, `en`, `pl`, `uk`; Cable
   Juice Planner also `en-GB`, which falls back to `en`). A Python test checks that every table has the same keys in
@@ -141,10 +141,10 @@ the entry. A user's own other cards (for example Mushroom or card-mod) do not ra
 
 ## Status
 
-- Done in both integrations: phases 1 to 5 (the card file with the shared regions and every element above, the loading
+- Done in both integrations: phases 1 to 5 (the card file with the general regions and every element above, the loading
   in Python, the template and builder, the read-more texts in every language, the removed card requirements and the
   saved-copy repair) with their Python tests, and phase 6 (the JavaScript tests in `tests/frontend/`, run by
-  `tests/test_frontend_js.py`; `tests/test_frontend_shared.py` compares the shared parts with the sibling repository).
+  `tests/test_frontend_js.py`).
 - Done: phase 7 (HA-dev: the generated dashboards use only the bundled and built-in cards, the debug tab shows with
   its boolean, the price chart check passes, no errors or blocking calls in the log; checked in the browser) and
   phase 8 (docs, the final reviews and their fixes, the full suites and Ruff). The migration is finished: the
@@ -159,7 +159,7 @@ the entry. A user's own other cards (for example Mushroom or card-mod) do not ra
 Both integrations follow the same phases; the status above says where they stand. Cable Juice Planner's
 `feature/charger-units` branch also changes the dashboard template and texts: the two meet at its merge.
 
-1. Card file: the cards without the mockup's mirror strategy and without the other integration's parts; shared
+1. Card file: the cards without the mockup's mirror strategy and without the other integration's parts; general
    regions marked; the demo and effects code kept for the debug tab.
 2. Python: static path and extra JS URL, single registration with several entries, cleanup on unload; tests.
 3. Template and builder: card types swapped, `card_mod` removed, built-in badges, `analysis: true` on the analysis
@@ -174,7 +174,7 @@ Both integrations follow the same phases; the status above says where they stand
    `mushroom-`, `timer-bar-`, `apexcharts-` or `config-template-`); every `custom:` type used is defined in the bundled
    JavaScript; the debug view only with the boolean; in-card text keys per language; the JavaScript tests in
    `tests/frontend/`, run by a pytest wrapper with Node (skipped with a reason when Node is missing; the GitHub runner
-   has Node), plus a check that the shared regions match the sibling repository's copy when it is available.
+   has Node).
 7. HA-dev: apply and check the dashboard, read the log for blocking calls, update the card install list in
    `ha-dev/devcontainer/start.sh`.
 8. Docs, reviewer, the full test suite once, Ruff.

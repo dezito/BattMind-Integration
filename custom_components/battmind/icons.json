@@ -123,6 +123,12 @@
       }
     },
     "switch": {
+      "flexible_planning": {
+        "default": "mdi:calendar-check",
+        "state": {
+          "off": "mdi:calendar-remove"
+        }
+      },
       "automation_test_run": {
         "default": "mdi:test-tube",
         "state": {

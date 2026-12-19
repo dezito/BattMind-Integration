@@ -163,9 +163,22 @@ class BattMindFlexibleSensor(BattMindFlexibleEntity, SensorEntity):
             return self.load.price_currency() or self.load.hass.config.currency
         return super().native_unit_of_measurement
 
+    _run: tuple | None = None  # the next run of the write in progress (set by _what_is_shown())
+
     def _what_is_shown(self) -> tuple[Any, ...]:
-        # the unit too: the currency of the cost comes with the battery's price sensors, after the value may have stayed the same
-        return (self.native_value, self.native_unit_of_measurement)
+        # the next run is worked out once per write: the state and its next_end come from the same run
+        self._run = self.load.next_run() if self._key == FLEXIBLE_NEXT_START_KEY else None
+        # the unit too: the currency of the cost comes with the battery's price sensors, after the value may have stayed the same;
+        # the end of the next run comes with its start (the same run)
+        return (self.native_value, self.native_unit_of_measurement, self.extra_state_attributes)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self._key != FLEXIBLE_NEXT_START_KEY:
+            return None
+        # the end of the run the next start is (BattMindFlexibleLoad.next_run(), the same run, in real time); None without a run
+        run = self._run
+        return {"next_end": None if run is None else run[1].isoformat(timespec="minutes")}
 
     @property
     def native_value(self) -> datetime.datetime | float | None:
@@ -176,7 +189,9 @@ class BattMindFlexibleSensor(BattMindFlexibleEntity, SensorEntity):
             value = cost if self._key == FLEXIBLE_PLANNED_COST_KEY else energy
             return None if value is None else round(value, 2)
         if self._key == FLEXIBLE_NEXT_START_KEY:
-            return load.upcoming(load.next_start(load.now_local()))  # in the repeated autumn hour: the pass still to come
+            # the start of the same run as next_end (next_run()): in the repeated autumn hour the pass still to come
+            run = self._run
+            return None if run is None else run[0]
         need = load.need_seconds()
         return None if need is None else round(need / 3600, 2)
 

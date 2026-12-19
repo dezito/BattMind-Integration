@@ -1,6 +1,6 @@
 """The bundled dashboard cards: served by the integration, loaded on every page once, and the card file itself.
 
-The card file is JavaScript, so its checks are text checks: the shared regions, the element names and the in-card text
+The card file is JavaScript, so its checks are text checks: the general regions, the element names and the in-card text
 tables (every language, the same keys). The card suite (rendering) is a JavaScript test folder of the repository, run
 with Node; it is added in a later phase.
 """
@@ -233,17 +233,17 @@ async def test_failing_config_entry_setup_still_succeeds_without_cards(
 
 # ---- the card file ----
 
-SHARED_RE = re.compile(r"/\* ---- shared ---- \*/(.*?)/\* ---- end shared ---- \*/", re.S)
+GENERAL_RE = re.compile(r"/\* ---- general ---- \*/(.*?)/\* ---- end general ---- \*/", re.S)
 INTEGRATION_RE = re.compile(r"/\* ---- integration ---- \*/(.*?)/\* ---- end integration ---- \*/", re.S)
-# names of other integrations or their sensors: none may appear in the shared regions (the Tesla product name
+# names of other integrations or their sensors: none may appear in the general regions (the Tesla product name
 # "powerwall" is allowed; only the BattMind action name is not)
-FORBIDDEN_IN_SHARED = re.compile(
+FORBIDDEN_IN_GENERAL = re.compile(
     r"battmind|cjp|Cable Juice|charge_timestamps|battery_level_flow|battery_forecast|charging_watts|charge_plan"
     r"|distance_forecast|powerwall_action|charger_action",
     re.I,
 )
 LANGUAGES = ("da", "en", "de", "pl", "uk")
-# the in-card text tables: top-level constants in the shared region, and the SPEC.txt tables that extend three of them
+# the in-card text tables: top-level constants in the general region, and the SPEC.txt tables that extend three of them
 TEXT_TABLES = ("TXT", "LTXT", "STATUS_TXT", "INSIGHT_TXT", "ZOOM_W", "SOLAR_TXT", "AVG_TXT", "SPOT_TXT", "DEBUG_OFF_TXT")
 SPEC_TEXT_TABLES = ("LTXT", "STATUS_TXT", "INSIGHT_TXT")
 
@@ -331,7 +331,7 @@ def _shape(value: str) -> tuple[str, Any]:
 
 
 def _text_sources(name: str) -> dict[str, list[str]]:
-    """Language -> the source texts of its value: the shared table's, then the SPEC.txt table's for the extended ones."""
+    """Language -> the source texts of its value: the general table's, then the SPEC.txt table's for the extended ones."""
     top = re.search(rf"^const {name} = (?=\{{)", JS, re.M)
     assert top, f"const {name} is missing"
     sources = {lang: [value] for lang, value in _language_values(JS[top.end() : _value_end(JS, top.end())]).items()}
@@ -365,34 +365,34 @@ def test_shape_counts_every_key_whatever_its_value() -> None:
 
 
 def test_card_file_has_the_marked_regions() -> None:
-    shared = SHARED_RE.findall(JS)
+    general = GENERAL_RE.findall(JS)
     integration = INTEGRATION_RE.findall(JS)
-    assert len(shared) == 2
+    assert len(general) == 2
     assert len(integration) == 1
-    # shared, integration, shared: the integration's own parts sit between the two shared regions
-    first_end = JS.index("/* ---- end shared ---- */")
+    # general, integration, general: the integration's own parts sit between the two general regions
+    first_end = JS.index("/* ---- end general ---- */")
     assert first_end < JS.index("/* ---- integration ---- */") < JS.index("/* ---- end integration ---- */")
-    assert JS.index("/* ---- end integration ---- */") < JS.rindex("/* ---- shared ---- */")
+    assert JS.index("/* ---- end integration ---- */") < JS.rindex("/* ---- general ---- */")
 
 
-def test_shared_regions_name_no_integration() -> None:
-    for block in SHARED_RE.findall(JS):
-        match = FORBIDDEN_IN_SHARED.search(block)
-        assert match is None, f"integration-specific name {match.group(0)!r} in a shared region"
+def test_the_general_regions_name_no_integration() -> None:
+    for block in GENERAL_RE.findall(JS):
+        match = FORBIDDEN_IN_GENERAL.search(block)
+        assert match is None, f"integration-specific name {match.group(0)!r} in a general region"
 
 
 def test_elements_are_defined_with_the_integration_prefix() -> None:
-    shared = "".join(SHARED_RE.findall(JS))
+    general = "".join(GENERAL_RE.findall(JS))
     integration = "".join(INTEGRATION_RE.findall(JS))
     assert "prefix: 'battmind'" in integration
     for suffix in ("chart-card", "template-card", "status-card", "demo-card", "effects-panel"):
-        assert f"`${{P}}-{suffix}`" in shared, suffix
-    assert "`ll-strategy-view-${P}-effects`" in shared
+        assert f"`${{P}}-{suffix}`" in general, suffix
+    assert "`ll-strategy-view-${P}-effects`" in general
     assert "['battmind-calendar-card', EmCalendarCard]" in integration  # the integration's own element
     for card_type in ("battmind-chart-card", "battmind-status-card", "battmind-calendar-card"):
         assert f"type: '{card_type}'" in integration, card_type
-    assert "window.customCards" in shared
-    assert "window[`__${P}Cards`]" in shared
+    assert "window.customCards" in general
+    assert "window[`__${P}Cards`]" in general
 
 
 @pytest.mark.parametrize("name", TEXT_TABLES)

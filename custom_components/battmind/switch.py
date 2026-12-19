@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import (
+    FLEXIBLE_PLANNING_KEY,
     AUTOMATION_TEST_RUN_SWITCH,
     DOMAIN,
     SWITCH_SETTINGS,
@@ -21,13 +22,17 @@ from .const import (
     unsupported_switches,
 )
 from .coordinator import BattMindCoordinator
-from .entity import BattMindEntity, BattMindUpdatingEntity
+from .coordinator.flexible import BattMindFlexibleLoad
+from .entity import BattMindEntity, BattMindFlexibleEntity, BattMindUpdatingEntity
 
 # the entities read the coordinator's data and change only the integration's own settings
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    if isinstance(entry.runtime_data, BattMindFlexibleLoad):  # a flexible load: its planning switch
+        async_add_entities([BattMindFlexiblePlanningSwitch(entry.runtime_data)])
+        return
     coordinator: BattMindCoordinator = entry.runtime_data
     # removed settings: deactivate_script (automations are switched off instead) and
     # optimizer_shadow_plan (the optimisation is always calculated)
@@ -39,6 +44,27 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     async_add_entities(BattMindWhatIfSwitch(coordinator, key, info) for key, info in WHAT_IF_INPUT_SWITCHES.items())
     async_add_entities([BattMindWhatIfRunSwitch(coordinator, "switch", WHAT_IF_RUN_SWITCH)])
     async_add_entities([BattMindAutomationTestSwitch(coordinator, "switch", AUTOMATION_TEST_RUN_SWITCH)])
+
+
+class BattMindFlexiblePlanningSwitch(BattMindFlexibleEntity, SwitchEntity):
+    """The planning of a flexible load: on (the default) plans its runs; off pauses it (status paused, no run). An automation
+    can switch it, e.g. on only while a condition holds. The state is kept in the load's store (coordinator/flexible.py)."""
+
+    def __init__(self, load: BattMindFlexibleLoad) -> None:
+        super().__init__(load, "switch", FLEXIBLE_PLANNING_KEY)
+
+    def _what_is_shown(self) -> tuple[Any, ...]:
+        return (self.is_on,)
+
+    @property
+    def is_on(self) -> bool:
+        return self.load.planning
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.load.set_planning(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.load.set_planning(False)
 
 
 class BattMindSwitch(BattMindEntity, SwitchEntity, RestoreEntity):
