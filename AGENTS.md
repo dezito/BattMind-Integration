@@ -508,17 +508,26 @@ private agent memory). Update or remove a note when it stops being true.
 - `power_values_db` and `solar_available_db` keep one row per date and clock hour, so a retried `hour_end` replaces its
   own row (in the repeated autumn hour the second replaces the first). The solar kWh sensor counts each hour once
   (`_solar_kwh_hour`), also when every `hour_end` attempt fails.
+- Naive clock hours are read as local time with fold 0: a repeated autumn hour is two real hours behind one clock key, and a
+  missing spring hour has no value. Known limitations are locked in `tests/test_dst_regression.py`; fixing one changes the
+  economics and needs an explicit decision.
 - Consumption forecast by weekday (user decisions): the three forecast types stay; the rows of an hour are those of the
   same weekday once at least `WEEKDAY_MIN_DAYS` (4) of them have a number, else every day's (`weekday_rows()` in
   `utils/consumption_history.py`, byte-identical with Cable Juice Planner, with `tests/test_consumption_history.py`). Every
   reader of the consumption history for a forecast goes through it: the plan (`consumption_forecast_values()`, also for
   reserve and storm), the 48 hour correction (each past hour against its own weekday) and the solar surplus
-  (`get_solar_kwh_forecast()`). The learning gate (`consumption_days_known()`) still counts every day. The history default
+  (`get_solar_kwh_forecast()`) and the pure-forecast backtest of the analysis. The learning gate (`consumption_days_known()`) still counts every day. The history default
   is 56 days; options version 2 (entry minor version, `"options_version"` of a backup, `upgrade_options()` in
   `const/config.py`) turns a stored 15 (the old default) into 56 for an entry, an older backup and the PyScript import; a
   value set after that is never changed. An export writes the options in that form (`upgrade_options(entry.options,
   entry.minor_version)`), also for an entry not migrated yet. The trend forecast of an hour's consumption is never below
   0 (over 4 weekday rows a falling trend can point there: more to sell, less reserve).
+- The pure-forecast backtest (`utils/forecast_metrics.py`, stored as `analysis_db["forecast_backtest"]`) is display-only: it
+  never feeds the plan, the forecast type or `auto_forecast_type`. It runs once a day at the end of an hour on the worker
+  thread. A target uses only rows of strictly earlier dates, selected by `weekday_rows()`, and needs 7 earlier rows and both
+  naive rows (same hour yesterday, same weekday last week); otherwise it is skipped for every type. Skill is None below 30
+  targets or when the naive MAE is 0. The module is stdlib-only and byte-identical with Cable Juice Planner; change both files
+  together (`tests/test_forecast_metrics.py` loads it by file path).
 - The power axis of the efficiency chart on the analysis page ends at `efficiency_curves.max_power` (user decision): the
   highest of *Max charging power*, *Max discharging power* and every measured step, never a configured curve point above
   them. The chart sits in a `battmind-template-card` that puts it into the generators and the axis formatters (no
