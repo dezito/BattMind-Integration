@@ -1158,6 +1158,7 @@ async def test_the_diagnostics_of_a_flexible_load_name_no_entity(hass: HomeAssis
     # the name the user gave the load (it can name a person or a place) is not exported either
     assert diagnostics["options"]["name"] == "<set>" and '"pool"' not in text
     assert diagnostics["runtime"]["plan"]["status"] == "planned"
+    assert diagnostics["runtime"]["planning"] is True  # the planning switch is part of the diagnostics (not a name or an entity)
 
 
 # --------------------------------------------------------------------------- #
@@ -1303,14 +1304,14 @@ async def test_an_older_flexible_entry_keeps_its_options(hass: HomeAssistant, fr
 
 
 async def test_without_a_power_the_entities_and_their_attributes_are_the_same_as_before(hass: HomeAssistant, freezer) -> None:
-    """Characterisation: an entry without power_kw has exactly the three entities it had before the power was added."""
+    """Characterisation: an entry without power_kw has exactly the three entities it had before the power was added, and the planning switch."""
     _battery(hass, _provider(_hourly(DAY, {3: 0.2, 4: 0.3})))
     entry = await _start(hass, freezer, _at(DAY, 0, 30), hours=2)
     entity_ids = {item.entity_id for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
-    assert entity_ids == {"sensor.pool_next_start", "sensor.pool_remaining", "binary_sensor.pool_run_now"}
+    assert entity_ids == {"sensor.pool_next_start", "sensor.pool_remaining", "binary_sensor.pool_run_now", "switch.pool_planning"}
     assert hass.states.get("sensor.pool_planned_cost") is None and hass.states.get("sensor.pool_planned_energy") is None
     assert set(hass.states.get("sensor.pool_remaining").attributes) == {"friendly_name", "unit_of_measurement", "device_class"}
-    assert set(hass.states.get("sensor.pool_next_start").attributes) == {"friendly_name", "device_class"}
+    assert set(hass.states.get("sensor.pool_next_start").attributes) == {"friendly_name", "device_class", "next_end"}
 
 
 async def test_with_a_power_the_planned_cost_and_energy_of_the_remaining_runs_are_shown(hass: HomeAssistant, freezer) -> None:
@@ -1593,3 +1594,153 @@ async def test_the_cached_figures_follow_a_new_plan_in_the_same_minute_and_each_
                                                                      datetime.datetime.combine(DAY, datetime.time(5))),))
     assert _load(first).planned_figures_now() == pytest.approx((0.45, 1.5))  # 04:00-05:00 at 0.3: a new plan, the same minute
     assert _load(second).planned_figures_now() == pytest.approx((0.75, 3.0))
+
+# --------------------------------------------------------------------------- #
+# next_end: the end of the run the next start is, in real time (the same run)
+# --------------------------------------------------------------------------- #
+
+
+async def test_next_end_is_the_end_of_the_run_the_next_start_is(hass: HomeAssistant, freezer) -> None:
+    day = datetime.date(2026, 12, 20)
+    cheap = {datetime.time(1, 0), datetime.time(1, 15), datetime.time(1, 30), datetime.time(1, 45), datetime.time(2, 0),
+             datetime.time(2, 15), datetime.time(2, 30), datetime.time(2, 45), datetime.time(3, 0), datetime.time(3, 15),
+             datetime.time(3, 30), datetime.time(3, 45)}
+    _battery(hass, _provider(_quarters(day, cheap)))
+    await _start(hass, freezer, _at(day, 0, 30), hours=3)
+    assert hass.states.get("sensor.pool_next_start").state == "2026-12-20T00:00:00+00:00"  # 01:00 CET
+    assert hass.states.get("sensor.pool_next_start").attributes["next_end"] == "2026-12-20T04:00+01:00"
+
+
+async def test_next_end_crosses_midnight_with_its_own_date(hass: HomeAssistant, freezer) -> None:
+    day = datetime.date(2026, 12, 20)
+    late = {datetime.time(23, 0), datetime.time(23, 15), datetime.time(23, 30), datetime.time(23, 45)}
+    early = {datetime.time(0, 0), datetime.time(0, 15), datetime.time(0, 30), datetime.time(0, 45), datetime.time(1, 0),
+             datetime.time(1, 15), datetime.time(1, 30), datetime.time(1, 45)}
+    prices = {**_quarters(day, late), **_quarters(day + datetime.timedelta(days=1), early)}
+    _battery(hass, _provider(prices))
+    await _start(hass, freezer, _at(day, 21, 0), hours=3, window_start="22:00", window_end="06:00")
+    state = hass.states.get("sensor.pool_next_start")
+    assert state.state == "2026-12-20T22:00:00+00:00"  # 23:00 CET
+    assert state.attributes["next_end"] == "2026-12-21T02:00+01:00"
+
+
+@pytest.mark.parametrize(
+    ("start_utc", "cheap", "hours", "next_start", "next_end"),
+    [
+        # the first pass of the repeated autumn hour: the run ends at the first pass's 03:00 CEST = 02:00 CET
+        (_utc(2026, 10, 25, 0, 10), {datetime.time(2, 30), datetime.time(2, 45)}, 0.5,
+         "2026-10-25T00:30:00+00:00", "2026-10-25T02:00+01:00"),
+        # the second pass: the run lies in the second pass and ends at 03:00 CET
+        (_utc(2026, 10, 25, 1, 10), {datetime.time(2, 30), datetime.time(2, 45)}, 0.5,
+         "2026-10-25T01:30:00+00:00", "2026-10-25T03:00+01:00"),
+        # the missing spring hour: one block 01:30-03:30 that lasts one real hour
+        (_utc(2027, 3, 28, 0, 10), {datetime.time(1, 30), datetime.time(1, 45), datetime.time(3, 0), datetime.time(3, 15)}, 1.0,
+         "2027-03-28T00:30:00+00:00", "2027-03-28T03:30+02:00"),
+    ],
+)
+async def test_next_end_follows_real_time_at_the_daylight_saving_changes(hass: HomeAssistant, freezer, start_utc, cheap, hours,
+                                                                       next_start, next_end) -> None:
+    day = dt_util.as_local(start_utc).date()
+    _battery(hass, _provider(_quarters(day, cheap)))
+    await _start(hass, freezer, start_utc, contiguous=True, hours=hours)
+    state = hass.states.get("sensor.pool_next_start")
+    assert state.state == next_start and state.attributes["next_end"] == next_end
+    # the run lasts its hours in real time (the wall clock of the repeated hour or the missing spring hour is not the length)
+    assert datetime.datetime.fromisoformat(state.attributes["next_end"]) - datetime.datetime.fromisoformat(state.state) == datetime.timedelta(hours=hours)
+
+
+async def test_next_end_is_none_without_a_run(hass: HomeAssistant, freezer) -> None:
+    _battery(hass, None)
+    await _start(hass, freezer, _at(DAY, 0, 30), hours=2)
+    state = hass.states.get("sensor.pool_next_start")
+    assert state.state == "unknown" and "next_end" in state.attributes and state.attributes["next_end"] is None
+
+
+FOLD_DAY = datetime.date(2026, 10, 25)  # the autumn change: 03:00 CEST becomes 02:00 CET, so 02:00-03:00 wall time is repeated
+
+
+def _wall_instants(wall: datetime.datetime) -> list[datetime.datetime]:
+    """Every real (UTC) instant at which the Copenhagen wall clock shows this naive time (none in the missing hour, two in the
+    repeated one): an independent oracle for the passes, not the coordinator's own conversion."""
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Europe/Copenhagen")
+    found = []
+    for fold in (0, 1):
+        moment = wall.replace(tzinfo=zone, fold=fold)
+        if moment.replace(tzinfo=None) == wall:
+            found.append(moment.astimezone(datetime.UTC))
+    return sorted(set(found))
+
+
+FOLD_CHANGE = datetime.datetime(2026, 10, 25, 1, 0, tzinfo=datetime.UTC)  # 03:00 CEST = 02:00 CET
+
+
+def _oracle(runs: list[tuple[datetime.datetime, datetime.datetime]], now: datetime.datetime):
+    """The next run in real time: the earliest real start after now of any run, with the end of that run after the start. A run
+    that is on just before the change and whose wall time after the change lies outside it ends at the change (the first pass
+    ends there, and the plan is made again then); otherwise the end is the first real end after the start."""
+    best = None
+    for wall_start, wall_end in runs:
+        for start in _wall_instants(wall_start):
+            if start < now:
+                continue
+            ends = [end for end in _wall_instants(wall_end) if end > start]
+            if not ends:
+                continue
+            end = min(ends)
+            just_before = datetime.datetime(2026, 10, 25, 2, 59, 59)
+            after = datetime.datetime(2026, 10, 25, 2, 0)
+            if start < FOLD_CHANGE < end and wall_start <= just_before < wall_end and not wall_start <= after < wall_end:
+                end = FOLD_CHANGE
+            if best is None or start < best[0]:
+                best = (start, end)
+    return best
+
+
+@pytest.mark.parametrize(
+    ("cheap", "wall_runs"),
+    [
+        # a run in the first pass only: 02:15-02:45 (the repeated hour), so the second pass is a later run
+        ({datetime.time(2, 15), datetime.time(2, 30)}, [(datetime.datetime(2026, 10, 25, 2, 15), datetime.datetime(2026, 10, 25, 2, 45))]),
+        # a run that starts in the first pass and is cut at the change: 02:45-03:15 is on at 02:59 CEST and off at 02:00 CET
+        # (the first pass ends at 03:00 CEST = 02:00 CET, and the plan is made again there)
+        ({datetime.time(2, 45), datetime.time(3, 0)}, [(datetime.datetime(2026, 10, 25, 2, 45), datetime.datetime(2026, 10, 25, 3, 15))]),
+    ],
+)
+async def test_next_run_is_the_same_run_minute_by_minute_across_the_autumn_change(hass: HomeAssistant, freezer, cheap, wall_runs) -> None:
+    """Every minute of the repeated hour (and the hour before and after it): the next start and end come from one run, and they
+    are the real times the oracle gives. Covers now in the first pass, in the second pass, a run that starts in the first pass and
+    ends in the second, and a run that lies in the second pass only."""
+    _battery(hass, _provider(_quarters(FOLD_DAY, cheap)))
+    entry = await _start(hass, freezer, _utc(2026, 10, 24, 22, 0), contiguous=True, hours=0.5)
+    load = _load(entry)
+    assert load.plan is not None and list(load.plan.runs) == wall_runs, list(load.plan.runs)
+    moment = _utc(2026, 10, 25, 0, 0)
+    checked = 0
+    while moment <= _utc(2026, 10, 25, 3, 0):
+        freezer.move_to(moment)
+        expected = _oracle(wall_runs, moment)
+        run = load.next_run()
+        if expected is None:
+            assert run is None, moment
+        else:
+            assert run is not None, moment
+            assert (run[0].astimezone(datetime.UTC), run[1].astimezone(datetime.UTC)) == expected, moment  # UTC: PEP 495 ==
+            assert run[0].astimezone(datetime.UTC) < run[1].astimezone(datetime.UTC), moment  # the start is before the end (real)
+            assert run[0].astimezone(datetime.UTC) >= moment, moment  # still to come, never one already started
+        checked += 1
+        moment += datetime.timedelta(minutes=1)
+    assert checked == 181
+
+
+async def test_next_start_and_next_end_come_from_the_same_run(hass: HomeAssistant, freezer) -> None:
+    """The next-start sensor's start is the start of the run that next_end belongs to (one calculation, one result)."""
+    day = FOLD_DAY
+    _battery(hass, _provider(_quarters(day, {datetime.time(2, 15), datetime.time(2, 30)})))
+    entry = await _start(hass, freezer, _utc(2026, 10, 24, 22, 0), contiguous=True, hours=0.5)
+    await _move(hass, freezer, _utc(2026, 10, 25, 0, 50))  # after the first pass's run: the one still to come is in the second pass
+    state = hass.states.get("sensor.pool_next_start")
+    # the planner made the plan again after the first pass: its cheapest run left is 03:00-03:30 CET, and next_end is that run's end
+    assert state.state == "2026-10-25T02:00:00+00:00" and state.attributes["next_end"] == "2026-10-25T03:30+01:00"
+    assert list(_load(entry).plan.runs) == [(datetime.datetime(2026, 10, 25, 3, 0), datetime.datetime(2026, 10, 25, 3, 30))]

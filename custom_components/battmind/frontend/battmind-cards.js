@@ -2,19 +2,20 @@
  * renderer (no chart library), a config-template-card replacement, a status card, the demo cards and effect
  * switches of the debug tab, and the debug tab's view strategy.
  *
- * The code between the shared markers is the same in BattMind and Cable Juice Planner and must stay so: a general
- * change is made in both repositories. Each integration's own parts are in the integration region below (the SPEC
- * object). See docs/development/dashboard-cards.md.
+ * The code between the general markers is general dashboard code. This repository has its own copy of these cards and
+ * develops them on its own: a change is made here when this integration needs it, not synchronised with another
+ * repository. The integration's own parts are in the integration region below (the SPEC object). No integration name
+ * may appear in a general region (tests/test_frontend_cards.py). See docs/development/dashboard-cards.md.
  *
  * Supported apexcharts-card options: series (data_generator, data, type line/area/column, curve, color, opacity,
  * stroke_width, stroke_dash, unit, float_precision, yaxis_id, extend_to, group_by, color_threshold, show.*),
  * all_series_config, yaxis (id, min, max incl. ~soft, decimals, opposite, show, apex_config.title incl. style.color/tickAmount),
  * graph_span, span (start, end, offset; own: trim_to), now, header (title, show_states, colorize_states), stacked,
  * experimental.brush (zoom tabs), show.last_updated and apex_config (chart.height, stroke.curve/dashArray/width,
- * markers.size/discrete, dataLabels.enabled, tooltip.enabledOnSeries/x.format/x.formatter, xaxis.labels.format/
+ * markers.size/discrete, dataLabels.enabled, tooltip.enabledOnSeries/x.format/x.formatter/y.formatter, xaxis.labels.format/
  * formatter, xaxis.tickAmount, legend.show, fill gradient colorStops, noData.text).
  */
-/* ---- shared ---- */
+/* ---- general ---- */
 const H = 3600000, DAY = 86400000;
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const PALETTE = ['#2a8cff', '#22c55e', '#f5a524', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
@@ -1553,6 +1554,13 @@ class EmChartCard extends HTMLElement {
       if (!k || !tip || !cur || !dots) return;
       const ax = this._cfg.apex, tt = ax.tooltip || {}, en = Array.isArray(tt.enabledOnSeries) ? new Set(tt.enabledOnSeries) : null;
       const xfmt = evalFn((tt.x || {}).formatter), xformat = (tt.x || {}).format;
+      // tooltip.y.formatter (one for all series, or a list with one per series) writes the value of a row, e.g. with a second unit;
+      // without it, or when it fails, the value with the unit of the series
+      const yText = (d, v) => {
+        const f = evalFn(Array.isArray(tt.y) ? (tt.y[d.i] || {}).formatter : (tt.y || {}).formatter);
+        if (f) { try { const s = f(v, { seriesIndex: d.i, dataPointIndex: -1, w: k.fake.w }); if (s !== null && s !== undefined && s !== '') return String(s); } catch (e) { /* the plain value */ } }
+        return this._val(d.s, v);
+      };
       const r = plot.getBoundingClientRect(); const px = ev.clientX - r.left;
       if (px < k.x0 - 4 || px > k.x1 + 4) return;
       const t = k.vs + ((px - k.x0) / (k.x1 - k.x0)) * (k.ve - k.vs);
@@ -1589,7 +1597,7 @@ class EmChartCard extends HTMLElement {
         // a series without a value here is left out, instead of a row with a dash
         if (v === null || !isFinite(v)) continue;
         const shown = k.stack[d.i] ? (all.find((p) => p[0] === snap) || [0, v])[1] : v;
-        rows.push(`<div class="r"><i style="background:${this._color(d.s.color)}"></i><span>${esc(d.s.name || d.s.entity || '')}</span><b>${esc(this._val(d.s, shown))}</b></div>`);
+        rows.push(`<div class="r"><i style="background:${this._color(d.s.color)}"></i><span>${esc(d.s.name || d.s.entity || '')}</span><b>${esc(yText(d, shown))}</b></div>`);
         if (k.typeOf(d) !== 'column' && !k.heat) { const y = k.axisOf(d.s).Y(v); dotHtml += `<circle cx="${k.X(snap).toFixed(1)}" cy="${y.toFixed(1)}" r="4" style="fill:${this._color(d.s.color)};stroke:var(--em-bg)" stroke-width="2"/>`; }
       }
       if (rows.length && (k.solarRanges || []).some(([s0, s1]) => snap >= s0 && snap < s1)) {
@@ -2319,7 +2327,7 @@ class EffectsViewStrategy extends HTMLElement {
     return { type: 'sections', sections: [{ type: 'grid', cards: [{ type: 'markdown', content: (DEBUG_OFF_TXT[lang] || DEBUG_OFF_TXT.en).replace('{e}', `\`${DEBUG_SWITCH}\``) }] }] };
   }
 }
-/* ---- end shared ---- */
+/* ---- end general ---- */
 /* ---- integration ---- */
 /* BattMind's own parts: its sensors and plan attributes, the status tiles and plan boxes, the calendar card, and the
    demo data of the debug tab. The Cable Juice Planner copy has its own region here. */
@@ -2516,7 +2524,7 @@ const SPEC = {
   planSeries: /battery_level_flow/,
   // the sensors the status card's visual editor offers for its live values
   statusLive: ['soc', 'battery_power', 'home_power', 'solar_power'],
-  // the chart presets: the integration's own, built by the shared preset code (PRESETS below)
+  // the chart presets: the integration's own, built by the general preset code (PRESETS below)
   presets: {},
   // the default base of the integration's sensors (sensor.battmind_x): the presets are written with these names
   baseDefault: 'battmind',
@@ -2854,12 +2862,12 @@ for (const [lang, add] of Object.entries({
   "uk": {"actual_grid":"Заряджено з мережі","actual_sale":"Продано","average":"Середнє","avg_price":"Сер. ціна","axis_consumption":"Споживання","axis_price":"Ціна","axis_total":"Разом","battery":"Батарея","battery_forecast":"Прогноз батареї","charge":"Заряд","charge_price":"Ціна заряду","consumption_forecast":"Прогноз споживання","cycles_savings_title":"Економія за місяць","discharge":"Розряд","economy_energy_title":"Заряджено за місяць","economy_prices_title":"Ціни за місяць","efficiency_charging":"Заряджання","efficiency_curve_title":"Ефективність за потужністю","efficiency_discharging":"Розряджання","efficiency_measured_charging":"Заряджання, виміряно","efficiency_measured_discharging":"Розряджання, виміряно","force_discharge":"Примусовий розряд","forecast":"Прогноз","forecast_all_days":"Усі дні (тип, що використовується)","forecast_title":"Середня похибка за годину і день","forecast_weekday_title":"Середня похибка за годину за днями тижня","fri":"Пт","grid":"Мережа","incl_taxes":"З податками","incl_taxes_less_refund":"З податками, мінус відшкодування","loss_configured":"Налаштовано","loss_measured":"Виміряно","loss_title":"Втрати заряду за місяць","mon":"Пн","now":"Зараз","planned_grid":"Заплановане заряджання з мережі","planned_sale":"Запланований продаж","planned_title":"Заплановано напередодні ввечері і фактично","price_chart_title":"Ціни на електроенергію за годину ({valuta_kwh})","price_forecast_1":"За 1 день","price_forecast_2":"За 2 дні","price_forecast_3":"За 3 дні","price_forecast_4":"За 4 дні","price_forecast_5":"За 5 днів","price_forecast_6":"За 6 днів","price_forecast_7":"За 7 днів","price_forecast_corrected":"Використаний прогноз (скоригований)","price_forecast_error_title":"Похибка прогнозу за день","price_forecast_title":"Реальна ціна порівняно з прогнозом","real_price":"Реальна ціна","sat":"Сб","savings_home":"Спожито вдома","savings_sale":"Продано","sell_price":"Ціна продажу","soc_chart_title":"Прогноз рівня заряду домашньої батареї","solar":"Сонце","solar_actual":"Виміряний надлишок","solar_forecast":"Сонячний прогноз","solar_forecast_title":"Сонячний надлишок за день","solar_only":"Лише сонячний заряд","solar_plan":"План","sufficiency_title":"Енергія дому за місяць","sun":"Нд","taper_charging_measured":"Заряджання, виміряно","taper_charging_used":"Заряджання, використовується планом","taper_chart_title":"Потужність за рівнем батареї","taper_discharging_measured":"Розряджання, виміряно","taper_discharging_used":"Розряджання, використовується планом","thu":"Чт","total":"Разом","tue":"Вт","value":"Вартість","wear":"Знос","wed":"Ср","what_if_chart":"Історичний прибуток за ємністю батареї","what_if_current":"Поточний","what_if_difference":"Різниця","what_if_interval_chart":"Зміна прибутку на додаткову кВт·год ємності батареї","what_if_module_monthly_modules_title":"Місячний додатковий прибуток за кількістю модулів (порівняно з 0 додатковими модулями)","what_if_module_monthly_range_title":"Місячний прибуток для кожної ємності батареї","what_if_module_monthly_title":"Розподіл за місяцями: поточний, сценарій і різниця","what_if_module_payback_title":"Окупність у часі: рахунок за електроенергію та купівля батареї","what_if_scenario":"Сценарій","u_kwh":"кВт·год","preset_battery_forecast":"Прогноз рівня заряду домашньої батареї","preset_price":"Ціни на електроенергію за годину (¤/кВт·год)","preset_economy_energy":"Заряджено за місяць","preset_economy_prices":"Ціни за місяць","preset_cycles_savings":"Економія за місяць","preset_sufficiency":"Енергія дому за місяць","preset_planned":"Заплановано напередодні ввечері і фактично","preset_forecast":"Середня похибка за годину і день","preset_forecast_weekday":"Середня похибка за годину за днями тижня","preset_consumption_forecast":"Прогноз споживання","preset_solar_forecast":"Сонячний надлишок за день","preset_price_forecast":"Реальна ціна порівняно з прогнозом","preset_price_forecast_error":"Похибка прогнозу за день","preset_loss":"Втрати заряду за місяць","preset_efficiency_curve":"Ефективність за потужністю","preset_taper":"Потужність за рівнем батареї","preset_what_if_monthly":"Розподіл за місяцями: поточний, сценарій і різниця","preset_what_if_module_payback":"Окупність у часі: рахунок за електроенергію та купівля батареї","preset_what_if_module_monthly_modules":"Місячний додатковий прибуток за кількістю модулів (порівняно з 0 додатковими модулями)","preset_what_if_range_profit":"Історичний прибуток за ємністю батареї","preset_what_if_range_interval":"Зміна прибутку на додаткову кВт·год ємності батареї","preset_what_if_module_monthly_range":"Місячний прибуток для кожної ємності батареї","preset_price_solar":"Сонячний прогноз","preset_price_only":"Лише ціни на електроенергію","preset_price_plan":"Ціни та план роботи батареї"},
 })) PRESET_TXT[lang] = Object.assign(PRESET_TXT[lang] || {}, add);
 /* ---- end generated presets ---- */
-/* the integration's texts join the shared tables */
+/* the integration's texts join the general tables */
 for (const [name, table] of [['LTXT', LTXT], ['STATUS_TXT', STATUS_TXT], ['INSIGHT_TXT', INSIGHT_TXT], ['PRESET_TXT', PRESET_TXT]]) {
   for (const [lang, add] of Object.entries(SPEC.txt[name] || {})) table[lang] = Object.assign(table[lang] || {}, add);
 }
 /* ---- end integration ---- */
-/* ---- shared ---- */
+/* ---- general ---- */
 const P = SPEC.prefix;
 const defs = [[`${P}-chart-card`, EmChartCard], [`${P}-template-card`, EmTemplateCard], [`${P}-status-card`, EmStatusCard], [`${P}-demo-card`, EmDemoCard],
   [`${P}-effects-panel`, EmEffectsPanel], [`${P}-heading-card`, HeadingCard], [`${P}-markdown-card`, MarkdownCard], [`${P}-progress-card`, ProgressCard],
@@ -2908,4 +2916,4 @@ for (const c of SPEC.cards) {
 }
 window[`__${P}Cards`] = { evalVariables, resolveTemplates, fmtDate, parseDur, historyToChart, findIntegration, expandPreset, cardForm, presets: SPEC.presets || {}, presetTxt: PRESET_TXT, demoStates: SPEC.demo.states, demoView: SPEC.demo.view, demoHistory: SPEC.demo.history };
 console.info(`%c ${SPEC.label.toUpperCase()} CARDS `, 'background:#2a8cff;color:#fff;font-weight:700');
-/* ---- end shared ---- */
+/* ---- end general ---- */

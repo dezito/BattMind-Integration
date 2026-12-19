@@ -569,6 +569,13 @@ views:
             grid_options:
               columns: full
           - type: custom:battmind-markdown-card
+            visibility:
+              - condition: state
+                entity: sensor.battmind_extra_consumption
+                state_not:
+                  - none
+                  - unavailable
+                  - unknown
             content: |-
               {% if not is_state('sensor.battmind_extra_consumption', 'none') %}{{ state_attr('sensor.battmind_extra_consumption', 'table') or '' }}{% endif %}
             grid_options:
@@ -712,6 +719,25 @@ views:
               - entity: sensor.battmind_flexible_surplus
                 name:
                   type: entity
+            grid_options:
+              columns: full
+      # group: group_flexible (a full-width heading; removed with the group when no enabled flexible load uses this battery,
+      # see management/dashboard_build.py). Its section gets one card per flexible load (render_dashboard)
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@group_flexible@@'
+            heading_style: title
+            icon: mdi:power-plug-outline
+      - type: grid
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_flexible@@'
+            heading_style: subtitle
+            icon: mdi:timer-cog-outline
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_flexible@@\n\n</details>"
             grid_options:
               columns: full
       # group: group_settings_checks (a full-width heading; removed with the group when no section of it is left)

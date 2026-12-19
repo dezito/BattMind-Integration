@@ -40,6 +40,8 @@ STATUS_PRICES_PENDING = "prices_pending"
 STATUS_NO_PRICES = "no_prices"
 STATUS_INSUFFICIENT = "insufficient_window"
 STATUS_INVALID = "invalid_settings"
+# the planning switch is off: nothing is planned or run (coordinator/flexible.py)
+STATUS_PAUSED = "paused"
 
 # the cost key of the optimizer is an integer (price x seconds x COST_SCALE / 3600), so equal prices give exactly equal
 # costs and the earliest plan wins ties deterministically (float sums in another order could differ in the last bit)

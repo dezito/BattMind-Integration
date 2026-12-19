@@ -11,7 +11,7 @@ from .site import is_site_entry
 # that is neither the site nor a flexible load as a battery: keep the key and the value True
 CONF_FLEXIBLE_LOAD = "flexible_load"
 FLEXIBLE_TITLE = "BattMind – {name}"
-FLEXIBLE_PLATFORMS = ["sensor", "binary_sensor"]
+FLEXIBLE_PLATFORMS = ["sensor", "binary_sensor", "switch"]
 # the options of a flexible load entry (the window is whole minutes 'HH:MM', equal start and end = the whole day from start)
 FLEXIBLE_DEFAULTS: dict[str, Any] = {
     "name": "",
@@ -41,6 +41,8 @@ FLEXIBLE_POWER_STEP_KW = 0.01
 
 # the entities (unique_id f"{entry_id}_{key}", entity id f"<domain>.<prefix>_{key}", translation key f"flexible_{key}")
 FLEXIBLE_RUN_NOW_KEY = "run_now"
+# the planning switch: off pauses the load (nothing is planned, a run stops); on by default and kept in the flexible store
+FLEXIBLE_PLANNING_KEY = "planning"
 FLEXIBLE_NEXT_START_KEY = "next_start"
 FLEXIBLE_REMAINING_KEY = "remaining"
 FLEXIBLE_SENSOR_KEYS = (FLEXIBLE_NEXT_START_KEY, FLEXIBLE_REMAINING_KEY)
@@ -50,6 +52,8 @@ FLEXIBLE_PLANNED_ENERGY_KEY = "planned_energy"
 FLEXIBLE_POWER_SENSOR_KEYS = (FLEXIBLE_PLANNED_COST_KEY, FLEXIBLE_PLANNED_ENERGY_KEY)
 # the plan of the entry changed (or the clock passed an edge): its entities write their state when what they show changed
 SIGNAL_FLEXIBLE_UPDATE = "battmind_flexible_update_{entry_id}"
+# a flexible load of the battery (entry_id) changed or stopped: the battery rewrites the flexible section of its overview
+SIGNAL_FLEXIBLE_OVERVIEW = "battmind_flexible_overview_{entry_id}"
 
 
 def is_flexible_entry(entry) -> bool:

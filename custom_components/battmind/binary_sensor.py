@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, FLEXIBLE_RUN_NOW_KEY, MANUFACTURER, PRICE_HOURS_KEYS, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
 from .coordinator import BattMindCoordinator
 from .coordinator.flexible import BattMindFlexibleLoad
+from .utils.flexible import STATUS_PAUSED
 from .coordinator.site import BattMindSite
 from .entity import BattMindFlexibleEntity, BattMindUpdatingEntity
 
@@ -128,7 +129,8 @@ class BattMindFlexibleRunNow(BattMindFlexibleEntity, BinarySensorEntity):
             return None if seconds is None else round(seconds / 3600, 2)
 
         return {
-            "status": plan.status if plan else None,
+            # the planning switch off: paused (nothing planned, nothing run), not "no plan"
+            "status": STATUS_PAUSED if not load.planning else (plan.status if plan else None),
             # why there is no plan (the runtime's reason) before what the planner says
             "reason": load.reason if load.reason is not None or plan is None else plan.reason,
             "window_start": load.iso(plan.window_start if plan else load.window_start),

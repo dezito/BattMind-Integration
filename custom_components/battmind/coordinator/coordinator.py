@@ -35,6 +35,9 @@ from ..engine import BattMindEngine, JobResult, Snapshot
 from ..engine.planner.what_if import PROGRESS_INTERVAL
 from ..engine.planner.replay import WhatIfCancelled
 from ..utils.cjp import cjp_charger_power_entities
+from ..const.flexible import FLEXIBLE_NEXT_START_KEY, FLEXIBLE_RUN_NOW_KEY
+from ..management.dashboard_build import flexible_views
+from ..utils.flexible_overview import FlexibleSummary, render_section, summary_from_states, with_section
 from ..utils.formatting import translate
 from ..utils.power import unique_entity_ids
 from ..management.action_store import ActionStore
@@ -91,6 +94,8 @@ class BattMindCoordinator(
         self._what_if_stopping = threading.Event()
         self._job_lock = asyncio.Lock()
         self._unsubs: list[Callable[[], None]] = []
+        # the overview text as the planner made it (with the marker of the flexible section), None before the first plan
+        self._overview_raw: str | None = None
         self._started_unsub: Callable[[], None] | None = None
         self._charge_task: asyncio.Task | None = None
         self._charge_rerun = False
@@ -198,6 +203,11 @@ class BattMindCoordinator(
     # ------------------------------------------------------------------ #
 
     async def _async_publish(self, result: JobResult, job_name: str) -> None:
+        if "overview" in result.attributes:  # the flexible loads' section is filled in here, on the loop, from their entities
+            raw = result.attributes["overview"].get("overview")
+            if isinstance(raw, str):
+                self._overview_raw = raw
+                result.attributes["overview"] = {**result.attributes["overview"], "overview": self._with_flexible(raw)}
         keys = set(result.states) | set(result.attributes)
         for key in keys:
             if key in result.states:
@@ -254,6 +264,35 @@ class BattMindCoordinator(
 
         if result.request_reload:
             self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
+
+    def _with_flexible(self, raw: str) -> str:
+        """The overview text with the section of the flexible loads, from their entities now."""
+        return with_section(raw, render_section(self._flexible_summaries(), self.t, dt_util.now().date()))
+
+    def _flexible_summaries(self) -> list[FlexibleSummary]:
+        """Each enabled load of this battery that has a run-now entity, as the dashboard reads its entities."""
+        now = dt_util.utcnow()
+        loads = []
+        for view in flexible_views(self.hass, self.entry.entry_id):
+            run_id = view.ids.get(FLEXIBLE_RUN_NOW_KEY)
+            if run_id is None:
+                continue
+            next_id = view.ids.get(FLEXIBLE_NEXT_START_KEY)
+            next_state = self.hass.states.get(next_id) if next_id else None
+            loads.append(summary_from_states(view.title, self.hass.states.get(run_id), next_state, now))
+        return loads
+
+    @callback
+    def _flexible_overview_changed(self) -> None:
+        """A flexible load of this battery changed or stopped: its section is written again, without a calculation. The sensor
+        is told only when the text changed."""
+        if self._overview_raw is None:
+            return
+        text = self._with_flexible(self._overview_raw)
+        if text == self.attributes.get("overview", {}).get("overview"):
+            return
+        self.attributes.setdefault("overview", {})["overview"] = text
+        async_dispatcher_send(self.hass, self.signal, "overview")
 
     def _sensor_shows(self, action: str) -> bool:
         """Whether the action sensor now shows action, so the automation can run it. Not while the entry unloads (a running

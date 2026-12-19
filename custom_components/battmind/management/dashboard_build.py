@@ -24,27 +24,46 @@ it is reset (reset_dashboard button, or deleting the config in the raw configura
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
 from homeassistant.components import frontend
 from homeassistant.components.lovelace import dashboard as lovelace_dashboard
 from homeassistant.components.lovelace.const import LOVELACE_DATA, MODE_STORAGE
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import __version__ as HA_VERSION
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.json import cached_json_fragment, json_fragment
 from homeassistant.helpers.storage import Store
 
-from ..const import DOMAIN, dashboard_icon, normalize_language, unsupported_actions, unsupported_switches
+from ..const import (
+    DOMAIN,
+    FLEXIBLE_DEFAULTS,
+    FLEXIBLE_NEXT_START_KEY,
+    FLEXIBLE_POWER_SENSOR_KEYS,
+    FLEXIBLE_REMAINING_KEY,
+    FLEXIBLE_PLANNING_KEY,
+    FLEXIBLE_RUN_NOW_KEY,
+    dashboard_icon,
+    is_battery_entry,
+    is_flexible_entry,
+    normalize_language,
+    unsupported_actions,
+    unsupported_switches,
+)
+from ..utils.flexible_options import flexible_power
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..prices import price_chart_provider_name, price_dashboard_entities
@@ -57,6 +76,18 @@ TEMPLATE = Path(__file__).parent.parent / "dashboard" / "battmind.yaml"
 HEADING_TYPES = ("heading", "custom:battmind-heading-card")
 MARKDOWN_TYPES = ("markdown", "custom:battmind-markdown-card")
 STATUS_CARD = "custom:battmind-status-card"
+# the flexible loads of a battery: one card each in the settings view's own group. FLEXIBLE_SECTION_HEADINGS are removed with
+# their group when no enabled flexible load names this battery. Entity ids come from the entity registry (unique id
+# <entry_id>_<key>), so an id the user renamed is followed; the cards hold tokens that are replaced after the prefix swap.
+FLEXIBLE_SECTION_HEADINGS = ("@@group_flexible@@", "@@section_flexible@@")
+FLEXIBLE_STATUSES = ("planned", "done", "waiting", "prices_pending", "no_prices", "insufficient_window", "invalid_settings", "paused")
+FLEXIBLE_REASONS = (
+    "need_covered", "min_run_lock", "no_real_prices", "window_not_priced", "waiting_for_prices", "waiting_for_prices_constraints",
+    "continue_running_block", "window_too_short", "no_starts_left", "work_budget", "invalid_hours", "invalid_window",
+    "invalid_min_run", "invalid_max_starts", "starting", "no_battery", "battery_not_loaded", "no_price_provider", "error", "invalid_settings",
+    "paused",
+)
+FLEXIBLE_ROWS = (FLEXIBLE_PLANNING_KEY, FLEXIBLE_RUN_NOW_KEY, FLEXIBLE_NEXT_START_KEY, FLEXIBLE_REMAINING_KEY, *FLEXIBLE_POWER_SENSOR_KEYS)
 DEBUG_VIEW = {"title": "Effekter", "path": "effekter", "icon": "mdi:creation", "strategy": {"type": "custom:battmind-effects"}}
 
 _INCLUDE = re.compile(r"^(?P<indent> *)# @include (?P<name>\S+) *$", re.MULTILINE)
@@ -405,21 +436,147 @@ def _represent_str(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
 _Dumper.add_representer(str, _represent_str)
 
 
+@dataclass(frozen=True)
+class FlexibleView:
+    """One flexible load of a battery, as the dashboard needs it: its title, the entity id of each shown key (a key that is
+    missing or disabled is not in ids), and whether it has a power (the planned cost and energy are shown only then)."""
+
+    title: str
+    ids: Mapping[str, str]
+    power: bool
+
+
+def _flexible_token(index: int, key: str) -> str:
+    """Placeholder for a flexible load's entity id while the content is built (replaced after the prefix swap)."""
+    return f"FLEXID{index}_{key}"
+
+
+def _flexible_entities(index: int, view: FlexibleView, texts: dict[str, str]) -> dict[str, Any]:
+    """The entities card of one flexible load: one row per entity it has (a row is tapped to open the entity's more-info). The
+    planned cost and energy are in ids only with a power, so they have a row only then."""
+    rows = [
+        {"entity": _flexible_token(index, key), "name": texts[f"dashboard.flex_label_{key}"]}
+        for key in (FLEXIBLE_PLANNING_KEY, FLEXIBLE_RUN_NOW_KEY, FLEXIBLE_NEXT_START_KEY, FLEXIBLE_REMAINING_KEY, *(("planned_cost", "planned_energy") if view.power else ()))
+        if key in view.ids
+    ]
+    return {"type": "entities", "title": view.title, "entities": rows}
+
+
+def _flexible_content(index: int, view: FlexibleView, texts: dict[str, str]) -> str:
+    """The Markdown under the entities of one flexible load: what the entities do not show. The next start is written as its
+    run (start and end, the end's date only when it is another day), the status and reason words are translated (an unknown
+    code is shown as it is), and the window and the hours done and planned. Unknown or unavailable values show '–'."""
+    run = _flexible_token(index, FLEXIBLE_RUN_NOW_KEY)
+
+    def label(key: str) -> str:
+        return texts[f"dashboard.flex_label_{key}"]
+
+    def jinja(expression: str) -> str:
+        return "{{ " + expression + " }}"
+
+    def attr(name: str) -> str:
+        return f"state_attr('{run}', '{name}')"
+
+    def hours(name: str) -> str:
+        return f"({attr(name)} if {attr(name)} is not none else '–')"
+
+    status_map = "{" + ", ".join(f"'{code}': '{texts[f'dashboard.flex_status_{code}']}'" for code in FLEXIBLE_STATUSES) + "}"
+    reason_map = "{" + ", ".join(f"'{code}': '{texts[f'dashboard.flex_reason_{code}']}'" for code in FLEXIBLE_REASONS) + "}"
+    rows = [
+        f"- **{label('status')}:** " + jinja(f"{status_map}.get({attr('status')}, {attr('status')} or '–')"),
+        f"- **{label('reason')}:** " + jinja(f"{reason_map}.get({attr('reason')}, {attr('reason')}) if {attr('reason')} else '–'"),
+    ]
+    if FLEXIBLE_NEXT_START_KEY in view.ids:
+        token = _flexible_token(index, FLEXIBLE_NEXT_START_KEY)
+        start = f"as_local(as_datetime(states('{token}')))"
+        end = f"as_local(as_datetime(state_attr('{token}', 'next_end')))"
+        known = f"states('{token}') not in ['unknown', 'unavailable'] and state_attr('{token}', 'next_end')"
+        same_day = f"{end}.strftime('%Y-%m-%d') == {start}.strftime('%Y-%m-%d')"
+        end_text = f"({end}.strftime('%H:%M') if {same_day} else {end}.strftime('%Y-%m-%d %H:%M'))"
+        rows.append(f"- **{label('next_start')}:** " + jinja(f"({start}.strftime('%Y-%m-%d %H:%M') ~ '–' ~ {end_text}) if {known} else '–'"))
+    rows.append(
+        f"- **{label('window')}:** "
+        + jinja(
+            f"(as_local(as_datetime({attr('window_start')})).strftime('%H:%M') ~ ' – ' ~ as_local(as_datetime({attr('window_end')})).strftime('%H:%M'))"
+            f" if {attr('window_start')} and {attr('window_end')} else '–'"
+        )
+    )
+    rows.append(f"- **{label('hours')}:** " + jinja(" ~ ' / ' ~ ".join(hours(name) for name in ("done_hours", "planned_hours"))))
+    return "\n".join(rows)
+
+
+def _flexible_cards(flexible: Sequence[FlexibleView], texts: dict[str, str]) -> list[dict[str, Any]]:
+    """Per flexible load whose run-now entity is there (without it nothing can be shown): its entities card, then the Markdown
+    of what the entities do not show. Both take the full width."""
+    cards: list[dict[str, Any]] = []
+    for index, view in enumerate(flexible):
+        if FLEXIBLE_RUN_NOW_KEY not in view.ids:
+            continue
+        cards.append({**_flexible_entities(index, view, texts), "grid_options": {"columns": "full"}})
+        cards.append({"type": "custom:battmind-markdown-card", "content": _flexible_content(index, view, texts), "grid_options": {"columns": "full"}})
+    return cards
+
+
+def _add_flexible(template: dict[str, Any], flexible: Sequence[FlexibleView], texts: dict[str, str]) -> None:
+    """Append the cards to the section of the settings view (its heading is the translated section text)."""
+    heading = texts["dashboard.section_flexible"]
+    for view in template["views"]:
+        for section in view.get("sections", ()):
+            if any(card.get("heading") == heading for card in section.get("cards", ())):
+                section["cards"].extend(_flexible_cards(flexible, texts))
+                return
+    raise ValueError("the settings view has no flexible section")
+
+
+_SHOWN_STATES = (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS)  # setup runs the refresh before the entry is LOADED
+
+
+def flexible_views(hass: HomeAssistant, battery_entry_id: str, exclude_entry_id: str | None = None) -> list[FlexibleView]:
+    """The enabled flexible loads whose prices are this battery's (their option battery_entry_id), in the order of the config
+    entries. Their entity ids are looked up in the entity registry by unique id; a disabled or missing entity is left out."""
+    registry = er.async_get(hass)
+    views: list[FlexibleView] = []
+    for entry in hass.config_entries.async_entries(DOMAIN, include_disabled=False):
+        # a load that failed to set up has no entities of its own to show (its registry entries may be left over)
+        if not is_flexible_entry(entry) or entry.entry_id == exclude_entry_id or entry.state not in _SHOWN_STATES:
+            continue
+        options = {**FLEXIBLE_DEFAULTS, **entry.options}
+        if options.get("battery_entry_id") != battery_entry_id:
+            continue
+        power = flexible_power(options) is not None
+        ids: dict[str, str] = {}
+        for key in FLEXIBLE_ROWS:
+            if key in FLEXIBLE_POWER_SENSOR_KEYS and not power:
+                continue
+            platform = "switch" if key == FLEXIBLE_PLANNING_KEY else "binary_sensor" if key == FLEXIBLE_RUN_NOW_KEY else "sensor"
+            entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{entry.entry_id}_{key}")
+            registered = registry.async_get(entity_id) if entity_id else None
+            if registered is not None and not registered.disabled:
+                ids[key] = entity_id
+        views.append(FlexibleView(entry.title, ids, power))
+    return views
+
+
 def render_dashboard(
     config: dict[str, Any], prefix: str, existing: set[str] | None = None, currency: str | None = None,
     entry_id: str = "",
     forecast_platform: str | None = None,
+    flexible: Sequence[FlexibleView] = (),
 ) -> str:
     """Build the dashboard YAML for one instance (blocking file I/O).
 
     existing: entity ids that exist in Home Assistant; the debug button is removed when its switch is not among them
     currency: hass.config.currency (None = the currency of the language's texts)
     forecast_platform: the integration of the solar forecast sensor (see external_entities)
+    flexible: the enabled flexible loads that use this battery (flexible_views); none = no flexible section
     """
     mapping = external_entities(config, forecast_platform)
     template = yaml.safe_load(template_text())
     if not config["solar"]["entity_ids"]["forecast_entity_id"]:
         template = _drop_block(template, "@@section_solar_check@@")
+    if not any(FLEXIBLE_RUN_NOW_KEY in view.ids for view in flexible):  # no flexible load with a run-now entity: no section
+        for heading in FLEXIBLE_SECTION_HEADINGS:
+            template = _drop_block(template, heading)
     _set_status_options(template, bool(config["home"]["invert_powerwall_watt_flow_entity_id"]))
     texts = load_texts(normalize_language(config.get("language")), currency)
     # the link to the price provider report fills them in
@@ -433,6 +590,8 @@ def render_dashboard(
         # the buy prices of the chart have it off (price_chart_rows); without a refund the label does not name one
         texts["dashboard.incl_taxes"] = texts["dashboard.incl_taxes_less_refund"]
     template = _translate(template, texts)
+    if any(FLEXIBLE_RUN_NOW_KEY in view.ids for view in flexible):
+        _add_flexible(template, flexible, texts)
     # the debug tab exists while its switch does (the same test as the debug badge's)
     if existing is not None and DEBUG_BUTTON_SWITCH in existing:
         template["views"].append(deepcopy(DEBUG_VIEW))
@@ -450,6 +609,10 @@ def render_dashboard(
         content = pattern.sub(lambda match: replace[match.group(1)], content)
     if prefix != "battmind":
         content = _OWN_ENTITY.sub(lambda match: f"{match.group(1)}.{prefix}_", content)
+    # the flexible loads' own entity ids go in last: a prefix swap never touches them
+    for index, view in enumerate(flexible):
+        for key, entity_id in view.ids.items():
+            content = content.replace(_flexible_token(index, key), entity_id)
     return content
 
 
@@ -510,19 +673,10 @@ async def async_setup_dashboard(
 
     path = dashboard_file(hass, entry.entry_id)
 
-    existing_ids = set(hass.states.async_entity_ids())
-    forecast_entity = config["solar"]["entity_ids"]["forecast_entity_id"]
-    forecast_entry = er.async_get(hass).async_get(forecast_entity) if forecast_entity else None
-    forecast_platform = forecast_entry.platform if forecast_entry else None
-
-    def _render() -> bool:
-        content = render_dashboard(config, prefix, existing_ids, hass.config.currency, entry.entry_id, forecast_platform)
-        return _write_if_changed(path, content)
-
     try:
-        changed = await hass.async_add_executor_job(_render)
-    except (OSError, yaml.YAMLError) as err:
-        _LOGGER.error("Could not create the BattMind dashboard: %s", err)
+        changed = await _async_write_dashboard(hass, entry, config, prefix)
+    except Exception as err:  # noqa: BLE001 - the battery must come up even when the dashboard (its flexible sections) cannot be made
+        _LOGGER.exception("Could not create the BattMind dashboard: %s", err)
         return
 
     store = custom_store(hass, entry.entry_id)
@@ -559,6 +713,103 @@ async def async_setup_dashboard(
             frontend.async_remove_panel(hass, url_path)
 
     entry.async_on_unload(_remove)
+
+
+_DASHBOARD_LOCK = f"{DOMAIN}_dashboard_write_lock"
+
+
+def _dashboard_lock(hass: HomeAssistant) -> asyncio.Lock:
+    """One write at a time: a render that started earlier can then never be written after a later one."""
+    return hass.data.setdefault(_DASHBOARD_LOCK, asyncio.Lock())
+
+
+async def _async_write_dashboard(hass: HomeAssistant, entry: ConfigEntry, config: dict[str, Any], prefix: str, exclude_entry_id: str | None = None) -> bool:
+    """Render the dashboard file of a battery and write it when it changed (the rendering and the write run in the executor)."""
+    async with _dashboard_lock(hass):
+        return await _async_write_locked(hass, entry, config, prefix, exclude_entry_id)
+
+
+async def _async_write_locked(hass: HomeAssistant, entry: ConfigEntry, config: dict[str, Any], prefix: str, exclude_entry_id: str | None) -> bool:
+    existing_ids = set(hass.states.async_entity_ids())
+    forecast_entity = config["solar"]["entity_ids"]["forecast_entity_id"]
+    forecast_entry = er.async_get(hass).async_get(forecast_entity) if forecast_entity else None
+    forecast_platform = forecast_entry.platform if forecast_entry else None
+    flexible = flexible_views(hass, entry.entry_id, exclude_entry_id)
+    path = dashboard_file(hass, entry.entry_id)
+
+    def _render() -> bool:
+        content = render_dashboard(config, prefix, existing_ids, hass.config.currency, entry.entry_id, forecast_platform, flexible)
+        return _write_if_changed(path, content)
+
+    return await hass.async_add_executor_job(_render)
+
+
+async def async_refresh_flexible_dashboards(hass: HomeAssistant, exclude_entry_id: str | None = None) -> None:
+    """Re-render the dashboards of the batteries after a flexible load was set up, unloaded or renamed. Only a battery whose
+    dashboard is shown is written, and the frontend is told only when the file changed. Batteries are not reloaded."""
+    lovelace = hass.data.get(LOVELACE_DATA)
+    if lovelace is None:
+        return
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        if not is_battery_entry(entry):
+            continue
+        coordinator = getattr(entry, "runtime_data", None)
+        config = getattr(coordinator, "config", None)
+        prefix = getattr(coordinator, "prefix", None)
+        if not config or not prefix or not config.get("dashboard"):
+            continue
+        dashboard = lovelace.dashboards.get(dashboard_url(prefix))
+        if not isinstance(dashboard, BattMindDashboard) or dashboard._entry_id != entry.entry_id:
+            continue
+        try:
+            changed = await _async_write_dashboard(hass, entry, config, prefix, exclude_entry_id)
+        except Exception:  # noqa: BLE001 - a dashboard failure never breaks the setup or unload of a flexible load
+            _LOGGER.exception("Could not update the BattMind dashboard of %s", entry.title)
+            continue
+        if changed:
+            dashboard._config_updated()
+
+
+_REGISTRY_LISTENER = f"{DOMAIN}_flexible_registry_listener"
+
+
+@callback
+def _flexible_registry_changed(hass: HomeAssistant, event: Event) -> None:
+    data = event.data
+    changes = data.get("changes") or {}
+    if data.get("action") != "update" or ("entity_id" not in changes and "disabled_by" not in changes):
+        return
+    registered = er.async_get(hass).async_get(data.get("entity_id") or "")
+    if registered is None or registered.platform != DOMAIN or registered.config_entry_id is None:
+        return
+    owner = hass.config_entries.async_get_entry(registered.config_entry_id)
+    if owner is not None and is_flexible_entry(owner):
+        hass.async_create_background_task(async_refresh_flexible_dashboards(hass), "battmind_flexible_dashboards")
+
+
+@callback
+def async_listen_flexible_registry(hass: HomeAssistant, entry: ConfigEntry) -> Callable[[], None]:
+    """Re-render when an entity of a flexible load is renamed or disabled (the battery's dashboard names its entity id).
+    Removal needs no listener: the unload of the flexible load re-renders. One listener serves all flexible loads and is
+    removed with the last of them. Returns the unsubscribe of this load."""
+    state = hass.data.setdefault(_REGISTRY_LISTENER, {"users": set(), "unsub": None})
+    state["users"].add(entry.entry_id)
+    if state["unsub"] is None:
+
+        @callback
+        def _changed(event: Event) -> None:
+            _flexible_registry_changed(hass, event)
+
+        state["unsub"] = hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, _changed)
+
+    @callback
+    def _release() -> None:
+        state["users"].discard(entry.entry_id)
+        if not state["users"] and state["unsub"] is not None:
+            state["unsub"]()
+            state["unsub"] = None
+
+    return _release
 
 
 def clear_old_cards_issue(hass: HomeAssistant, entry_id: str, prefix: str) -> None:

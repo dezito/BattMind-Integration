@@ -8,9 +8,10 @@ from typing import Any
 
 from homeassistant.components import persistent_notification
 from homeassistant.core import callback
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_time_change
 
+from ..const.flexible import SIGNAL_FLEXIBLE_OVERVIEW
 from ..utils.formatting import format_charging_rule
 from .constants import SETTINGS_DEBOUNCE_SECONDS
 
@@ -32,6 +33,9 @@ class CoordinatorEvents:
         if missed := [minute for minute in PERIOD_STARTS if minute % interval]:
             self._unsubs.append(async_track_time_change(self.hass, self._handle_period_start, minute=missed, second=0))
         self._unsubs.append(async_track_time_change(self.hass, self._handle_hour_end, minute=59, second=0))
+        # a flexible load of this battery changed: its section of the overview is written again (no calculation)
+        self._unsubs.append(async_dispatcher_connect(
+            self.hass, SIGNAL_FLEXIBLE_OVERVIEW.format(entry_id=self.entry.entry_id), self._flexible_overview_changed))
         self._unsubs.append(async_track_time_change(self.hass, self._handle_price_update, minute=2, second=0))
 
     @callback

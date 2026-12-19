@@ -104,8 +104,7 @@ tests/                                   Pytest suite
 ├── test_dashboard.py / test_blueprint_*.py       Dashboard and blueprint behavior
 ├── test_frontend_cards.py               The dashboard cards: one URL for all entries, the file served, the card file's regions, element names and text tables per language
 ├── test_frontend_js.py                  Runs the JavaScript tests in `tests/frontend/` with Node (skipped without Node; `CARDS_JS_RUNTIME`)
-├── test_frontend_shared.py              The shared regions, `tests/frontend/` and `dashboard-cards.md` equal the sibling repository's (when checked out)
-├── frontend/                            JavaScript tests of the dashboard cards (the same folder in both repositories; `README.md` there)
+├── frontend/                            JavaScript tests of the dashboard cards (`README.md` there)
 ├── fixtures/                            Legacy PyScript config for the import tests
 └── debug_replay.py                      Debug/replay helper
 
@@ -129,8 +128,14 @@ custom_components/battmind/const/flexible.py      Entry type helpers (`is_flexib
 custom_components/battmind/flow/flexible.py       The form for a flexible load and its options flow; the menu choice and prefix checks are in `flow/entry.py`
 custom_components/battmind/utils/flexible_options.py  Pure: normalises and checks the form, builds `FlexibleSettings`
 custom_components/battmind/utils/flexible_power.py    Pure: the planned cost and energy of the remaining runs from the power, the prices and the real hours
+custom_components/battmind/utils/flexible_overview.py  The flexible loads' section of the battery overview: the marker the planner writes, the lines from the loads' entities (read on the event loop; the module imports the Home Assistant time helper, so it is not pure)
 custom_components/battmind/coordinator/flexible.py    `BattMindFlexibleLoad`: reads the battery entry's real prices, plans with `utils/flexible.py` in the executor, counts run time and keeps it in `.storage/battmind.<entry id>.flexible`
 tests/test_flexible_entry.py                      Menu, form, prefix rules, options flow, the CJP contract key
+custom_components/battmind/management/dashboard_build.py  Dashboard of a battery: the Lovelace YAML template and `render_dashboard()` (pure), the write of the dashboard file, `BattMindDashboard`, the reset and removal of the edited copy, the old-cards repair; the flexible loads' section of the settings view (`flexible_views()`: entity ids from the registry by unique id; `_flexible_entities()`: the tappable entity rows; `_flexible_content()`: the Markdown of the next run and the status), and the refresh when a flexible load is set up, unloaded, renamed or disabled (`async_refresh_flexible_dashboards()`, `async_listen_flexible_registry()`)
+tests/test_flexible_dashboard.py                      The flexible section: none, one and two loads, power rows, prefixes, ids from the registry, Template renders with real states, status and reason codes (read from the planner's source), Read more names, the refresh and the listener
 tests/test_flexible_power.py                      The power option, the planned cost and energy (pure and the autumn-day case)
+tests/test_flexible_overview.py                      The overview section: lines, the marker, the states, the refresh on change
+tests/test_flexible_review_fixes.py                The review round: restore of a paused load, neutral state after resume, overview escaping and unknown states, signal, debug export
+tests/test_flexible_planning_switch.py          The planning switch: on by default, off pauses the load (nothing planned or run, status paused), kept across restarts and reloads, on plans at once, the dashboard row
 tests/test_flexible_runtime.py                    Runtime: real prices only, battery reload, window reset, running entity, restart, removal, DST, diagnostics
 ```

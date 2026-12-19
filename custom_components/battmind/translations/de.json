@@ -1349,6 +1349,9 @@
   },
   "entity": {
     "switch": {
+      "flexible_planning": {
+        "name": "Planung"
+      },
       "surplus_battery_first": {
         "name": "Hausbatterie zuerst beim Solarüberschuss"
       },

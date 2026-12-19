@@ -538,11 +538,10 @@ private agent memory). Update or remove a note when it stops being true.
   (`battmind-cards.js` / `cjp-cards.js`, `battmind-*` / `cjp-*` elements). They ship inside the integration and
   are loaded with `frontend.add_extra_js_url`; never publish them as a separate HACS/marketplace card and never write
   Lovelace resources (user decision).
-- BattMind and Cable Juice Planner each have their own copy (user decision). They must look and behave the same:
-  general changes (style, effects, chart engine, tooltip, zoom, bug fixes, in-card texts) are made in both
-  repositories in the same change, inside the `/* ---- shared ---- */` regions. Only integration-specific parts
-  (status tiles, insights, calendar, demo scenarios, element names) differ. The other copy lives in the sibling
-  repository; compare the shared regions before finishing.
+- BattMind and Cable Juice Planner each have their own cards file and develop it independently (user decision): a change
+  to one is not made in the other. Inside each file, `/* ---- general ---- */` marks the general card code and
+  `/* ---- integration ---- */` the integration's own parts; no integration name may appear in a general region
+  (`tests/test_frontend_cards.py`).
 - The overview has no separate card for `sensor.<prefix>_current_charging_rule`: the status card sits in its place
   and the charging history (`sensor.<prefix>_charging_history`) where the status section was (user decision).
 - The overview has a Read more only where it had one before the port (BattMind's overview has none, and no Status
@@ -554,9 +553,23 @@ private agent memory). Update or remove a note when it stops being true.
 - The generated dashboard uses only the integration's own cards and Home Assistant's built-in cards and badges:
   no third-party cards (Mushroom, Timer Bar, card-mod, ApexCharts, Config Template) and no `card_mod` styling
   (user decision).
-- `tests/test_frontend_shared.py` compares the shared regions, `tests/frontend/` and
-  `docs/development/dashboard-cards.md` with the sibling repository when it is checked out; `tests/test_frontend_js.py`
-  runs the JavaScript tests (Node, or `CARDS_JS_RUNTIME`). Run both before finishing a change to the cards.
+- Flexible load entries are shown in the settings view of the home battery they take prices from (`battery_entry_id`), in
+  their own group *Flexible loads*: two cards per set-up flexible load with a run-now entity, a tappable entities card and
+  a markdown card (next run as start-end, status, window, hours); the group is absent when there is none. The cards' ids
+  come from the entity registry by unique id `<entry_id>_<key>`, never from an entity id, and are inserted after the
+  prefix swap. The dashboard file is written again when a flexible load is set up, unloaded, renamed or disabled
+  (`async_refresh_flexible_dashboards`), in the executor, without reloading the battery.
+- The battery's overview (`attributes.overview`) has a short *Flexible loads* section. It is built on the event loop
+  from the entities' states: the worker writes only a marker, and `SIGNAL_FLEXIBLE_OVERVIEW` makes the loop write the
+  section again. The worker never reads Home Assistant, and the marker never reaches `last_overview` or the history.
+  `next_start` and `next_end` of a flexible load come from one `next_run()` call, in real time.
+- Every flexible load has a *Planning* switch (`planning` in its flexible store; missing or not `False` means on; not in
+  a backup or the debug export). Off means paused: no plan and no run, `run_now` off, next start and end and planned
+  cost and energy unknown (never 0), status `paused`, and a paused load restores no running block. A change of the switch
+  raises a generation, so a calculation that was running is never shown; `planning` is saved even when the settings are
+  invalid. Pausing during a run ends it, and the run after the pause is a new start (it counts against the starts).
+- `tests/test_frontend_js.py` runs the JavaScript tests (Node, or `CARDS_JS_RUNTIME`). Run it before finishing a change
+  to the cards.
 - Details: `docs/development/dashboard-cards.md`.
 
 ### HACS default-catalog review

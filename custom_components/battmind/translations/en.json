@@ -1545,6 +1545,9 @@
   },
   "entity": {
     "switch": {
+      "flexible_planning": {
+        "name": "Planning"
+      },
       "surplus_battery_first": {
         "name": "Home battery first in the solar surplus"
       },

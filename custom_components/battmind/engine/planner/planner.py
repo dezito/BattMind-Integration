@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...utils.consumption_history import weekday_rows
+from ...utils.flexible_overview import without_marker
 from ..extra_consumption import extra_kwh
 from ...utils.formatting import emoji_parse, get_list_values
 from ...prices.intervals import hourly_price_averages
@@ -429,7 +430,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
 
         overview = self._build_overview(charging_plan, charge_hours, battery_expenses, solar_over_production)
         overview_text = "\n".join(overview) if overview else self.t("ui.reason.no_data")
-        self.last_overview = overview_text
+        self.last_overview = without_marker(overview_text)  # the history keeps the plan itself: the flexible section is added on the loop
         self.set_attr("overview", "overview", overview_text)
 
         self.last_plan_hash = inputs_hash

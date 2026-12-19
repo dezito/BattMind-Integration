@@ -1065,3 +1065,17 @@ def test_every_read_more_body_is_markdown(language: str) -> None:
     contents = [node["content"] for node in walk(yaml.safe_load(rendered(language))) if isinstance(node.get("content"), str)]
     assert any("</summary>" in content for content in contents)
     assert [content[:80] for content in contents if re.search(r"</summary>\n(?!\n)", content)] == []
+
+
+@pytest.mark.parametrize("prefix", ["battmind", "pool"])
+def test_extra_consumption_table_card_is_shown_only_when_there_is_a_table(prefix: str) -> None:
+    """The table card of Extra consumption has a visibility condition on its own sensor (followed by the prefix): an empty card
+    is not drawn. The Jinja guard in its content stays as a second safety net."""
+    settings = yaml.safe_load(rendered("en", prefix))["views"][1]
+    cards = [node for node in walk(settings) if node.get("type") == "custom:battmind-markdown-card" and "_extra_consumption'" in str(node.get("content", ""))]
+    assert len(cards) == 1
+    card = cards[0]
+    assert card["visibility"] == [
+        {"condition": "state", "entity": f"sensor.{prefix}_extra_consumption", "state_not": ["none", "unavailable", "unknown"]},
+    ]
+    assert f"is_state('sensor.{prefix}_extra_consumption', 'none')" in card["content"]

@@ -1349,6 +1349,9 @@
   },
   "entity": {
     "switch": {
+      "flexible_planning": {
+        "name": "Планування"
+      },
       "surplus_battery_first": {
         "name": "Спершу домашня батарея із сонячного надлишку"
       },

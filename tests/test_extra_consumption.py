@@ -305,6 +305,8 @@ def test_the_table_says_what_the_plan_does_in_the_period() -> None:
     assert result.states["extra_consumption"] == "active"
     assert result.attributes["extra_consumption"]["ready_level"] is None  # started: nothing to be ready for
     assert [row["hour"] for row in result.attributes["extra_consumption"]["hours"]] == [at(17).isoformat(), at(18).isoformat()]
+    # the table is set for every period that is not none (the card reads it while the state is not none)
+    assert TEXTS["ui.extra_consumption.header_with_extra"] in result.attributes["extra_consumption"]["table"]
 
     result = plan(engine, at(19, 5), 80, settings(kw=2.0, start=at(17), end=at(19)))
     assert result.states["extra_consumption"] == "none"
