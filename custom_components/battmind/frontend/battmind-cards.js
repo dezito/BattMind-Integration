@@ -11,7 +11,7 @@
  * all_series_config, yaxis (id, min, max incl. ~soft, decimals, opposite, show, apex_config.title incl. style.color/tickAmount),
  * graph_span, span (start, end, offset; own: trim_to), now, header (title, show_states, colorize_states), stacked,
  * experimental.brush (zoom tabs), show.last_updated and apex_config (chart.height, stroke.curve/dashArray/width,
- * markers.size/discrete, dataLabels.enabled, tooltip.enabledOnSeries/x.format/x.formatter, xaxis.labels.format/
+ * markers.size/discrete, dataLabels.enabled, tooltip.enabledOnSeries/x.format/x.formatter/y.formatter, xaxis.labels.format/
  * formatter, xaxis.tickAmount, legend.show, fill gradient colorStops, noData.text).
  */
 /* ---- shared ---- */
@@ -1553,6 +1553,13 @@ class EmChartCard extends HTMLElement {
       if (!k || !tip || !cur || !dots) return;
       const ax = this._cfg.apex, tt = ax.tooltip || {}, en = Array.isArray(tt.enabledOnSeries) ? new Set(tt.enabledOnSeries) : null;
       const xfmt = evalFn((tt.x || {}).formatter), xformat = (tt.x || {}).format;
+      // tooltip.y.formatter (one for all series, or a list with one per series) writes the value of a row, e.g. with a second unit;
+      // without it, or when it fails, the value with the unit of the series
+      const yText = (d, v) => {
+        const f = evalFn(Array.isArray(tt.y) ? (tt.y[d.i] || {}).formatter : (tt.y || {}).formatter);
+        if (f) { try { const s = f(v, { seriesIndex: d.i, dataPointIndex: -1, w: k.fake.w }); if (s !== null && s !== undefined && s !== '') return String(s); } catch (e) { /* the plain value */ } }
+        return this._val(d.s, v);
+      };
       const r = plot.getBoundingClientRect(); const px = ev.clientX - r.left;
       if (px < k.x0 - 4 || px > k.x1 + 4) return;
       const t = k.vs + ((px - k.x0) / (k.x1 - k.x0)) * (k.ve - k.vs);
@@ -1589,7 +1596,7 @@ class EmChartCard extends HTMLElement {
         // a series without a value here is left out, instead of a row with a dash
         if (v === null || !isFinite(v)) continue;
         const shown = k.stack[d.i] ? (all.find((p) => p[0] === snap) || [0, v])[1] : v;
-        rows.push(`<div class="r"><i style="background:${this._color(d.s.color)}"></i><span>${esc(d.s.name || d.s.entity || '')}</span><b>${esc(this._val(d.s, shown))}</b></div>`);
+        rows.push(`<div class="r"><i style="background:${this._color(d.s.color)}"></i><span>${esc(d.s.name || d.s.entity || '')}</span><b>${esc(yText(d, shown))}</b></div>`);
         if (k.typeOf(d) !== 'column' && !k.heat) { const y = k.axisOf(d.s).Y(v); dotHtml += `<circle cx="${k.X(snap).toFixed(1)}" cy="${y.toFixed(1)}" r="4" style="fill:${this._color(d.s.color)};stroke:var(--em-bg)" stroke-width="2"/>`; }
       }
       if (rows.length && (k.solarRanges || []).some(([s0, s1]) => snap >= s0 && snap < s1)) {
