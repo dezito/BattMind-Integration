@@ -63,20 +63,20 @@ def test_the_marker_is_replaced_in_place_and_without_one_the_section_is_added_at
 def test_next_run_is_written_as_the_dashboard_writes_it() -> None:
     texts = load_texts("en")
     t = _translator()
-    same_day = FlexibleSummary("BattMind – Pool", next_run=(_local(2026, 12, 20, 1), _local(2026, 12, 20, 4)))
-    assert _row(render_section([same_day], t, TODAY)) == "- **BattMind – Pool**: 2026-12-20 01:00–04:00"
-    over_midnight = FlexibleSummary("BattMind – Pool", next_run=(_local(2026, 12, 20, 23), _local(2026, 12, 21, 2)))
-    assert _row(render_section([over_midnight], t, TODAY)) == "- **BattMind – Pool**: 2026-12-20 23:00–2026-12-21 02:00"
+    same_day = FlexibleSummary("Pool", next_run=(_local(2026, 12, 20, 1), _local(2026, 12, 20, 4)))
+    assert _row(render_section([same_day], t, TODAY)) == "- **Pool**: 2026-12-20 01:00–04:00"
+    over_midnight = FlexibleSummary("Pool", next_run=(_local(2026, 12, 20, 23), _local(2026, 12, 21, 2)))
+    assert _row(render_section([over_midnight], t, TODAY)) == "- **Pool**: 2026-12-20 23:00–2026-12-21 02:00"
     assert f"## {FLEXIBLE_OVERVIEW_ICON} {texts['ui.flexible_overview.heading']} ##" in render_section([same_day], t, TODAY)
 
 
 def test_a_running_load_shows_its_end_and_the_next_run_after_it() -> None:
     t = _translator()
-    running = FlexibleSummary("BattMind – Pool", running_until=_local(2026, 12, 19, 16),
+    running = FlexibleSummary("Pool", running_until=_local(2026, 12, 19, 16),
                               next_run=(_local(2026, 12, 20, 1), _local(2026, 12, 20, 4)))
     line = _row(render_section([running], t, TODAY))
-    assert line == "- **BattMind – Pool**: Running now until 16:00 · 2026-12-20 01:00–04:00"
-    over_midnight = FlexibleSummary("BattMind – Pool", running_until=_local(2026, 12, 20, 2))
+    assert line == "- **Pool**: Running now until 16:00 · 2026-12-20 01:00–04:00"
+    over_midnight = FlexibleSummary("Pool", running_until=_local(2026, 12, 20, 2))
     assert _row(render_section([over_midnight], t, TODAY)).endswith("Running now until 2026-12-20 02:00")
 
 
@@ -138,7 +138,7 @@ async def test_the_section_of_a_battery_follows_its_load_and_no_calculation_runs
     coordinator._overview_raw = "PLAN\n" + FLEXIBLE_OVERVIEW_MARKER + "\nEND"
     coordinator._flexible_overview_changed()
     text = coordinator.attributes["overview"]["overview"]
-    assert text.startswith("PLAN\n<center>\n\n## 🔌 Flexible loads ##\n\n- **BattMind – pool**: ") and text.endswith("\n</center>\n\n***\nEND"), text
+    assert text.startswith("PLAN\n<center>\n\n## 🔌 Flexible loads ##\n\n- **pool**: ") and text.endswith("\n</center>\n\n***\nEND"), text
     assert FLEXIBLE_OVERVIEW_MARKER not in text
     coordinator._flexible_overview_changed()  # the same states: the text is not written again
     coordinator.engine.run_job.assert_not_called()

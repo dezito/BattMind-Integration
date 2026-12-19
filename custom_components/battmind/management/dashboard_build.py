@@ -561,7 +561,8 @@ def flexible_views(hass: HomeAssistant, battery_entry_id: str, exclude_entry_id:
             registered = registry.async_get(entity_id) if entity_id else None
             if registered is not None and not registered.disabled:
                 ids[key] = entity_id
-        views.append(FlexibleView(entry.title, ids, power))
+        # the load's own name: on the battery's dashboard and overview the prefix of the entry title ("BattMind – ") is redundant
+        views.append(FlexibleView(str(options.get("name") or "").strip() or entry.title, ids, power))
     return views
 
 

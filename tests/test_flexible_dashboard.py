@@ -277,7 +277,7 @@ async def test_flexible_views_follow_the_registry_and_the_battery(hass: HomeAssi
 
     views = flexible_views(hass, battery.entry_id)
     assert [(view.title, dict(view.ids), view.power) for view in views] == [
-        ("BattMind – Pool", {"run_now": RUN_NOW, "next_start": "sensor.pool_next_start"}, False),
+        ("Pool", {"run_now": RUN_NOW, "next_start": "sensor.pool_next_start"}, False),
     ]
     assert flexible_views(hass, other.entry_id) == []  # another battery's load
     assert flexible_views(hass, battery.entry_id, exclude_entry_id=load.entry_id) == []  # while it unloads
@@ -290,6 +290,15 @@ async def test_flexible_views_follow_the_registry_and_the_battery(hass: HomeAssi
 
     hass.config_entries.async_update_entry(load, options={**load.options, "power_kw": 1.5})
     assert flexible_views(hass, battery.entry_id)[0].power is True
+
+
+async def test_a_view_is_titled_with_the_loads_own_name_not_the_entry_title(hass: HomeAssistant) -> None:
+    """The entry title starts with "BattMind – " (the device); on the battery's own dashboard and overview that is redundant."""
+    battery = _battery(hass, "home")
+    load = _flexible_load(hass, battery, "pool", "BattMind – Pool pump")
+    assert [view.title for view in flexible_views(hass, battery.entry_id)] == ["Pool pump"]
+    hass.config_entries.async_update_entry(load, options={**load.options, "name": "  "})  # no name: the entry title is shown
+    assert [view.title for view in flexible_views(hass, battery.entry_id)] == ["BattMind – Pool pump"]
 
 
 class _FakeDashboard:
@@ -455,8 +464,8 @@ def _rows(content: str, language: str = "en") -> list[dict]:
 
 
 def test_one_card_per_flexible_load_in_its_order() -> None:
-    content = _content(flexible=[FlexibleView("BattMind – Pool", RUN, False), FlexibleView("BattMind – Water", {"run_now": "binary_sensor.water_run_now"}, False)])
-    assert [card["title"] for card in _entities(content)] == ["BattMind – Pool", "BattMind – Water"]
+    content = _content(flexible=[FlexibleView("Pool", RUN, False), FlexibleView("Water", {"run_now": "binary_sensor.water_run_now"}, False)])
+    assert [card["title"] for card in _entities(content)] == ["Pool", "Water"]
     cards = _cards(content)
     assert "state_attr('binary_sensor.pool_run_now', 'status')" in cards[0]["content"]
     assert "state_attr('binary_sensor.water_run_now', 'status')" in cards[1]["content"]
