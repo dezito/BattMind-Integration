@@ -218,7 +218,7 @@ class FutureSelling:
 
         if excess_kwh_available < min_sell_kwh or excess_kwh_available <= 0.0:
             ctx.charging_plan[day]["force_discharge_timestamps_empty"] = (
-                f"<details><summary>âš ï¸ {ctx.r('title.no_excess')}</summary>"
+                f"<details><summary>⚠️ {ctx.r('title.no_excess')}</summary>"
                 f"{ctx.r('lowest_level_time')}: **{lowest_timestamp}**<br>"
                 f"{ctx.r('lowest_level')}: **{lowest_battery_level:.1f}%**<br>"
                 f"{ctx.r('kwh_available_to_sell')}: **{excess_kwh_available:.2f} kWh**<br>"
@@ -334,9 +334,9 @@ class FutureSelling:
             profit = max_price - battery_kwh_cost
             hour_excluded = ""
             if exclude_hours and max_price_timestamp and max_price_timestamp.hour in exclude_hours:
-                hour_excluded = f"âš ï¸ {ctx.r('max_price_excluded')}: <b>{max_price_timestamp.hour}:00</b><br>"
+                hour_excluded = f"⚠️ {ctx.r('max_price_excluded')}: <b>{max_price_timestamp.hour}:00</b><br>"
             ctx.charging_plan[day]["force_discharge_timestamps_empty"] = (
-                f"<details><summary>âš ï¸{ctx.r('title.no_good_sell_time')} ({profit:.2f})</summary>"
+                f"<details><summary>⚠️{ctx.r('title.no_good_sell_time')} ({profit:.2f})</summary>"
                 f"{hour_excluded}"
                 f"{ctx.r('battery_cost_basis')}: <b>{raw:.2f} {ctx.valuta_kwh}</b><br>"
                 f"{ctx.r('loss_cost')}: <b>{loss_cost:.2f} {ctx.valuta_kwh}</b><br>"
