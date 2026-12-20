@@ -28,6 +28,7 @@ from .test_solar_correction import engine_with, hour_snapshot, key, record, stor
 
 KEY = "export_stop"
 ON = {"export_stop_enabled": True, "export_stop_threshold": 0.0, "export_stop_max_per_day": 6}
+OFF_STOP = {"export_stop_enabled": False}  # (a switch that is missing is its default, which is on)
 NEGATIVE = -0.47  # a raw price: the sell price is 0.03 (the sell fee) lower
 SPRING = datetime.date(2026, 3, 29)
 AUTUMN = datetime.date(2026, 10, 25)
@@ -50,8 +51,8 @@ def _day_rows(day: datetime.date, price, minutes: int) -> list[dict]:
     return rows
 
 
-def _snap(now: datetime.datetime, settings: dict | None = ON, price=lambda local: NEGATIVE, minutes: int = 60):
-    snap = snapshot(now, 50.0, dict(settings or {}))
+def _snap(now: datetime.datetime, settings: dict | None = ON, price=lambda local: NEGATIVE, minutes: int = 60, features_off: bool = True):
+    snap = snapshot(now, 50.0, dict(settings or {}), features_off=features_off)
     tomorrow = now.date() + datetime.timedelta(days=1)
     snap.price_data["attributes"]["sensor.price"] = {
         "raw_today": _day_rows(now.date(), price, minutes), "raw_tomorrow": _day_rows(tomorrow, price, minutes), "tomorrow_valid": True, "forecast": [],
@@ -59,12 +60,12 @@ def _snap(now: datetime.datetime, settings: dict | None = ON, price=lambda local
     return snap
 
 
-def _publish(engine: BattMindEngine, now: datetime.datetime, settings: dict | None = ON, price=lambda local: NEGATIVE, minutes: int = 60):
+def _publish(engine: BattMindEngine, now: datetime.datetime, settings: dict | None = ON, price=lambda local: NEGATIVE, minutes: int = 60, features_off: bool = True):
     def job():
         engine.update_grid_prices(initial_run=True)
         engine.publish_live_values()
 
-    result = engine.run_job(_snap(now, settings, price, minutes), job)
+    result = engine.run_job(_snap(now, settings, price, minutes, features_off), job)
     assert result.error is None, result.error
     return result
 
@@ -189,13 +190,20 @@ def test_a_real_negative_sell_price_stops_the_export() -> None:
     assert datetime.datetime.fromisoformat(attributes["valid_until"]) == at(12, 25).replace(tzinfo=TZ)
 
 
-def test_the_settings_are_off_and_neutral_by_default() -> None:
+def test_the_switch_is_on_by_default_and_the_numbers_are_neutral() -> None:
     """Also for an entry, a backup or a PyScript import from before the feature: a setting that is missing is its default."""
-    assert SWITCH_SETTINGS["export_stop_enabled"]["default"] is False
+    assert SWITCH_SETTINGS["export_stop_enabled"]["default"] is True
     assert NUMBER_SETTINGS["export_stop_threshold"]["default"] == 0.0
     assert NUMBER_SETTINGS["export_stop_max_per_day"] == {"min": 1, "max": 24, "step": 1, "mode": "box", "unit": None, "default": 6}
     engine = started_engine(at(12, 10), 50.0)
-    on, attributes = _stop(_publish(engine, at(12, 10), settings={}))
+    on, attributes = _stop(_publish(engine, at(12, 10), settings={}, features_off=False))  # nothing set: the defaults
+    assert on is True and attributes["reason"] == "stopping"
+    assert (attributes["threshold"], attributes["max_stops"], attributes["stops_today"]) == (0.0, 6, 1)
+
+
+def test_with_the_switch_off_nothing_is_stopped_or_stored() -> None:
+    engine = started_engine(at(12, 10), 50.0)
+    on, attributes = _stop(_publish(engine, at(12, 10), settings=OFF_STOP))
     assert on is False and attributes["reason"] == "off"
     assert (attributes["threshold"], attributes["max_stops"], attributes["stops_today"]) == (0.0, 6, 0)
     assert "export_stop" not in engine.analysis_db  # nothing stored while it is off
@@ -433,7 +441,7 @@ def test_the_count_is_saved_only_when_it_changes() -> None:
     engine = started_engine(at(12), 50.0)
     assert "analysis" in _publish(engine, at(12), minutes=15).db_saves
     assert "analysis" not in _publish(engine, at(12, 5), minutes=15).db_saves
-    assert "analysis" not in _publish(engine, at(12, 5), settings={}, minutes=15).db_saves
+    assert "analysis" not in _publish(engine, at(12, 5), settings=OFF_STOP, minutes=15).db_saves
 
 
 def test_an_old_backup_without_the_data_and_a_broken_one_load() -> None:
@@ -459,7 +467,7 @@ def test_the_hours_with_a_stop_are_remembered_for_15_days() -> None:
     assert engine.export_stop_hour(at(12, 59)) and engine.export_stop_hour(at(12).replace(tzinfo=TZ))
     assert not engine.export_stop_hour(at(11))
     # an hour that was off is not remembered
-    _publish(engine, at(13, 10), settings={})
+    _publish(engine, at(13, 10), settings=OFF_STOP)
     assert not engine.export_stop_hour(at(13))
 
 

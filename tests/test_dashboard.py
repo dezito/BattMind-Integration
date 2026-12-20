@@ -1034,7 +1034,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     """Like the analysis: a full-width heading for each group, one section for each topic beneath it, the most important first."""
     groups = dict(_settings_groups())
     assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
-    assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Discharging", "Selling", "Solar"]
+    assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Discharging", "Selling", "Export stop", "Solar"]
     # (the storm warning follows Battery when one is chosen; the values for other consumers are last: they are not part of the plan)
     assert groups["Plan settings"] == ["Control", "Extra consumption", "Forecasts", "Battery", "Power for other consumers"]
     assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
@@ -1049,8 +1049,8 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert shown["Battery"] == {"enhance_battery_efficiency", "learn_charge_taper", "learn_discharge_taper", "learn_battery_capacity", "standby_drain_in_plan"}
     assert shown["Power for other consumers"] == {
         "price_hours_per_day", "cheap_now", "expensive_now", "price_now", "surplus_battery_first", "flexible_surplus",
-        "export_stop_enabled", "export_stop_threshold", "export_stop_max_per_day", "export_stop",
     }
+    assert shown["Export stop"] == {"export_stop_enabled", "export_stop_threshold", "export_stop_max_per_day", "export_stop"}
     assert shown["Solar"] == {"solar_charging", "optimize_solar_charging"}
     assert shown["Charging: full charge"] == {"full_charge_recommended", "last_full_charge"}
     assert shown["Charging: other rules"] == {"most_expensive_planner", "needed_before_max_level_planner", "negative_price_planner"}

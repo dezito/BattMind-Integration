@@ -423,7 +423,7 @@ private agent memory). Update or remove a note when it stops being true.
 - Measured capacity (`utils/capacity.py`, `analysis_db["capacity"]`, published as `battery_capacity`) is always measured; the
   figures are two bounds that are never blended: charging (AC kWh per 100 % level) is an upper bound of the usable
   capacity, discharging a lower bound, because the efficiency is not known. Only `battery_size_used()` (`engine/battery.py`)
-  lets the plan count on it, and only with the switch `learn_battery_capacity` on (default off) when the status is `below`:
+  lets the plan count on it, and only with the switch `learn_battery_capacity` on (default on) when the status is `below`:
   then min(configured, charging bound rounded down to 0.1 kWh), and a bound under half the configured size is not
   believed; both directions need their runs. With a measured efficiency curve in use it stays the configured size:
   that curve was measured with it, so correcting both would count twice. The charging history keeps kWh; the level a row
@@ -870,7 +870,7 @@ Keep these invariants when touching any planner rule:
   `number("usage_reserve")`. The score and the what-if keep the user's own number. With the switch off the plan, the hash and the
   attributes are as before; the attribute `usage_reserve` is emptied once when the extra reserve ends.
 
-- The solar forecast can be corrected with the production that was measured (switch `solar_forecast_correction`, off by default;
+- The solar forecast can be corrected with the production that was measured (switch `solar_forecast_correction`, on by default;
   `engine/solar_correction.py`, rules in `utils/solar_correction.py`; user decisions). The measuring always runs at every hour end;
   the switch only decides if the plan counts on it. The raw forecast of the next hour is stored at the end of the hour before and
   paired with the measured production: the factor is never applied to what is stored, to the weather history (`solar_available_db`),
@@ -1191,11 +1191,12 @@ electricity supplier charges for selling. Formula:
 - Settings in `LIVE_SETTINGS` are left out of `plan_inputs_hash()`: they do not change the plan.
 - `export_stop` (`engine/export_stop.py`, `utils/export_stop.py`; user decisions: a binary sensor plus the blueprint
   `export_stop.yaml`, not a seventh action; threshold 0; at most 6 stops a day) is on only while all hold: the switch
-  is on (off by default), the sell price is not fixed (`production_price` is -1.0), the action is not `force_discharge`,
+  is on (on by default), the sell price is not fixed (`production_price` is -1.0), the action is not `force_discharge`,
   and the real (`:real` source) finite sell price of the price period going on is strictly below the threshold. A missing,
   forecast, stale or made-up price is off, and so is a provider that `sells_nothing` (Octopus without an export tariff:
   its synthetic 0 less the fee is no price). The threshold is never price-scaled. BattMind only publishes the sensor and
-  never commands the inverter; the blueprint runs the user's own stop and restore actions.
+  never commands the inverter; the blueprint runs the user's own stop and restore actions. Its four entities have their own
+  dashboard section "Export stop" after "Selling" (user decision), not under "Power for other consumers".
 - The daily cap counts stops, not periods: a run of consecutive periods (UTC compared) is one stop, and a run over
   midnight counts as the first stop of the new day. Once the cap is reached no new stop starts that day; a stop that is
   already running continues through its consecutive periods. Count and stop hours live in `analysis_db["export_stop"]` (kept 15 days, part of backups). Stop hours are
@@ -1349,6 +1350,15 @@ fixed number of `sleep(0)` yields. `tests/conftest.py` has `async_advance()`
 for timers. When calling the test venv's Python directly, put
 `../ha-dev/windows` (shims) on `PYTHONPATH`. Test the PyScript import with
 `../ha-dev/dev.ps1 import-legacy` before adding the integration.
+
+The four switches whose default was changed to on (`DEFAULT_ON_SWITCHES` in `tests/test_engine.py`; other switches that were
+always on are not pinned) are pinned off by `snapshot()` under
+the settings of a test, so a test that does not set them keeps the plan and the measurements it locks. A test of one of them
+sets it; a test of the default behaviour asks for `features_off=False`, and the plain `SWITCH_SETTINGS[...]["default"]` asserts
+stay. The reference scenarios (`tests/test_reference_scenarios.py`) are the exception: they run with `features_off=False` and lock
+what a new installation plans. With no measurements none of the four moves them (`forecast_error_reserve` would, and is off by default), so when a
+default changes, measure each default-on switch alone before taking new values over, and
+write the reason next to `EXPECTED`.
 
 Home Assistant version for tests (user decision): tests always run against the
 newest released Home Assistant Core, not the production installation's version

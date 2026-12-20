@@ -280,7 +280,7 @@ def test_the_capacity_is_measured_in_the_hour_end_and_published() -> None:
     assert published["configured"] == 10.0
     assert published["charging"]["episodes"] == published["discharging"]["episodes"] == 3
     assert published["status"] == "within"
-    # always measured: the switch (off by default) only decides whether the plan counts on it, and here it does not
+    # always measured: the switch (pinned off by the tests' snapshot()) only decides whether the plan counts on it, and here it does not
     assert published["enabled"] is False and published["used"] == {"kwh": 10.0, "source": "configured"}
     assert published["charging"]["max"] == pytest.approx(10.0 / 0.9, rel=0.01)
     assert engine.analysis_db["capacity"]["until"] > 0

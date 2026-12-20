@@ -1,6 +1,6 @@
 """The solar forecast corrected with the production that was measured (switch solar_forecast_correction).
 
-Decided with the user: off by default (the plan is then exactly as before; the measuring always runs, the switch only decides if the
+Decided with the user: on by default (with the switch off the plan is exactly as before; the measuring always runs, the switch only decides if the
 plan counts on it). The measured production of an hour is compared with the RAW forecast of the integration for that hour, taken
 before the hour started. The factor multiplies the integration's forecast before the house consumption is taken off; it never
 touches the stored raw value, the weather history or the dashboard's own chart. Only an hour whose solar sensor was lost is left out

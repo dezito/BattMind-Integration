@@ -88,7 +88,19 @@ def _power_values_db() -> dict:
     return database
 
 
-def snapshot(now: datetime.datetime, battery_level: float, settings: dict | None = None) -> Snapshot:
+# The switches whose default was changed to on (other switches that were always on are not pinned). The helper pins them off under the settings of a test, so a test that does not
+# set them still plans and measures as the plan did before they were on by default; a test of one of them sets it, and
+# the tests of the defaults ask for features_off=False.
+DEFAULT_ON_SWITCHES = (
+    "solar_forecast_correction", "learn_battery_capacity", "auto_forecast_type", "export_stop_enabled",
+)
+
+
+def test_the_switches_whose_default_was_changed_are_on_by_default() -> None:
+    assert all(SWITCH_SETTINGS[key]["default"] is True for key in DEFAULT_ON_SWITCHES), DEFAULT_ON_SWITCHES
+
+
+def snapshot(now: datetime.datetime, battery_level: float, settings: dict | None = None, *, features_off: bool = True) -> Snapshot:
     tomorrow = now.date() + datetime.timedelta(days=1)
     price_attributes = {
         "raw_today": _price_rows(now.date(), 1.0),
@@ -99,7 +111,7 @@ def snapshot(now: datetime.datetime, battery_level: float, settings: dict | None
     return Snapshot(
         now=now,
         tz=TZ,
-        settings=settings or {},
+        settings={**dict.fromkeys(DEFAULT_ON_SWITCHES, False), **(settings or {})} if features_off else dict(settings or {}),
         entity_states={"sensor.battery_level": str(battery_level), "sensor.battery_power": "0", "sensor.consumption": "650", "sensor.price": "1.2"},
         units={"sensor.battery_power": "W", "sensor.consumption": "W"},
         price_data={"attributes": {"sensor.price": price_attributes}, "values": {}},

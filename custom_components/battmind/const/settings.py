@@ -29,9 +29,9 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # correct the price forecast with its measured bias (engine/analysis)
     "price_forecast_correction": {"default": True},
     # correct the integration's solar forecast with the production that was measured (engine/solar_correction.py): the measuring always
-    # runs, this decides if the plan counts on it. Off by default: it changes how much sun the plan expects. Not a what-if setting:
+    # runs, this decides if the plan counts on it. On by default; it changes how much sun the plan expects. Not a what-if setting:
     # the simulator has no measurements of its own
-    "solar_forecast_correction": {"default": False},
+    "solar_forecast_correction": {"default": True},
     # use the measured charging power per battery level (utils/taper.py): the learning always runs, this decides if the plan counts on it.
     # Not a what-if setting: the simulator has no measurements of its own and does not simulate the taper
     "learn_charge_taper": {"default": True},
@@ -39,9 +39,9 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # the plan counts on it. Not a what-if setting, like learn_charge_taper
     "learn_discharge_taper": {"default": True},
     # count on the measured usable battery capacity (utils/capacity.py, engine/battery.py battery_size_used()) when it is clearly below
-    # the configured one: the measuring always runs, this decides if the plan counts on it. Off by default: it changes what the plan
+    # the configured one: the measuring always runs, this decides if the plan counts on it. On by default; it changes what the plan
     # thinks the battery holds. Not a what-if setting: the simulator has no measurements of its own
-    "learn_battery_capacity": {"default": False},
+    "learn_battery_capacity": {"default": True},
     # take the measured standby use of the battery system (utils/standby.py) from the battery every hour of the plan (engine/battery.py
     # standby_in_plan()): the measuring always runs, this decides if the plan counts on it. Off by default: a battery system that takes
     # its standby use from the grid (above the minimum level too) would lose energy in the plan that it keeps. Not a what-if setting:
@@ -51,12 +51,12 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # next 12 hours of house use. Off by default: it changes how much the plan sells. Not a what-if setting: the simulator has no measurements
     "forecast_error_reserve": {"default": False},
     # use the consumption forecast type that hit best the last 30 days (engine/analysis)
-    "auto_forecast_type": {"default": False},
+    "auto_forecast_type": {"default": True},
     # flexible_surplus (engine/live_values.py): the home battery takes the solar surplus before the user's other consumers
     "surplus_battery_first": {"default": True},
     # export_stop (engine/export_stop.py): the binary sensor asks to stop the export while the real sell price is below the threshold.
-    # Off by default, also for an entry, a backup or a PyScript import from before it (a missing setting is its default)
-    "export_stop_enabled": {"default": False},
+    # On by default, also for an entry, a backup or a PyScript import from before it (a missing setting is its default)
+    "export_stop_enabled": {"default": True},
 }
 
 # the most cheap or dear hours a day (number price_hours_per_day): 11 of each never meet in the 23 hours of the shortest day
@@ -169,14 +169,9 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     },
 }
 
-FORECAST_TYPE_OPTIONS = [
-    "Average",
-    "EMA (Exponential Moving Average)",
-    "Trend"
-]
+FORECAST_TYPE_OPTIONS = ["Average", "EMA (Exponential Moving Average)", "Trend"]
 SELECT_SETTINGS: dict[str, dict[str, Any]] = {
     "forecast_type": {
-        
         "options": FORECAST_TYPE_OPTIONS,
         "default": "EMA (Exponential Moving Average)",
     },
@@ -184,7 +179,6 @@ SELECT_SETTINGS: dict[str, dict[str, Any]] = {
 
 TEXT_SETTINGS: dict[str, dict[str, Any]] = {
     "exclude_sell_hours": {
-        
         "pattern": r"^(unknown|unavailable|([0-9]|1[0-9]|2[0-3])(,([0-9]|1[0-9]|2[0-3]))*)?$",
         "default": "",
     },
@@ -229,22 +223,99 @@ WHAT_IF_TEXTS = ("exclude_sell_hours",)
 # They only feed a simulation. They are not planner settings: they are not part of NUMBER_SETTINGS or
 # SWITCH_SETTINGS (initial settings, backups, the planner) and changing one never triggers a planning run.
 WHAT_IF_INPUT_NUMBERS: dict[str, dict[str, Any]] = {
-    "what_if_history_days": {"min": 1, "max": 365, "step": 1, "mode": "box", "unit": "d", "default": 365},
-    "what_if_battery_size": {"min": 0, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 20},
+    "what_if_history_days": {
+        "min": 1,
+        "max": 365,
+        "step": 1,
+        "mode": "box",
+        "unit": "d",
+        "default": 365,
+    },
+    "what_if_battery_size": {
+        "min": 0,
+        "max": 1000,
+        "step": 0.1,
+        "mode": "box",
+        "unit": "kWh",
+        "default": 20,
+    },
     # the constant draw of a battery system, added to the bill of every setup with a battery. 0 means not included
-    "what_if_standby_power": {"min": 0, "max": 2000, "step": 1, "mode": "box", "unit": "W", "default": 0},
+    "what_if_standby_power": {
+        "min": 0,
+        "max": 2000,
+        "step": 1,
+        "mode": "box",
+        "unit": "W",
+        "default": 0,
+    },
     # the share of the simulated gain expected in practice, only shown next to the result. 0 means not entered
-    "what_if_practice_share": {"min": 0, "max": 100, "step": 1, "mode": "box", "unit": "%", "default": 0},
+    "what_if_practice_share": {
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "mode": "box",
+        "unit": "%",
+        "default": 0,
+    },
     # a capacity interval: start, end and step (the action takes finer values than the 0.1 kWh of these entities)
-    "what_if_range_start": {"min": 0, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 0},
-    "what_if_range_end": {"min": 0, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 30},
-    "what_if_range_step": {"min": 0.1, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 5},
+    "what_if_range_start": {
+        "min": 0,
+        "max": 1000,
+        "step": 0.1,
+        "mode": "box",
+        "unit": "kWh",
+        "default": 0,
+    },
+    "what_if_range_end": {
+        "min": 0,
+        "max": 1000,
+        "step": 0.1,
+        "mode": "box",
+        "unit": "kWh",
+        "default": 30,
+    },
+    "what_if_range_step": {
+        "min": 0.1,
+        "max": 1000,
+        "step": 0.1,
+        "mode": "box",
+        "unit": "kWh",
+        "default": 5,
+    },
     # the module comparison
-    "what_if_module_capacity": {"min": 0.1, "max": 1000, "step": 0.1, "mode": "box", "unit": "kWh", "default": 5},
-    "what_if_module_price": {"min": 0, "max": 1000000000, "step": 1, "mode": "box", "unit": "{valuta}", "default": 0},
+    "what_if_module_capacity": {
+        "min": 0.1,
+        "max": 1000,
+        "step": 0.1,
+        "mode": "box",
+        "unit": "kWh",
+        "default": 5,
+    },
+    "what_if_module_price": {
+        "min": 0,
+        "max": 1000000000,
+        "step": 1,
+        "mode": "box",
+        "unit": "{valuta}",
+        "default": 0,
+    },
     # optional: 0 means not entered (the current battery is priced like the modules), never that it was free
-    "what_if_current_battery_cost": {"min": 0, "max": 1000000000, "step": 1, "mode": "box", "unit": "{valuta}", "default": 0},
-    "what_if_module_count": {"min": 1, "max": 12, "step": 1, "mode": "box", "unit": None, "default": 5},
+    "what_if_current_battery_cost": {
+        "min": 0,
+        "max": 1000000000,
+        "step": 1,
+        "mode": "box",
+        "unit": "{valuta}",
+        "default": 0,
+    },
+    "what_if_module_count": {
+        "min": 1,
+        "max": 12,
+        "step": 1,
+        "mode": "box",
+        "unit": None,
+        "default": 5,
+    },
 }
 # the two optional groups of the form: a capacity interval and the module comparison
 WHAT_IF_INPUT_SWITCHES: dict[str, dict[str, Any]] = {
@@ -255,10 +326,16 @@ WHAT_IF_INPUT_SWITCHES: dict[str, dict[str, Any]] = {
 # overrides: only a changed value is sent to the simulation, Current always uses the live settings.
 WHAT_IF_OVERRIDE_CURRENT = "current"
 WHAT_IF_RULE_OPTIONS = (WHAT_IF_OVERRIDE_CURRENT, "on", "off")
-WHAT_IF_RULE_SELECTS: dict[str, str] = {f"what_if_{key}": key for key in WHAT_IF_SWITCHES}
+WHAT_IF_RULE_SELECTS: dict[str, str] = {
+    f"what_if_{key}": key for key in WHAT_IF_SWITCHES
+}
 # unknown (no override) until a value is entered; the button reset_what_if_settings clears them again
-WHAT_IF_OVERRIDE_NUMBERS: dict[str, str] = {f"what_if_{key}": key for key in WHAT_IF_NUMBERS}
-WHAT_IF_OVERRIDE_TEXTS: dict[str, str] = {f"what_if_{key}": key for key in WHAT_IF_TEXTS}
+WHAT_IF_OVERRIDE_NUMBERS: dict[str, str] = {
+    f"what_if_{key}": key for key in WHAT_IF_NUMBERS
+}
+WHAT_IF_OVERRIDE_TEXTS: dict[str, str] = {
+    f"what_if_{key}": key for key in WHAT_IF_TEXTS
+}
 # the entities of the what-if inputs that are not overrides (their state is always a value)
 WHAT_IF_INPUT_KEYS = (*WHAT_IF_INPUT_NUMBERS, *WHAT_IF_INPUT_SWITCHES)
 # the switch that runs (on) and stops (off) a simulation, and the button that clears the scenario
@@ -281,10 +358,27 @@ WHAT_IF_STATUSES = ("idle", "running", "stopping", "stopped", "failed")
 STORM_SENSOR_KEY = "storm_warning"
 STORM_NUMBER_KEY = "storm_cover_hours"
 # hours a warning without an end time covers, counted from its start (engine/storm.py STORM_DEFAULT_HOURS)
-STORM_NUMBER: dict[str, Any] = {"min": 1, "max": 72, "step": 1, "mode": "box", "unit": "h", "default": 12}
+STORM_NUMBER: dict[str, Any] = {
+    "min": 1,
+    "max": 72,
+    "step": 1,
+    "mode": "box",
+    "unit": "h",
+    "default": 12,
+}
 # the state of the status sensor (engine/storm.py STATUS_*)
 STORM_STATUSES = (
-    "no_warning", "entity_unavailable", "below_level", "other_type", "no_start", "unreadable", "expired", "invalid", "later", "coming", "active",
+    "no_warning",
+    "entity_unavailable",
+    "below_level",
+    "other_type",
+    "no_start",
+    "unreadable",
+    "expired",
+    "invalid",
+    "later",
+    "coming",
+    "active",
 )
 
 # Extra consumption for a period (engine/extra_consumption.py): the house will use more than its forecast, e.g. a sauna or guests.
@@ -293,8 +387,22 @@ STORM_STATUSES = (
 # coordinator clears every field once the end has passed, or with the button. Not NUMBER_SETTINGS: the values are for one
 # period, never a backup's or the what-if's setting; changing one replans like any setting.
 EXTRA_CONSUMPTION_NUMBERS: dict[str, dict[str, Any]] = {
-    "extra_consumption_kw": {"min": 0.0, "max": 100.0, "step": 0.1, "mode": "box", "unit": "kW", "default": 0.0},
-    "extra_consumption_percent": {"min": 0.0, "max": 1000.0, "step": 1.0, "mode": "box", "unit": "%", "default": 0.0},
+    "extra_consumption_kw": {
+        "min": 0.0,
+        "max": 100.0,
+        "step": 0.1,
+        "mode": "box",
+        "unit": "kW",
+        "default": 0.0,
+    },
+    "extra_consumption_percent": {
+        "min": 0.0,
+        "max": 1000.0,
+        "step": 1.0,
+        "mode": "box",
+        "unit": "%",
+        "default": 0.0,
+    },
 }
 EXTRA_CONSUMPTION_DATETIMES = ("extra_consumption_start", "extra_consumption_end")
 EXTRA_CONSUMPTION_KEYS = (*EXTRA_CONSUMPTION_NUMBERS, *EXTRA_CONSUMPTION_DATETIMES)
@@ -319,7 +427,13 @@ SENSOR_KEYS = (
 
 # The values for the user's other consumers (engine/live_values.py). They are not part of the plan: their settings are left out of
 # plan_inputs_hash, and the entities enforce how long a value counts themselves (a job that fails never leaves an old value)
-LIVE_SETTINGS = ("price_hours_per_day", "surplus_battery_first", "export_stop_enabled", "export_stop_threshold", "export_stop_max_per_day")
+LIVE_SETTINGS = (
+    "price_hours_per_day",
+    "surplus_battery_first",
+    "export_stop_enabled",
+    "export_stop_threshold",
+    "export_stop_max_per_day",
+)
 # binary sensors: on in the x cheapest / dearest hours of the day, from real prices only
 PRICE_HOURS_KEYS = ("cheap_now", "expensive_now")
 # sensors: the price of the power the house uses now, and the solar surplus a flexible consumer can take (kW)

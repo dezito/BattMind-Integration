@@ -132,16 +132,21 @@ async def test_a_value_that_could_not_be_calculated_is_unknown_with_the_reason(h
 
 
 @pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk"])
-def test_the_read_more_names_every_entity_of_its_section(language: str) -> None:
-    """The section "Power for other consumers": its Read more explains every entity shown beneath it, by its name."""
+@pytest.mark.parametrize(("heading_key", "count"), [("section_other_consumers", 6), ("section_export_stop", 4)])
+def test_the_read_more_names_every_entity_of_its_section(language: str, heading_key: str, count: int) -> None:
+    """The sections "Power for other consumers" and "Export stop": the Read more explains every entity shown beneath it, by its name."""
     root = Path(__file__).parents[1] / "custom_components" / "battmind"
     names = json.loads((root / "translations" / f"{language}.json").read_text(encoding="utf-8"))["entity"]
-    heading = json.loads((root / "texts" / f"{language}.json").read_text(encoding="utf-8"))["dashboard"]["section_other_consumers"]
+    heading = json.loads((root / "texts" / f"{language}.json").read_text(encoding="utf-8"))["dashboard"][heading_key]
     view = yaml.safe_load(rendered(language))["views"][1]
     section = next(node for node in view["sections"] if any(card.get("heading") == heading for card in node.get("cards", ())))
     help_text = next(card["content"] for card in section["cards"] if card.get("type") == "custom:battmind-markdown-card")
     shown = [row["entity"] for card in section["cards"] if card.get("type") == "entities" for row in card["entities"]]
-    assert len(shown) == 10  # the four of the export stop included
+    assert len(shown) == count
+    # the export stop has its own section: its entities are not explained under the other consumers
+    if heading_key == "section_other_consumers":
+        assert not any("export_stop" in entity_id for entity_id in shown)
+        assert "BattMind - export stop" not in help_text
     for entity_id in shown:
         platform, object_id = entity_id.split(".")
         name = names[platform][object_id.removeprefix("battmind_")]["name"]
