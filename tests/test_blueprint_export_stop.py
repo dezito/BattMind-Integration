@@ -1,9 +1,10 @@
 """The bundled export stop blueprint: the stop actions when the sensor turns on (and at every repeat while the export still runs),
 the restore actions when it leaves on, also when it becomes unavailable, and at a reload. BattMind never controls the inverter:
 the actions are the user's own."""
+
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 import shutil
 from typing import Any
@@ -54,29 +55,50 @@ def restores(hass: HomeAssistant) -> list[ServiceCall]:
 
 
 def _at(hour: int, minute: int = 0, second: int = 30) -> datetime:
-    return datetime(2026, 10, 23, hour, minute, second, tzinfo=dt_util.get_default_time_zone())
+    return datetime(
+        2026, 10, 23, hour, minute, second, tzinfo=dt_util.get_default_time_zone()
+    )
 
 
-async def _setup(hass: HomeAssistant, freezer: FrozenDateTimeFactory, state: str = "off", **inputs: Any) -> None:
+async def _setup(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    state: str = "off",
+    **inputs: Any,
+) -> None:
     freezer.move_to(_at(12, 0))
     assert await async_setup_component(hass, "homeassistant", {})
     hass.states.async_set(SENSOR, state, {"reason": "price_ok"})
     inputs.setdefault("stop_actions", [{"action": "test.stop"}])
     inputs.setdefault("restore_actions", [{"action": "test.restore"}])
-    assert await async_setup_component(hass, "automation", {"automation": {
-        "id": "export_stop", "alias": "export stop",
-        "use_blueprint": {"path": f"{DOMAIN}/export_stop.yaml", "input": inputs},
-    }})
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": {
+                "id": "export_stop",
+                "alias": "export stop",
+                "use_blueprint": {
+                    "path": f"{DOMAIN}/export_stop.yaml",
+                    "input": inputs,
+                },
+            }
+        },
+    )
     await hass.async_block_till_done()
 
 
-async def _set(hass: HomeAssistant, entity_id: str, state: str, attributes: dict | None = None) -> None:
+async def _set(
+    hass: HomeAssistant, entity_id: str, state: str, attributes: dict | None = None
+) -> None:
     hass.states.async_set(entity_id, state, attributes or {})
     await _settle()
     await _settle()
 
 
-async def test_nothing_runs_while_the_sensor_is_off(hass: HomeAssistant, freezer: FrozenDateTimeFactory, stops, restores) -> None:
+async def test_nothing_runs_while_the_sensor_is_off(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, stops, restores
+) -> None:
     await _setup(hass, freezer)
     await _wait(hass, freezer, 600, step=60)
     assert not stops and not restores
@@ -89,7 +111,12 @@ async def test_the_stop_actions_run_when_the_sensor_turns_on_and_the_restore_act
     await _setup(hass, freezer, repeat_minutes=60)
     await _set(hass, SENSOR, "on", {"reason": "stopping", "sell_price": -0.4})
     assert len(stops) == 1 and not restores
-    await _set(hass, SENSOR, "on", {"reason": "stopping", "sell_price": -0.4, "valid_until": "x"})  # an attribute change only
+    await _set(
+        hass,
+        SENSOR,
+        "on",
+        {"reason": "stopping", "sell_price": -0.4, "valid_until": "x"},
+    )  # an attribute change only
     assert len(stops) == 1 and not restores
     await _set(hass, SENSOR, "off", {"reason": "price_ok"})
     assert not restores  # it must stay off for the restore delay first
@@ -109,7 +136,9 @@ async def test_a_sensor_that_is_off_for_seconds_at_a_change_of_period_is_no_end_
         await _wait(hass, freezer, 20, step=10)
         await _set(hass, SENSOR, "on")
         await _wait(hass, freezer, 130, step=10)
-    assert not restores  # no restore at a change of period; the stop actions run again (they set a state)
+    assert (
+        not restores
+    )  # no restore at a change of period; the stop actions run again (they set a state)
     assert len(stops) == 4
     await _set(hass, SENSOR, "off")
     await _wait(hass, freezer, 130, step=10)
@@ -170,10 +199,26 @@ async def test_the_stop_actions_are_repeated_at_the_repeat_while_the_sensor_is_o
     ],
 )
 async def test_the_export_power_decides_whether_the_stop_is_repeated(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory, stops, restores, sign: str, unit: str, value: str, repeated: bool
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    stops,
+    restores,
+    sign: str,
+    unit: str,
+    value: str,
+    repeated: bool,
 ) -> None:
-    hass.states.async_set(POWER, value, {"unit_of_measurement": unit, "device_class": "power"})
-    await _setup(hass, freezer, repeat_minutes=5, export_power=POWER, export_sign=sign, export_limit=50)
+    hass.states.async_set(
+        POWER, value, {"unit_of_measurement": unit, "device_class": "power"}
+    )
+    await _setup(
+        hass,
+        freezer,
+        repeat_minutes=5,
+        export_power=POWER,
+        export_sign=sign,
+        export_limit=50,
+    )
     await _set(hass, SENSOR, "on")
     assert len(stops) == 1
     await _wait(hass, freezer, 6 * 60, step=60)
@@ -186,7 +231,9 @@ async def test_a_reload_runs_the_actions_of_the_state_the_sensor_has(
     await _setup(hass, freezer, repeat_minutes=60)
     hass.bus.async_fire("automation_reloaded")
     await _settle()
-    assert not stops and len(restores) == 1  # off: restored, in case a stop was left standing
+    assert (
+        not stops and len(restores) == 1
+    )  # off: restored, in case a stop was left standing
     await _set(hass, SENSOR, "on")
     hass.bus.async_fire("automation_reloaded")
     await _settle()
