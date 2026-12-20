@@ -1195,7 +1195,7 @@ electricity supplier charges for selling. Formula:
   and the real (`:real` source) finite sell price of the price period going on is strictly below the threshold. A missing,
   forecast, stale or made-up price is off, and so is a provider that `sells_nothing` (Octopus without an export tariff:
   its synthetic 0 less the fee is no price). The threshold is never price-scaled. BattMind only publishes the sensor and
-  never commands the inverter; the blueprint runs the user's own stop and restore actions. Its four entities have their own
+  never commands the inverter; the blueprint runs the user's own stop and restore actions. Its three entities have their own
   dashboard section "Export stop" after "Selling" (user decision), not under "Power for other consumers".
 - There is no daily cap on stops (user decision: every period below the threshold is stopped). Stop hours live in
   `analysis_db["export_stop"]` (kept 15 days, part of backups); the stop count of an older backup is dropped on load. Stop
