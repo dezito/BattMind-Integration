@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.battmind.const import build_config, default_options
+from custom_components.battmind.coordinator.events import CoordinatorEvents
 from custom_components.battmind.prices import CombinedPriceProvider, create_price_provider
 from custom_components.battmind.prices.base import calculate_sell_price, is_number, price_timestamp
 from custom_components.battmind.prices.energidataservice import EnergiDataServicePriceProvider
@@ -573,3 +574,45 @@ def test_the_snapshot_gives_nan_for_a_selected_tariff_sensor_without_a_number() 
         states = {nettariff: _State(state)} if state is not None else {}
         value = provider.snapshot(states.get)["values"][nettariff]
         assert value == pytest.approx(expected) if expected is not None else math.isnan(value), state
+
+
+def test_a_tariff_is_unknown_while_a_selected_tariff_sensor_gives_no_number() -> None:
+    provider = _both_providers()
+    nettariff = "sensor.sell_nettariff"
+    assert not provider.has_unknown_tariff({nettariff: _State("0.05")}.get)
+    for state in ("unavailable", "unknown", "abc"):
+        assert provider.has_unknown_tariff({nettariff: _State(state)}.get), state
+    assert provider.has_unknown_tariff({}.get)  # the sensor is gone
+    assert not create_price_provider(build_config({**default_options(), "stromligning_buy_current_price": "sensor.stromligning"})).has_unknown_tariff({}.get)
+
+
+def _events_double(provider, started: list, **extra):
+    states = {"sensor.sell_nettariff": _State("unknown")}
+    return SimpleNamespace(
+        price_provider=provider, hass=SimpleNamespace(states=SimpleNamespace(get=states.get)), _price_retries=0, **extra
+    )
+
+
+def test_the_prices_are_read_again_at_the_next_runs_while_a_tariff_is_unknown_but_only_3_times_an_hour() -> None:
+    started: list[str] = []
+    double = _events_double(_both_providers(), started, _start_price_update=lambda: started.append("read"))
+    for _ in range(5):
+        CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    assert started == ["read"] * 3
+    CoordinatorEvents._handle_price_update(double, None)  # the full read at minute 2 starts the count again
+    assert double._price_retries == 0
+    started.clear()
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    assert started == ["read"]
+
+
+def test_the_prices_are_not_read_again_when_every_tariff_has_a_number_or_the_provider_fails() -> None:
+    started: list[str] = []
+    double = _events_double(_both_providers(), started, _start_price_update=lambda: started.append("read"))
+    double.hass.states.get = {"sensor.sell_nettariff": _State("0.05")}.get
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    double.price_provider = None
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    double.price_provider = SimpleNamespace(has_unknown_tariff=lambda get_state: 1 / 0)
+    CoordinatorEvents._read_prices_again_when_a_tariff_is_unknown(double)
+    assert started == [] and double._price_retries == 0

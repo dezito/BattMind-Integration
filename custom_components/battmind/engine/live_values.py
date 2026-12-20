@@ -16,6 +16,7 @@ import math
 from ..const import (
     ACTION_VALID_INTERVALS,
     ACTION_VALID_MIN_MINUTES,
+    EXPORT_STOP_KEY,
     PRICE_HOURS_KEYS,
     PRICE_HOURS_MAX,
     price_decimals,
@@ -35,6 +36,8 @@ LIVE_ATTRIBUTES = {
     "price_now": ("buy_price", "sell_price", "battery_price", "grid_share", "solar_share", "battery_share", "house_kw", "solar_kw",
                   "source", "reason", "valid_until"),
     "flexible_surplus": ("solar_kw", "house_kw", "own_meter_chargers_kw", "battery_reserved_kw", "battery_first", "reason", "valid_until"),
+    # engine/export_stop.py
+    EXPORT_STOP_KEY: ("reason", "sell_price", "threshold", "stops_today", "max_stops", "period_end", "valid_until"),
 }
 LIVE_ATTRIBUTES["expensive_now"] = LIVE_ATTRIBUTES["cheap_now"]
 
@@ -67,7 +70,7 @@ class LiveValues:
     def publish_live_values(self) -> None:
         """Every value in its own try: one that fails is unknown, the others are still published."""
         for keys, publish in ((PRICE_HOURS_KEYS, self._publish_price_hours), (("price_now",), self._publish_price_now),
-                              (("flexible_surplus",), self._publish_flexible_surplus)):
+                              (("flexible_surplus",), self._publish_flexible_surplus), ((EXPORT_STOP_KEY,), self._publish_export_stop)):
             try:
                 publish()
             except Exception as err:  # noqa: BLE001
@@ -94,7 +97,7 @@ class LiveValues:
         return (now.astimezone(datetime.timezone.utc) + datetime.timedelta(minutes=minutes)).astimezone(tz).isoformat(timespec="seconds")
 
     def _unknown(self, key: str, reason: str) -> None:
-        """No value (unknown), and why. A price hour sensor is off with no hours: never on by a guess."""
+        """No value (unknown), and why. A price hour sensor is off with no hours, the export stop is off: never on by a guess."""
         for attr in LIVE_ATTRIBUTES[key]:
             if attr != "hours_per_day":
                 self.set_attr(key, attr, None)
@@ -103,7 +106,7 @@ class LiveValues:
             self.set_state(key, False)
             self.set_attr(key, "hours", [])
             return
-        self.set_state(key, None)
+        self.set_state(key, False if key == EXPORT_STOP_KEY else None)
         self.set_attr(key, "valid_until", self._live_valid_until())
 
     def _reading_w(self, entity_id: str) -> bool:

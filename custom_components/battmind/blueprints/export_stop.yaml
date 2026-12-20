@@ -1,0 +1,220 @@
+blueprint:
+  name: BattMind - export stop at negative sell prices
+  description: >-
+    Runs your own actions to stop the export to the grid while BattMind's
+    *Export stop* sensor is on (the real sell price of the price period going
+    on is below the threshold you set in BattMind), and your own actions to
+    restore it when the stop ends. BattMind never controls the inverter: what
+    stops the export is up to you (e.g. set the inverter's export limit to
+    0 W). Do not switch the solar inverter off: that also cuts what the house
+    uses from the sun and what the battery charges from it.
+
+
+    | When | What runs |
+
+    |:---|:---|
+
+    | The sensor turns on | *Stop actions* |
+
+    | The sensor is still on | *Stop actions* again, every *Repeat the stop* minutes (only while the *Export power* still shows an export, when you chose that sensor) |
+
+    | The sensor has been off for *Wait before restoring* | *Restore actions* |
+
+    | The sensor becomes unavailable or unknown | *Restore actions* at once |
+
+    | Home Assistant starts, or automations are reloaded | *Restore actions* when the sensor is not on, *Stop actions* when it is |
+
+
+    **A stop of several price periods in a row:** the sensor is off for a few
+    seconds at each change of period, until BattMind has judged the next one.
+    That is no end of the stop: the restore actions wait *Wait before
+    restoring* (default 120 s) and run only if the sensor is still off then.
+    The stop actions run again when it turns on again, so they must be safe
+    to run again.
+
+
+    **Fail-safe:** the sensor is unavailable when BattMind has not calculated
+    for a while (it stops counting after *valid_until*), when BattMind is not
+    running or when it is starting up. Then the restore actions run, so the
+    export is never left stopped by an old value. A restore that fails (the
+    inverter does not answer) is not tried again by this blueprint: make the
+    restore actions safe to run more than once, and check them.
+
+
+    **Both lists of actions can run many times** (every repeat, every restart,
+    every reload): make them set a state (an export limit, a switch) and not
+    toggle it.
+
+
+    **Export power (optional):** a sensor with the power to the grid. While it
+    reads no more than *Export that counts as stopped*, the stop actions are
+    not repeated. Without a number from it they are repeated. Choose whether
+    exporting reads as a positive or a negative number, and use W or kW (the
+    sensor's unit is read).
+
+
+    The daily limit of stops, the threshold and the on/off switch are
+    BattMind's *Export stop* settings, not this blueprint's.
+  domain: automation
+  author: dezito
+  homeassistant:
+    min_version: "2026.11.0"
+  source_url: https://github.com/dezito/BattMind-Integration/blob/main/custom_components/battmind/blueprints/export_stop.yaml
+  input:
+    sensor:
+      name: BattMind
+      icon: mdi:transmission-tower-off
+      input:
+        export_stop:
+          name: Export stop
+          default: binary_sensor.battmind_export_stop
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+    actions:
+      name: Actions
+      icon: mdi:play-box-outline
+      input:
+        stop_actions:
+          name: Stop actions
+          description: Run when the export is to stop, and again at every repeat while it is still on.
+          default: []
+          selector:
+            action: {}
+        restore_actions:
+          name: Restore actions
+          description: >-
+            Run when the stop ends, when the sensor is unavailable or unknown, and when Home Assistant starts with the
+            sensor not on.
+          default: []
+          selector:
+            action: {}
+        restore_delay:
+          name: Wait before restoring
+          description: >-
+            How long the sensor must have been off before the restore actions run (at the change of a price period it is
+            off for a few seconds). Unavailable and unknown restore at once.
+          default: 120
+          selector:
+            number:
+              min: 0
+              max: 600
+              unit_of_measurement: s
+              mode: box
+        repeat_minutes:
+          name: Repeat the stop
+          description: Run the stop actions again this often while the sensor is on (and the export is not stopped).
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 60
+              unit_of_measurement: min
+              mode: box
+    verify:
+      name: Check the export (optional)
+      icon: mdi:check-network-outline
+      input:
+        export_power:
+          name: Export power
+          description: Optional. The power to the grid. Without it the stop actions are repeated blindly.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: power
+        export_sign:
+          name: Exporting reads as
+          default: positive
+          selector:
+            select:
+              options:
+                - label: A positive number
+                  value: positive
+                - label: A negative number
+                  value: negative
+        export_limit:
+          name: Export that counts as stopped
+          description: The export up to this power counts as stopped.
+          default: 50
+          selector:
+            number:
+              min: 0
+              max: 5000
+              unit_of_measurement: W
+              mode: box
+
+# a new trigger (the stop ends while the stop actions still run) takes over from the run going on; a check that has
+# nothing to do does not start a run, so it never cuts one short
+mode: restart
+
+triggers:
+  - trigger: state
+    entity_id: !input export_stop
+    to: "on"
+    id: "on"
+  - trigger: state
+    entity_id: !input export_stop
+    to: "off"
+    for:
+      seconds: !input restore_delay
+    id: "off"
+  - trigger: state
+    entity_id: !input export_stop
+    to:
+      - unavailable
+      - unknown
+    id: lost
+  - trigger: time_pattern
+    minutes: "/1"
+    id: periodic
+  - trigger: homeassistant
+    event: start
+    id: kick
+  - trigger: event
+    event_type: automation_reloaded
+    id: kick
+
+variables:
+  sensor_entity: !input export_stop
+  repeat_minutes: !input repeat_minutes
+  restore_delay: !input restore_delay
+  export_entity: !input export_power
+  export_sign: !input export_sign
+  export_limit: !input export_limit
+  now_ts: "{{ as_timestamp(now()) }}"
+  # the last time this automation ran its actions (every run that passes the conditions does)
+  last_switched: "{{ as_timestamp(this.attributes.last_triggered | default(none), 0) }}"
+  since_switched: "{{ now_ts - last_switched }}"
+  trigger_id: "{{ trigger.id | default('') }}"
+  sensor_on: "{{ is_state(sensor_entity, 'on') }}"
+  from_state_name: "{{ trigger.from_state.state if trigger_id in ['on', 'off', 'lost'] and trigger.from_state is not none else '' }}"
+  # the sensor was on before it went off: from unavailable or unknown it was restored already
+  ended: "{{ trigger_id == 'off' and from_state_name == 'on' }}"
+  # the export in W with the sign "positive is export"; unknown without a number (then the stop is repeated)
+  export_known: "{{ export_entity != '' and is_number(states(export_entity)) }}"
+  export_w: >-
+    {%- if export_known -%}
+      {%- set unit = state_attr(export_entity, 'unit_of_measurement') -%}
+      {%- set factor = 1000 if unit == 'kW' else (1000000 if unit == 'MW' else 1) -%}
+      {{ (states(export_entity) | float(0)) * factor * (1 if export_sign == 'positive' else -1) }}
+    {%- else -%}0{%- endif -%}
+  still_exporting: "{{ export_entity == '' or not export_known or export_w | float(0) > export_limit | float(0) }}"
+  due: "{{ since_switched >= repeat_minutes | float(5) * 60 and still_exporting }}"
+  # on: stop when it turned on, at a start or reload, and at the repeat while the export still runs
+  needs_stop: "{{ sensor_on and (trigger_id in ['on', 'kick'] or (trigger_id == 'periodic' and due)) }}"
+  # not on: restore when the stop ended, when the sensor was lost, and at a start or reload (a state that comes later is a new trigger)
+  needs_restore: "{{ not sensor_on and (ended or trigger_id in ['lost', 'kick']) }}"
+
+conditions:
+  # only when there is something to run: a check without anything to do must not move last_triggered
+  - condition: template
+    value_template: "{{ needs_stop or needs_restore }}"
+
+actions:
+  - choose:
+      - conditions: "{{ needs_stop }}"
+        sequence: !input stop_actions
+    default: !input restore_actions

@@ -54,6 +54,9 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     "auto_forecast_type": {"default": False},
     # flexible_surplus (engine/live_values.py): the home battery takes the solar surplus before the user's other consumers
     "surplus_battery_first": {"default": True},
+    # export_stop (engine/export_stop.py): the binary sensor asks to stop the export while the real sell price is below the threshold.
+    # Off by default, also for an entry, a backup or a PyScript import from before it (a missing setting is its default)
+    "export_stop_enabled": {"default": False},
 }
 
 # the most cheap or dear hours a day (number price_hours_per_day): 11 of each never meet in the 23 hours of the shortest day
@@ -144,6 +147,25 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
         "mode": "box",
         "unit": "d",
         "default": 0,
+    },
+    # the export is stopped while the real sell price of the period is below this (binary sensor export_stop, engine/export_stop.py).
+    # The user's own amount in the price currency: never scaled with price_scale (flow/entry.py _scale_money_defaults leaves it)
+    "export_stop_threshold": {
+        "min": -10.0,
+        "max": 10.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit": "{valuta_kwh}",
+        "default": 0.0,
+    },
+    # the most stops of the export that start on a local day (a stop is a run of periods in a row)
+    "export_stop_max_per_day": {
+        "min": 1,
+        "max": 24,
+        "step": 1,
+        "mode": "box",
+        "unit": None,
+        "default": 6,
     },
 }
 
@@ -297,8 +319,10 @@ SENSOR_KEYS = (
 
 # The values for the user's other consumers (engine/live_values.py). They are not part of the plan: their settings are left out of
 # plan_inputs_hash, and the entities enforce how long a value counts themselves (a job that fails never leaves an old value)
-LIVE_SETTINGS = ("price_hours_per_day", "surplus_battery_first")
+LIVE_SETTINGS = ("price_hours_per_day", "surplus_battery_first", "export_stop_enabled", "export_stop_threshold", "export_stop_max_per_day")
 # binary sensors: on in the x cheapest / dearest hours of the day, from real prices only
 PRICE_HOURS_KEYS = ("cheap_now", "expensive_now")
 # sensors: the price of the power the house uses now, and the solar surplus a flexible consumer can take (kW)
 LIVE_SENSOR_KEYS = ("price_now", "flexible_surplus")
+# binary sensor: on while the export should be stopped (the real sell price is below the threshold), engine/export_stop.py
+EXPORT_STOP_KEY = "export_stop"

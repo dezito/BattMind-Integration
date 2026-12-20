@@ -719,6 +719,18 @@ views:
               - entity: sensor.battmind_flexible_surplus
                 name:
                   type: entity
+              - entity: switch.battmind_export_stop_enabled
+                name:
+                  type: entity
+              - entity: number.battmind_export_stop_threshold
+                name:
+                  type: entity
+              - entity: number.battmind_export_stop_max_per_day
+                name:
+                  type: entity
+              - entity: binary_sensor.battmind_export_stop
+                name:
+                  type: entity
             grid_options:
               columns: full
       # group: group_flexible (a full-width heading; removed with the group when no enabled flexible load uses this battery,

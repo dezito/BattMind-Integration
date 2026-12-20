@@ -3,8 +3,10 @@
 Decided with the user:
  * The measured production of an hour is compared with the RAW forecast of the integration for that hour (kWh), taken at the end of
    the hour before, so it is the figure the plan worked from. The factor is never applied to what is stored.
- * By default only an hour whose solar sensor was lost is left out. A lost sensor is never a measurement of 0 W; a real 0 is. A sell price of 0
-   or below and a full battery do not leave an hour out (user decision: the power is then just sold, the sun is not cut).
+ * By default only an hour whose solar sensor was lost is left out, and an hour in which BattMind's export stop was on (binary sensor
+   export_stop, engine/export_stop.py: the sun is cut on purpose there). A lost sensor is never a measurement of 0 W; a real 0 is. A
+   sell price of 0 or below without the export stop and a full battery do not leave an hour out (user decision: the power is then just
+   sold, the sun is not cut).
  * A system that limits its export can cut the sun (setup option solar_export_limited, user decision). Every hour is stored with
    what could have cut it ("limit": "full", "blocked" or "unknown"; none when the battery could take the sun), whatever the option
    and the switch say; only with the option set are those hours left out of the factor. Hours stored without the field count.
@@ -40,9 +42,12 @@ KEY_FORMAT = "%Y-%m-%dT%H"  # an hour in the stored data (naive local time, like
 SOLAR_CORRECTION_READING = 2
 
 
-def skip_reason(measured: bool) -> str | None:
-    """Why an hour can't be counted (None: it counts): the solar sensor was lost ("gap")."""
-    return None if measured else "gap"
+def skip_reason(measured: bool, export_stopped: bool = False) -> str | None:
+    """Why an hour can't be counted (None: it counts): the solar sensor was lost ("gap"), or the export stop was on in a part of it
+    ("export_stop": the sun was cut on purpose, whatever the option solar_export_limited says)."""
+    if not measured:
+        return "gap"
+    return "export_stop" if export_stopped else None
 
 
 def _number(value) -> float | None:

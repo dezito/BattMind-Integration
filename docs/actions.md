@@ -463,6 +463,82 @@ same surplus each see what is left after the ones already on, from BattMind's ne
 at* values, so with a slowly growing surplus the most important one starts first. A sudden jump can start several at
 once; the minimum times keep them from switching back and forth.
 
+## Export stop at negative sell prices
+
+When the sell price of the period going on is below zero, every kWh you send to the grid costs you money. BattMind can
+tell your own automation to stop the export for that period. BattMind never controls the inverter itself: it publishes a
+binary sensor, and the blueprint **BattMind - export stop at negative sell prices** (*Settings → Automations & scenes →
+Blueprints*) runs the actions you choose, e.g. an export limit of 0 W on the inverter, and your restore actions when the
+stop ends. Everything is off until you turn the switch on. The settings are under *Settings → Power for other consumers*
+on the dashboard.
+
+| Entity | Content |
+|---|---|
+| `switch.<prefix>_export_stop_enabled` | *Stop export at negative sell prices*: turns the export stop on (default off) |
+| `number.<prefix>_export_stop_threshold` | *Stop export when the sell price is below*: the stop starts when the sell price is **below** this (default 0, so a price of exactly 0 does not stop). Your own amount in the price currency per kWh: it is not scaled with the price scale |
+| `number.<prefix>_export_stop_max_per_day` | *Most export stops per day*: the most stops that start on a day (default 6, 1 to 24) |
+| `binary_sensor.<prefix>_export_stop` | *Stop export now*: on while the export should be stopped |
+| ↳ `reason`, `sell_price`, `threshold` | why it is on or off, the real sell price of the period (empty when there is none) and the threshold used |
+| ↳ `stops_today`, `max_stops` | the stops that started today and the most allowed |
+| ↳ `period_end`, `valid_until` | when the price period ends (the sensor is off from then until a new calculation has judged the next one) and until when the value counts (after it the sensor is unavailable) |
+
+**When it is on.** Only when the switch is on and the sell price of the price period going on (15 minutes or an hour, as
+your provider gives it) is a **real published price**, a number, and below the threshold. A forecast, a price from the
+price database, an offline price, a missing price or one that is not a number never turns it on (`no_real_price`,
+`no_prices`). The reason is the first that holds: `off` (the switch), `fixed_price`, `force_discharge`, `no_prices`,
+`no_real_price`, `price_ok`, `daily_limit`, `stopping` (on), `error`, and `expired` when the period is over and no
+calculation has judged the next one yet.
+
+- **A fixed solar sell price** (the setup option for a settlement) is never stopped: there a negative hourly price makes a
+  sold kWh worth *more*.
+- **The plan's own sale goes first:** while the battery sells on purpose (`force_discharge`) the sensor is off.
+- **The daily limit:** a stop is a run of price periods in a row that are on. At most *Most export stops per day* start on a day; when
+  the day has that many, no new stop starts (`daily_limit`) for the rest of the day, and the stop going on runs to its
+  end. A stop that goes on over midnight counts on both days: it is the first stop of the new day. The count is kept over
+  a restart and is part of the backup.
+- **The value cannot go stale:** the sensor turns off by itself at the end of the price period and is unavailable after
+  `valid_until` (three planning intervals, at least 15 minutes), so a calculation that fails or comes late never leaves an
+  old *on* standing. After a restart it is unavailable until the first calculation. The plan is calculated at the start of price
+  periods too, so a new period is judged within a minute or so.
+- **The sun that was cut is not a measurement:** hours in which the export stop was on are left out of the solar history and
+  of the [solar forecast correction](how-it-works.md#solar-forecast), whatever the setup option *The system limits export*
+  says.
+- **The plan does not count on the stop (yet).** It still counts on selling the surplus at the price of the period, so it
+  may expect income or cost that the stop removes. The plan is not changed by this sensor.
+
+### The blueprint for the export stop
+
+**BattMind - export stop at negative sell prices** runs your *Stop actions* when the sensor turns on and your *Restore
+actions* when it turns off. The actions are your own, and can run many times, so make them set a state (an export limit,
+a switch), never toggle it.
+
+| When | What runs |
+|---|---|
+| The sensor turns on | *Stop actions* (again each time it turns on again) |
+| The sensor is still on | *Stop actions* again every *Repeat the stop* minutes (default 5); with an *Export power* sensor only while it still shows an export |
+| The sensor has been off for *Wait before restoring* (default 120 s) | *Restore actions* |
+| The sensor becomes unavailable or unknown | *Restore actions* at once |
+| Home Assistant starts, or automations are reloaded | *Restore actions* when the sensor is not on, *Stop actions* when it is on |
+
+In a stop of several price periods in a row the sensor is off for a few seconds at each change of period, until BattMind
+has judged the next one. That is why the restore waits *Wait before restoring*: the stop actions run again when the sensor
+turns on again, and the restore actions do not run in between.
+
+**Good to know.** The stop and restore actions are your own writes to the inverter: with the repeat (every 5 minutes), a
+stop at every change of period and a restore whenever automations are reloaded, they can be many, and some inverters keep
+a setting in memory that wears. Make them set the same state every time. If another automation of yours writes the same
+export limit (e.g. your battery control), it can undo the stop between two repeats. Do not switch the solar inverter off:
+that also stops what the house uses from the sun and what the battery charges from it. Disabling the sensor or the
+automation while a stop is on leaves the export stopped: run your restore actions by hand. The sensor says what BattMind
+decided, not what the inverter did: with the switch on and no automation, or in the minute the stop takes to start or end,
+the sun may still be sold or cut, and those hours are left out of the solar learning only by BattMind's decision.
+
+*Export power* is optional: while it reads no more than *Export that counts as stopped* (default 50 W) the stop actions
+are not repeated; without a number from it they are. Choose whether exporting reads as a positive or a negative number;
+W and kW are read from the sensor's unit. The blueprint's fail-safe is the restore on *unavailable*: when BattMind does
+not run or does not calculate, the export is restored rather than left stopped. A restore that fails (the inverter does
+not answer) is not tried again by the blueprint.
+
 ## Sensors and attributes
 
 | Entity | Content |

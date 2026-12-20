@@ -1352,6 +1352,9 @@
       "flexible_planning": {
         "name": "Planowanie"
       },
+      "export_stop_enabled": {
+        "name": "Zatrzymaj eksport przy ujemnych cenach sprzedaży"
+      },
       "surplus_battery_first": {
         "name": "Najpierw bateria domowa z nadwyżki słonecznej"
       },
@@ -1444,6 +1447,12 @@
       }
     },
     "number": {
+      "export_stop_threshold": {
+        "name": "Zatrzymaj eksport, gdy cena sprzedaży jest poniżej"
+      },
+      "export_stop_max_per_day": {
+        "name": "Maks. liczba zatrzymań eksportu dziennie"
+      },
       "price_hours_per_day": {
         "name": "Tanie i drogie godziny na dobę"
       },
@@ -1874,6 +1883,9 @@
       },
       "site_islanded": {
         "name": "Praca wyspowa"
+      },
+      "export_stop": {
+        "name": "Zatrzymaj eksport teraz"
       },
       "cheap_now": {
         "name": "Tania godzina teraz"

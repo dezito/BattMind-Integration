@@ -164,7 +164,8 @@ what BattMind published not recorded for most of the hour, or a
 [test of your automation](actions.md#test-your-automation)). BattMind notes this for every hour whether the option is on
 or not, so turning it on works on the hours already measured; hours measured before BattMind noted it still count until
 they are older than 14 days. It does not catch every curtailment: not while the battery charges at its
-maximum power, not an export cap that bites before the battery is full, and not curtailment at negative prices. The
+maximum power, not an export cap that bites before the battery is full, and not curtailment at negative prices, except the hours of BattMind's [export stop](actions.md#export-stop-at-negative-sell-prices),
+which are always left out. The
 plan also still counts on surplus being sold. On a sunny stretch so many hours can be left out that there is too little
 data, and the forecast is then used as it is.
 

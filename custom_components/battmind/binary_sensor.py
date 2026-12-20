@@ -1,4 +1,5 @@
-"""BattMind binary sensors: the cheapest and dearest hours of the day, and which parts the last what-if result has."""
+"""BattMind binary sensors: the cheapest and dearest hours of the day, the export stop at negative sell prices, and which parts the
+last what-if result has."""
 from __future__ import annotations
 
 import datetime
@@ -14,7 +15,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, FLEXIBLE_RUN_NOW_KEY, MANUFACTURER, PRICE_HOURS_KEYS, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
+from .const import DOMAIN, EXPORT_STOP_KEY, FLEXIBLE_RUN_NOW_KEY, MANUFACTURER, PRICE_HOURS_KEYS, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
 from .coordinator import BattMindCoordinator
 from .coordinator.flexible import BattMindFlexibleLoad
 from .utils.flexible import STATUS_PAUSED
@@ -35,6 +36,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     coordinator: BattMindCoordinator = entry.runtime_data
     async_add_entities([
         *(BattMindPriceHours(coordinator, key) for key in PRICE_HOURS_KEYS),
+        BattMindExportStop(coordinator),
         *(BattMindWhatIfFlag(coordinator, key, part) for key, part in WHAT_IF_FLAGS.items()),
     ])
 
@@ -259,6 +261,94 @@ class BattMindPriceHours(BattMindUpdatingEntity, BinarySensorEntity):
         attributes["next_change"] = change.replace(tzinfo=dt_util.get_default_time_zone()).isoformat(timespec="minutes") if change else None
         if self._known_until is not None and now >= self._known_until and attributes.get("reason") is None:
             attributes["reason"] = "expired"
+        return attributes
+
+
+class BattMindExportStop(BattMindUpdatingEntity, BinarySensorEntity):
+    """On while the export should be stopped: the real sell price of the price period going on is below the threshold
+    (engine/export_stop.py). The user's automation stops the export; BattMind never does.
+
+    The engine decides per price period and publishes its end (period_end) and how long the value counts (valid_until); this
+    entity enforces both itself: off at period_end until a new calculation judges the next period (reason expired), and
+    unavailable after valid_until, so a calculation that fails or comes late never leaves an old "on" standing. Nothing is
+    restored after a restart: unavailable until the first calculation."""
+
+    # valid_until and period_end change with every calculation and period: the reason and the prices stay in the history
+    _unrecorded_attributes = frozenset({"valid_until", "period_end"})
+
+    def __init__(self, coordinator: BattMindCoordinator) -> None:
+        super().__init__(coordinator, "binary_sensor", EXPORT_STOP_KEY)
+        self._unsub_timer: CALLBACK_TYPE | None = None
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: the timer set up in async_added_to_hass is not keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._schedule()
+        self.async_on_remove(self._cancel_timer)
+
+    def _moment(self, attribute: str) -> datetime.datetime | None:
+        """A published time as UTC, None when missing or without an offset (never read as local time)."""
+        value = (self.coordinator.attributes.get(self._key) or {}).get(attribute)
+        moment = dt_util.parse_datetime(value) if isinstance(value, str) else None
+        return dt_util.as_utc(moment) if moment is not None and moment.tzinfo else None
+
+    @staticmethod
+    def _utcnow() -> datetime.datetime:
+        return dt_util.utcnow()
+
+    def _valid(self) -> bool:
+        until = self._moment("valid_until")
+        return until is not None and self._utcnow() < until
+
+    def _in_period(self) -> bool:
+        end = self._moment("period_end")
+        return end is not None and self._utcnow() < end
+
+    @callback
+    def _cancel_timer(self) -> None:
+        if self._unsub_timer is not None:
+            self._unsub_timer()
+            self._unsub_timer = None
+
+    @callback
+    def _schedule(self) -> None:
+        """A timer at the next of period_end and valid_until: the state follows the clock without a new calculation."""
+        self._cancel_timer()
+        now = self._utcnow()
+        upcoming = [moment for moment in (self._moment("period_end"), self._moment("valid_until")) if moment is not None and moment > now]
+        if upcoming:
+            self._unsub_timer = async_track_point_in_time(self.hass, self._timer_fired, min(upcoming))
+
+    @callback
+    def _timer_fired(self, _now: datetime.datetime) -> None:
+        self._unsub_timer = None
+        self.async_write_ha_state()
+        self._schedule()
+
+    @callback
+    def _handle_update(self, key: Any) -> None:
+        if key == self._key:
+            self._schedule()
+            self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        return self._key in self.coordinator.attributes and self._valid()
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.data.get(self._key) is True and self._valid() and self._in_period()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attributes = dict(self.coordinator.attributes.get(self._key) or {})
+        if self.coordinator.data.get(self._key) is True and not self._in_period():
+            attributes["reason"] = "expired"  # the period is over and no calculation has judged the next one yet
         return attributes
 
 

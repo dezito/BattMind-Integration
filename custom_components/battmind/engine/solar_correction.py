@@ -104,7 +104,7 @@ class SolarCorrection:
             del data["pending"][stale]  # an hour that was missed can't be paired any more
         if raw is not None:
             end = start.replace(minute=59, second=59)
-            reason = skip_reason(not self._solar_gap(start, end))
+            reason = skip_reason(not self._solar_gap(start, end), self.export_stop_hour(start))
             entry = {"raw": raw, "meas": round(self.power_values(start, end)["solar_production"] / 1000.0, 3)}
             if reason:
                 entry["skip"] = reason

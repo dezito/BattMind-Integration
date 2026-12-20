@@ -1352,6 +1352,9 @@
       "flexible_planning": {
         "name": "Planung"
       },
+      "export_stop_enabled": {
+        "name": "Einspeisung bei negativen Verkaufspreisen stoppen"
+      },
       "surplus_battery_first": {
         "name": "Hausbatterie zuerst beim Solarüberschuss"
       },
@@ -1444,6 +1447,12 @@
       }
     },
     "number": {
+      "export_stop_threshold": {
+        "name": "Einspeisung stoppen bei Verkaufspreis unter"
+      },
+      "export_stop_max_per_day": {
+        "name": "Höchstens Einspeisestopps pro Tag"
+      },
       "price_hours_per_day": {
         "name": "Günstige und teure Stunden pro Tag"
       },
@@ -1874,6 +1883,9 @@
       },
       "site_islanded": {
         "name": "Inselbetrieb"
+      },
+      "export_stop": {
+        "name": "Einspeisung jetzt stoppen"
       },
       "cheap_now": {
         "name": "Günstige Stunde jetzt"
