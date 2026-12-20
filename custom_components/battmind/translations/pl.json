@@ -1450,9 +1450,6 @@
       "export_stop_threshold": {
         "name": "Zatrzymaj eksport, gdy cena sprzedaży jest poniżej"
       },
-      "export_stop_max_per_day": {
-        "name": "Maks. liczba zatrzymań eksportu dziennie"
-      },
       "price_hours_per_day": {
         "name": "Tanie i drogie godziny na dobę"
       },

@@ -1450,9 +1450,6 @@
       "export_stop_threshold": {
         "name": "Einspeisung stoppen bei Verkaufspreis unter"
       },
-      "export_stop_max_per_day": {
-        "name": "Höchstens Einspeisestopps pro Tag"
-      },
       "price_hours_per_day": {
         "name": "Günstige und teure Stunden pro Tag"
       },

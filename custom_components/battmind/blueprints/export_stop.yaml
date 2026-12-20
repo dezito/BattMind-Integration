@@ -53,8 +53,8 @@ blueprint:
     sensor's unit is read).
 
 
-    The daily limit of stops, the threshold and the on/off switch are
-    BattMind's *Export stop* settings, not this blueprint's.
+    The threshold and the on/off switch are BattMind's *Export stop*
+    settings, not this blueprint's.
   domain: automation
   author: dezito
   homeassistant:

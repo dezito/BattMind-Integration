@@ -476,26 +476,23 @@ on the dashboard.
 |---|---|
 | `switch.<prefix>_export_stop_enabled` | *Stop export at negative sell prices*: turns the export stop on (default on) |
 | `number.<prefix>_export_stop_threshold` | *Stop export when the sell price is below*: the stop starts when the sell price is **below** this (default 0, so a price of exactly 0 does not stop). Your own amount in the price currency per kWh: it is not scaled with the price scale |
-| `number.<prefix>_export_stop_max_per_day` | *Most export stops per day*: the most stops that start on a day (default 6, 1 to 24) |
 | `binary_sensor.<prefix>_export_stop` | *Stop export now*: on while the export should be stopped |
 | ↳ `reason`, `sell_price`, `threshold` | why it is on or off, the real sell price of the period (empty when there is none) and the threshold used |
-| ↳ `stops_today`, `max_stops` | the stops that started today and the most allowed |
 | ↳ `period_end`, `valid_until` | when the price period ends (the sensor is off from then until a new calculation has judged the next one) and until when the value counts (after it the sensor is unavailable) |
 
 **When it is on.** Only when the switch is on and the sell price of the price period going on (15 minutes or an hour, as
 your provider gives it) is a **real published price**, a number, and below the threshold. A forecast, a price from the
 price database, an offline price, a missing price or one that is not a number never turns it on (`no_real_price`,
 `no_prices`). The reason is the first that holds: `off` (the switch), `fixed_price`, `force_discharge`, `no_prices`,
-`no_real_price`, `price_ok`, `daily_limit`, `stopping` (on), `error`, and `expired` when the period is over and no
+`no_real_price`, `price_ok`, `stopping` (on), `error`, and `expired` when the period is over and no
 calculation has judged the next one yet.
 
 - **A fixed solar sell price** (the setup option for a settlement) is never stopped: there a negative hourly price makes a
   sold kWh worth *more*.
 - **The plan's own sale goes first:** while the battery sells on purpose (`force_discharge`) the sensor is off.
-- **The daily limit:** a stop is a run of price periods in a row that are on. At most *Most export stops per day* start on a day; when
-  the day has that many, no new stop starts (`daily_limit`) for the rest of the day, and the stop going on runs to its
-  end. A stop that goes on over midnight counts on both days: it is the first stop of the new day. The count is kept over
-  a restart and is part of the backup.
+- **No limit on the number of stops:** every price period below the threshold is stopped, however many that is in a day. If
+  the price swings around the threshold, the sensor follows it period by period, so let your own automation (or the
+  blueprint's actions) decide how often it may act.
 - **The value cannot go stale:** the sensor turns off by itself at the end of the price period and is unavailable after
   `valid_until` (three planning intervals, at least 15 minutes), so a calculation that fails or comes late never leaves an
   old *on* standing. After a restart it is unavailable until the first calculation. The plan is calculated at the start of price

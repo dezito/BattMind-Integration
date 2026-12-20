@@ -1646,9 +1646,6 @@
       "export_stop_threshold": {
         "name": "Stop export when the sell price is below"
       },
-      "export_stop_max_per_day": {
-        "name": "Most export stops per day"
-      },
       "price_hours_per_day": {
         "name": "Cheap and expensive hours per day"
       },

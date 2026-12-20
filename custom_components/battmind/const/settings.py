@@ -158,15 +158,6 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
         "unit": "{valuta_kwh}",
         "default": 0.0,
     },
-    # the most stops of the export that start on a local day (a stop is a run of periods in a row)
-    "export_stop_max_per_day": {
-        "min": 1,
-        "max": 24,
-        "step": 1,
-        "mode": "box",
-        "unit": None,
-        "default": 6,
-    },
 }
 
 FORECAST_TYPE_OPTIONS = ["Average", "EMA (Exponential Moving Average)", "Trend"]
@@ -432,7 +423,6 @@ LIVE_SETTINGS = (
     "surplus_battery_first",
     "export_stop_enabled",
     "export_stop_threshold",
-    "export_stop_max_per_day",
 )
 # binary sensors: on in the x cheapest / dearest hours of the day, from real prices only
 PRICE_HOURS_KEYS = ("cheap_now", "expensive_now")

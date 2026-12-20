@@ -30,7 +30,7 @@ def _quiet(coordinator, monkeypatch) -> None:
 
 
 def _attributes(period_end: datetime.datetime, valid_until: datetime.datetime, reason: str = "stopping") -> dict:
-    return {"reason": reason, "sell_price": -0.5, "threshold": 0.0, "stops_today": 1, "max_stops": 6,
+    return {"reason": reason, "sell_price": -0.5, "threshold": 0.0,
             "period_end": period_end.isoformat(), "valid_until": valid_until.isoformat()}
 
 
@@ -39,8 +39,7 @@ async def test_the_settings_and_the_sensor_exist_with_their_defaults(hass: HomeA
     assert hass.states.get(f"switch.{PREFIX}_export_stop_enabled").state == "on"
     threshold = hass.states.get(f"number.{PREFIX}_export_stop_threshold")
     assert float(threshold.state) == 0.0 and (threshold.attributes["min"], threshold.attributes["max"]) == (-10.0, 10.0)
-    per_day = hass.states.get(f"number.{PREFIX}_export_stop_max_per_day")
-    assert float(per_day.state) == 6 and (per_day.attributes["min"], per_day.attributes["max"], per_day.attributes["step"]) == (1, 24, 1)
+    assert hass.states.get(f"number.{PREFIX}_export_stop_max_per_day") is None  # removed: every period below the threshold is stopped
     state = hass.states.get(STOP)
     assert state.state == "off" and state.attributes["reason"] == "price_ok"  # on by default, and no sell price is below the threshold
 
@@ -53,7 +52,7 @@ async def test_on_until_the_end_of_its_period_then_off_without_a_calculation(has
     monkeypatch.setattr(BattMindExportStop, "_utcnow", staticmethod(lambda: clock[0]))
     await _publish(hass, coordinator, True, _attributes(end, end + datetime.timedelta(minutes=5)))
     state = hass.states.get(STOP)
-    assert state.state == "on" and state.attributes["reason"] == "stopping" and state.attributes["stops_today"] == 1
+    assert state.state == "on" and state.attributes["reason"] == "stopping"
     clock[0] = end
     async_fire_time_changed(hass, end)
     await hass.async_block_till_done()
@@ -97,8 +96,8 @@ async def test_off_with_the_reason_of_the_engine(hass: HomeAssistant, loaded_ent
     coordinator = loaded_entry.runtime_data
     _quiet(coordinator, monkeypatch)
     until = dt_util.utcnow() + datetime.timedelta(minutes=15)
-    await _publish(hass, coordinator, False, _attributes(until, until, reason="daily_limit"))
+    await _publish(hass, coordinator, False, _attributes(until, until, reason="force_discharge"))
     state = hass.states.get(STOP)
-    assert state.state == "off" and state.attributes["reason"] == "daily_limit"
+    assert state.state == "off" and state.attributes["reason"] == "force_discharge"
     # valid_until and period_end change with every run: not for the recorder
     assert {"valid_until", "period_end"} <= BattMindExportStop._unrecorded_attributes

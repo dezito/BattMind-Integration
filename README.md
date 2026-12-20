@@ -77,7 +77,7 @@ The full list is in [Features](docs/features.md).
 - **[Main fuse](docs/main-fuse.md) (optional):** a live limit for charging from the grid from the phase sensors at the main meter, shared by several batteries and with Cable Juice Planner's cars (home battery or cars first)
 - **[Flexible load](docs/flexible-load.md) (optional):** a pool pump, a water heater or a washing machine runs its hours in the cheapest part of a daily window; BattMind turns a binary sensor on and your own automation switches the device. With a power in kW it also shows the planned cost and energy. A planning switch on the load's device pauses the planning when it is off, so your own automations can decide when BattMind plans
 - **[Values for other consumers](docs/actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of power now and the solar surplus, for your own automations or the included blueprints for a relay by price (also SG Ready) and a consumer on the solar surplus
-- **[Export stop at negative sell prices](docs/actions.md#export-stop-at-negative-sell-prices):** a binary sensor that is on while the real sell price is below a threshold (at most 6 stops a day by default), and a blueprint that runs your own actions to stop and restore the export. On by default
+- **[Export stop at negative sell prices](docs/actions.md#export-stop-at-negative-sell-prices):** a binary sensor that is on while the real sell price is below a threshold, and a blueprint that runs your own actions to stop and restore the export. On by default
 - **Price providers** (one or more):
   - **Current prices and forecast:**
     - [Energi Data Service](https://github.com/MTrab/energidataservice): tariffs and sell price; the forecast comes

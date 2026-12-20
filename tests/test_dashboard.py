@@ -1050,7 +1050,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert shown["Power for other consumers"] == {
         "price_hours_per_day", "cheap_now", "expensive_now", "price_now", "surplus_battery_first", "flexible_surplus",
     }
-    assert shown["Export stop"] == {"export_stop_enabled", "export_stop_threshold", "export_stop_max_per_day", "export_stop"}
+    assert shown["Export stop"] == {"export_stop_enabled", "export_stop_threshold", "export_stop"}
     assert shown["Solar"] == {"solar_charging", "optimize_solar_charging"}
     assert shown["Charging: full charge"] == {"full_charge_recommended", "last_full_charge"}
     assert shown["Charging: other rules"] == {"most_expensive_planner", "needed_before_max_level_planner", "negative_price_planner"}

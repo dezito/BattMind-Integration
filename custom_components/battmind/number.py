@@ -22,6 +22,8 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: BattMindCoordinator = entry.runtime_data
+    # removed setting: export_stop_max_per_day (every period below the threshold is stopped)
+    remove_entity(hass, "number", coordinator, "export_stop_max_per_day")
     async_add_entities(BattMindNumber(coordinator, key, info) for key, info in NUMBER_SETTINGS.items())
     # the hours a storm warning without an end time covers: only with a storm warning entity (option storm_warning_entity_id)
     if coordinator.config["home"]["entity_ids"].get("storm_warning_entity_id"):
