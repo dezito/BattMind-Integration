@@ -358,7 +358,7 @@ warning shows the numbers behind the suggestion: both types' error, how much sma
 each expected against the actual consumption. Choose the type under *Settings → Forecast type*.
 
 Which type is best can change over time (e.g. into winter). With **Choose the forecast type automatically**
-on (off by default; the switch is in this section and under *Settings → Forecasts*), the plan uses the type
+on (on by default; the switch is in this section and under *Settings → Forecasts*), the plan uses the type
 with the smallest error the last 30 days instead:
 
 - it starts after 7 days of measurements; until then the selected type is used
@@ -638,7 +638,7 @@ measuring itself always use the configured size.
   bound is more than 5 % above it, it looks larger (*larger than configured*). If more energy comes out than goes in
   per point, that points to a measurement problem: the sensor may measure the two directions differently, or the level does not follow
   the energy evenly (*check the sensor*). Otherwise the measurements do not contradict the configured capacity.
-- **Settings → Battery → Use measured battery capacity** (off by default; the switch is also above the table) decides
+- **Settings → Battery → Use measured battery capacity** (on by default; the switch is also above the table) decides
   whether the plan counts on the measured capacity. On, and only when the measurements say *smaller than configured* (the
   charging bound is more than 5 % below the configured capacity, with runs in both directions: at least 3 each), the plan
   uses the charging bound rounded down to 0.1 kWh instead of the configured battery size: for the conversion between

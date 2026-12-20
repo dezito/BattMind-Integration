@@ -2,7 +2,7 @@
 
 BattMind never controls the inverter: the binary sensor says "the export should be stopped now", and the user's automation
 follows it. Decided with the user:
- * Off by default (switch export_stop_enabled). On only when the sell price of the price period going on is a REAL published
+ * On by default (switch export_stop_enabled). On only when the sell price of the price period going on is a REAL published
    price (never a forecast, never one from the price history or the offline prices), a finite number and strictly below the
    user's own threshold (number export_stop_threshold, in the price currency, never scaled). A price that is missing, dropped
    or not a number is off with a reason: never on by a guess.

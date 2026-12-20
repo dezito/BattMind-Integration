@@ -412,13 +412,15 @@ def test_solar_charging_off_stops_the_solar_charging_of_the_executed_hours() -> 
 
 
 def realistic_snapshot(
-    now: datetime.datetime, battery_level: float, settings: dict | None = None, negative: bool = False, price_fn=None, quarters: bool = False
+    now: datetime.datetime, battery_level: float, settings: dict | None = None, negative: bool = False, price_fn=None, quarters: bool = False,
+    features_off: bool = True,
 ) -> Snapshot:
     """Sell price = buy - 0.9; negative: buy -0.4 (sell -0.9) in NEGATIVE_HOURS today.
 
     price_fn(hour timestamp) -> buy price replaces the default price shape of every known day.
-    quarters: every hour is four price periods of 15 minutes with the price of the hour."""
-    snap = snapshot(now, battery_level, settings)
+    quarters: every hour is four price periods of 15 minutes with the price of the hour.
+    features_off: the switches that are on by default are pinned off (see snapshot() in test_engine.py)."""
+    snap = snapshot(now, battery_level, settings, features_off=features_off)
     buy = snap.price_data["attributes"]["sensor.price"]
     if price_fn is not None:
         for rows in (buy["raw_today"], buy["raw_tomorrow"], buy["forecast"]):

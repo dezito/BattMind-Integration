@@ -142,7 +142,7 @@ with an unknown 0. Without a forecast for the hour, the history alone is used, s
 forecast integration after a few weeks. An hour with neither a solar forecast nor a weather forecast (e.g. the hours
 before now when the weather only has an hourly forecast from now on) counts as no sun.
 
-**Correct the solar forecast with measured production** (a switch, off by default): BattMind always compares, hour by hour, the
+**Correct the solar forecast with measured production** (a switch, on by default): BattMind always compares, hour by hour, the
 production it measured with what the forecast integration said for that hour, taken before the hour started and never
 corrected (an hour with a forecast under 0.1 kWh is not measured). With the switch on, the plan multiplies the integration's
 forecast by what the sun gave over what was forecast in the last 14 days (today and the 13 before), between 0.25 and 1.5, before

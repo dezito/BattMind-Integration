@@ -469,12 +469,12 @@ When the sell price of the period going on is below zero, every kWh you send to 
 tell your own automation to stop the export for that period. BattMind never controls the inverter itself: it publishes a
 binary sensor, and the blueprint **BattMind - export stop at negative sell prices** (*Settings → Automations & scenes →
 Blueprints*) runs the actions you choose, e.g. an export limit of 0 W on the inverter, and your restore actions when the
-stop ends. Everything is off until you turn the switch on. The settings are under *Settings → Power for other consumers*
+stop ends. The switch is on by default, but nothing is stopped on the inverter until the blueprint or an automation of your own acts on the sensor. The settings are under *Settings → Power for other consumers*
 on the dashboard.
 
 | Entity | Content |
 |---|---|
-| `switch.<prefix>_export_stop_enabled` | *Stop export at negative sell prices*: turns the export stop on (default off) |
+| `switch.<prefix>_export_stop_enabled` | *Stop export at negative sell prices*: turns the export stop on (default on) |
 | `number.<prefix>_export_stop_threshold` | *Stop export when the sell price is below*: the stop starts when the sell price is **below** this (default 0, so a price of exactly 0 does not stop). Your own amount in the price currency per kWh: it is not scaled with the price scale |
 | `number.<prefix>_export_stop_max_per_day` | *Most export stops per day*: the most stops that start on a day (default 6, 1 to 24) |
 | `binary_sensor.<prefix>_export_stop` | *Stop export now*: on while the export should be stopped |

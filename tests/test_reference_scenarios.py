@@ -57,7 +57,7 @@ def _run(hour: int, level: float, settings: dict, *, quarters: bool = False, sha
     options = {**OPTIONS, "energidataservice_sell_entity_id": "sensor.sell", "days_to_predict": 2, **(options or {})}
 
     def snap(with_settings: dict | None) -> Snapshot:
-        result = realistic_snapshot(now, level, with_settings, negative=negative, quarters=quarters)
+        result = realistic_snapshot(now, level, with_settings, negative=negative, quarters=quarters, features_off=False)
         if shaped:
             result = _shaped(result)
         return modify(result) if modify else result
@@ -147,6 +147,10 @@ SCENARIOS = {
 # started to keep the levels of the charges before a later one (charging_flow.py: a recalculation from a later hour
 # started at the level now): the rule plan books its charges and sales on those levels now, and the optimiser's measure
 # of that plan came out a little higher. The optimiser controls these scenarios: what is executed did not change
+# Run with the switches that are on by default in their default state (the helpers' features_off=False). Measured one at a time,
+# none of solar_forecast_correction, learn_battery_capacity, auto_forecast_type and export_stop_enabled
+# moves these scenarios: there are no measurements for them to act on. forecast_error_reserve does move them (its minimum buffer
+# raises the level the plan sells to) and is off by default, so the values below are the plan with it off.
 EXPECTED: dict[str, dict] = {
     "hourly_optimizer": {
         "action": "grid_charging",
