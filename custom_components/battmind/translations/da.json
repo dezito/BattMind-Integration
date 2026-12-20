@@ -2157,7 +2157,7 @@
     },
     "stromligning_entities": {
       "title": "Strømligning-sensorer som BattMind skal bruge er ikke tilgængelige ({prefix})",
-      "description": "BattMind ({prefix}) bruger Strømligning-sensorer, der er deaktiveret eller som Strømligning ikke leverer. En manglende salgstarif tæller som 0, hvilket gør den beregnede salgspris for høj, og uden pris-sensorerne bruges de gemte priser.\n\nDeaktiveret i Home Assistant (Strømligning deaktiverer som standard sine sensorer uden moms – aktivér dem under **Indstillinger → Enheder og tjenester → Entiteter** med *Vis deaktiverede entiteter*):\n{disabled}\n\nIkke leveret af Strømligning (f.eks. er prisprognoserne slået fra i dens indstillinger):\n{not_provided}\n\nDenne reparation forsvinder af sig selv, når sensorerne virker igen."
+      "description": "BattMind ({prefix}) bruger Strømligning-sensorer, der er deaktiveret eller som Strømligning ikke leverer. Mens en salgstarif-sensor, du har valgt, ikke giver et tal, udelades den beregnede salgspris i stedet for at blive for høj (en pris fra en anden kilde eller de gemte priser kan træde i stedet), og uden pris-sensorerne bruges de gemte priser.\n\nDeaktiveret i Home Assistant (Strømligning deaktiverer som standard sine sensorer uden moms – aktivér dem under **Indstillinger → Enheder og tjenester → Entiteter** med *Vis deaktiverede entiteter*):\n{disabled}\n\nIkke leveret af Strømligning (f.eks. er prisprognoserne slået fra i dens indstillinger):\n{not_provided}\n\nDenne reparation forsvinder af sig selv, når sensorerne virker igen."
     },
     "solcast_entities": {
       "title": "Solcast-prognosesensorer som BattMind skal bruge er ikke tilgængelige ({prefix})",

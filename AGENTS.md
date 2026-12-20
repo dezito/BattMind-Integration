@@ -522,6 +522,10 @@ private agent memory). Update or remove a note when it stops being true.
   value set after that is never changed. An export writes the options in that form (`upgrade_options(entry.options,
   entry.minor_version)`), also for an entry not migrated yet. The trend forecast of an hour's consumption is never below
   0 (over 4 weekday rows a falling trend can point there: more to sell, less reserve).
+- The 48 hour consumption correction is the sum of the measured consumption over the sum of the forecasts of the same hours
+  (`consumption_correction_factor()` in `engine/planner/planner.py`), kept between 0.5 and 3.0 (user decision). It is not a
+  mean of the hours' own ratios: one hour with a small forecast would pull every hour of the plan up. A pair that is not
+  finite is left out; without a pair the factor is 1.0. The display-only all-days line on the dashboard uses the same function.
 - The pure-forecast backtest (`utils/forecast_metrics.py`, stored as `analysis_db["forecast_backtest"]`) is display-only: it
   never feeds the plan, the forecast type or `auto_forecast_type`. It runs once a day at the end of an hour on the worker
   thread. A target uses only rows of strictly earlier dates, selected by `weekday_rows()`, and needs 7 earlier rows and both
@@ -562,7 +566,10 @@ private agent memory). Update or remove a note when it stops being true.
 - The battery's overview (`attributes.overview`) has a short *Flexible loads* section. It is built on the event loop
   from the entities' states: the worker writes only a marker, and `SIGNAL_FLEXIBLE_OVERVIEW` makes the loop write the
   section again. The worker never reads Home Assistant, and the marker never reaches `last_overview` or the history.
-  `next_start` and `next_end` of a flexible load come from one `next_run()` call, in real time.
+  `next_start` and `next_end` of a flexible load come from one `next_run()` call, in real time. `next_cost` and
+  `next_cost_unit` on the `next_start` sensor are the cost of that same run; the overview line and the dashboard card
+  read them together and show a cost only when both are known (never 0). The section follows the other overview titles:
+  `<center>`, `## 🔌 title ##`, the list, `</center>`, `***`.
 - Every flexible load has a *Planning* switch (`planning` in its flexible store; missing or not `False` means on; not in
   a backup or the debug export). Off means paused: no plan and no run, `run_now` off, next start and end and planned
   cost and energy unknown (never 0), status `paused`, and a paused load restores no running block. A change of the switch
@@ -735,7 +742,7 @@ Keep these invariants when touching any planner rule:
   - A price that is not a finite number (`is_number()` in `prices/base.py`) never reaches the plan: the providers
     skip such rows, tariffs that are NaN/inf give a NaN sell price (not zero tariffs, which would be a too high
     sell price) and `CombinedPriceProvider._combine()` drops every non-finite price, so the slot gets the next
-    provider's price, an hour with no price at all is filled from the price history, else it has none. An unavailable tariff is still 0.
+    provider's price, an hour with no price at all is filled from the price history, else it has none.
   - `optimize_with_rules()` accepts a plan when the max-age limits come back to a set it has seen (they can flip between
     two plans for ever): every plan keeps the max. age exactly, only forbidden actions of switched off rules make it
     "not converged". Do not count a limit cycle as not converged: that sends users with a charging history to the rules.
@@ -1001,12 +1008,15 @@ electricity supplier charges for selling. Formula:
   Service: distribution -> `tariffs`, nettariff -> `transmissions_nettarif`.
   The distribution sensor only has today's periods; other days use the same
   time of day from the latest known day (0 would give too high a sell price).
-  It is still 0 without a distribution sensor, when it is unavailable, when its
-  `prices` attribute has no valid rows, or for a time before its first row on
-  the latest known day (`_distribution()` in `prices/stromligning.py`). That is
-  a known, unfixed breach of the no-favourable-default rule (too high a sell
-  price), same as in CJP. The repair in `docs/getting-started.md` only covers a
-  configured sensor that later goes missing.
+  A tariff sensor that is not selected is 0, so the sell price is too high by that
+  tariff (select all five). A selected one that gives no number (gone, unavailable,
+  unknown, text), a distribution sensor whose `prices` attribute has no valid rows,
+  or a time before its first row on the latest known day is an unknown tariff: NaN
+  (`_state()` and `_distribution()` in `prices/stromligning.py`, `snapshot()` in
+  `prices/base.py`), which drops the sell price instead of making it too high
+  (user decision). Cable Juice Planner is not changed and still counts it as 0.
+  The repair in `docs/getting-started.md` only covers a configured sensor that
+  later goes missing.
 - Energi Data Service: a sell sensor with a `tariffs` attribute includes
   them. A sell sensor without it is a raw price (tariffs in the price = 0); the
   selling costs (net and system tariff) then come from the buy sensor's
@@ -1308,7 +1318,8 @@ electricity supplier charges for selling. Formula:
 On Windows run the suite with `../ha-dev/run_tests_windows.ps1 battmind
 [pytest args]`; the Docker run `../ha-dev/dev.ps1 test battmind [pytest args]`
 is the reference, and in the devcontainer `python -m pytest` works directly.
-Run the focused test file(s) first, then the full suite when practical. Do not
+Run the focused test file(s) first, then the full suite when practical. Run only one test run at a time:
+`run_tests_windows.ps1` copies the repository to one shared directory, so overlapping runs hang. Do not
 create the venv on a network drive; it installs extremely slowly. Tests must
 not depend on the run being slow: wait for real conditions or real time, not a
 fixed number of `sleep(0)` yields. `tests/conftest.py` has `async_advance()`

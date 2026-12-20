@@ -106,7 +106,7 @@ The entity ids start with the load's own prefix, here `pool_pump`.
 | Entity | Content |
 |---|---|
 | `binary_sensor.pool_pump_run_now` | **on** while the load should run. Off outside the planned runs, after the window, while there is no plan and while the planning switch is off. The one exception is a run that has already started and not yet reached its minimum run time: it stays on until then, also without a plan (see [Run time and restarts](#run-time-and-restarts)) |
-| `sensor.pool_pump_next_start` | when the next planned run starts (a time); unknown when no further run is planned. While a run goes on, it is the start of the run after it. Its attribute `next_end` is the end of that same run (a time with its real offset, `None` without a run) |
+| `sensor.pool_pump_next_start` | when the next planned run starts (a time); unknown when no further run is planned. While a run goes on, it is the start of the run after it. Its attribute `next_end` is the end of that same run (a time with its real offset, `None` without a run). With a power and known prices, its attributes `next_cost` and `next_cost_unit` are the planned cost of that same run and its unit (see [Cost and energy](#cost-and-energy)); without them the attributes are missing |
 | `sensor.pool_pump_remaining` | the run time still needed in this window (hours): the run time less what the load has run so far |
 | `sensor.pool_pump_planned_cost` | only with a power: the cost of the remaining planned runs, in the currency of the battery's prices (Home Assistant's currency when no unit tells it). Unknown in the cases listed under [Cost and energy](#cost-and-energy) |
 | `sensor.pool_pump_planned_energy` | only with a power: the energy of the remaining planned runs (kWh). Unknown in the same cases as the cost |
@@ -148,6 +148,9 @@ runs, in kWh). Without a power they do not exist, and clearing the field removes
 - **A run cut by an autumn change.** Its figures are unknown until a plan without such a run is made (see [Known limits at the
   autumn change](#how-the-plan-is-made)). The plan is made again at the change at the latest. A plan made earlier can already be
   one without it, since the plan is made again at least every 5 minutes; then the figures show at once.
+- **The cost of the next run.** The next-start sensor's attribute `next_cost` is the planned cost of that one next run, with the same
+  rules as above, rounded to 2 decimals; `next_cost_unit` is its unit. It is not part of `planned_cost` and it is absent when its cost is
+  unknown. It is a calculation from the prices, not a measurement. The dashboard and the overview show it next to the next run.
 - **Updated** at least every minute, and again when the plan is made.
 - **Negative prices** give a negative cost, as the price itself does.
 - **Compared with `cost_index`.** The `cost_index` attribute on the binary sensor (per 1 kW) and `planned_hours` are the planner's
@@ -168,7 +171,9 @@ All enabled loads of the battery share one section, *Runs and planned cost*. Eac
   of the remaining runs. A row is tapped to open its entity (more-info). A row whose entity is missing or disabled is left out.
 - **Markdown** under the rows, for what the rows do not show: *Next start* as the next run's start and end (for example
   `2026-12-20 01:00–04:00`; the end shows its date only when it is another day), the status and reason, the planned window
-  and the hours done and planned. The next run's end is the `next_end` attribute of the next-start sensor, from the same run.
+  and the hours done and planned. The next run's end is the `next_end` attribute of the next-start sensor, from the same run. With a
+  power and known prices, the cost of that same run follows the start and end, for example `2026-12-20 01:00–04:00 · 1.20 DKK` (the
+  unit of the prices, two decimals). It is left out when the cost is unknown, never shown as 0.
 
 Unknown or unavailable values show –. The Read more of the section explains each row and what the Markdown shows. The
 section is only there while an enabled flexible load uses that battery; with none, the group does not show. A load that is
@@ -178,8 +183,9 @@ reloaded). A dashboard you have edited in the UI keeps your copy until you reset
 ## In the battery's overview
 
 The overview of the home battery (the `overview` attribute of its overview sensor) has a short **Flexible loads** section after
-the plan: one line per enabled load of that battery. While the load runs it says until when (`running now until 16:00`); the
-next run is written as start and end, as on the dashboard; `none planned` means a plan without a run; a load that waits, or
+the plan, written like the other overview sections: a centred block with the heading `## 🔌 Flexible loads ##` and a rule after it.
+It has one line per enabled load of that battery. While the load runs it says until when (`running now until 16:00`); the
+next run is written as start and end, as on the dashboard, with its cost when it is known (`· 1.20 DKK`); `none planned` means a plan without a run; a load that waits, or
 has no prices yet, shows its status in short (a paused load shows `paused`); `unknown` means its plan is not known (for example no prices or no battery).
 Without a flexible load the overview has no such section.
 

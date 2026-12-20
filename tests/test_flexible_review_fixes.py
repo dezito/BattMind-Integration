@@ -39,6 +39,11 @@ TODAY = datetime.date(2026, 12, 19)
 HELD_RUN = "binary_sensor.pool_run_now"
 
 
+def _row(section: str) -> str:
+    """The one line of a load in a rendered section (the rows start with '- ')."""
+    return next(line for line in section.splitlines() if line.startswith("- "))
+
+
 def _translator(language: str = "en"):
     texts = load_texts(language)
     return lambda key, default=None, **fmt: texts.get(key, default if default is not None else key)
@@ -129,9 +134,9 @@ async def test_switching_the_load_tells_the_battery_overview(hass: HomeAssistant
 def test_a_title_with_markdown_or_html_characters_is_escaped_and_stays_on_one_line() -> None:
     title = "Pool *big* _x_ [a] `c` | <b>d</b>\nnext"
     text = render_section([FlexibleSummary(title, status="waiting", reason="waiting_for_prices")], _translator(), TODAY)
-    lines = text.splitlines()
-    assert len(lines) == 2, "a line break in a title does not start a new list item"
-    line = lines[1]
+    rows = [row for row in text.splitlines() if row.startswith("- ")]
+    assert len(rows) == 1, "a line break in a title does not start a new list item"
+    line = rows[0]
     assert "\\*big\\*" in line and "\\_x\\_" in line and "\\[a\\]" in line and "\\`c\\`" in line and "\\|" in line
     assert "&lt;b&gt;d&lt;/b&gt;" in line and "<b>" not in line
 
@@ -140,7 +145,7 @@ def test_a_load_without_a_battery_is_unknown_and_not_no_prices() -> None:
     t = _translator()
     for reason in ("battery_not_loaded", "no_battery"):
         summary = summary_from_states("P", _state("off", status="no_prices", reason=reason), None, _local(TODAY, 12))
-        assert render_section([summary], t, TODAY).splitlines()[1] == "- **P**: Unknown"
+        assert _row(render_section([summary], t, TODAY)) == "- **P**: Unknown"
 
 
 def test_a_missing_next_start_entity_takes_the_first_run_still_to_come_and_is_not_none_planned() -> None:
@@ -148,7 +153,7 @@ def test_a_missing_next_start_entity_takes_the_first_run_still_to_come_and_is_no
     runs = [["2026-12-19T10:00:00+01:00", "2026-12-19T11:00:00+01:00"], ["2026-12-20T01:00:00+01:00", "2026-12-20T04:00:00+01:00"]]
     summary = summary_from_states("P", _state("off", status="planned", reason="need_covered", runs=runs), None, now)
     assert summary.next_run is not None and summary.next_run[0] == _local(datetime.date(2026, 12, 20), 1)
-    line = render_section([summary], _translator(), TODAY).splitlines()[1]
+    line = _row(render_section([summary], _translator(), TODAY))
     assert line.endswith("2026-12-20 01:00–04:00") and "None planned" not in line
 
 
@@ -156,7 +161,7 @@ def test_an_unavailable_next_start_is_unknown_and_not_none_planned() -> None:
     summary = summary_from_states("P", _state("off", status="planned", reason="need_covered"),
                                   _state("unavailable"), _local(TODAY, 12))
     assert summary.next_known is False
-    assert render_section([summary], _translator(), TODAY).splitlines()[1] == "- **P**: Unknown"
+    assert _row(render_section([summary], _translator(), TODAY)) == "- **P**: Unknown"
 
 
 def test_the_debug_export_has_the_overview_text_without_the_flexible_section() -> None:
@@ -232,5 +237,5 @@ async def test_the_publish_puts_the_flexible_section_in_place_of_the_marker(hass
     await coordinator._async_publish(JobResult(attributes={"overview": {"overview": raw}}), "test")
     text = coordinator.attributes["overview"]["overview"]
     assert FLEXIBLE_OVERVIEW_MARKER not in text
-    assert text.startswith("Plan line\n**Flexible loads**") and text.endswith("End")
+    assert text.startswith("Plan line\n<center>\n\n## 🔌 Flexible loads ##\n\n") and text.endswith("\n***\nEnd")
     assert coordinator._overview_raw == raw

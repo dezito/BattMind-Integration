@@ -1,8 +1,8 @@
 """Repairs for the Strømligning, Solcast and Energy Price Forecast sensors BattMind uses but Home Assistant has disabled or the integration doesn't give.
 
 Both integrations switch some of their sensors off by default (all Strømligning *_ex_vat sensors, the Solcast
-forecast sensors of day 3 and on), and a disabled sensor has no state, so BattMind simply doesn't see it: a missing sell
-tariff counts as 0 (a too high sell price) and a missing Solcast day is planned from the weather and the stored solar
+forecast sensors of day 3 and on), and a disabled sensor has no state, so BattMind simply doesn't see it: a selected sell
+tariff sensor that gives no number drops the sell price (never a too high one) and a missing Solcast day is planned from the weather and the stored solar
 history instead. The repair names the sensors and goes away by itself when they are fixed. Nothing is changed in the
 other integrations.
 

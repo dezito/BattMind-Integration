@@ -46,7 +46,9 @@ with the **forecast type** you select:
 
 The forecast is then corrected by how the last 48 hours went: if the house used 10 % more than forecast,
 the forecast is raised 10 % (each hour is compared with the forecast of its own weekday). Hours of the day without history, and hours whose forecast is 0 W, are left
-out of the correction. The [analysis](dashboard-analysis.md#forecast-accuracy) shows which type
+out of the correction. The correction is the energy the house used over the energy forecast for the same hours, so one hour with
+a very small forecast and a normal use moves it very little. It always stays between 0.5 and 3.0: a house that stands empty or fills up again changes
+the forecast of the whole plan by at most that much, until the history has caught up. The [analysis](dashboard-analysis.md#forecast-accuracy) shows which type
 would have been most accurate for your house; with the switch *Choose the forecast type automatically* on,
 the plan uses that type by itself (after 7 days of measurements, switching only when another type has at
 least 5 % less error).

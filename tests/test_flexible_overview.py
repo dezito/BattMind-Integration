@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.battmind.const import LANGUAGES
 from custom_components.battmind.utils.flexible_overview import (
+    FLEXIBLE_OVERVIEW_ICON,
     FLEXIBLE_OVERVIEW_MARKER,
     FlexibleSummary,
     render_section,
@@ -26,6 +27,11 @@ from .test_flexible_runtime import FOLD_DAY, _battery, _provider, _quarters, _st
 
 ZONE = ZoneInfo("Europe/Copenhagen")
 TODAY = datetime.date(2026, 12, 19)
+
+
+def _row(section: str) -> str:
+    """The one line of a load in a rendered section (the rows start with '- ')."""
+    return next(line for line in section.splitlines() if line.startswith("- "))
 
 
 def _translator(language: str = "en"):
@@ -57,27 +63,27 @@ def test_the_marker_is_replaced_in_place_and_without_one_the_section_is_added_at
 def test_next_run_is_written_as_the_dashboard_writes_it() -> None:
     texts = load_texts("en")
     t = _translator()
-    same_day = FlexibleSummary("BattMind – Pool", next_run=(_local(2026, 12, 20, 1), _local(2026, 12, 20, 4)))
-    assert render_section([same_day], t, TODAY).splitlines()[1] == "- **BattMind – Pool**: 2026-12-20 01:00–04:00"
-    over_midnight = FlexibleSummary("BattMind – Pool", next_run=(_local(2026, 12, 20, 23), _local(2026, 12, 21, 2)))
-    assert render_section([over_midnight], t, TODAY).splitlines()[1] == "- **BattMind – Pool**: 2026-12-20 23:00–2026-12-21 02:00"
-    assert texts["ui.flexible_overview.heading"] == render_section([same_day], t, TODAY).splitlines()[0].strip("*")
+    same_day = FlexibleSummary("Pool", next_run=(_local(2026, 12, 20, 1), _local(2026, 12, 20, 4)))
+    assert _row(render_section([same_day], t, TODAY)) == "- **Pool**: 2026-12-20 01:00–04:00"
+    over_midnight = FlexibleSummary("Pool", next_run=(_local(2026, 12, 20, 23), _local(2026, 12, 21, 2)))
+    assert _row(render_section([over_midnight], t, TODAY)) == "- **Pool**: 2026-12-20 23:00–2026-12-21 02:00"
+    assert f"## {FLEXIBLE_OVERVIEW_ICON} {texts['ui.flexible_overview.heading']} ##" in render_section([same_day], t, TODAY)
 
 
 def test_a_running_load_shows_its_end_and_the_next_run_after_it() -> None:
     t = _translator()
-    running = FlexibleSummary("BattMind – Pool", running_until=_local(2026, 12, 19, 16),
+    running = FlexibleSummary("Pool", running_until=_local(2026, 12, 19, 16),
                               next_run=(_local(2026, 12, 20, 1), _local(2026, 12, 20, 4)))
-    line = render_section([running], t, TODAY).splitlines()[1]
-    assert line == "- **BattMind – Pool**: Running now until 16:00 · 2026-12-20 01:00–04:00"
-    over_midnight = FlexibleSummary("BattMind – Pool", running_until=_local(2026, 12, 20, 2))
-    assert render_section([over_midnight], t, TODAY).splitlines()[1].endswith("Running now until 2026-12-20 02:00")
+    line = _row(render_section([running], t, TODAY))
+    assert line == "- **Pool**: Running now until 16:00 · 2026-12-20 01:00–04:00"
+    over_midnight = FlexibleSummary("Pool", running_until=_local(2026, 12, 20, 2))
+    assert _row(render_section([over_midnight], t, TODAY)).endswith("Running now until 2026-12-20 02:00")
 
 
 def test_waiting_statuses_are_shown_as_the_dashboard_has_them_and_not_as_none_planned() -> None:
     t = _translator()
     for status in ("prices_pending", "no_prices", "waiting", "insufficient_window", "invalid_settings"):
-        line = render_section([FlexibleSummary("P", status=status, reason="waiting_for_prices")], t, TODAY).splitlines()[1]
+        line = _row(render_section([FlexibleSummary("P", status=status, reason="waiting_for_prices")], t, TODAY))
         assert line == f"- **P**: {t(f'dashboard.flex_status_{status}')}", status
         assert t("ui.flexible_overview.none_planned") not in line
 
@@ -85,10 +91,10 @@ def test_waiting_statuses_are_shown_as_the_dashboard_has_them_and_not_as_none_pl
 def test_a_planned_load_without_a_run_has_none_planned_and_a_load_without_a_plan_is_unknown() -> None:
     t = _translator()
     planned = FlexibleSummary("P", status="planned", reason="need_covered")
-    assert render_section([planned], t, TODAY).splitlines()[1] == "- **P**: None planned"
+    assert _row(render_section([planned], t, TODAY)) == "- **P**: None planned"
     no_plan = FlexibleSummary("P", status=None, reason="no_battery")
-    assert render_section([no_plan], t, TODAY).splitlines()[1] == "- **P**: Unknown"
-    assert render_section([FlexibleSummary("P")], t, TODAY).splitlines()[1] == "- **P**: Unknown"
+    assert _row(render_section([no_plan], t, TODAY)) == "- **P**: Unknown"
+    assert _row(render_section([FlexibleSummary("P")], t, TODAY)) == "- **P**: Unknown"
 
 
 def test_the_states_give_the_summary_the_dashboard_values() -> None:
@@ -132,7 +138,7 @@ async def test_the_section_of_a_battery_follows_its_load_and_no_calculation_runs
     coordinator._overview_raw = "PLAN\n" + FLEXIBLE_OVERVIEW_MARKER + "\nEND"
     coordinator._flexible_overview_changed()
     text = coordinator.attributes["overview"]["overview"]
-    assert text.startswith("PLAN\n**Flexible loads**\n- **BattMind – pool**: ") and text.endswith("\nEND"), text
+    assert text.startswith("PLAN\n<center>\n\n## 🔌 Flexible loads ##\n\n- **pool**: ") and text.endswith("\n</center>\n\n***\nEND"), text
     assert FLEXIBLE_OVERVIEW_MARKER not in text
     coordinator._flexible_overview_changed()  # the same states: the text is not written again
     coordinator.engine.run_job.assert_not_called()
@@ -147,3 +153,11 @@ async def test_a_battery_without_loads_keeps_its_text_and_another_batterys_load_
     await _start(hass, freezer, _utc(2026, 12, 19, 8, 0), battery_id="other-battery", prefix="cellar")
     coordinator._flexible_overview_changed()
     assert coordinator.attributes["overview"]["overview"] == "PLAN\nEND"
+
+
+def test_the_section_has_the_heading_and_the_block_of_the_other_overview_sections() -> None:
+    """Like the other sections of the overview: a centred block, a `## icon title ##` heading, the loads, and a rule after it."""
+    text = render_section([FlexibleSummary("P", status="planned", reason="need_covered")], _translator("en"), TODAY)
+    assert text == "\n".join(["<center>", "", f"## {FLEXIBLE_OVERVIEW_ICON} Flexible loads ##", "", "- **P**: None planned", "",
+                              "</center>", "", "***"])
+    assert with_section("PLAN\n" + FLEXIBLE_OVERVIEW_MARKER + "\nEND", text) == "PLAN\n" + text + "\nEND"

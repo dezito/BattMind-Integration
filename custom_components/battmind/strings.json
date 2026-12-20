@@ -2157,7 +2157,7 @@
     },
     "stromligning_entities": {
       "title": "Strømligning sensors that BattMind needs are not available ({prefix})",
-      "description": "BattMind ({prefix}) uses Strømligning sensors that are disabled or that Strømligning does not provide. A missing sell tariff counts as 0, which makes the calculated sell price too high, and without the price sensors the stored prices are used.\n\nDisabled in Home Assistant (Strømligning disables its excl. VAT sensors by default – enable them under **Settings → Devices & services → Entities**, with *Show disabled entities*):\n{disabled}\n\nNot provided by Strømligning (e.g. the price forecasts are off in its options):\n{not_provided}\n\nThis repair disappears by itself when the sensors work again."
+      "description": "BattMind ({prefix}) uses Strømligning sensors that are disabled or that Strømligning does not provide. While a sell tariff sensor that you selected gives no number, the calculated sell price is dropped instead of being too high (a price from another source or the stored prices may fill in), and without the price sensors the stored prices are used.\n\nDisabled in Home Assistant (Strømligning disables its excl. VAT sensors by default – enable them under **Settings → Devices & services → Entities**, with *Show disabled entities*):\n{disabled}\n\nNot provided by Strømligning (e.g. the price forecasts are off in its options):\n{not_provided}\n\nThis repair disappears by itself when the sensors work again."
     },
     "solcast_entities": {
       "title": "Solcast forecast sensors that BattMind needs are not available ({prefix})",
