@@ -132,7 +132,7 @@ async def test_a_value_that_could_not_be_calculated_is_unknown_with_the_reason(h
 
 
 @pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk"])
-@pytest.mark.parametrize(("heading_key", "count"), [("section_other_consumers", 6), ("section_export_stop", 4)])
+@pytest.mark.parametrize(("heading_key", "count"), [("section_other_consumers", 6), ("section_export_stop", 3)])
 def test_the_read_more_names_every_entity_of_its_section(language: str, heading_key: str, count: int) -> None:
     """The sections "Power for other consumers" and "Export stop": the Read more explains every entity shown beneath it, by its name."""
     root = Path(__file__).parents[1] / "custom_components" / "battmind"

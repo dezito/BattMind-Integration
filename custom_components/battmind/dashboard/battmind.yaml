@@ -505,9 +505,6 @@ views:
               - entity: number.battmind_export_stop_threshold
                 name:
                   type: entity
-              - entity: number.battmind_export_stop_max_per_day
-                name:
-                  type: entity
               - entity: binary_sensor.battmind_export_stop
                 name:
                   type: entity

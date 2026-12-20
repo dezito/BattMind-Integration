@@ -1,9 +1,10 @@
 """The export stop at negative sell prices (utils/export_stop.py rules, engine/export_stop.py): on only for a real published sell price
-of the period going on below the user's threshold, never by a guess; the stops of a local day counted and kept over a restart; the
+of the period going on below the user's threshold, never by a guess, with no limit on the number of stops; the
 hours with a stop left out of the solar history and the solar forecast correction. The entity is in test_export_stop_entity.py."""
 from __future__ import annotations
 
 import datetime
+import inspect
 import math
 
 import pytest
@@ -14,8 +15,6 @@ from custom_components.battmind.prices import price_at
 from custom_components.battmind.utils.codec import decode
 from custom_components.battmind.utils.export_stop import (
     REASONS,
-    StopCount,
-    clean_count,
     clean_hours,
     decide,
     period_bounds,
@@ -27,7 +26,7 @@ from .test_engine import DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, snapshot, start
 from .test_solar_correction import engine_with, hour_snapshot, key, record, stored
 
 KEY = "export_stop"
-ON = {"export_stop_enabled": True, "export_stop_threshold": 0.0, "export_stop_max_per_day": 6}
+ON = {"export_stop_enabled": True, "export_stop_threshold": 0.0}
 OFF_STOP = {"export_stop_enabled": False}  # (a switch that is missing is its default, which is on)
 NEGATIVE = -0.47  # a raw price: the sell price is 0.03 (the sell fee) lower
 SPRING = datetime.date(2026, 3, 29)
@@ -89,8 +88,7 @@ def alternating(local: datetime.datetime) -> float:
 
 
 def _decide(**changes) -> tuple[bool, str]:
-    inputs = {"enabled": True, "threshold": 0.0, "price": -0.5, "is_real": True, "fixed_price": False, "action": "discharge_allowed",
-              "stops_today": 0, "max_stops": 6, "running": False, **changes}
+    inputs = {"enabled": True, "threshold": 0.0, "price": -0.5, "is_real": True, "fixed_price": False, "action": "discharge_allowed", **changes}
     return decide(**inputs)
 
 
@@ -101,12 +99,10 @@ def _decide(**changes) -> tuple[bool, str]:
     ({"action": "force_discharge", "price": None}, (False, "force_discharge")),
     ({"price": None, "is_real": False}, (False, "no_prices")),
     ({"is_real": False, "price": 2.0}, (False, "no_real_price")),
-    ({"price": 0.5, "stops_today": 6}, (False, "price_ok")),
-    ({"stops_today": 6}, (False, "daily_limit")),
-    ({"stops_today": 6, "running": True}, (True, "stopping")),
+    ({"price": 0.5}, (False, "price_ok")),
     ({"action": "grid_charging"}, (True, "stopping")),
     ({"action": None}, (True, "stopping")),
-], ids=["on", "off first", "fixed price", "force discharge", "no price", "forecast", "price ok", "daily limit", "running stop",
+], ids=["on", "off first", "fixed price", "force discharge", "no price", "forecast", "price ok",
         "other action", "no action"])
 def test_the_checks_go_in_a_fixed_order(changes: dict, expected: tuple[bool, str]) -> None:
     assert _decide(**changes) == expected
@@ -134,42 +130,15 @@ def test_the_period_of_now_on_the_grid_of_the_prices() -> None:
     assert start.fold == 1  # the second pass of the repeated hour
 
 
-def test_a_stop_is_a_run_of_periods_in_a_row() -> None:
-    utc = datetime.timezone.utc
-    first = datetime.datetime(2026, 10, 22, 10, 0, tzinfo=utc)
-    quarter = datetime.timedelta(minutes=15)
-    count = StopCount().on(DAY, first, first + quarter)
-    assert count.stops == 1 and count.running(first) and count.running(first + quarter)
-    count = count.on(DAY, first, first + quarter)  # the same period again (another run of the job)
-    assert count.stops == 1
-    count = count.on(DAY, first + quarter, first + 2 * quarter)  # the next period: the same stop
-    assert count.stops == 1
-    assert not count.running(first + 3 * quarter)
-    count = count.on(DAY, first + 3 * quarter, first + 4 * quarter)  # after a period off: a new stop
-    assert count.stops == 2 and count.stops_on(DAY) == 2 and count.stops_on(DAY + datetime.timedelta(days=1)) == 0
+def test_there_is_no_limit_on_the_number_of_stops() -> None:
+    """User decision: every period below the threshold is stopped (the setting export_stop_max_per_day and the reason daily_limit are gone)."""
+    assert "daily_limit" not in REASONS
+    assert "export_stop_max_per_day" not in NUMBER_SETTINGS and "export_stop_max_per_day" not in LIVE_SETTINGS
+    assert "stops_today" not in inspect.signature(decide).parameters and "max_stops" not in inspect.signature(decide).parameters
+    assert _decide() == (True, "stopping")  # the same on the first stop of a day and on the hundredth
 
 
-def test_a_stop_that_goes_on_over_midnight_is_the_first_of_the_new_day() -> None:
-    utc = datetime.timezone.utc
-    start = datetime.datetime(2026, 10, 22, 21, 45, tzinfo=utc)
-    quarter = datetime.timedelta(minutes=15)
-    count = StopCount(DAY, 4).on(DAY, start, start + quarter)
-    assert count.stops == 5
-    tomorrow = DAY + datetime.timedelta(days=1)
-    count = count.on(tomorrow, start + quarter, start + 2 * quarter)
-    assert (count.date, count.stops) == (tomorrow, 1)
-
-
-def test_a_stored_count_that_is_malformed_is_dropped() -> None:
-    utc = datetime.timezone.utc
-    start = datetime.datetime(2026, 10, 22, 10, tzinfo=utc)
-    good = {"date": "2026-10-22", "stops": 3, "last_start": start, "last_end": start + datetime.timedelta(minutes=15)}
-    assert clean_count(good) == StopCount(DAY, 3, start, start + datetime.timedelta(minutes=15))
-    assert clean_count(None) == StopCount()
-    assert clean_count({**good, "date": "22/10"}) == StopCount(None, 0, good["last_start"], good["last_end"])
-    assert clean_count({**good, "stops": True}).stops == 0 and clean_count({**good, "stops": -1}).stops == 0
-    naive = clean_count({**good, "last_start": at(12)})  # a time without an offset is never read as one
-    assert (naive.last_start, naive.last_end) == (None, None)
+def test_stored_hours_that_are_malformed_are_dropped() -> None:
     assert clean_hours([at(12), at(12, 30), "12:00", at(12).replace(tzinfo=TZ), at(11), at(12)]) == [at(11), at(12)]
     assert clean_hours("x") == []
 
@@ -185,7 +154,8 @@ def test_a_real_negative_sell_price_stops_the_export() -> None:
     assert on is True
     assert attributes["reason"] == "stopping"
     assert attributes["sell_price"] == pytest.approx(NEGATIVE - 0.03)  # the sell price: the fee is off already
-    assert (attributes["threshold"], attributes["stops_today"], attributes["max_stops"]) == (0.0, 1, 6)
+    assert attributes["threshold"] == 0.0
+    assert "stops_today" not in attributes and "max_stops" not in attributes  # no limit on the stops
     assert attributes["period_end"] == _iso(at(13))
     assert datetime.datetime.fromisoformat(attributes["valid_until"]) == at(12, 25).replace(tzinfo=TZ)
 
@@ -194,18 +164,17 @@ def test_the_switch_is_on_by_default_and_the_numbers_are_neutral() -> None:
     """Also for an entry, a backup or a PyScript import from before the feature: a setting that is missing is its default."""
     assert SWITCH_SETTINGS["export_stop_enabled"]["default"] is True
     assert NUMBER_SETTINGS["export_stop_threshold"]["default"] == 0.0
-    assert NUMBER_SETTINGS["export_stop_max_per_day"] == {"min": 1, "max": 24, "step": 1, "mode": "box", "unit": None, "default": 6}
     engine = started_engine(at(12, 10), 50.0)
     on, attributes = _stop(_publish(engine, at(12, 10), settings={}, features_off=False))  # nothing set: the defaults
     assert on is True and attributes["reason"] == "stopping"
-    assert (attributes["threshold"], attributes["max_stops"], attributes["stops_today"]) == (0.0, 6, 1)
+    assert attributes["threshold"] == 0.0
 
 
 def test_with_the_switch_off_nothing_is_stopped_or_stored() -> None:
     engine = started_engine(at(12, 10), 50.0)
     on, attributes = _stop(_publish(engine, at(12, 10), settings=OFF_STOP))
     assert on is False and attributes["reason"] == "off"
-    assert (attributes["threshold"], attributes["max_stops"], attributes["stops_today"]) == (0.0, 6, 0)
+    assert attributes["threshold"] == 0.0
     assert "export_stop" not in engine.analysis_db  # nothing stored while it is off
 
 
@@ -315,11 +284,11 @@ def test_a_failure_is_off_with_its_reason_and_the_other_values_are_still_publish
 
 
 def test_the_settings_are_not_part_of_the_plan() -> None:
-    assert {"export_stop_enabled", "export_stop_threshold", "export_stop_max_per_day"} <= set(LIVE_SETTINGS)
+    assert {"export_stop_enabled", "export_stop_threshold"} <= set(LIVE_SETTINGS)
     engine = started_engine(at(12, 10), 50.0)
     hashes = {
         engine.run_job(snapshot(at(12, 10), 50.0, settings), engine.plan_inputs_hash).value
-        for settings in ({}, ON, {"export_stop_enabled": False, "export_stop_threshold": -2.0, "export_stop_max_per_day": 1})
+        for settings in ({}, ON, {"export_stop_enabled": False, "export_stop_threshold": -2.0})
     }
     assert len(hashes) == 1
 
@@ -341,103 +310,54 @@ def test_the_plan_publishes_it_after_every_calculation() -> None:
 # ---------------------------------------------------------------------- #
 
 
-def test_several_runs_in_one_period_are_one_stop() -> None:
+def test_every_period_below_the_threshold_is_stopped_however_many_there_are() -> None:
+    engine = started_engine(at(12), 50.0)
+    seen = []
+    for minute in range(0, 24 * 60 - 12 * 60, 15):  # alternating quarters from 12:00 to midnight: 24 stops
+        on, attributes = _stop(_publish(engine, at(12) + datetime.timedelta(minutes=minute), ON, alternating, 15))
+        seen.append((on, attributes["reason"]))
+    assert seen == [(True, "stopping"), (False, "price_ok")] * 24
+    # every stopped hour is kept for the solar history and correction, not only the first ones
+    assert engine.analysis_db["export_stop"]["hours"] == [at(hour) for hour in range(12, 24)]
+
+
+def test_several_runs_in_one_period_give_the_same_answer() -> None:
     engine = started_engine(at(12), 50.0)
     for minute in (0, 5, 10):
-        assert _stop(_publish(engine, at(12, minute), minutes=15))[1]["stops_today"] == 1
-    # off and on again inside the same period (a sale came and went): still the same stop
+        assert _stop(_publish(engine, at(12, minute), minutes=15))[0] is True
+    # off and on again inside the same period (a sale came and went)
     engine.last_powerwall_action = engine._published_action = "force_discharge"
     assert _publish(engine, at(12, 11), minutes=15).states[KEY] is False
     engine.last_powerwall_action = engine._published_action = "discharge_allowed"
-    assert _stop(_publish(engine, at(12, 12), minutes=15))[1]["stops_today"] == 1
-    # the next quarter goes on from it
-    assert _stop(_publish(engine, at(12, 15), minutes=15))[1]["stops_today"] == 1
+    assert _publish(engine, at(12, 12), minutes=15).states[KEY] is True
 
 
-def test_at_most_the_stops_of_the_day_start() -> None:
-    engine = started_engine(at(12), 50.0)
-    settings = {**ON, "export_stop_max_per_day": 2}
-    seen = []
-    for minute in (0, 15, 30, 45, 60, 90):
-        on, attributes = _stop(_publish(engine, at(12) + datetime.timedelta(minutes=minute), settings, alternating, 15))
-        seen.append((on, attributes["reason"], attributes["stops_today"]))
-    assert seen == [
-        (True, "stopping", 1), (False, "price_ok", 1), (True, "stopping", 2), (False, "price_ok", 2),
-        (False, "daily_limit", 2), (False, "daily_limit", 2),
-    ]
-
-
-def test_a_stop_going_on_runs_to_its_end_past_the_limit() -> None:
-    engine = started_engine(at(12), 50.0)
-    settings = {**ON, "export_stop_max_per_day": 1}
-    price = lambda local: 1.0 if (local.hour, local.minute) == (12, 30) else NEGATIVE  # noqa: E731
-    assert [_stop(_publish(engine, at(12, minute), settings, price, 15))[1]["reason"] for minute in (0, 15, 30, 45)] == [
-        "stopping", "stopping", "price_ok", "daily_limit",
-    ]
-
-
-def test_a_new_day_starts_from_none() -> None:
-    engine = started_engine(at(22), 50.0)
-    settings = {**ON, "export_stop_max_per_day": 1}
-    assert _publish(engine, at(22), settings, alternating, 15).states[KEY] is True
-    assert _stop(_publish(engine, at(22, 30), settings, alternating, 15))[1]["reason"] == "daily_limit"
-    tomorrow = DAY + datetime.timedelta(days=1)
-    on, attributes = _stop(_publish(engine, at(0, 30, tomorrow), settings, alternating, 15))
-    assert on is True and attributes["stops_today"] == 1
-    assert engine.analysis_db["export_stop"]["date"] == tomorrow.isoformat()
-
-
-def test_a_stop_over_midnight_is_the_first_stop_of_the_new_day() -> None:
-    engine = started_engine(at(23, 45), 50.0)
-    settings = {**ON, "export_stop_max_per_day": 1}
-    assert _stop(_publish(engine, at(23, 45), settings, minutes=15))[1]["stops_today"] == 1
-    tomorrow = DAY + datetime.timedelta(days=1)
-    on, attributes = _stop(_publish(engine, at(0, 0, tomorrow), settings, minutes=15))
-    assert on is True and attributes["stops_today"] == 1  # the same run, counted on the new day too
-    price = lambda local: 1.0 if (local.hour, local.minute) == (0, 15) else NEGATIVE  # noqa: E731
-    assert _stop(_publish(engine, at(0, 15, tomorrow), settings, price, 15))[1]["reason"] == "price_ok"
-    assert _stop(_publish(engine, at(0, 30, tomorrow), settings, price, 15))[1]["reason"] == "daily_limit"
-
-
-def test_the_spring_gap_is_no_gap_between_two_periods() -> None:
-    """01:45 and 03:00 on the day the clocks go forward are next to each other in real time: one stop."""
+def test_a_period_ends_at_the_spring_gap_in_real_time() -> None:
+    """01:45 and 03:00 on the day the clocks go forward are next to each other in real time."""
     engine = started_engine(at(1, 50, SPRING), 50.0)
     assert _stop(_publish(engine, at(1, 50, SPRING), minutes=15))[1]["period_end"] == "2026-03-29T03:00+02:00"
     on, attributes = _stop(_publish(engine, at(3, 5, SPRING), minutes=15))
-    assert on is True and attributes["stops_today"] == 1
+    assert on is True and attributes["period_end"] == "2026-03-29T03:15+02:00"
 
 
-def test_the_repeated_autumn_hour_is_one_run() -> None:
+def test_the_repeated_autumn_hour_is_judged_in_both_passes() -> None:
     """02:45 summer time and 02:00 winter time are next to each other in real time, though their clock times are not."""
     engine = started_engine(at(2, 50, AUTUMN), 50.0)
     first = _stop(_publish(engine, at(2, 50, AUTUMN), minutes=15))[1]
     assert first["period_end"] == "2026-10-25T02:00+01:00"
     on, attributes = _stop(_publish(engine, at(2, 5, AUTUMN, fold=1), minutes=15))
-    assert on is True and attributes["stops_today"] == 1 and attributes["period_end"] == "2026-10-25T02:15+01:00"
+    assert on is True and attributes["period_end"] == "2026-10-25T02:15+01:00"
 
 
-def test_the_count_of_a_25_hour_day_is_one_local_date() -> None:
-    engine = started_engine(at(0, 30, AUTUMN), 50.0)
-    seen = []
-    for moment in (at(0, 30, AUTUMN), at(2, 30, AUTUMN), at(2, 30, AUTUMN, fold=1), at(23, 30, AUTUMN)):
-        on, attributes = _stop(_publish(engine, moment, {**ON, "export_stop_max_per_day": 3}, alternating, 15))
-        seen.append((on, attributes["stops_today"]))
-    # the two passes of 02:30 are two stops (an hour apart in real time), and the fourth is the daily limit of the one date
-    assert seen == [(True, 1), (True, 2), (True, 3), (False, 3)]
-
-
-def test_the_count_survives_a_restart() -> None:
+def test_the_hours_with_a_stop_survive_a_restart() -> None:
     engine = started_engine(at(12), 50.0)
-    settings = {**ON, "export_stop_max_per_day": 2}
-    _publish(engine, at(12), settings, alternating, 15)
-    saved = _publish(engine, at(12, 30), settings, alternating, 15).db_saves["analysis"]
+    saved = _publish(engine, at(12), ON, alternating, 15).db_saves["analysis"]
     restarted = BattMindEngine(build_config(OPTIONS), "test", TEXTS)
     assert restarted.run_job(snapshot(at(12, 40), 50.0), restarted.startup, {"analysis": decode(saved)}).error is None
-    assert _stop(_publish(restarted, at(12, 40), settings, alternating, 15))[1]["stops_today"] == 2
-    assert _stop(_publish(restarted, at(13), settings, alternating, 15))[1]["reason"] == "daily_limit"
+    assert restarted.export_stop_hour(at(12, 59)) and not restarted.export_stop_hour(at(11))
 
 
-def test_the_count_is_saved_only_when_it_changes() -> None:
+def test_the_hours_are_saved_only_when_they_change() -> None:
     engine = started_engine(at(12), 50.0)
     assert "analysis" in _publish(engine, at(12), minutes=15).db_saves
     assert "analysis" not in _publish(engine, at(12, 5), minutes=15).db_saves
@@ -449,8 +369,14 @@ def test_an_old_backup_without_the_data_and_a_broken_one_load() -> None:
     engine.load_analysis_db({"hours": {}})
     assert "export_stop" not in engine.analysis_db
     engine.load_analysis_db({"export_stop": {"date": 7, "stops": "x", "last_start": at(12), "hours": ["x", at(12, 30), at(11)]}})
-    assert engine.analysis_db["export_stop"] == {"date": None, "stops": 0, "last_start": None, "last_end": None, "hours": [at(11)]}
-    assert _stop(_publish(engine, at(12)))[1]["stops_today"] == 1
+    assert engine.analysis_db["export_stop"] == {"hours": [at(11)]}
+    # the count of a day's stops of an older version is not kept any more
+    utc = datetime.timezone.utc
+    old = {"date": "2026-10-22", "stops": 3, "last_start": datetime.datetime(2026, 10, 22, 10, tzinfo=utc),
+           "last_end": datetime.datetime(2026, 10, 22, 10, 15, tzinfo=utc), "hours": [at(11)]}
+    engine.load_analysis_db({"export_stop": old})
+    assert engine.analysis_db["export_stop"] == {"hours": [at(11)]}
+    assert _stop(_publish(engine, at(12)))[0] is True
 
 
 # ---------------------------------------------------------------------- #
@@ -461,7 +387,7 @@ def test_an_old_backup_without_the_data_and_a_broken_one_load() -> None:
 def test_the_hours_with_a_stop_are_remembered_for_15_days() -> None:
     engine = started_engine(at(12), 50.0)
     old, kept = at(12, day=DAY - datetime.timedelta(days=16)), at(12, day=DAY - datetime.timedelta(days=15))
-    engine.analysis_db["export_stop"] = {"date": None, "stops": 0, "last_start": None, "last_end": None, "hours": [old, kept]}
+    engine.analysis_db["export_stop"] = {"hours": [old, kept]}
     _publish(engine, at(12, 40), minutes=15)
     assert engine.analysis_db["export_stop"]["hours"] == [kept, at(12)]
     assert engine.export_stop_hour(at(12, 59)) and engine.export_stop_hour(at(12).replace(tzinfo=TZ))

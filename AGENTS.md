@@ -1190,17 +1190,16 @@ electricity supplier charges for selling. Formula:
 - `price_now` has no state class: its unit text follows the UI language, so long-term statistics would change unit.
 - Settings in `LIVE_SETTINGS` are left out of `plan_inputs_hash()`: they do not change the plan.
 - `export_stop` (`engine/export_stop.py`, `utils/export_stop.py`; user decisions: a binary sensor plus the blueprint
-  `export_stop.yaml`, not a seventh action; threshold 0; at most 6 stops a day) is on only while all hold: the switch
+  `export_stop.yaml`, not a seventh action; threshold 0; no limit on the number of stops) is on only while all hold: the switch
   is on (on by default), the sell price is not fixed (`production_price` is -1.0), the action is not `force_discharge`,
   and the real (`:real` source) finite sell price of the price period going on is strictly below the threshold. A missing,
   forecast, stale or made-up price is off, and so is a provider that `sells_nothing` (Octopus without an export tariff:
   its synthetic 0 less the fee is no price). The threshold is never price-scaled. BattMind only publishes the sensor and
-  never commands the inverter; the blueprint runs the user's own stop and restore actions. Its four entities have their own
+  never commands the inverter; the blueprint runs the user's own stop and restore actions. Its three entities have their own
   dashboard section "Export stop" after "Selling" (user decision), not under "Power for other consumers".
-- The daily cap counts stops, not periods: a run of consecutive periods (UTC compared) is one stop, and a run over
-  midnight counts as the first stop of the new day. Once the cap is reached no new stop starts that day; a stop that is
-  already running continues through its consecutive periods. Count and stop hours live in `analysis_db["export_stop"]` (kept 15 days, part of backups). Stop hours are
-  left out of `solar_available_db` and of the solar correction (skip reason `export_stop`).
+- There is no daily cap on stops (user decision: every period below the threshold is stopped). Stop hours live in
+  `analysis_db["export_stop"]` (kept 15 days, part of backups); the stop count of an older backup is dropped on load. Stop
+  hours are left out of `solar_available_db` and of the solar correction (skip reason `export_stop`).
 - The entity is off at `period_end` and unavailable after `valid_until` (and until the first calculation after a
   restart): never a stale "on". The plan does not count on the stop (a curtailed period is still costed as sold;
   planner treating it as cost 0 is a later phase, only with the user's agreement).

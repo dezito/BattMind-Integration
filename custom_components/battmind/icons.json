@@ -323,9 +323,6 @@
       "export_stop_threshold": {
         "default": "mdi:cash-minus"
       },
-      "export_stop_max_per_day": {
-        "default": "mdi:counter"
-      },
       "price_hours_per_day": {
         "default": "mdi:clock-time-four-outline"
       }

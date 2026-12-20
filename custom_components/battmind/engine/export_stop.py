@@ -6,8 +6,7 @@ read from the price provider itself (only its prices, with their real/forecast l
 prices). How long the value counts is published with it (period_end, valid_until), and the entity enforces it: a job that fails
 or comes late never leaves an old "on" standing (binary_sensor.py).
 
-The count of the day's stops and the hours with a stop are kept in analysis_db["export_stop"], so a restart can not reset them
-(they are in BattMind's own backup with the rest of the analysis database). While the export is stopped the sun is cut on
+The hours with a stop are kept in analysis_db["export_stop"] (in BattMind's own backup with the rest of the analysis database). While the export is stopped the sun is cut on
 purpose: those hours are left out of the solar history (hour_end) and the solar forecast correction (engine/solar_correction.py).
 """
 from __future__ import annotations
@@ -18,28 +17,27 @@ import math
 
 from ..const import EXPORT_STOP_KEY, price_decimals
 from ..prices.intervals import price_grid_minutes
-from ..utils.export_stop import EXPORT_STOP_KEEP_DAYS, StopCount, clean_count, clean_hours, decide, period_bounds
+from ..utils.export_stop import EXPORT_STOP_KEEP_DAYS, clean_hours, decide, period_bounds
 from ..utils.helpers import reset_time_to_hour, start_of_day
 
 _LOGGER = logging.getLogger(__name__)
 
 DB_KEY = "export_stop"
-EXPORT_STOP_MAX_PER_DAY = 24  # the limits of the number export_stop_max_per_day
-EXPORT_STOP_MIN_PER_DAY = 1
 
 
 def clean_export_stop(value) -> dict:
-    """analysis_db["export_stop"] as it is stored: the count and the hours, a malformed part dropped."""
+    """analysis_db["export_stop"] as it is stored: the hours with a stop, anything malformed dropped (an old backup also has the
+    count of a day's stops, which is not kept any more)."""
     hours = value.get("hours") if isinstance(value, dict) else None
-    return {**clean_count(value).as_dict(), "hours": clean_hours(hours)}
+    return {"hours": clean_hours(hours)}
 
 
 class ExportStop:
     """The binary sensor export_stop and the hours it kept out of the solar measuring."""
 
-    def _export_stop_data(self) -> tuple[StopCount, list[datetime.datetime]]:
+    def _export_stop_hours(self) -> list[datetime.datetime]:
         data = self.analysis_db.get(DB_KEY)
-        return clean_count(data), clean_hours(data.get("hours") if isinstance(data, dict) else None)
+        return clean_hours(data.get("hours") if isinstance(data, dict) else None)
 
     def _export_stop_utc(self, moment: datetime.datetime) -> datetime.datetime:
         """A naive local time in UTC (its fold picks the pass of a repeated hour)."""
@@ -63,12 +61,9 @@ class ExportStop:
     def _publish_export_stop(self) -> None:
         key = EXPORT_STOP_KEY
         now = self.now()
-        today = now.date()
         start, end, price, real = self._export_stop_period()
         start_utc = self._export_stop_utc(start)
         end_utc = start_utc + (end - start)
-        count, hours = self._export_stop_data()
-        max_stops = int(min(max(round(self.number("export_stop_max_per_day")), EXPORT_STOP_MIN_PER_DAY), EXPORT_STOP_MAX_PER_DAY))
         threshold = self.number("export_stop_threshold")  # the user's own amount in the price currency: never scaled
         on, reason = decide(
             enabled=self.enabled("export_stop_enabled"),
@@ -79,15 +74,12 @@ class ExportStop:
             fixed_price=self.config["solar"]["production_price"] != -1.0,
             # the action the inverter is sent (a test of the user's automation can hold another than the plan's)
             action=self._published_action or self.last_powerwall_action,
-            stops_today=count.stops_on(today),
-            max_stops=max_stops,
-            running=count.running(start_utc),
         )
         if on:
-            count = count.on(today, start_utc, end_utc)
+            hours = self._export_stop_hours()
             first = start_of_day(now) - datetime.timedelta(days=EXPORT_STOP_KEEP_DAYS)
             hours = sorted({hour for hour in (*hours, reset_time_to_hour(start)) if hour >= first})
-            stored = {**count.as_dict(), "hours": hours}
+            stored = {"hours": hours}
             if stored != self.analysis_db.get(DB_KEY):
                 self.analysis_db[DB_KEY] = stored
                 self.mark_dirty("analysis")
@@ -99,8 +91,6 @@ class ExportStop:
             ("reason", reason),
             ("sell_price", round(price, decimals) if finite else None),
             ("threshold", threshold),
-            ("stops_today", count.stops_on(today)),
-            ("max_stops", max_stops),
             # the entity is off from here on until a new job says more (the next period is judged on its own)
             ("period_end", (end_utc.astimezone(tz) if tz else end_utc).isoformat(timespec="minutes")),
             ("valid_until", self._live_valid_until()),
@@ -109,5 +99,4 @@ class ExportStop:
 
     def export_stop_hour(self, hour_start: datetime.datetime) -> bool:
         """The export was stopped in a part of the clock hour from hour_start: its solar production was cut on purpose."""
-        _count, hours = self._export_stop_data()
-        return reset_time_to_hour(hour_start.replace(tzinfo=None)) in set(hours)
+        return reset_time_to_hour(hour_start.replace(tzinfo=None)) in set(self._export_stop_hours())

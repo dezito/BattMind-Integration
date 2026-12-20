@@ -236,7 +236,8 @@ async def test_removed_entities_are_cleaned_up(hass: HomeAssistant, mock_entry) 
     mock_entry.add_to_hass(hass)
     old = [
         ent_reg.async_get_or_create(platform, DOMAIN, f"{mock_entry.entry_id}_{key}", config_entry=mock_entry)
-        for platform, key in (("switch", "deactivate_script"), ("switch", "optimizer_shadow_plan"), ("button", "restart_script"))
+        for platform, key in (("switch", "deactivate_script"), ("switch", "optimizer_shadow_plan"), ("button", "restart_script"),
+                          ("number", "export_stop_max_per_day"))
     ]
     set_source_states(hass)
     assert await hass.config_entries.async_setup(mock_entry.entry_id)

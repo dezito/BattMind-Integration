@@ -37,7 +37,7 @@ LIVE_ATTRIBUTES = {
                   "source", "reason", "valid_until"),
     "flexible_surplus": ("solar_kw", "house_kw", "own_meter_chargers_kw", "battery_reserved_kw", "battery_first", "reason", "valid_until"),
     # engine/export_stop.py
-    EXPORT_STOP_KEY: ("reason", "sell_price", "threshold", "stops_today", "max_stops", "period_end", "valid_until"),
+    EXPORT_STOP_KEY: ("reason", "sell_price", "threshold", "period_end", "valid_until"),
 }
 LIVE_ATTRIBUTES["expensive_now"] = LIVE_ATTRIBUTES["cheap_now"]
 

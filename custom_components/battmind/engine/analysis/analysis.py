@@ -31,8 +31,8 @@ charging history:
 - full_charge: {"last": aware datetime} when the battery last reached its max. level (engine/full_charge.py).
 - extra_consumption: the hour starts a period of extra consumption covered, kept out of the consumption history
   (engine/extra_consumption.py); kept as long as the consumption history keeps a day.
-- export_stop: the export stops of the local day and the last period with a stop (UTC), and the hour starts with a stop, kept
-  out of the solar history and the solar correction (engine/export_stop.py); the hours are kept 15 days.
+- export_stop: the hour starts with a stop, kept out of the solar history and the solar correction (engine/export_stop.py); the
+  hours are kept 15 days.
 
 The first time the energy per hour of the last year is read from the recorder's long-term
 statistics (coordinator); forecasts, plans and scores only exist from now on. Everything is
@@ -121,7 +121,7 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         db["solar_correction"] = clean_solar_correction(db.get("solar_correction"), forecast_solar_keys_by_start())
         # the hours with extra consumption kept out of the consumption history (engine/extra_consumption.py); an old backup has none
         db[EXTRA_CONSUMPTION_KEY] = clean_extra_consumption_hours(db.get(EXTRA_CONSUMPTION_KEY))
-        # the export stops of the day and the hours with a stop (engine/export_stop.py); an old backup has none
+        # the hours with a stop (engine/export_stop.py); an old backup has none, or the count of a day's stops that is not kept any more
         if EXPORT_STOP_KEY in db:
             db[EXPORT_STOP_KEY] = clean_export_stop(db[EXPORT_STOP_KEY])
         # the pure-forecast backtest (forecast_backtest_update()); an old backup has none, a malformed one is dropped
