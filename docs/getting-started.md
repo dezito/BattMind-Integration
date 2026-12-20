@@ -276,8 +276,9 @@ asks for no VAT and surcharge; those are only for the wholesale prices of the sp
   distribution sensor has no row for that time of day), the calculated sell price is dropped instead of being too high.
   The last prices are kept for up to two hours; after that a price from another source or the stored prices fill in from
   the hour going on, or the hour has no sell price. Prices are read again at the start and at minute 2 of every hour.
-  A tariff sensor you did not select is not taken off the price, so the sell price is too high by that tariff: select
-  all five tariff sensors for an accurate sell price.
+  A tariff sensor you did not select is not taken off the price, so the sell price is too high by that tariff, and by
+  twice that tariff for the net and system tariff (they are also the selling costs): select all five tariff sensors for
+  an accurate sell price.
 - **Refund:** an amount per kWh that comes back on every kWh you buy, never on a kWh you sell. BattMind takes it off
   every buy price: in the plan, the price chart, the charging history and the savings, the analysis and the what-if.
   A price under the *Refund* is then a negative buy price. Buying to sell still only happens when the sale pays for

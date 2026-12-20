@@ -48,6 +48,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
     - So far only Solcast is [confirmed with real data](tested-integrations.md)
 - **Consumption forecast** from own history: average, EMA or trend
 - **[Values for other consumers](actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of the power the house uses now and the solar surplus for a heat pump, a water heater or another consumer of your own automations, with blueprints that switch a relay by price (also SG Ready) and a consumer on the solar surplus
+- **[Export stop at negative sell prices](actions.md#export-stop-at-negative-sell-prices):** a binary sensor that is on while the real sell price of the period is below a threshold you set (at most a set number of stops a day), and a blueprint that runs your own actions to stop and restore the export. Off by default; BattMind never controls the inverter, and the plan does not count on the stop
 - **Price providers** (one or more):
   - **Current prices and forecast:**
     - [Energi Data Service](https://github.com/MTrab/energidataservice): tariffs and sell price; the forecast comes

@@ -223,6 +223,12 @@ actions.md and the blueprint file in the same folder as the battery blueprint, a
 consumer in the same way as in Step 3. If you can't open the file, ask me to paste it or to fill in the form
 in the automation editor: never guess its input names.
 
+Optional, when I want the export to stop at negative sell prices: BattMind has a switch for it (off by default) and a
+blueprint, **BattMind - export stop at negative sell prices** (`battmind/export_stop.yaml`). Read *Export stop at
+negative sell prices* in actions.md and the blueprint file, and ask me what stops the export on my inverter (e.g. an
+export limit entity) and what restores it: the actions must set a state and be safe to run many times. Make one
+automation in the same way as in Step 3, and never guess its input names.
+
 ## Step 6 – Share the setup
 
 When it works, offer to write a post for *Blueprint setups* (the link above): inverter and battery with their

@@ -34,6 +34,8 @@ SMALL_ATTRIBUTES: dict[str, str] = {
     "BattMindFlexibleRunNow": "scalars (status, reason, window, hours, known_until, next_change ...) once `runs` is excluded",
     # the end of the next run: one short ISO time (next_end); the other flexible sensors have no attributes
     "BattMindFlexibleSensor": "one short ISO time (next_end) of the next start, with its planned cost and unit (next_cost, next_cost_unit)",
+    # the export stop: a reason, two prices and two counts (valid_until and period_end, which change every run, are unrecorded)
+    "BattMindExportStop": "scalars (reason, sell_price, threshold, stops_today, max_stops)",
 }
 # Classes in SMALL_ATTRIBUTES whose one heavy attribute must be named in _unrecorded_attributes.
 PARTLY_UNRECORDED: dict[str, str] = {"BattMindPriceHours": "hours", "BattMindFlexibleRunNow": "runs"}

@@ -219,6 +219,9 @@
       "solar_forecast_correction": {
         "default": "mdi:solar-power-variant"
       },
+      "export_stop_enabled": {
+        "default": "mdi:transmission-tower-off"
+      },
       "surplus_battery_first": {
         "default": "mdi:home-battery-outline"
       }
@@ -316,6 +319,12 @@
       },
       "extra_consumption_percent": {
         "default": "mdi:percent-circle-outline"
+      },
+      "export_stop_threshold": {
+        "default": "mdi:cash-minus"
+      },
+      "export_stop_max_per_day": {
+        "default": "mdi:counter"
       },
       "price_hours_per_day": {
         "default": "mdi:clock-time-four-outline"
@@ -425,6 +434,12 @@
       },
       "what_if_has_modules": {
         "default": "mdi:battery-plus-variant"
+      },
+      "export_stop": {
+        "default": "mdi:transmission-tower-export",
+        "state": {
+          "on": "mdi:transmission-tower-off"
+        }
       },
       "cheap_now": {
         "default": "mdi:arrow-down-bold-circle-outline"

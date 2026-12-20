@@ -36,6 +36,7 @@ from ..const import (
 from .analysis.analysis import Analysis
 from .automation_test import AutomationTest
 from .energy.energy import Energy
+from .export_stop import ExportStop
 from .extra_consumption import ExtraConsumption
 from .full_charge import FullCharge
 from .live_status import LiveStatus
@@ -70,7 +71,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, ExportStop):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -234,9 +235,11 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         # solar surplus history
         self.remember_extra_consumption_hours()
         if not self.extra_consumption_hour(timestamp):
-            self.solar_available_append_to_db(
-                self.local_energy_available(period=60, without_all_exclusion=True, solar_only=True)
-            )
+            # an hour in which the export was stopped (engine/export_stop.py) had its sun cut on purpose: no measurement of the sun
+            if not self.export_stop_hour(timestamp):
+                self.solar_available_append_to_db(
+                    self.local_energy_available(period=60, without_all_exclusion=True, solar_only=True)
+                )
             self.power_values_to_db(self.power_values(period=60))
         # once per hour: the kWh sensor adds up also when a job fails, and a retried hour end runs this again
         if self._solar_kwh_hour != timestamp:

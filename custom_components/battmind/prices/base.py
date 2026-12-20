@@ -350,6 +350,10 @@ class CombinedPriceProvider:
                 values[entity_id] = value if value is not None else math.nan
         return {"attributes": attributes, "values": values, "unavailable": unavailable}
 
+    def has_unknown_tariff(self, get_state: GetState) -> bool:
+        """True while a tariff sensor you selected gives no number (snapshot() has NaN for it): the sell prices that need it are dropped."""
+        return any(math.isnan(value) for value in self.snapshot(get_state)["values"].values())
+
     def price_unit_divisors(self, get_state: GetState) -> dict[str, float | None]:
         """{entity_id: divisor} of the Energy Price Forecast, Energi Data Service, EPEX Spot, GE-Spot and Nord Pool sensors whose recorded history (the statistics
         and states of the sensor itself) is not a price per kWh as it is: 1000.0 for a price per MWh of Energy Price Forecast, and

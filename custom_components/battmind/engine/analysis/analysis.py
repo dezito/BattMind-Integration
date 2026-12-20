@@ -31,6 +31,8 @@ charging history:
 - full_charge: {"last": aware datetime} when the battery last reached its max. level (engine/full_charge.py).
 - extra_consumption: the hour starts a period of extra consumption covered, kept out of the consumption history
   (engine/extra_consumption.py); kept as long as the consumption history keeps a day.
+- export_stop: the export stops of the local day and the last period with a stop (UTC), and the hour starts with a stop, kept
+  out of the solar history and the solar correction (engine/export_stop.py); the hours are kept 15 days.
 
 The first time the energy per hour of the last year is read from the recorder's long-term
 statistics (coordinator); forecasts, plans and scores only exist from now on. Everything is
@@ -50,6 +52,7 @@ from ...utils.consumption_history import weekday_rows
 from ...utils.forecast_metrics import BASELINE_DAYS, backtest as forecast_backtest
 from ...utils.helpers import average, calculate_ema, calculate_trend
 from ..extra_consumption import DB_KEY as EXTRA_CONSUMPTION_KEY, clean_hours as clean_extra_consumption_hours
+from ..export_stop import DB_KEY as EXPORT_STOP_KEY, clean_export_stop
 from ...utils.standby import clean_standby
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 from .plan_check import PlanCheck
@@ -118,6 +121,9 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         db["solar_correction"] = clean_solar_correction(db.get("solar_correction"), forecast_solar_keys_by_start())
         # the hours with extra consumption kept out of the consumption history (engine/extra_consumption.py); an old backup has none
         db[EXTRA_CONSUMPTION_KEY] = clean_extra_consumption_hours(db.get(EXTRA_CONSUMPTION_KEY))
+        # the export stops of the day and the hours with a stop (engine/export_stop.py); an old backup has none
+        if EXPORT_STOP_KEY in db:
+            db[EXPORT_STOP_KEY] = clean_export_stop(db[EXPORT_STOP_KEY])
         # the pure-forecast backtest (forecast_backtest_update()); an old backup has none, a malformed one is dropped
         if clean_forecast_backtest(db.get("forecast_backtest")) is None:
             db.pop("forecast_backtest", None)

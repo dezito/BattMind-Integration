@@ -20,6 +20,9 @@ _LOGGER = logging.getLogger(__name__)
 # the minutes a price period can start on: every price interval of the providers (60, 30, 20, 15, 10 or 5 minutes, and a common
 # grid of them) starts on a whole 5 minutes
 PERIOD_STARTS = tuple(range(0, 60, 5))
+# a tariff sensor that gave no number when the prices were read (starting up, or just updating) drops the sell prices that need it:
+# they are read again at the next runs, this many times before the next full read at minute 2
+PRICE_RETRIES_PER_HOUR = 3
 
 
 class CoordinatorEvents:
@@ -40,7 +43,24 @@ class CoordinatorEvents:
 
     @callback
     def _handle_cron(self, _now: datetime.datetime) -> None:
+        self._read_prices_again_when_a_tariff_is_unknown()
         self.async_request_charge()
+
+    _price_retries = 0
+
+    def _read_prices_again_when_a_tariff_is_unknown(self) -> None:
+        """Without this the sell prices stay dropped until minute 2 of the next hour. A tariff sensor that stays unknown (disabled,
+        gone) is read this few times an hour: the repair names it."""
+        if self._price_retries >= PRICE_RETRIES_PER_HOUR:
+            return
+        try:
+            provider = self.price_provider
+            unknown = provider is not None and provider.has_unknown_tariff(self.hass.states.get) is True
+        except Exception:  # noqa: BLE001
+            return
+        if unknown:
+            self._price_retries += 1
+            self._start_price_update()
 
     @callback
     def _handle_period_start(self, now: datetime.datetime) -> None:
@@ -62,6 +82,10 @@ class CoordinatorEvents:
 
     @callback
     def _handle_price_update(self, _now: datetime.datetime) -> None:
+        self._price_retries = 0
+        self._start_price_update()
+
+    def _start_price_update(self) -> None:
         self.entry.async_create_background_task(
             self.hass, self.async_run_job("update_grid_prices", include_prices=True), name=f"battmind_{self.prefix}_prices"
         )

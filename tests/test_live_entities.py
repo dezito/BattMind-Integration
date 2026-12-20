@@ -141,7 +141,7 @@ def test_the_read_more_names_every_entity_of_its_section(language: str) -> None:
     section = next(node for node in view["sections"] if any(card.get("heading") == heading for card in node.get("cards", ())))
     help_text = next(card["content"] for card in section["cards"] if card.get("type") == "custom:battmind-markdown-card")
     shown = [row["entity"] for card in section["cards"] if card.get("type") == "entities" for row in card["entities"]]
-    assert len(shown) == 6
+    assert len(shown) == 10  # the four of the export stop included
     for entity_id in shown:
         platform, object_id = entity_id.split(".")
         name = names[platform][object_id.removeprefix("battmind_")]["name"]

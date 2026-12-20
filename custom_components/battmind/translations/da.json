@@ -1548,6 +1548,9 @@
       "flexible_planning": {
         "name": "Planlægning"
       },
+      "export_stop_enabled": {
+        "name": "Stop eksport ved negative salgspriser"
+      },
       "surplus_battery_first": {
         "name": "Husbatteriet først i soloverskuddet"
       },
@@ -1640,6 +1643,12 @@
       }
     },
     "number": {
+      "export_stop_threshold": {
+        "name": "Stop eksport når salgsprisen er under"
+      },
+      "export_stop_max_per_day": {
+        "name": "Højst antal eksportstop pr. dag"
+      },
       "price_hours_per_day": {
         "name": "Billige og dyre timer pr. døgn"
       },
@@ -2070,6 +2079,9 @@
       },
       "site_islanded": {
         "name": "Ø-drift"
+      },
+      "export_stop": {
+        "name": "Stop eksport nu"
       },
       "cheap_now": {
         "name": "Billig time nu"

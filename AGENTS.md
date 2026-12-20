@@ -881,7 +881,8 @@ Keep these invariants when touching any planner rule:
   `battery_stopped` or `force_discharge` was published) or `unknown` (no level readings, actions known for under 90 % of the
   hour, an automation test, a malformed row). Only with the option set are those hours left out; unknown never counts as
   "the sun could be taken". Hours stored without the field count. Not caught: curtailment at full charge power, a cap that
-  bites before the battery is full, negative prices.
+  bites before the battery is full, negative prices cut off by anything other than BattMind's export stop (its hours
+  are always left out, see "Values for other consumers").
   The factor is the
   measured over the forecast kWh of the last 14 days, between 0.25 and 1.5, with at least 7 days, 20 hours and 10 kWh, else exactly
   1.0; a forecast hour from 0.1 kWh is measured (winter days are mostly weak hours). The same ratio of the last 4 days alone
@@ -889,7 +890,8 @@ Keep these invariants when touching any planner rule:
   it is below `SOLAR_RECENT_MARGIN` (0.9) of the 14 day factor, so the swings of a forecast that is right on average do not move the
   plan (`basis` says which one is used). A sunny spell never raises the factor above the 14 day one, and without a 14 day factor
   (under 7 days) the recent one is shown, never counted on (user decisions). Known limits: curtailment that is not caught
-  (option `solar_export_limited` off) counts as low sun and can hold the factor down, and a few dark days with a small forecast
+  (option `solar_export_limited` off; hours of BattMind's export stop are always left out, skip reason `export_stop`)
+  counts as low sun and can hold the factor down, and a few dark days with a small forecast
   can lower the next clear day until its own hours are measured. It multiplies `pv_estimate` before the house consumption is taken off. A new forecast source starts the data again.
   Data of Forecast.Solar stored without `reading` (`SOLAR_CORRECTION_READING`) is dropped once on Home Assistant 2026.11
   or later (user decision: it may have been measured against hours read one early). The
@@ -1014,7 +1016,10 @@ electricity supplier charges for selling. Formula:
   or a time before its first row on the latest known day is an unknown tariff: NaN
   (`_state()` and `_distribution()` in `prices/stromligning.py`, `snapshot()` in
   `prices/base.py`), which drops the sell price instead of making it too high
-  (user decision). Cable Juice Planner is not changed and still counts it as 0.
+  (user decision). Cable Juice Planner does the same. While a selected tariff is
+  unknown at a read, the prices are read again at the next cron runs, at most 3
+  times an hour (`_read_prices_again_when_a_tariff_is_unknown()` in
+  `coordinator/events.py`), before the full read at minute 2.
   The repair in `docs/getting-started.md` only covers a configured sensor that
   later goes missing.
 - Energi Data Service: a sell sensor with a `tariffs` attribute includes
@@ -1184,6 +1189,24 @@ electricity supplier charges for selling. Formula:
   The battery reserve follows the action sent (`_published_action`). Both expire at `valid_until`.
 - `price_now` has no state class: its unit text follows the UI language, so long-term statistics would change unit.
 - Settings in `LIVE_SETTINGS` are left out of `plan_inputs_hash()`: they do not change the plan.
+- `export_stop` (`engine/export_stop.py`, `utils/export_stop.py`; user decisions: a binary sensor plus the blueprint
+  `export_stop.yaml`, not a seventh action; threshold 0; at most 6 stops a day) is on only while all hold: the switch
+  is on (off by default), the sell price is not fixed (`production_price` is -1.0), the action is not `force_discharge`,
+  and the real (`:real` source) finite sell price of the price period going on is strictly below the threshold. A missing,
+  forecast, stale or made-up price is off, and so is a provider that `sells_nothing` (Octopus without an export tariff:
+  its synthetic 0 less the fee is no price). The threshold is never price-scaled. BattMind only publishes the sensor and
+  never commands the inverter; the blueprint runs the user's own stop and restore actions.
+- The daily cap counts stops, not periods: a run of consecutive periods (UTC compared) is one stop, and a run over
+  midnight counts as the first stop of the new day. Once the cap is reached no new stop starts that day; a stop that is
+  already running continues through its consecutive periods. Count and stop hours live in `analysis_db["export_stop"]` (kept 15 days, part of backups). Stop hours are
+  left out of `solar_available_db` and of the solar correction (skip reason `export_stop`).
+- The entity is off at `period_end` and unavailable after `valid_until` (and until the first calculation after a
+  restart): never a stale "on". The plan does not count on the stop (a curtailed period is still costed as sold;
+  planner treating it as cost 0 is a later phase, only with the user's agreement).
+- The blueprint restores only after the sensor has been off for `restore_delay` (default 120 s), because the sensor can
+  go off for a moment at a period change; unavailable/unknown restore at once, as does a reload while the sensor is off.
+  Stop actions repeat every `repeat_minutes` only while a given export-power sensor still shows export above the limit
+  (or is unknown, or not given). It must never switch the solar inverter off (documented in its description).
 
 ### Bundled blueprints
 
