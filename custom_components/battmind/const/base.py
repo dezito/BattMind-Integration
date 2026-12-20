@@ -351,6 +351,16 @@ CHARGING_TYPES = {
         "emoji": "💰",
         "group": "info"
     },
+    "without_solar_battery": {
+        "priority": 101,
+        "emoji": "🧾",
+        "group": "info"
+    },
+    "estimated": {
+        "priority": 102,
+        "emoji": "≈",
+        "group": "info"
+    },
     "average": {
         "priority": 999,
         "emoji": "⌛",

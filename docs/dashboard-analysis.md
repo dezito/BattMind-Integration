@@ -37,6 +37,17 @@ table with a single row), also inside a group of hours.
 
 At the top: **Force planning** recalculates the plan now. Below the charging history is the emoji explanation – see [Emojis](emojis.md).
 
+The charging history has a last column **🧾**: what the house's use (the house meter without the ignored consumers, for example a car)
+would have cost in the hours of that session if it had all been bought from the grid at the buy price. It is not the
+savings: see [Solar panels and battery together](#solar-panels-and-battery-together) for what the solar panels and the battery each
+saved. The plan's *Total details* has a column of its own on another basis (the expected use of the house without cars and ignored
+consumers, see [Comparing the two](rules/optimizer.md#comparing-the-two)). Where the figure is not stored (an hour recorded before BattMind kept it, or an hour with a price interval that
+had no price) it is estimated from the use of the hours at their buy price and shown with a ≈ in front of it (an estimate of an older hour cannot
+separate the ignored consumers, so it is of the whole meter); a block of hours is an estimate when one of its hours is. It shows a dash when that cannot be done either (the use or the buy price of the hours is missing),
+never 0. The line **Total** above the history and the table of the months under it have the 🧾 too (with ≈ in front when a row of it is
+estimated). Only
+hours where the battery charged or discharged are in the history, so the column is the cost of those hours, not of the whole day.
+
 ### The sun in words
 
 With solar configured and *Solar surplus charging* on, the overview has one sentence per day for today and tomorrow, below
@@ -277,6 +288,33 @@ jump; the 30 day figure adds saved and possible over all days.
 <p align="center"><img src="images/hindsight-score.png" alt="Hindsight score per day" width="380"></p>
 
 </details>
+
+### Solar panels and battery together
+
+Only with a solar production sensor. What the house paid the grid per month in three cases, from the hours BattMind
+recorded with real prices (a bought kWh at the buy price, a sold one at the sell price, per price interval):
+
+| Column | Meaning |
+|---|---|
+| Without solar and battery | the use of the house bought from the grid (the house meter without the ignored consumers, for example a car) |
+| Solar only | the same house with its solar panels and no battery: the sun covers the consumption first, the surplus is sold |
+| Solar and battery | what the grid bill really was, with the battery charging and discharging |
+| Solar saves | without solar and battery − solar only |
+| Battery saves | solar only − solar and battery: in cash, with loss but **without wear** |
+| Saved in total | without solar and battery − solar and battery |
+
+**Battery saves** is cash and not the same figure as **Savings** in *Economy per month*, which values the energy by what it cost
+in the battery and is after loss and wear. A month marked \* is only a part of the month: days from before this was counted, and
+hours that were never recorded, and hours without a real price or with a lost house or battery sensor, are left out, never counted
+as 0 (the three bills of such a month are therefore lower than the real ones). An ignored consumer and a charger on its own meter take what the house leaves of the solar surplus and then of the battery
+(as in the score), so that energy is no saving of the sun or the battery. The first month, and a month that BattMind was
+taken into use in the middle of, is always a part of a month, and so is a month with a 25-hour day (the repeated hour is one hour). A month whose hours were not recorded with prices (read from the long-term statistics, or recorded before these figures existed) is
+estimated and shown with a ≈ in front (`savings_estimated`, also `savings_estimated` in `total`): the use of the month without the
+ignored consumers at the month's average buy price, the sun's own use in the house (the production less the surplus) at the same
+price, without sales, and the battery's savings plus the wear of what it discharged. It is an approximation, not a bound: the mean
+price is not weighted by the use. The sensor `sensor.<prefix>_analysis` holds the figures per month (`bill_without_all`,
+`bill_solar_only`, `bill_actual`, `saved_solar`, `saved_battery`, `saved_total`, `savings_partial`) and in `total`
+(`saved_solar`, `saved_battery`, `saved_total`); a month without them has none (`null`), not 0.
 
 ### Cycles and wear
 

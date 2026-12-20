@@ -1158,6 +1158,85 @@ views:
               {% endif %}
             grid_options:
               columns: full
+      # what solar panels and battery saved together against a house with neither (engine/analysis: day["money"] per month)
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_savings_total@@'
+            heading_style: subtitle
+            icon: mdi:solar-power-variant-outline
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@savings_total_explain@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% macro n(v, d=2) %}{{ v | round(d) if v is number else '–' }}{% endmacro %}
+              {% macro e(v, est) %}{{ '≈' if est and v is number else '' }}{{ n(v) }}{% endmacro %}
+              {% set a = states.sensor.battmind_analysis.attributes %}
+              {% set months = (a.months or []) | selectattr('saved_total', 'defined') | rejectattr('saved_total', 'none') | list -%}
+              {% if months -%}
+              @@savings_total_intro@@ **{{ e(a.total.saved_total, a.total.savings_estimated) }} @@valuta@@** (☀️ {{ e(a.total.saved_solar, a.total.savings_estimated) }}, 🔋 {{ e(a.total.saved_battery, a.total.savings_estimated) }})
+
+              | @@month@@ | @@bill_without_all@@<br>@@valuta@@ | @@bill_solar_only@@<br>@@valuta@@ | @@bill_actual@@<br>@@valuta@@ | ☀️ @@saved_solar@@<br>@@valuta@@ | 🔋 @@saved_battery@@<br>@@valuta@@ | @@saved_total@@<br>@@valuta@@ |
+              |:---|---:|---:|---:|---:|---:|---:|
+              {% for m in months | reverse -%}
+              | **{{ m.label }}**{{ ' \*' if m.savings_partial else '' }} | {{ e(m.bill_without_all, m.savings_estimated) }} | {{ e(m.bill_solar_only, m.savings_estimated) }} | {{ e(m.bill_actual, m.savings_estimated) }} | {{ e(m.saved_solar, m.savings_estimated) }} | {{ e(m.saved_battery, m.savings_estimated) }} | **{{ e(m.saved_total, m.savings_estimated) }}** |
+              {% endfor %}
+              {% if months | selectattr('savings_partial') | list %}
+              @@savings_total_partial@@
+              {% endif %}
+              {% if months | selectattr('savings_estimated') | list %}
+              @@savings_total_estimated@@
+              {% endif %}
+              {%- else -%}
+              <ha-alert alert-type="info">@@no_data_yet@@</ha-alert>
+              {%- endif %}
+            grid_options:
+              columns: full
+          - type: custom:battmind-chart-card
+            analysis: true
+            header:
+              show: true
+              title: '@@savings_total_title@@'
+              show_states: false
+            graph_span: 400d
+            span:
+              end: month
+            stacked: true
+            now:
+              show: false
+            yaxis:
+              - decimals: 0
+            all_series_config:
+              type: column
+              unit: ' @@valuta@@'
+              float_precision: 2
+              show:
+                legend_value: false
+                in_header: false
+            apex_config:
+              chart:
+                height: 240px
+              dataLabels:
+                enabled: false
+              xaxis:
+                labels:
+                  format: MMM yy
+            series:
+              - entity: sensor.battmind_analysis
+                name: '@@saved_solar@@'
+                color: '#eda100'
+                data_generator: |
+                  return (entity.attributes.months || []).filter(m => typeof m.saved_solar === 'number').map(m => [new Date(m.month + '-15T12:00:00').getTime(), m.saved_solar]);
+              - entity: sensor.battmind_analysis
+                name: '@@saved_battery@@'
+                color: '#1baf7a'
+                data_generator: |
+                  return (entity.attributes.months || []).filter(m => typeof m.saved_battery === 'number').map(m => [new Date(m.month + '-15T12:00:00').getTime(), m.saved_battery]);
+            grid_options:
+              columns: full
       # cycles, wear and the savings per month
       - type: grid
         column_span: 2

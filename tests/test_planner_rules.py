@@ -3297,3 +3297,126 @@ def test_a_charge_added_later_in_the_day_keeps_the_levels_before_it(quarters: bo
     assert any(timestamp.hour >= 2 for timestamp in checked) and any(timestamp.hour < 2 for timestamp in checked)
     # also on a later day, where the day starts at the end of the day before
     assert any(timestamp.date() > min(checked).date() and timestamp.hour >= 2 for timestamp in checked), checked
+
+
+# the bill of the period with neither solar panels nor battery ---------------------------------------------------------------
+
+
+def test_the_bill_without_solar_and_battery_is_all_the_use_at_the_buy_prices() -> None:
+    from custom_components.battmind.engine.optimizer import without_solar_and_battery
+
+    hours = [OptimizerHour(0, 0.5, 0.2, 1.0, 0.0), OptimizerHour(1, 3.0, 2.0, 0.0, 4.0), OptimizerHour(2, 1.0, 0.5, 2.0, 0.0)]
+    # the use of an hour with a solar surplus is bought too: that is what the sun saved there
+    result = without_solar_and_battery(hours, {0: 1.0, 1: 2.5, 2: 2.0})
+    assert result == {"house_kwh": 5.5, "house_cost": 10.0, "paid": 10.0, "bill": 10.0, "estimated": 0}
+
+
+@pytest.mark.parametrize("use", [None, float("nan"), float("inf"), -0.5, True, "1.0"], ids=repr)
+def test_an_hour_without_a_use_is_estimated_at_the_average_of_the_others_never_free(use) -> None:
+    """A missing use (or one that is no number) is not 0: the hour is the average of the hours that have one, and it is counted."""
+    from custom_components.battmind.engine.optimizer import without_solar_and_battery
+
+    hours = [OptimizerHour(0, 0.5, 0.2, 1.0, 0.0), OptimizerHour(1, 3.0, 2.0, 1.0, 0.0), OptimizerHour(2, 3.0, 2.0, 2.0, 0.0)]
+    result = without_solar_and_battery(hours, {0: 1.0, 1: use, 2: 3.0})
+    cost = 1.0 * 0.5 + 2.0 * 3.0 + 3.0 * 3.0  # (the hour without a use is the 2.0 average of 1.0 and 3.0, at its own buy price 3.0)
+    assert result == {"house_kwh": 6.0, "house_cost": cost, "paid": cost, "bill": cost, "estimated": 1}
+    assert without_solar_and_battery(hours, {0: 1.0}) is None  # most of the period would be a guess
+
+
+def test_a_period_without_any_use_has_no_bill_without_solar_and_battery() -> None:
+    from custom_components.battmind.engine.optimizer import without_solar_and_battery
+
+    hours = [OptimizerHour(0, 0.5, 0.2, 1.0, 0.0)]
+    assert without_solar_and_battery(hours, {}) is None and without_solar_and_battery([], {}) is None
+
+
+def test_breakdown_is_unchanged_by_the_bill_without_solar_and_battery() -> None:
+    """The what-if sums the keys of breakdown()'s "without" column: the new bill never goes into it."""
+    from custom_components.battmind.engine.optimizer import breakdown
+
+    hours = [OptimizerHour(0, 0.5, 0.2, 1.0, 0.0), OptimizerHour(1, 3.0, 2.0, 2.0, 0.0), OptimizerHour(2, 1.0, 0.5, 0.0, 3.0)]
+    result = breakdown(hours, 50.0, CFG, ["grid_charging", "force_discharge", "discharge_allowed"], 1.0)
+    assert set(result) == {
+        "without", "with", "profit", "profit_per_kwh", "delivered_house_kwh", "charged_grid_kwh", "charged_solar_kwh", "end_level", "start", "end",
+    }
+    assert set(result["without"]) == {
+        "house_kwh", "house_cost", "battery_kwh", "battery_cost", "solar_kwh", "solar_income", "sold_kwh", "sold_income", "wear",
+        "energy_value", "paid", "earned", "bill",
+    }
+
+
+SUN_OPTIONS = {"production_entity_id": "sensor.solar_production"}
+
+
+@pytest.mark.parametrize("optimizer_control", [True, False])
+def test_the_plan_total_has_a_column_without_solar_and_battery_and_what_the_sun_saves(optimizer_control: bool, monkeypatch) -> None:
+    monkeypatch.setattr(BattMindEngine, "local_energy_prediction", lambda self: None)  # the surplus of the test stays (planned())
+    engine, _ = planned(0, 30, {"optimizer_control": optimizer_control, "solar_charging": True}, solar=True, options=SUN_OPTIONS)
+    shadow = engine.optimizer_shadow
+    bare = shadow["without_all"]
+    assert bare is not None and bare["paid"] == bare["bill"] == bare["house_cost"]
+    summary = shadow["summary_optimal" if optimizer_control else "summary_rules"]
+    without, with_battery = summary["without"], summary["with"]
+    # the use of the sun's surplus hours is bought in this column, free (and the surplus sold) in the next one; the use of this
+    # setup in those hours is 0 (the unit test above has a use in a surplus hour)
+    assert bare["paid"] >= without["paid"] and bare["house_kwh"] >= without["house_kwh"]
+    saving = bare["paid"] - without["paid"] - without["earned"]
+    assert saving > 0.0
+    overview = engine.last_overview
+    assert "|  | 🧾 | Uden batteri | Med batteri | Forskel |" in overview  # the head is an emoji (the explanation has it)
+    assert "|:---|---:|---:|---:|---:|" in overview
+    assert f"| **💸 Betalt for strøm** | **{bare['paid']:.2f} kr** | **{without['paid']:.2f} kr** | **{with_battery['paid']:.2f} kr** |" in overview
+    assert f"| **= Elregning for perioden** | **{bare['bill']:.2f} kr** | **{without['bill']:.2f} kr** | **{with_battery['bill']:.2f} kr** |" in overview
+    # no income, no battery and no energy in the first column
+    assert "| **💵 Tjent på salg** | **–** |" in overview
+    assert f"| **☀️ Solcellerne sparer** | {saving:.2f} kr |" in overview
+    assert f"| **💰 Solceller og batteri sparer sammen** | {saving + summary['profit']:.2f} kr |" in overview
+    assert "Planen tæller kun soloverskuddet" in overview  # the limit of the plan's sun, in the note of the totals
+    # the title (the battery's profit) is not changed by the column
+    assert f"💰 I alt: {summary['profit']:.2f} kr" in overview
+
+
+def test_the_plan_total_has_no_column_without_solar_panels_or_with_solar_charging_off(monkeypatch) -> None:
+    monkeypatch.setattr(BattMindEngine, "local_energy_prediction", lambda self: None)
+    plain = planned(0, 30, {"solar_charging": True}, solar=True)[0]  # no solar panels in the setup
+    assert plain.optimizer_shadow["without_all"] is None
+    assert "🧾" not in plain.last_overview and "Solcellerne sparer" not in plain.last_overview
+    assert "|  | Uden batteri | Med batteri | Forskel |" in plain.last_overview
+
+    off = planned(0, 30, {"solar_charging": False}, solar=True, options=SUN_OPTIONS)[0]
+    assert off.optimizer_shadow["without_all"] is None
+    assert "🧾" not in off.last_overview
+
+
+def test_the_plan_total_has_no_column_when_fewer_than_half_of_the_hours_have_a_use(monkeypatch) -> None:
+    monkeypatch.setattr(BattMindEngine, "local_energy_prediction", lambda self: None)
+    import custom_components.battmind.engine.optimizer as optimizer_module
+    import custom_components.battmind.engine.planner.future.optimizer as future
+
+    seen = []
+
+    def wrapped(hours, gross_kwh):
+        seen.append(len(gross_kwh))
+        return optimizer_module.without_solar_and_battery(hours, {key: value for key, value in gross_kwh.items() if key == hours[0].timestamp})
+
+    monkeypatch.setattr(future, "without_solar_and_battery", wrapped)
+    engine, _ = planned(0, 30, {"solar_charging": True}, solar=True, options=SUN_OPTIONS)
+    assert seen and engine.optimizer_shadow["without_all"] is None
+    assert "🧾" not in engine.last_overview and "Solcellerne sparer" not in engine.last_overview
+
+
+def test_the_plan_total_marks_an_estimated_column_with_an_approx_sign(monkeypatch) -> None:
+    """One hour without a use is the average of the others: the figures of the column and the sun's saving have a ≈ in front."""
+    monkeypatch.setattr(BattMindEngine, "local_energy_prediction", lambda self: None)
+    import custom_components.battmind.engine.optimizer as optimizer_module
+    import custom_components.battmind.engine.planner.future.optimizer as future
+
+    def wrapped(hours, gross_kwh):
+        return optimizer_module.without_solar_and_battery(hours, {key: value for key, value in gross_kwh.items() if key != hours[1].timestamp})
+
+    monkeypatch.setattr(future, "without_solar_and_battery", wrapped)
+    engine, _ = planned(0, 30, {"solar_charging": True}, solar=True, options=SUN_OPTIONS)
+    bare = engine.optimizer_shadow["without_all"]
+    assert bare is not None and bare["estimated"] == 1
+    assert f"| **💸 Betalt for strøm** | **≈{bare['paid']:.2f} kr** |" in engine.last_overview
+    assert "| **☀️ Solcellerne sparer** | ≈" in engine.last_overview and "| **💰 Solceller og batteri sparer sammen** | ≈" in engine.last_overview

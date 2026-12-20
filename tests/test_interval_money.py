@@ -15,6 +15,8 @@ from .test_planner_rules import OFF, realistic_snapshot
 NIGHT = datetime.datetime.combine(DAY, datetime.time(0, 30))
 # an hour from 06:00: its first quarter is almost free, the hour costs 2.275 on average
 MISLEADING = {0: 0.1, 15: 3.0, 30: 3.0, 45: 3.0}
+NL = chr(10)  # (a line break of the history table)
+
 HOUR_AVERAGE = 2.275
 
 
@@ -438,3 +440,161 @@ def test_the_running_interval_weighs_in_the_battery_price_only_up_to_now(monkeyp
     result = engine.run_job(snap, engine.battery_unit_price)
     assert result.error is None, result.error
     assert result.value == pytest.approx((15 * 1.0 + 1 * 4.0) / 16, abs=0.005)
+
+
+# the cost of the house's use with neither solar panels nor battery (the last column of the charging history) --------------------
+
+
+def test_what_the_house_would_have_paid_without_solar_and_battery_is_all_of_its_use_at_the_prices_of_its_intervals(monkeypatch) -> None:
+    """500 W for the hour = 0.5 kWh at the 2.5 average of its quarters, whatever the sun and the battery did in it."""
+    session = _book(*_measured(monkeypatch, charge={45: 4000}, solar={30: 4500}))
+    assert session["energy_summary"]["cost_without_solar_battery"] == pytest.approx(0.5 * 2.5, abs=0.03)
+    assert session["energy_summary"]["cost_without_solar_battery"] > (
+        session["energy_summary"]["home_consumption_without_solar_kwh"] * 2.5
+    ) - 0.001  # (the sun's surplus is not taken off: that is the line "without the battery", not this one)
+
+
+def test_an_hour_booked_as_a_whole_costs_its_use_at_the_hour_average(monkeypatch) -> None:
+    """The quarter from 12:45 has no price and the battery charges in it: the hour is booked at the mean of the three known quarters."""
+    session = _book(*_measured(monkeypatch, charge={45: 4000}, buy={0: 1.0, 15: 4.0, 30: 2.0}))
+    assert session["energy_summary"]["cost_without_solar_battery"] == pytest.approx(0.5 * 7.0 / 3, abs=0.03)
+
+
+def test_an_interval_the_house_used_energy_in_without_a_price_leaves_the_cost_unknown_never_0(monkeypatch) -> None:
+    """The battery only charges in a quarter that has a price; the last quarter has none: its use has no price, so the sum has none."""
+    session = _book(*_measured(monkeypatch, charge={0: 4000}, buy={0: 1.0, 15: 4.0, 30: 2.0}))
+    assert session["charged"]["price"] == pytest.approx(1.0)  # (the hour is still booked)
+    assert session["energy_summary"]["cost_without_solar_battery"] is None
+
+
+def test_a_house_that_used_nothing_in_the_interval_without_a_price_still_has_a_cost(monkeypatch) -> None:
+    session = _book(*_measured(monkeypatch, charge={0: 4000}, buy={0: 1.0, 15: 4.0, 30: 2.0}, house=0.0))
+    assert session["energy_summary"]["cost_without_solar_battery"] == pytest.approx(0.0, abs=0.001)
+
+
+def _history_rows(engine, snap) -> list[list[str]]:
+    result = engine.run_job(snap, engine.charging_history_combine_and_set)
+    assert result.error is None, result.error
+    lines = result.attributes["charging_history"]["history"].split("\n")
+    return [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in lines if line.startswith("| **")]
+
+
+def test_the_history_table_has_a_last_column_with_the_cost_without_solar_and_battery(monkeypatch) -> None:
+    engine, snap = _measured(monkeypatch, discharge={15: 1000}, house=1000.0)
+    session = _book(engine, snap)
+    engine.charging_history_db = {HOUR: session}
+    table = engine.run_job(snap, engine.charging_history_combine_and_set).attributes["charging_history"]["history"]
+    header = next(line for line in table.split("\n") if TEXTS["ui.common.time"] in line)
+    from custom_components.battmind.const import CHARGING_TYPES
+
+    assert CHARGING_TYPES["without_solar_battery"]["emoji"] in header  # an emoji, not a text: the column stays narrow
+    assert TEXTS["charging_type.without_solar_battery.description"]  # and the emoji explanation says what it is
+    assert len(header.strip().strip("|").split("|")) == 7  # time, %, kWh, charge price, discharge price, savings, without
+    row = _history_rows(engine, snap)[0]
+    assert len(row) == 7
+    cost = session["energy_summary"]["cost_without_solar_battery"]
+    assert f"{cost:.2f}<br>({cost / session['energy_summary']['home_consumption_kwh']:.2f})" in row[-1]
+
+
+def test_a_row_stored_before_the_column_existed_is_estimated_from_its_use_and_buy_price(monkeypatch) -> None:
+    engine, snap = _measured(monkeypatch, discharge={15: 1000}, house=1000.0)
+    session = _book(engine, snap)
+    summary = session["energy_summary"]
+    use, buy = summary["home_consumption_kwh"], session["prices"]["buy_price"]
+    del summary["cost_without_solar_battery"]
+    engine.charging_history_db = {HOUR: session}
+    row = _history_rows(engine, snap)[0]
+    assert f"≈{use * buy:.2f}<br>(≈{buy:.2f})" in row[-1]  # marked as an estimate
+
+
+def test_a_row_without_the_data_for_an_estimate_shows_a_dash_never_0(monkeypatch) -> None:
+    engine, snap = _measured(monkeypatch, discharge={15: 1000}, house=1000.0)
+    for missing in (("energy_summary", "home_consumption_kwh"), ("prices", "buy_price")):
+        session = _book(engine, snap)
+        del session["energy_summary"]["cost_without_solar_battery"]
+        del session["energy_summary"]["use_kwh"]  # (the use of the row is either of these two; the estimate needs one of them)
+        del session[missing[0]][missing[1]]
+        engine.charging_history_db = {HOUR: session}
+        row = _history_rows(engine, snap)[0]
+        assert ">–</font>" in row[-1] and "0.00" not in row[-1] and "≈" not in row[-1], missing
+
+
+def test_a_day_of_combined_rows_has_no_cost_when_one_of_its_hours_has_none(monkeypatch) -> None:
+    """Rows older than the day limit are joined per day: a sum of the hours that have the figure would look like the whole day."""
+    from custom_components.battmind.const import CHARGING_HISTORY_COMBINE_AFTER
+
+    engine, snap = _measured(monkeypatch, discharge={15: 1000}, house=1000.0)
+    session = _book(engine, snap)
+    day = HOUR - datetime.timedelta(days=5)
+    entries = {}
+    for index in range(CHARGING_HISTORY_COMBINE_AFTER + 3):  # newest first when read: the first rows are hourly, the rest are joined
+        stamp = HOUR - datetime.timedelta(hours=index)
+        entries[stamp] = {**session, "energy_summary": dict(session["energy_summary"])}
+    # two hours of one old day: both with a figure (a sum), then the same day with one of them without (none)
+    old_a, old_b = day.replace(hour=10), day.replace(hour=11)
+    entries[old_a] = {**session, "energy_summary": dict(session["energy_summary"])}
+    entries[old_b] = {**session, "energy_summary": dict(session["energy_summary"])}
+    engine.charging_history_db = dict(entries)
+    engine.run_job(snap, engine.charging_history_combine_and_set)
+    joined = {stamp: row for stamp, row in engine.charging_history_db.items() if stamp.date() == day.date()}
+    assert any(
+        isinstance(row["energy_summary"].get("cost_without_solar_battery"), float)
+        and row["energy_summary"]["cost_without_solar_battery"] == pytest.approx(2 * session["energy_summary"]["cost_without_solar_battery"], abs=0.01)
+        for row in joined.values()
+    ), joined
+
+    del entries[old_b]["energy_summary"]["cost_without_solar_battery"]
+    engine.charging_history_db = dict(entries)
+    engine.run_job(snap, engine.charging_history_combine_and_set)
+    joined = {stamp: row for stamp, row in engine.charging_history_db.items() if stamp.date() == day.date()}
+    assert joined and all(row["energy_summary"].get("cost_without_solar_battery") is None for row in joined.values()), joined
+    # (the stored figure stays honest: the estimate is only shown, never stored as if it were measured)
+
+
+def test_an_ignored_consumer_is_not_part_of_what_the_house_would_have_paid(monkeypatch) -> None:
+    """The meter reads 500 W with a 200 W car behind it that the user has ignored: the house itself used 300 W."""
+    session = _book(*_measured(monkeypatch, discharge={15: 1000}, house=500.0, car=200.0))
+    summary = session["energy_summary"]
+    assert summary["use_kwh"] == pytest.approx(0.3, abs=0.01)
+    assert summary["cost_without_solar_battery"] == pytest.approx(0.3 * 2.5, abs=0.03)
+    assert summary["home_consumption_kwh"] == pytest.approx(0.5, abs=0.01)  # (the other figures are of the meter, as before)
+
+
+def test_the_totals_and_the_months_of_the_history_have_the_cost_without_solar_and_battery(monkeypatch) -> None:
+    """The "Total" line and the table of the months under it have the 🧾 too; ≈ where a row of it is estimated."""
+    from custom_components.battmind.const import CHARGING_TYPES
+
+    emoji = CHARGING_TYPES["without_solar_battery"]["emoji"]
+    engine, snap = _measured(monkeypatch, discharge={15: 1000}, house=1000.0)
+    session = _book(engine, snap)
+    cost = session["energy_summary"]["cost_without_solar_battery"]
+    engine.charging_history_db = {HOUR: session}
+    table = engine.run_job(snap, engine.charging_history_combine_and_set).attributes["charging_history"]["history"]
+    summary = next(line for line in table.split(NL) if line.startswith("<summary>") and TEXTS["ui.common.total"] in line)
+    assert emoji in summary and f"{cost:.2f}{TEXTS['ui.common.valuta']}</span>" in summary and "≈" not in summary
+    assert summary.index("💰") < summary.index(emoji)  # (a line after the savings, in the total like the others)
+    months = [line for line in table.split(NL) if line.startswith("| ") and f"| {emoji} |" in line]
+    assert len(months) == 1 and months[0].count("|") == 9  # the head of the months: 8 columns
+    month_row = next(line for line in table.split(NL) if f"<br>{HOUR.strftime('%Y')} |" in line)
+    month_name = TEXTS[f"ui.calendar.month_names.{HOUR.strftime('%B').lower()}"]
+    assert month_row.startswith(f"| {month_name[:3]}<br>") and (len(month_name) == 3 or f"| {month_name}<br>" not in month_row)  # the month is shortened
+    assert any(line.startswith("| **") and f"**{cost:.2f}<br>" in line for line in table.split(NL))  # the total row
+    # a row without the stored figure is an estimate: ≈ in the total and in its month
+    del session["energy_summary"]["cost_without_solar_battery"]
+    engine.charging_history_db = {HOUR: session}
+    table = engine.run_job(snap, engine.charging_history_combine_and_set).attributes["charging_history"]["history"]
+    summary = next(line for line in table.split(NL) if line.startswith("<summary>") and TEXTS["ui.common.total"] in line)
+    assert f"{emoji}≈" in summary
+
+
+def test_the_estimate_of_a_row_with_an_ignored_consumer_is_of_the_house_use_not_of_the_meter(monkeypatch) -> None:
+    """The last quarter has no price (so the figure is unknown) and a 600 W car is behind the 1000 W meter: the estimate is 0.4 kWh
+    at the hour's buy price, and its price per kWh is the buy price (not a cost of the meter divided by the use)."""
+    engine, snap = _measured(monkeypatch, charge={0: 4000}, buy={0: 1.0, 15: 4.0, 30: 2.0}, house=1000.0, car=600.0)
+    session = _book(engine, snap)
+    summary = session["energy_summary"]
+    assert summary["cost_without_solar_battery"] is None and summary["use_kwh"] == pytest.approx(0.4, abs=0.01)
+    engine.charging_history_db = {HOUR: session}
+    cell = _history_rows(engine, snap)[0][-1]
+    buy = session["prices"]["buy_price"]
+    assert f"≈{summary['use_kwh'] * buy:.2f}<br>(≈{buy:.2f})" in cell

@@ -97,6 +97,7 @@ def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
         (4, ["group_results"]),
         (3, ["economy"]),
         (1, ["rules", "score"]),
+        (4, ["savings_total"]),
         (2, ["cycles"]),
         (2, ["sufficiency"]),
         (4, ["group_plan"]),
@@ -137,6 +138,17 @@ def test_the_solcast_entities_are_not_mapped_to_another_forecast_integration(pla
     assert mapping["sensor.solcast_pv_forecast_forecast_day_3"] == "sensor.my_solcast_day_3"
     assert external_entities(solcast_config) == mapping
     assert "sensor.my_solcast_day_3" in render_dashboard(solcast_config, "battmind", forecast_platform="solcast_solar")
+
+
+def test_the_savings_of_solar_and_battery_are_only_shown_with_a_solar_production_sensor() -> None:
+    """Without a production sensor nothing of the sun is counted: the section (table, chart and its text) is not on the page."""
+    texts = load_texts("en")
+    heading = texts["dashboard.section_savings_total"]
+    with_solar = render_dashboard(build_config({**OPTIONS, "language": "en", "production_entity_id": "sensor.solar"}), "battmind")
+    without_solar = render_dashboard(build_config({**OPTIONS, "language": "en", "production_entity_id": ""}), "battmind")
+    assert heading in with_solar and texts["dashboard.savings_total_title"] in with_solar
+    assert heading not in without_solar and texts["dashboard.savings_total_title"] not in without_solar
+    assert "saved_total" not in without_solar and "mdi:cash-multiple" in without_solar  # the rest of the analysis stays
 
 
 @pytest.mark.parametrize("language", list(LANGUAGES))

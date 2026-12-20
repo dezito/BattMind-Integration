@@ -11,11 +11,19 @@ from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_st
 from ...utils.discharge_taper import discharge_band_powers, discharge_bands
 from ...utils.standby import clean_standby, standby_power
 from ...utils.taper import band_powers
-from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_SCORE_DAYS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, FORECAST_WEEKDAY_DAYS, forecast_errors_by_weekday, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
+from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_SCORE_DAYS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, FORECAST_WEEKDAY_DAYS, forecast_errors_by_weekday, MONEY_KEYS, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
 from .reasons import REASON_MAX, REASON_NEAR_SCORE
+
 
 _LOGGER = logging.getLogger(__name__)
 
+
+def _calendar_days(month: str, today: datetime.date) -> int:
+    """The days of a month ("2026-12") that should have money: all of them, for the current month up to yesterday (today is not
+    counted: it has its first figures when its first hour has been recorded, and its hours are told by "of")."""
+    first = datetime.date.fromisoformat(f"{month}-01")
+    last = (first.replace(day=28) + datetime.timedelta(days=4)).replace(day=1) - datetime.timedelta(days=1)
+    return max((min(last, today - datetime.timedelta(days=1)) - first).days + 1, 0)
 
 
 class AnalysisPublishing:
@@ -112,6 +120,17 @@ class AnalysisPublishing:
                 month[key] += _num(day.get(key))
             month["days"] += 1
 
+        # what the months cost without solar panels and battery, with the sun alone and as they were: the days that have it
+        # (day["money"], recorded from the hours with real prices). A day without it adds nothing and is told by savings_partial
+        money: dict[str, dict[str, float]] = {}
+        for date in sorted(days):
+            entry = days[date].get("money")
+            if isinstance(entry, dict):
+                month = money.setdefault(date[:7], {**dict.fromkeys(MONEY_KEYS, 0.0), "n": 0.0, "of": 0.0, "days": 0.0})
+                for key in (*MONEY_KEYS, "n", "of"):
+                    month[key] += _num(entry.get(key))
+                month["days"] += date < today.isoformat()  # (the days before today: today has to be added hour by hour)
+
         # measured round trip loss of the closed days, outliers left out --------
         loss_values, loss_outliers, charge_efficiency = self.measured_loss_days()
 
@@ -143,6 +162,26 @@ class AnalysisPublishing:
                 "savings_per_cycle": round(e["s"] / (e["d"] / size), 2) if e["d"] >= size else None,
             }
             row["spread"] = round(row["value_unit"] - row["charge_unit"], 3) if row["value_unit"] is not None and row["charge_unit"] is not None else None
+            # the bills of the month without solar and battery, with the sun alone and as it was, and what each step saved (the
+            # battery's in cash: loss included, wear not, so it is not the "savings" above); None without a day that has them
+            g = money.get(key)
+            if g and g["n"] > 0:
+                row.update(
+                    bill_without_all=round(g["bare"], 2),
+                    bill_solar_only=round(g["solar_only"], 2),
+                    bill_actual=round(g["actual"], 2),
+                    saved_solar=round(g["bare"] - g["solar_only"], 2),
+                    saved_battery=round(g["solar_only"] - g["actual"], 2),
+                    saved_total=round(g["bare"] - g["actual"], 2),
+                    # a part of the month: an hour without a real price or never recorded, or a day recorded before the figures existed
+                    # or not at all (a calendar day of the month up to today has none)
+                    savings_partial=g["n"] < g["of"] or g["days"] < _calendar_days(key, today),
+                )
+            else:
+                row.update(
+                    bill_without_all=None, bill_solar_only=None, bill_actual=None, saved_solar=None, saved_battery=None, saved_total=None,
+                    savings_partial=None,
+                )
             if f:
                 home = f["home"]
                 row.update(
@@ -160,6 +199,26 @@ class AnalysisPublishing:
                     measured_discharged=round(f["discharged"], 1),
                     loss=loss_of(f"{key}-01", f"{key}-31"),
                     loss_outliers=outliers_of(f"{key}-01", f"{key}-31"),
+                )
+            row["savings_estimated"] = False
+            if row["saved_total"] is None and f and self.is_solar_configured() and row.get("avg_price") is not None:
+                # no hour of the month was recorded with prices (read from the statistics): estimated from what the month has: the use
+                # of the house at the month's average buy price, the sun's own use in the house (the production less the surplus, which
+                # is against the use without the ignored consumers) at the same price, without sales, and the battery's saving in cash
+                # (the savings above plus the wear of the kWh it discharged, which they are after). An approximation, not a bound: the
+                # mean of the hourly prices is not weighted by the use. The savings still count what the battery gave the ignored consumers.
+                bill = max(f["home"] - f["ignored"], 0.0) * row["avg_price"]
+                solar_saving = max(f["solar"] - f["solar_surplus"], 0.0) * row["avg_price"]
+                battery_saving = row["savings"] + e["d"] * wear
+                row.update(
+                    bill_without_all=round(bill, 2),
+                    bill_solar_only=round(bill - solar_saving, 2),
+                    bill_actual=round(bill - solar_saving - battery_saving, 2),
+                    saved_solar=round(solar_saving, 2),
+                    saved_battery=round(battery_saving, 2),
+                    saved_total=round(solar_saving + battery_saving, 2),
+                    savings_partial=False,
+                    savings_estimated=True,
                 )
             months.append(row)
 
@@ -377,6 +436,12 @@ class AnalysisPublishing:
                 "charged": round(sum(row["charged"] for row in months), 1),
                 "discharged": round(sum(row["discharged"] for row in months), 1),
                 "wear": round(sum(row["wear"] for row in months), 2),
+                # the months that have them (None without one), estimated for a month that has none recorded (savings_estimated)
+                "savings_estimated": any(row["savings_estimated"] for row in months),
+                **{
+                    key: round(sum(row[key] for row in months if row[key] is not None), 2) if any(row[key] is not None for row in months) else None
+                    for key in ("saved_solar", "saved_battery", "saved_total")
+                },
             },
             "rules": rules,
             "loss": {

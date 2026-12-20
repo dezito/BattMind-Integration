@@ -82,11 +82,12 @@ class History(HistoryStorage, HistoryQueries):
         charge_label = f"{emoji_parse({'charging': True})}{t('ui.common.price')}<br>{t('ui.common.valuta_kwh')}"
         discharge_label = f"{emoji_parse({'discharging': True})}{t('ui.common.price')}<br>{t('ui.common.valuta_kwh')}"
         savings_label = f"{emoji_parse({'profit': True})}<br>{t('ui.common.valuta_kwh')}"
+        without_label = f"{emoji_parse({'without_solar_battery': True})}<br>{t('ui.common.valuta_kwh')}"
         header = (
             f"| {t('ui.common.time')} | %<br>({emoji_parse({'solar': True})}) | kWh<br>({emoji_parse({'solar': True})}) | "
-            f"{_charge_color(charge_label)} | {_discharge_color(discharge_label)} | {savings_label} |"
+            f"{_charge_color(charge_label)} | {_discharge_color(discharge_label)} | {savings_label} | {_buy_color(without_label)} |"
         )
-        align = "|:---:|---:|---:|:---:|:---:|:---:|"
+        align = "|:---:|---:|---:|:---:|:---:|:---:|:---:|"
 
         history_loop_append("<center>\n")
         history_loop_append(header)
@@ -98,6 +99,9 @@ class History(HistoryStorage, HistoryQueries):
             "charged_pct", "discharged_kwh", "discharged_cost", "discharged_pct", "savings",
         )
         total = {key: {"total": 0.0} for key in total_keys}
+
+        # per month the cost without solar and battery: [sum, the use it is for, an estimate in it, rows with a figure]
+        bare_by_month: dict = {}
 
         def _ensure_month(month):
             for key in total:
@@ -121,6 +125,16 @@ class History(HistoryStorage, HistoryQueries):
             c_kwh = _num(charged.get("kWh", 0.0))
             c_local = _num(charged.get("kWh_from_local_energy", 0.0))
             savings = discharged.get("savings")
+            bare = energy_summary.get("cost_without_solar_battery")  # None: not stored (an older entry) or an interval had no price
+            exact = float(bare) if isinstance(bare, (int, float)) and not isinstance(bare, bool) else None
+            # without the stored figure the cost is estimated from what the session does hold: the house's use of the hours at their
+            # buy price (the same figure, with the average of the hour's price intervals); None when either is missing
+            # the use the cost is for (without the ignored consumers); an older entry does not have it and its estimate is of the whole meter
+            use_kwh = energy_summary.get("use_kwh")
+            use_known = float(use_kwh) if isinstance(use_kwh, (int, float)) and not isinstance(use_kwh, bool) else None
+            use, buy = (use_known if use_known is not None else energy_summary.get("home_consumption_kwh")), prices.get("buy_price")
+            numeric = all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in (use, buy))
+            best = exact if exact is not None else (max(float(use), 0.0) * float(buy) if numeric else None)
             return (
                 prices,
                 c_kwh,
@@ -137,6 +151,10 @@ class History(HistoryStorage, HistoryQueries):
                 _num(energy_summary.get("solar_production_kwh", 0.0)),
                 _num(energy_summary.get("home_consumption_without_solar_kwh", 0.0)),
                 _num(energy_summary.get("grid_consumption_kwh", 0.0)),
+                exact,
+                best,
+                use_known,
+                use_known if use_known is not None else _num(energy_summary.get("home_consumption_kwh", 0.0)),
             )
 
         idx = 0
@@ -147,7 +165,7 @@ class History(HistoryStorage, HistoryQueries):
                 continue
 
             (prices, c_kwh, c_pct, c_cost, c_local, c_grid, d_kwh, d_pct, d_cost, savings_num, rules,
-             e_home, e_solar, e_home_without_solar, e_grid) = _read_session(session)
+             e_home, e_solar, e_home_without_solar, e_grid, e_bare, e_best, e_use, e_den) = _read_session(session)
 
             if c_kwh <= 0.0 and d_kwh <= 0.0 and c_pct <= 0.0 and d_pct <= 0.0 and savings_num == 0.0:
                 idx += 1
@@ -166,7 +184,7 @@ class History(HistoryStorage, HistoryQueries):
                     if days_between(when, next_when) != 0:
                         break
                     (n_prices, nc_kwh, nc_pct, nc_cost, nc_local, nc_grid, nd_kwh, nd_pct, nd_cost, nsavings, n_rules,
-                     ne_home, ne_solar, ne_home_without_solar, ne_grid) = _read_session(next_session)
+                     ne_home, ne_solar, ne_home_without_solar, ne_grid, ne_bare, ne_best, ne_use, ne_den) = _read_session(next_session)
                     for key in total_prices:
                         if n_prices.get(key):
                             total_prices[key].append(n_prices.get(key))
@@ -183,6 +201,11 @@ class History(HistoryStorage, HistoryQueries):
                     e_solar += ne_solar
                     e_home_without_solar += ne_home_without_solar
                     e_grid += ne_grid
+                    # a block with one hour without the figure has none: a part of the sum would look like the whole
+                    e_bare = None if e_bare is None or ne_bare is None else e_bare + ne_bare
+                    e_best = None if e_best is None or ne_best is None else e_best + ne_best  # (estimates where there is no figure)
+                    e_use = None if e_use is None or ne_use is None else e_use + ne_use
+                    e_den += ne_den
                     started = next_when
                     rules.update(n_rules)
                     j += 1
@@ -202,6 +225,8 @@ class History(HistoryStorage, HistoryQueries):
                     "solar_production_kwh": round(e_solar, 3),
                     "home_consumption_without_solar_kwh": round(e_home_without_solar, 3),
                     "grid_consumption_kwh": round(e_grid, 3),
+                    "cost_without_solar_battery": _round_or_none(e_bare, 3),
+                    "use_kwh": _round_or_none(e_use, 3),
                 },
                 "prices": {key: _avg_price(key) for key in total_prices},
                 "charged": {
@@ -224,6 +249,13 @@ class History(HistoryStorage, HistoryQueries):
 
             month = month_first_day(started)
             _ensure_month(month)
+            figure = bare_by_month.setdefault(month, [0.0, 0.0, False, 0])
+            if e_bare is None:
+                figure[2] = True  # an estimate (or, without even that, a row that is not in the sum)
+            if (e_bare if e_bare is not None else e_best) is not None:
+                figure[0] += e_bare if e_bare is not None else e_best
+                figure[1] += e_den
+                figure[3] += 1
             for key, value in (
                 ("home_consumption_kwh", e_home), ("solar_production_kwh", e_solar),
                 ("home_consumption_without_solar_kwh", e_home_without_solar), ("grid_consumption_kwh", e_grid),
@@ -324,10 +356,21 @@ class History(HistoryStorage, HistoryQueries):
                         sav_lines.append(f"({_fmt(savings_num / d_kwh_exact, 2, '0.00')})")
                 sav_str = "<br>".join(sav_lines) if round(savings_num, 2) != 0.0 else ""
 
+                # what the house's whole use of these hours would have cost with neither solar panels nor battery (all bought);
+                # ≈ where it is estimated from the use and the buy price of the hours (an older entry), – where even that is missing
+                shown, mark = (e_bare, "") if e_bare is not None else (e_best, "≈")
+                if shown is None:
+                    bare_str = "–"
+                else:
+                    bare_str = f"{mark}{_fmt(shown, 2, '0.00')}"
+                    if e_den > 0.0:
+                        bare_str += f"<br>({mark}{_fmt(shown / e_den, 2, '')})"
+                bare_str = _buy_color(bare_str)
+
                 if pct_str or kwh_str or charge_price_str or discharge_price_str:
                     history_loop_append(
                         f"| {time_str}{emoji_str} | {pct_str} | {kwh_str} | {_charge_color(charge_price_str)} | "
-                        f"{_discharge_color(discharge_price_str)} | {sav_str} |"
+                        f"{_discharge_color(discharge_price_str)} | {sav_str} | {bare_str} |"
                     )
                 current_history_counter += 1
 
@@ -366,15 +409,33 @@ class History(HistoryStorage, HistoryQueries):
         )
         first_line = f"{t('ui.common.total')}: {_charge_color(col_charge)}{_discharge_color(col_discharge)}{col_net}"
 
+        def _bare_text(figure) -> str:
+            """The cost without solar and battery of a month or of everything: ≈ in front when a row of it is estimated or has no figure,
+            the cost per kWh of the use under it; – without any figure."""
+            if not figure[3]:
+                return "–"
+            mark = "≈" if figure[2] else ""
+            per_kwh = f"<br>({mark}{_fmt(figure[0] / figure[1], 2, '')})" if figure[1] > 0.0 else ""
+            return f"{mark}{figure[0]:.2f}{per_kwh}"
+
+        bare_total = [sum(f[0] for f in bare_by_month.values()), sum(f[1] for f in bare_by_month.values()),
+                      any(f[2] for f in bare_by_month.values()), sum(f[3] for f in bare_by_month.values())]
+        # a line of its own like the others of the total: the use of the house and what it would have cost without solar and battery
+        bare_first = (
+            f"<br><span style='{spacing_style}'>{emoji_parse({'without_solar_battery': True})}{'≈' if bare_total[2] else ''}"
+            f"{_fmt(bare_total[1], 1, '0.0')}kWh&nbsp;&nbsp;&nbsp;{'≈' if bare_total[2] else ''}{bare_total[0]:.2f}{t('ui.common.valuta')}</span>"
+            if bare_total[3] else ""
+        )
+
         history.append("---")
         history.append("<details>")
-        history.append(f"\n<summary><b>{first_line}{emoji_parse({'profit': True})} {sav_tot:.2f}{t('ui.common.valuta')}</b></summary>\n")
+        history.append(f"\n<summary><b>{first_line}{emoji_parse({'profit': True})} {sav_tot:.2f}{t('ui.common.valuta')}{bare_first}</b></summary>\n")
         history.extend([
             f"| {t('ui.charging_history_combine_and_set.month')} | kWh<br>{emoji_parse({'charging': True})} | "
             f"kWh<br>{emoji_parse({'discharging': True})} | kWh<br>{emoji_parse({'balance': True})} | "
             f"{t('ui.common.price')}<br>{emoji_parse({'charging': True})} | {t('ui.common.price')}<br>{emoji_parse({'discharging': True})} | "
-            f"{emoji_parse({'profit': True})} |",
-            "|:---:|:---:|:---:|:---:|:---:|:---:|:---:|",
+            f"{emoji_parse({'profit': True})} | {emoji_parse({'without_solar_battery': True})} |",
+            "|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|",
         ])
 
         month_keys = [k for k in total["charged_kwh"] if isinstance(k, datetime.datetime)]
@@ -387,16 +448,16 @@ class History(HistoryStorage, HistoryQueries):
             charge_str = f"<br>({_fmt(cc / ck, 2, '')})" if ck > 0 else ""
             discharge_str = f"<br>({_fmt(dc / dk, 2, '')})" if dk > 0 else ""
             savings_str = f"<br>({_fmt(sav / dk, 2, '')})" if dk > 0 else ""
-            month_name = t(f"ui.calendar.month_names.{month.strftime('%B').lower()}")
+            month_name = t(f"ui.calendar.month_names.{month.strftime('%B').lower()}")[:3]  # (shortened: the table has 8 columns)
             history.append(
                 f"| {month_name}<br>{month.strftime('%Y')} | {ck:.1f} | -{dk:.1f} | {ck - dk:.1f} | "
-                f"{cc:.2f}{charge_str} | {dc:.2f}{discharge_str} | {sav:.2f}{savings_str} |"
+                f"{cc:.2f}{charge_str} | {dc:.2f}{discharge_str} | {sav:.2f}{savings_str} | {_bare_text(bare_by_month.get(month, [0.0, 0.0, False, 0]))} |"
             )
 
         history.append(
             f"| **{t('ui.common.total')}** | **{ck_tot:.1f}** | **-{dk_tot:.1f}** | **{net_kwh:.1f}** | "
             f"**{cc_tot:.2f}{total_charge_price_str}** | **{dc_tot:.2f}{total_discharge_price_str}** | "
-            f"**{sav_tot:.2f}{total_savings_price_str}** |"
+            f"**{sav_tot:.2f}{total_savings_price_str}** | **{_bare_text(bare_total)}** |"
         )
         history.append("\n</details>\n")
         history.append("</center>")

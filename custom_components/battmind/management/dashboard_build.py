@@ -583,6 +583,8 @@ def render_dashboard(
     template = yaml.safe_load(template_text())
     if not config["solar"]["entity_ids"]["forecast_entity_id"]:
         template = _drop_block(template, "@@section_solar_check@@")
+    if not config["solar"]["entity_ids"]["production_entity_id"]:  # the saving of the solar panels is only counted with a production sensor
+        template = _drop_block(template, "@@section_savings_total@@")
     if not any(FLEXIBLE_RUN_NOW_KEY in view.ids for view in flexible):  # no flexible load with a run-now entity: no section
         for heading in FLEXIBLE_SECTION_HEADINGS:
             template = _drop_block(template, heading)
