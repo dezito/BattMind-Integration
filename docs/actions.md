@@ -429,7 +429,7 @@ value standing.
 
 ### Blueprints for other consumers
 
-Two more blueprints are installed with the integration (*Settings → Automations & scenes → Blueprints*). Both check
+Two blueprints for consumers are installed with the integration (*Settings → Automations & scenes → Blueprints*). Both check
 every 5 minutes and only switch when something has to change; their minimum times count from the last time the
 automation switched, so they also hold over a restart. While their optional *Allowed* entity is off (not when it is
 unavailable), they leave the consumer alone, so you can switch it yourself. A relay or consumer that is unavailable is
@@ -469,7 +469,7 @@ When the sell price of the period going on is below zero, every kWh you send to 
 tell your own automation to stop the export for that period. BattMind never controls the inverter itself: it publishes a
 binary sensor, and the blueprint **BattMind - export stop at negative sell prices** (*Settings → Automations & scenes →
 Blueprints*) runs the actions you choose, e.g. an export limit of 0 W on the inverter, and your restore actions when the
-stop ends. The switch is on by default, but nothing is stopped on the inverter until the blueprint or an automation of your own acts on the sensor. The settings are under *Settings → Power for other consumers*
+stop ends. The switch is on by default, but nothing is stopped on the inverter until the blueprint or an automation of your own acts on the sensor. The settings are under *Settings → Export stop*
 on the dashboard.
 
 | Entity | Content |
