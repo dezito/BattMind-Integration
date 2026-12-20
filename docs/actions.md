@@ -491,8 +491,8 @@ calculation has judged the next one yet.
   sold kWh worth *more*.
 - **The plan's own sale goes first:** while the battery sells on purpose (`force_discharge`) the sensor is off.
 - **No limit on the number of stops:** every price period below the threshold is stopped, however many that is in a day. If
-  the price swings around the threshold, the sensor follows it period by period, so let your own automation (or the
-  blueprint's actions) decide how often it may act.
+  the price swings around the threshold, the sensor follows it period by period, so let your own automation or actions
+  decide how often they may act.
 - **The value cannot go stale:** the sensor turns off by itself at the end of the price period and is unavailable after
   `valid_until` (three planning intervals, at least 15 minutes), so a calculation that fails or comes late never leaves an
   old *on* standing. After a restart it is unavailable until the first calculation. The plan is calculated at the start of price

@@ -317,6 +317,8 @@ def test_every_period_below_the_threshold_is_stopped_however_many_there_are() ->
         on, attributes = _stop(_publish(engine, at(12) + datetime.timedelta(minutes=minute), ON, alternating, 15))
         seen.append((on, attributes["reason"]))
     assert seen == [(True, "stopping"), (False, "price_ok")] * 24
+    # every stopped hour is kept for the solar history and correction, not only the first ones
+    assert engine.analysis_db["export_stop"]["hours"] == [at(hour) for hour in range(12, 24)]
 
 
 def test_several_runs_in_one_period_give_the_same_answer() -> None:
@@ -369,7 +371,10 @@ def test_an_old_backup_without_the_data_and_a_broken_one_load() -> None:
     engine.load_analysis_db({"export_stop": {"date": 7, "stops": "x", "last_start": at(12), "hours": ["x", at(12, 30), at(11)]}})
     assert engine.analysis_db["export_stop"] == {"hours": [at(11)]}
     # the count of a day's stops of an older version is not kept any more
-    engine.load_analysis_db({"export_stop": {"date": "2026-10-22", "stops": 3, "hours": [at(11)]}})
+    utc = datetime.timezone.utc
+    old = {"date": "2026-10-22", "stops": 3, "last_start": datetime.datetime(2026, 10, 22, 10, tzinfo=utc),
+           "last_end": datetime.datetime(2026, 10, 22, 10, 15, tzinfo=utc), "hours": [at(11)]}
+    engine.load_analysis_db({"export_stop": old})
     assert engine.analysis_db["export_stop"] == {"hours": [at(11)]}
     assert _stop(_publish(engine, at(12)))[0] is True
 
