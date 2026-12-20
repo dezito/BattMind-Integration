@@ -36,6 +36,7 @@ PRESET_NAMES = [
     "price",
     "economy_energy",
     "economy_prices",
+    "savings_total",
     "cycles_savings",
     "sufficiency",
     "planned",
@@ -102,7 +103,8 @@ def test_every_chart_of_the_template_is_a_preset_with_a_text_in_every_language()
 
 
 def _scenario(name: str, language: str, prefix: str, length: str = "km", **options) -> dict:
-    config = build_config({**OPTIONS, "language": language, **options})
+    # with a solar production sensor: without one the chart of the savings of the sun is not built (the template has it)
+    config = build_config({**OPTIONS, "language": language, "production_entity_id": "sensor.solar", **options})
     mapping = external_entities(config)
     text = render_dashboard(config, prefix)
     built = GEN.units(yaml.safe_load(text))

@@ -343,6 +343,7 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         if any(abs(_num(fresh[key]) - _num(day.get(key))) > FLOWS_SCORE_TOLERANCE_KWH for key in ("charged", "discharged")):
             for key in DAY_SUMS:
                 day[key] = fresh[key]
+            day.pop("money", None)  # the money was made from the hours as recorded, which the new sums no longer match
             if day.pop("score", None) is not None:
                 day["no_score"] = "history"
         day["flows"] = FLOWS_VERSION

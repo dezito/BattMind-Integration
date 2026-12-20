@@ -9,6 +9,7 @@ from custom_components.battmind.engine.analysis.helpers import (
     ANALYSIS_BACKFILL_VERSION,
     FLOWS_VERSION,
     SCORE_VERSION,
+    day_money,
     evaluate_price_day,
     grid_cost,
     hindsight_cost,
@@ -914,3 +915,191 @@ def test_a_score_of_an_older_model_is_kept_when_its_hours_are_of_an_older_versio
     assert day["score"] == old and "no_score" not in day
     row = next(row for row in result.attributes["analysis"]["scores"] if row["date"] == DAY.isoformat())
     assert row == {"date": DAY.isoformat(), "saved": 2.0, "possible": 4.0, "score": 0.5, "old": True}
+
+
+# what a day cost without solar panels and battery, with the sun alone and as it was ----------------------------------------------
+
+
+def _money_row(home, solar, charge, discharge, buy, sell, **extra) -> dict:
+    return {"home": home, "solar": solar, "charge": charge, "discharge": discharge, "buy": buy, "sell": sell, "sv": SCORE_VERSION, **extra}
+
+
+def test_a_day_costs_three_bills_without_solar_and_battery_with_the_sun_alone_and_as_it_was() -> None:
+    rows = [
+        _money_row(2.0, 3.0, 0.0, 0.0, 2.0, 1.0),  # 1 kWh surplus sold: the sun saves 4 (use) + 1 (sale)
+        _money_row(1.0, 0.0, 0.0, 0.5, 3.0, 1.0),  # the battery gives half of the use: it saves 1.5
+        _money_row(0.5, 0.0, 1.0, 0.0, 1.0, 0.5),  # a charge from the grid: costs 1.5 kWh x 1.0
+    ]
+    money = day_money(rows, lambda price: price, lambda price: price)
+    assert money == {"n": 3, "of": 3, "bare": 4.0 + 3.0 + 0.5, "solar_only": -1.0 + 3.0 + 0.5, "actual": -1.0 + 1.5 + 1.5}
+    saved_solar, saved_battery = money["bare"] - money["solar_only"], money["solar_only"] - money["actual"]
+    assert saved_solar == pytest.approx(5.0)
+    assert saved_battery == pytest.approx(1.5 - 1.0)  # the discharge saves 1.5, the charge costs 1.0 (cash, before wear)
+    assert saved_solar + saved_battery == pytest.approx(money["bare"] - money["actual"])
+
+
+def test_the_money_of_a_day_uses_what_a_bought_and_a_sold_kwh_are_worth() -> None:
+    """buy_value() takes the refund off the published buy price, sell_value() is the fixed price less the published sell price."""
+    rows = [_money_row(2.0, 3.0, 0.0, 0.0, 2.0, 1.0)]
+    money = day_money(rows, lambda price: price - 0.5, lambda price: 4.0 - price)
+    assert money["bare"] == pytest.approx(2.0 * 1.5)
+    assert money["solar_only"] == pytest.approx(-1.0 * 3.0)  # 1 kWh sold at 4.0 - 1.0
+
+
+def test_an_hour_with_differing_prices_is_money_interval_by_interval() -> None:
+    slots = [
+        {"h": 0.5, "home": 1.0, "solar": 0.0, "charge": 0.0, "discharge": 0.0, "buy": 1.0, "sell": 0.5},
+        {"h": 0.5, "home": 1.0, "solar": 0.0, "charge": 0.0, "discharge": 0.0, "buy": 5.0, "sell": 0.5},
+    ]
+    row = _money_row(2.0, 0.0, 0.0, 0.0, 2.0, 0.5, slots=slots)  # the hour's own price would give 4.0
+    assert day_money([row], lambda price: price, lambda price: price)["bare"] == pytest.approx(6.0)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"buy": None}, {"sell": None}, {"gap": True}, {"sv": SCORE_VERSION - 1}],
+    ids=["no buy price", "no sell price", "a lost sensor", "recorded by an older model"],
+)
+def test_an_hour_without_a_real_price_or_a_sensor_is_left_out_never_counted_as_0(change: dict) -> None:
+    rows = [_money_row(1.0, 0.0, 0.0, 0.0, 2.0, 1.0), {**_money_row(1.0, 0.0, 0.0, 0.0, 2.0, 1.0), **change}]
+    money = day_money(rows, lambda price: price, lambda price: price)
+    assert (money["n"], money["of"], money["bare"]) == (1, 2, 2.0)
+    assert day_money(rows[1:], lambda price: price, lambda price: price) is None
+
+
+def test_a_day_without_solar_panels_has_no_money() -> None:
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(0, 5)), 20.0)
+    _run_day(engine)
+    assert "money" not in engine.analysis_db["days"][DAY.isoformat()]
+    month = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(23, 59)), 20.0), engine.publish_analysis).attributes["analysis"]["months"][-1]
+    assert month["saved_total"] is None and month["saved_solar"] is None and month["bill_without_all"] is None
+    assert month["savings_partial"] is None
+
+
+def test_a_month_publishes_the_three_bills_and_what_the_sun_and_the_battery_saved() -> None:
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(0, 5)), 20.0)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    _run_day(engine)
+    day = engine.analysis_db["days"][DAY.isoformat()]
+    money = day["money"]
+    assert (money["n"], money["of"]) == (24, 24)
+    # every day of the month up to today has money (the day before is the one _run_day() made up to score the day)
+    for number in range(1, DAY.day):
+        engine.analysis_db["days"][DAY.replace(day=number).isoformat()] = _recorded_day(charged=1.0, money=dict(money))
+    attributes = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(23, 59)), 20.0), engine.publish_analysis).attributes["analysis"]
+    month = attributes["months"][-1]
+    assert month["bill_without_all"] == pytest.approx(money["bare"] * DAY.day, abs=0.05)  # (the same day on every day of the month so far)
+    assert month["saved_total"] == pytest.approx(month["saved_solar"] + month["saved_battery"], abs=0.02)
+    assert month["saved_total"] == pytest.approx(month["bill_without_all"] - month["bill_actual"], abs=0.02)
+    assert month["saved_solar"] == pytest.approx(0.0, abs=0.01)  # no sun in this setup
+    assert month["saved_battery"] > 0.0  # the battery charges at night and discharges in the evening
+    assert month["savings_partial"] is False
+    assert attributes["total"]["saved_total"] == month["saved_total"]
+
+
+def test_a_month_with_a_day_that_has_no_money_is_marked_as_a_part() -> None:
+    """A day from the statistics (or recorded before the figures existed) adds nothing, and the month says so."""
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(0, 5)), 20.0)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    _run_day(engine)
+    engine.analysis_db["days"][(DAY - datetime.timedelta(days=1)).isoformat()] = _recorded_day(charged=1.0)
+    month = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(23, 59)), 20.0), engine.publish_analysis).attributes["analysis"]["months"][-1]
+    assert month["savings_partial"] is True
+    assert month["saved_total"] is not None
+
+
+def test_a_day_with_an_hour_that_was_never_recorded_is_partial() -> None:
+    rows = [_money_row(1.0, 0.0, 0.0, 0.0, 2.0, 1.0) for _ in range(18)]  # a restart: 6 hours are missing
+    money = day_money(rows, lambda price: price, lambda price: price, expected_hours=24)
+    assert (money["n"], money["of"]) == (18, 24)
+    assert day_money(rows, lambda price: price, lambda price: price, expected_hours=25)["of"] == 25  # the day the clocks go back
+
+
+def test_energy_to_a_charger_on_its_own_meter_is_not_a_saving_of_the_sun_or_the_battery() -> None:
+    """The house used 1 kWh and the sun gave 1 kWh: the house first. The car (not in the house meter) got the battery's 1 kWh, so
+    the battery sold nothing and saved nothing; without the car the same discharge would have been sold."""
+    row = _money_row(1.0, 1.0, 0.0, 1.0, 2.0, 1.0, own=2.0)
+    money = day_money([row], lambda price: price, lambda price: price)
+    assert money["bare"] == pytest.approx(2.0)
+    assert money["solar_only"] == pytest.approx(0.0)  # the sun covered the house
+    assert money["actual"] == pytest.approx(0.0)  # the battery went to the car
+    plain = day_money([_money_row(1.0, 1.0, 0.0, 1.0, 2.0, 1.0)], lambda price: price, lambda price: price)
+    assert plain["solar_only"] == pytest.approx(0.0) and plain["actual"] == pytest.approx(-1.0)  # sold at 1.0
+    # a car that is fed before the house is not what happens: with a house that the sun does not cover, the house comes first
+    short = day_money([_money_row(2.0, 1.0, 0.0, 0.0, 2.0, 1.0, own=1.0)], lambda price: price, lambda price: price)
+    assert short["solar_only"] == pytest.approx(1.0 * 2.0)  # the sun covers half of the house, the car gets none of it
+
+
+def test_a_month_with_a_day_that_was_never_recorded_is_marked_as_a_part() -> None:
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(0, 5)), 20.0)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    _run_day(engine)
+    money = engine.analysis_db["days"][DAY.isoformat()]["money"]
+    for number in range(1, DAY.day):
+        engine.analysis_db["days"][DAY.replace(day=number).isoformat()] = _recorded_day(charged=1.0, money=dict(money))
+    del engine.analysis_db["days"][DAY.replace(day=1).isoformat()]  # HA was down all that day
+    month = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(23, 59)), 20.0), engine.publish_analysis).attributes["analysis"]["months"][-1]
+    assert month["savings_partial"] is True
+
+
+def test_the_current_month_is_not_a_part_before_the_first_hour_of_today_is_recorded() -> None:
+    """At 00:30 today has no figures yet: the days up to yesterday are all the month should have."""
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(0, 5)), 20.0)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    _run_day(engine)
+    money = engine.analysis_db["days"][DAY.isoformat()]["money"]
+    for number in range(1, DAY.day):
+        engine.analysis_db["days"][DAY.replace(day=number).isoformat()] = _recorded_day(charged=1.0, money=dict(money))
+    del engine.analysis_db["days"][DAY.isoformat()]
+    month = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(0, 30)), 20.0), engine.publish_analysis).attributes["analysis"]["months"][-1]
+    assert month["savings_partial"] is False
+    del engine.analysis_db["days"][(DAY - datetime.timedelta(days=1)).isoformat()]  # and a day missing before today still counts
+    month = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(0, 30)), 20.0), engine.publish_analysis).attributes["analysis"]["months"][-1]
+    assert month["savings_partial"] is True
+
+
+def test_an_ignored_consumer_is_no_use_of_the_house_and_no_saving_of_the_sun_or_the_battery() -> None:
+    """The meter has 2 kWh, 1 kWh of it a car the user ignores. The sun (1 kWh) covers the house, the car gets the battery."""
+    row = _money_row(2.0, 1.0, 0.0, 0.5, 2.0, 1.0, ignored=1.0)
+    money = day_money([row], lambda price: price, lambda price: price)
+    assert money["bare"] == pytest.approx(1.0 * 2.0)  # the house itself: 1 kWh
+    assert money["solar_only"] == pytest.approx(0.0)  # the sun covered it
+    assert money["actual"] == pytest.approx(0.0)  # and the battery went to the car: no sale, no saving of the house
+    # the sun covers the car and 1 kWh more: that part is the house's saving
+    row = _money_row(2.0, 2.0, 0.0, 0.0, 2.0, 1.0, ignored=1.0)
+    money = day_money([row], lambda price: price, lambda price: price)
+    assert money["bare"] == pytest.approx(2.0) and money["solar_only"] == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize(
+    ("month", "today", "expected"),
+    [
+        ("2026-02", datetime.date(2026, 3, 5), 28), ("2028-02", datetime.date(2028, 3, 5), 29), ("2026-12", datetime.date(2027, 1, 3), 31),
+        ("2026-10", datetime.date(2026, 10, 22), 21), ("2026-10", datetime.date(2026, 10, 1), 0), ("2026-11", datetime.date(2026, 10, 31), 0),
+    ],
+)
+def test_the_days_a_month_should_have_money_for_end_at_yesterday(month: str, today: datetime.date, expected: int) -> None:
+    from custom_components.battmind.engine.analysis.publishing import _calendar_days
+
+    assert _calendar_days(month, today) == expected
+
+
+def test_a_month_without_hours_recorded_with_prices_is_estimated_from_its_sums() -> None:
+    """A month read from the statistics has no money: the use at the average buy price, the sun's own use at the same price (a
+    minimum: no sales) and the battery's savings plus wear, marked as estimated."""
+    engine = started_engine(datetime.datetime.combine(DAY, datetime.time(0, 5)), 20.0)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    engine.analysis_db["days"] = {(DAY - datetime.timedelta(days=1)).isoformat(): _recorded_day(charged=1.0, solar=6.0, solar_surplus=2.0, ignored=2.0)}
+    attributes = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(12, 0)), 20.0), engine.publish_analysis).attributes["analysis"]
+    month = attributes["months"][-1]
+    assert month["savings_estimated"] is True and month["avg_price"] == pytest.approx(1.5)
+    assert month["bill_without_all"] == pytest.approx((12.0 - 2.0) * 1.5)  # (the use without the ignored consumers)
+    assert month["saved_solar"] == pytest.approx((6.0 - 2.0) * 1.5)  # the production less the surplus: what the house itself used
+    assert month["saved_battery"] == pytest.approx(0.0)  # (no discharge in the charging history of this month)
+    assert month["saved_total"] == pytest.approx(month["saved_solar"] + month["saved_battery"], abs=0.02)
+    assert month["bill_actual"] == pytest.approx(month["bill_without_all"] - month["saved_total"], abs=0.02)
+    assert attributes["total"]["savings_estimated"] is True
+    # without a solar production sensor nothing of it is estimated
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = ""
+    month = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(12, 0)), 20.0), engine.publish_analysis).attributes["analysis"]["months"][-1]
+    assert month["savings_estimated"] is False and month["saved_total"] is None

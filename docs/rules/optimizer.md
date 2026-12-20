@@ -91,6 +91,16 @@ battery**, item by item, for the plan that controls the battery:
 | Energy | the value of what is in the battery at the start (without) or the end (with) |
 | = Bill | the sum. The difference is what the battery earns in the period |
 
+With a solar production sensor and *Solar charging* on, the overview has a first column headed **🧾** (without solar and battery): the
+house's expected consumption (without cars and ignored consumers, as in the forecast) bought from the grid at the buy price, with a ≈ in front
+of the figures when an hour without an expected use is set to the average of the others (with less than half of the hours known there is no column). Two rows
+below the bill show what the solar panels save (without solar and battery against the column *without the battery*) and what the
+two save together (the solar saving plus the profit of the plan). The plan models only the solar *surplus* (an hour
+where the sun covers a part of the house counts as an hour without sun), so the solar saving of the plan is a minimum. *Together* is the solar saving plus the profit of the plan, which is after wear. The hours that have passed are compared in
+[Solar panels and battery together](../dashboard-analysis.md#solar-panels-and-battery-together) on another basis (the measured hours,
+cash before wear), so the two do not give the same figure. The attribute `without_all` in `optimizer_shadow_summary` holds the bill
+of the column (`house_kwh`, `house_cost`, `paid`, `bill`, `estimated`).
+
 The attribute `optimizer_shadow_summary` on `sensor.<prefix>_powerwall_action` holds the totals of the
 optimised plan (`optimal`), the rule plan (`rules`) and plain self consumption (`self_consumption`), and
 `controls` tells whether the optimisation controls the battery. These totals are real money.

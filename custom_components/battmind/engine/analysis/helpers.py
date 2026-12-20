@@ -672,6 +672,57 @@ def summarize_day(rows: list[dict], soc_start: float | None, minimum: float) -> 
     return result
 
 
+MONEY_KEYS = ("bare", "solar_only", "actual")  # the three bills of the money of a day (day_money())
+
+
+def day_money(
+    rows: list[dict], buy_value: Callable[[float], float], sell_value: Callable[[float], float], expected_hours: int | None = None,
+) -> dict | None:
+    """What the hours of a day cost with neither solar panels nor battery, with the sun alone, and as they were (the grid bill,
+    before wear): {"n": hours counted, "of": hours given, "bare", "solar_only", "actual"}, or None without an hour counted.
+
+    Per hour (or per price interval of an hour whose prices differ, as the score does): the house's use (the house meter "home"
+    less the ignored consumers "ignored", like the score) is bought at the buy price without both; with the sun alone it is the use less the solar
+    production, a surplus sold at the sell price (grid_cost()); as it was, the battery's charge is added and its discharge taken off.
+    The solar saving of a day is bare - solar_only and the battery's saving (in cash: loss included, wear not) solar_only - actual.
+
+    Only an hour recorded with real prices (SCORE_VERSION) and with every sensor that gave a number counts: an hour without a
+    price, with a lost sensor or recorded before this model is left out and not counted as 0 - n tells how many were counted of
+    the hours of the day (of: expected_hours when it is known, which a day that has ended gives, else the hours given, so an hour
+    that was never recorded makes a day partial too). The prices are the published ones as they are stored: buy_value()/sell_value()
+    make them what a bought and a sold kWh are worth.
+
+    An ignored consumer and a charger on its own meter ("own": not in the house meter) take what the house leaves of the solar
+    surplus and then of the battery's discharge (the order of the score): that energy is not the house's, so it is taken off the
+    solar production and the discharge before the house is netted. Without that the sun and the battery would be credited with
+    energy the house never used.
+    """
+    totals = dict.fromkeys(MONEY_KEYS, 0.0)
+    counted = 0
+    for row in rows:
+        if row.get("sv") != SCORE_VERSION or row.get("gap") or not _is_num(row.get("buy")) or not _is_num(row.get("sell")):
+            continue
+        for part in row.get("slots") or [row]:  # an hour with differing prices interval by interval
+            buy, sell = buy_value(part["buy"]), sell_value(part["sell"])
+            home, solar = _num(part.get("home")), _num(part.get("solar"))
+            charge, discharge = _num(part.get("charge")), _num(part.get("discharge"))
+            ignored = max(_num(part.get("ignored")), 0.0)
+            use = max(home - ignored, 0.0)  # the house itself: the ignored consumers are not part of it
+            # what the ignored consumers (in the meter) and the chargers on their own meter took: the house first, then they take the
+            # solar surplus and then the battery, as in the score (day_score): that energy is no saving of the sun or the battery
+            skipped = ignored + max(_num(part.get("own")), 0.0)
+            from_solar = min(skipped, max(solar - use, 0.0))
+            solar -= from_solar
+            discharge -= min(max(discharge - max(use - (solar + from_solar), 0.0), 0.0), skipped - from_solar)
+            totals["bare"] += use * buy
+            totals["solar_only"] += grid_cost(use - solar, buy, sell)
+            totals["actual"] += grid_cost(use - solar + charge - discharge, buy, sell)
+        counted += 1
+    if not counted:
+        return None
+    return {"n": counted, "of": max(len(rows), expected_hours or 0), **{key: round(value, 3) for key, value in totals.items()}}
+
+
 def forecast_errors(selected: list[dict]) -> dict | None:
     """The error of each consumption forecast type over the days (summarize_day's "forecast").
 

@@ -162,12 +162,12 @@ def main_names(tree_units: list[dict], base: str, names: dict[int, str]) -> list
 
 # the names of the presets that the title of the chart does not give (index of the chart in the template -> name)
 NAMES = {
-    "battmind": {0: "battery_forecast", 16: "what_if_monthly", 17: "what_if_module_payback", 19: "what_if_range_profit", 20: "what_if_range_interval"},
+    "battmind": {0: "battery_forecast", 17: "what_if_monthly", 18: "what_if_module_payback", 20: "what_if_range_profit", 21: "what_if_range_interval"},
     "cjp": {0: "battery_forecast"},
 }
 # the text of the dropdown for a chart without a title of its own (index -> key of the dashboard text)
 LABELS = {
-    "battmind": {16: "what_if_module_monthly_title", 17: "what_if_module_payback_title", 19: "what_if_chart", 20: "what_if_interval_chart"},
+    "battmind": {17: "what_if_module_monthly_title", 18: "what_if_module_payback_title", 20: "what_if_chart", 21: "what_if_interval_chart"},
     "cjp": {},
 }
 # Charts that are a part of another chart, for a page of the user's own that needs one of them only: the parent's chart with some of

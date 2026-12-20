@@ -24,6 +24,12 @@
     "balance": {
       "description": "Lade- und Entladebalance"
     },
+    "without_solar_battery": {
+      "description": "Was der Verbrauch des Hauses (ohne ignorierte Verbraucher) ohne Solaranlage und Batterie gekostet hätte"
+    },
+    "estimated": {
+      "description": "Eine Schätzung: die Zahl nach ≈ ist aus den vorhandenen Daten berechnet, nicht gemessen"
+    },
     "solar": {
       "description": "Solarladung / Überschussproduktion"
     },
@@ -297,6 +303,9 @@
         "without": "Ohne Batterie",
         "with": "Mit Batterie",
         "difference": "Differenz",
+        "solar_saves": "Die Solaranlage spart",
+        "together_saves": "Solaranlage und Batterie sparen zusammen",
+        "solar_note": "Ohne Solar und Batterie wird der gesamte Hausverbrauch gekauft (ohne Autos und andere ignorierte Verbraucher). Der Plan zählt nur den Solarüberschuss: Stunden, in denen die Sonne nicht das ganze Haus deckt, zählen als ohne Sonne, die Ersparnis der Solaranlage ist daher ein Minimum. Zusammen = Ersparnis der Solaranlage + Gewinn des Plans (nach Verschleiß): das ist nicht dieselbe Rechnung wie auf der Analyse-Seite, die die gemessenen vergangenen Stunden verwendet. ≈ vor einer Zahl: Stunden ohne erwarteten Verbrauch sind mit dem Durchschnitt der anderen angesetzt.",
         "paid": "Für Strom bezahlt",
         "to_house": "Für das Haus",
         "to_battery": "Für die Batterie",
@@ -932,6 +941,18 @@
     "solar": "Solar",
     "battery": "Batterie",
     "economy_explain": "Was die Batterie pro Monat verdient hat, aus dem Ladeverlauf.\n\n* **Geladen (☀️)**: kWh in die Batterie, in Klammern der Anteil aus Solar.\n* **Ladepreis**: was eine kWh in der Batterie gekostet hat (Netz zum Kaufpreis, Solar zum sonst erzielten Verkaufspreis).\n* **Entladen**: kWh aus der Batterie.\n* **Wert**: was eine entladene kWh wert war: der Strom, den das Haus nicht kaufen musste, plus Verkauf.\n* **Marge/kWh**: Wert minus Ladepreis, also die Marge pro kWh vor Verlust und Verschleiß. Je größer, desto besser verschiebt die Batterie Strom von billigen in teure Stunden.\n* **Ø Preis**: der durchschnittliche Kaufpreis des Monats über alle Stunden (aus der Langzeitstatistik des Preissensors und ab jetzt aus BattMinds eigenen Preisen), zum Vergleich mit Ladepreis und Wert.\n* **Ersparnis**: der Wert der Entladungen minus die Kosten des Stroms in der Batterie inkl. Verlust und Verschleiß.\n\nÜber den Säulen: die Kacheln zeigen den letzten vollen Monat und seine Änderung gegenüber dem Vormonat, ein gestrichelter Umriss den gleichen Monat im Vorjahr, sofern vorhanden, und eine Linie den Durchschnitt.\n\nDie Hauptkurve erhält eine Fläche zur Nulllinie, wenn sie über und unter null verläuft.",
+    "section_savings_total": "Solaranlage und Batterie zusammen",
+    "savings_total_intro": "Insgesamt gespart gegenüber einem Haus ohne Solaranlage und ohne Batterie:",
+    "bill_without_all": "Ohne Solar und Batterie",
+    "bill_solar_only": "Nur Solar",
+    "bill_actual": "Solar und Batterie",
+    "saved_solar": "Solar spart",
+    "saved_battery": "Batterie spart",
+    "saved_total": "Insgesamt gespart",
+    "savings_total_partial": "\\* Nur ein Teil des Monats ist gezählt: Tage von vor dem Beginn dieser Zählung, nicht aufgezeichnete Stunden und Stunden ohne echten Preis oder mit ausgefallenem Sensor sind nicht enthalten.",
+    "savings_total_estimated": "≈ Eine Schätzung: der Monat wurde nicht stundenweise mit Preisen aufgezeichnet, daher ist die Zahl aus dem Verbrauch des Monats (ohne ignorierte Verbraucher) zu seinem durchschnittlichen Kaufpreis, dem Eigenverbrauch der Sonne im Haus zum selben Preis (ohne Verkauf) und der Ersparnis der Batterie plus Verschleiß berechnet.",
+    "savings_total_title": "Ersparnis pro Monat: Solar und Batterie",
+    "savings_total_explain": "Was das Haus pro Monat ans Netz gezahlt hat, in drei Fällen, aus den Stunden, die BattMind mit echten Preisen aufgezeichnet hat. Eine gekaufte kWh zählt zum Kaufpreis, eine verkaufte zum Verkaufspreis.\n\n* **Ohne Solar und Batterie**: der Verbrauch des Hauses aus dem Netz gekauft (der Hauszähler ohne die ignorierten Verbraucher, z. B. ein Auto).\n* **Nur Solar**: dasselbe Haus mit Solaranlage, aber ohne Batterie: die Sonne deckt zuerst den Verbrauch, der Überschuss wird verkauft.\n* **Solar und Batterie**: wie die Netzrechnung tatsächlich war, mit Laden und Entladen der Batterie.\n* **☀️ Solar spart** = ohne Solar und Batterie − nur Solar. **🔋 Batterie spart** = nur Solar − Solar und Batterie: als reiner Geldbetrag, mit Verlust, aber ohne Verschleiß, daher nicht dieselbe Zahl wie die **Ersparnis** unter *Wirtschaftlichkeit pro Monat*, die die Energie nach ihren Kosten in der Batterie bewertet und nach Verschleiß ist. Die Ersparnis der Batterie kann in einem Monat negativ sein, wenn sie aus dem Netz geladen wurde und die Energie noch nicht verbraucht ist. **Insgesamt gespart** = beide zusammen = ohne Solar und Batterie − Solar und Batterie.\n\nÜber der Tabelle: insgesamt gespart für die gezeigten Monate (höchstens 13). Die Säulen zeigen ☀️ und 🔋 pro Monat übereinander: je eine Kachel für ☀️ und 🔋 zeigt den letzten vollen Monat und die Änderung zum Vormonat, ein Klick auf eine Säule zeigt beide Zahlen dieses Monats und ihre Summe, und ein gestrichelter Rand zeigt denselben Monat im Vorjahr, wenn es ihn gibt.\n\nSonne und Verbrauch werden pro Stunde (pro Preisintervall) verrechnet, wie im Rest von BattMind. Ein Monat mit * ist nur ein Teil des Monats: Tage von vor dieser Zählung, nie aufgezeichnete Stunden sowie Stunden ohne echten Preis oder mit ausgefallenem Verbrauchs- oder Batteriesensor fehlen und werden nie als 0 gezählt. Nur mit einem Solarproduktions-Sensor. Ein ≈ vor einer Zahl ist eine Schätzung (siehe Hinweis unter der Tabelle). Die Säulen zeichnen auch die geschätzten Monate. Wie in den anderen Diagrammen zeigt eine Linie den Durchschnitt, und der beste Monat leuchtet.",
     "section_rules": "Pro Regel (12 Monate)",
     "rules_charging": "Laden",
     "rules_discharging": "Entladen",

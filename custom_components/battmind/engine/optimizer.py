@@ -1125,6 +1125,38 @@ def breakdown(
     }
 
 
+def without_solar_and_battery(hours: list[OptimizerHour], gross_kwh: dict) -> dict | None:
+    """The bill of the period with neither solar panels nor battery: all of the house's forecast use is bought at the buy price
+    of its hour. gross_kwh: hour timestamp -> the use of the hour before the sun (what the storm warning reads; the part of the
+    current hour that is left), the same figures as OptimizerHour.consumption has in an hour without a solar surplus.
+
+    It stays beside breakdown() (never a key of its "without" column: the what-if sums those). An hour with no figure (or one
+    that is no number) is never 0: it is estimated at the average use of the hours that have one, and "estimated" counts those
+    hours (the overview shows the figures with a ≈). With fewer than half of the hours known it is None: a guess would be most of it.
+    Against the column "without battery" it shows what the sun alone saves: the use in the hours with a surplus is then bought
+    instead of free, and the surplus is not sold. The plan counts only the solar surplus (see solar_surplus_in_hour()), so an hour
+    where the sun covers a part of the house counts as an hour without sun: the saving of the sun is a minimum.
+    """
+
+    def known(use) -> bool:
+        return not isinstance(use, bool) and isinstance(use, (int, float)) and math.isfinite(use) and use >= 0.0
+
+    uses = [gross_kwh.get(hour.timestamp) for hour in hours]
+    figures = [use for use in uses if known(use)]
+    if not figures or len(figures) * 2 < len(uses):
+        return None
+    average = sum(figures) / len(figures)
+    kwh = cost = 0.0
+    for hour, use in zip(hours, uses):
+        use = use if known(use) else average
+        kwh += use
+        cost += use * hour.buy
+    return {
+        "house_kwh": round(kwh, 2), "house_cost": round(cost, 2), "paid": round(cost, 2), "bill": round(cost, 2),
+        "estimated": len(uses) - len(figures),
+    }
+
+
 def carry_floor(next_hours: list[OptimizerHour], cfg: OptimizerConfig) -> float | None:
     """The level a day has to end with so that the next day can still reach its storm levels (None: no level is needed).
 

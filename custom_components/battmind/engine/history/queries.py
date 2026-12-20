@@ -13,7 +13,7 @@ _LOGGER = logging.getLogger(__name__)
 # what the price intervals of an hour add up
 FLOW_SUMS = (
     "home_consumption_kwh", "solar_production_kwh", "home_consumption_without_solar_kwh", "grid_consumption_kwh",
-    "charge_kwh", "solar_charge_kwh", "discharge_kwh", "charge_cost", "discharge_cost", "savings",
+    "charge_kwh", "solar_charge_kwh", "discharge_kwh", "charge_cost", "discharge_cost", "savings", "cost_without_all", "use_kwh",
 )
 
 
@@ -25,6 +25,8 @@ def hour_flows(data: dict, hours: float, buy_price: float, sell_price: float, ba
     solar_production_kwh = data["solar_production"] / 1000.0 * hours
 
     home_consumption_without_solar_kwh = max(home_consumption_kwh - solar_production_kwh, 0.0)
+    # the use of the house itself: the house meter less the ignored consumers (a car, a heat pump the user left out), like the score
+    use_kwh = max(home_consumption_kwh - max(float(data.get("ignored_consumption") or 0.0), 0.0) / 1000.0 * hours, 0.0)
     grid_consumption_kwh = home_consumption_kwh - (discharge_kwh + solar_production_kwh)
 
     charge_grid_share_pct, solar_charge_share_pct = charge_shares(data)
@@ -48,6 +50,10 @@ def hour_flows(data: dict, hours: float, buy_price: float, sell_price: float, ba
         "charge_cost": charge_price * charge_kwh,
         "discharge_cost": discharge_price * discharge_kwh,
         "savings": (home_consumption_cost + sell_consumption_revenue) - (discharge_kwh * discharge_price),
+        # what the house's use (the meter of the house without the ignored consumers) would have cost with neither solar panels nor
+        # battery: all of it bought at the buy price. Not "home_consumption_without_solar_kwh": that still has the sun's surplus
+        "use_kwh": use_kwh,
+        "cost_without_all": use_kwh * buy_price,
     }
 
 
@@ -115,6 +121,9 @@ class HistoryQueries:
                 "solar_production_kwh": _r(solar_production_kwh),
                 "home_consumption_without_solar_kwh": _r(home_consumption_without_solar_kwh),
                 "grid_consumption_kwh": _r(grid_consumption_kwh),
+                # None: an interval of the hour had no buy price (never stored as 0)
+                "cost_without_solar_battery": _r(flows["cost_without_all"]),
+                "use_kwh": _r(flows["use_kwh"]),  # what that cost is for: the use of the house without the ignored consumers
             },
             "prices": {
                 "buy_price": _r(buy_price),
@@ -170,11 +179,14 @@ class HistoryQueries:
         The prices per kWh are the cost per kWh. An interval in which the battery did something needs both its prices:
         None without them, and the hour is booked as a whole at its average (user decision)."""
         totals = dict.fromkeys(FLOW_SUMS, 0.0)
+        bare_known = True  # the cost without solar and battery needs the buy price of every interval the house used energy in
         for start, end, hours, bought, sold in slots:
             data = self.interval_power_values(start, end)
             active = data["powerwall_charging_consumption"] > 0.0 or data["powerwall_discharging_consumption"] > 0.0
             if active and (bought is None or sold is None):
                 return None
+            if bought is None and data["power_consumption"] - float(data.get("ignored_consumption") or 0.0) > 0.0:
+                bare_known = False  # never a price of 0 for an interval that has none
             flows = hour_flows(
                 data, hours,
                 0.0 if bought is None else self.buy_value(bought), 0.0 if sold is None else self.sell_value(sold), battery_price,
@@ -184,6 +196,8 @@ class HistoryQueries:
         for kind in ("charge", "discharge"):
             kwh = totals[f"{kind}_kwh"]
             totals[f"{kind}_price"] = totals[f"{kind}_cost"] / kwh if kwh > 0.0 else 0.0
+        if not bare_known:
+            totals["cost_without_all"] = None
         return totals
 
     def _add_uncovered_energy(self, expenses: dict, level: float) -> None:

@@ -21,6 +21,7 @@ from ...optimizer import (
     requirement_cost,
     sale_use_prices,
     simulate,
+    without_solar_and_battery,
 )
 from ....const import price_decimals, price_scale
 from ...storm import STORM_RULE
@@ -232,6 +233,12 @@ class FutureOptimizer:
             # totals of the plan for the overview (the one that controls the battery is shown)
             "summary_rules": breakdown(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits),
             "summary_optimal": breakdown(hours, start_level, optimizer_config, optimal.actions, end_value, optimal_limits),
+            # the bill of the same period with neither solar panels nor battery (the same for both plans); None without the sun in the
+            # plan (no solar panels, or solar charging off: it would only repeat the column without the battery) or with the use of
+            # fewer than half of the hours (an hour without it is estimated at the average of the others: "estimated")
+            "without_all": (
+                without_solar_and_battery(hours, gross_kwh) if self.is_solar_configured() and self.enabled("solar_charging") else None
+            ),
             "rules": round(rules.total, 2),
             "optimal": round(optimal.total, 2),
             "self_consumption": round(self_consumption.total, 2),

@@ -13,7 +13,7 @@ from ...utils.taper import add_taper_measurement
 from .plan_check import hour_key
 from ...utils.helpers import days_between, reset_time_to_hour
 from ...utils.power import unique_entity_ids, unit_factor_to_w
-from .helpers import ANALYSIS_DAYS, FLOWS_VERSION, FORECAST_TYPES, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, SCORE_GAP_MIN_POINTS, SCORE_VERSION, _is_num, _num, _r, day_score, evaluate_price_day, hourly_prices, rules_of_entries, summarize_day
+from .helpers import ANALYSIS_DAYS, FLOWS_VERSION, FORECAST_TYPES, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, SCORE_GAP_MIN_POINTS, SCORE_VERSION, _is_num, _num, _r, day_money, day_score, evaluate_price_day, hourly_prices, rules_of_entries, summarize_day
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -126,6 +126,15 @@ class AnalysisRecording:
         day = summarize_day(self._analysis_valued(rows), previous.get("soc_end"), solar["powerwall_battery_level_min"])
         # the level at the end of the day is the level of its last hour: after a missed last hour the next day does not start from it
         day["soc_exact"] = bool(day["soc_exact"]) and keys[-1].endswith("T23")
+        # what the day cost without solar panels and battery, with the sun alone and as it was (not in DAY_SUMS: the statistics
+        # have no prices, so a day made from them has none, and the sums never read a missing figure as 0). Only with solar panels
+        # (a day that has ended has all the hours of its local day: 23, 24 or 25; one that has not has the hours so far)
+        expected = self._local_day_hours(key, self._wc.tz if self._wc is not None else None) if final else None
+        money = day_money(rows, self.buy_value, self.sell_value, expected) if self.is_solar_configured() else None
+        if money is None and self.is_solar_configured():
+            money = self.analysis_db["days"].get(key, {}).get("money")  # hours of an older version can not be counted again: kept
+        if isinstance(money, dict):
+            day["money"] = money
         if all(row.get("flows") == FLOWS_VERSION for row in rows):
             day["flows"] = FLOWS_VERSION  # an hour recorded the old way is left for the backfill to check
         if final:
