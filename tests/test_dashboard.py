@@ -151,6 +151,34 @@ def test_the_savings_of_solar_and_battery_are_only_shown_with_a_solar_production
     assert "saved_total" not in without_solar and "mdi:cash-multiple" in without_solar  # the rest of the analysis stays
 
 
+@pytest.mark.parametrize(("partial", "estimated"), [(False, False), (True, False), (False, True)])
+def test_the_table_of_solar_and_battery_ends_with_a_total_row(partial: bool, estimated: bool) -> None:
+    """The total is a row of the same table (no blank line before it) and is marked when one of its months is."""
+    from types import SimpleNamespace
+
+    import jinja2
+
+    keys = ("bill_without_all", "bill_solar_only", "bill_actual", "saved_solar", "saved_battery", "saved_total")
+    plain = {"savings_partial": False, "savings_estimated": False}
+    months = [
+        {"label": "Jan", **dict(zip(keys, (10.0, 6.0, 5.0, 4.0, 1.0, 5.0))), **plain, "savings_partial": partial},
+        {"label": "Feb", **dict(zip(keys, (20.0, 13.0, 11.0, 7.0, 2.0, 9.0))), **plain, "savings_estimated": estimated},
+    ]
+    total = {**{key: sum(month[key] for month in months) for key in keys}, "savings_estimated": estimated}
+    states = SimpleNamespace(sensor=SimpleNamespace(battmind_analysis=SimpleNamespace(attributes={"months": months, "total": total})))
+    view = yaml.safe_load(template_text())
+    analysis = next(item for item in (view["views"] if isinstance(view, dict) else view) if item["path"] == "analysis")
+    content = next(card["content"] for part in analysis["sections"] for card in part["cards"] if "bill_without_all" in card.get("content", ""))
+    lines = jinja2.Environment().from_string(content).render(states=states).splitlines()
+    first = next(index for index, line in enumerate(lines) if line.startswith("|"))
+    table = lines[first:first + 5]
+    assert [line.split("|")[1].strip(" *\\") for line in table[2:]] == ["Feb", "Jan", "@@total@@"]
+    about = "≈" if estimated else ""
+    figures = " | ".join(f"**{about}{total[key]}**" for key in keys)
+    assert table[-1] == f"| **@@total@@**{' ' + chr(92) + '*' if partial else ''} | {figures} |"
+    assert not "".join(lines[first + 5:first + 6]).strip()  # and the notes below are not part of the table
+
+
 @pytest.mark.parametrize("language", list(LANGUAGES))
 def test_the_solar_forecast_analysis_names_the_forecast_integration(language: str) -> None:
     content = rendered(language)

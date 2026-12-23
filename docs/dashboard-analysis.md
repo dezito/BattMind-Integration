@@ -303,6 +303,8 @@ recorded with real prices (a bought kWh at the buy price, a sold one at the sell
 | Battery saves | solar only − solar and battery: in cash, with loss but **without wear** |
 | Saved in total | without solar and battery − solar and battery |
 
+The bottom row, **Total**, adds up each column for the months shown (at most 13). It is marked \* or ≈ when one of the months is.
+
 **Battery saves** is cash and not the same figure as **Savings** in *Economy per month*, which values the energy by what it cost
 in the battery and is after loss and wear. A month marked \* is only a part of the month: days from before this was counted, and
 hours that were never recorded, and hours without a real price or with a lost house or battery sensor, are left out, never counted
@@ -313,8 +315,8 @@ estimated and shown with a ≈ in front (`savings_estimated`, also `savings_esti
 ignored consumers at the month's average buy price, the sun's own use in the house (the production less the surplus) at the same
 price, without sales, and the battery's savings plus the wear of what it discharged. It is an approximation, not a bound: the mean
 price is not weighted by the use. The sensor `sensor.<prefix>_analysis` holds the figures per month (`bill_without_all`,
-`bill_solar_only`, `bill_actual`, `saved_solar`, `saved_battery`, `saved_total`, `savings_partial`) and in `total`
-(`saved_solar`, `saved_battery`, `saved_total`); a month without them has none (`null`), not 0.
+`bill_solar_only`, `bill_actual`, `saved_solar`, `saved_battery`, `saved_total`, `savings_partial`) and their sums in `total`
+(the three bills and the three savings); a month without them has none (`null`), not 0.
 
 ### Cycles and wear
 

@@ -441,7 +441,7 @@ class AnalysisPublishing:
                 "savings_estimated": any(row["savings_estimated"] for row in months),
                 **{
                     key: round(sum(row[key] for row in months if row[key] is not None), 2) if any(row[key] is not None for row in months) else None
-                    for key in ("saved_solar", "saved_battery", "saved_total")
+                    for key in ("bill_without_all", "bill_solar_only", "bill_actual", "saved_solar", "saved_battery", "saved_total")
                 },
             },
             "rules": rules,

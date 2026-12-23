@@ -995,6 +995,14 @@ def test_a_month_publishes_the_three_bills_and_what_the_sun_and_the_battery_save
     assert month["saved_battery"] > 0.0  # the battery charges at night and discharges in the evening
     assert month["savings_partial"] is False
     assert attributes["total"]["saved_total"] == month["saved_total"]
+    # a month before, estimated from its sums: every column is added up
+    earlier = DAY.replace(day=1) - datetime.timedelta(days=1)
+    engine.analysis_db["days"][earlier.isoformat()] = _recorded_day(charged=1.0, solar=6.0, solar_surplus=2.0)
+    attributes = engine.run_job(snapshot(datetime.datetime.combine(DAY, datetime.time(23, 59)), 20.0), engine.publish_analysis).attributes["analysis"]
+    months = [row for row in attributes["months"] if row["saved_total"] is not None]
+    assert len(months) == 2
+    for key in ("bill_without_all", "bill_solar_only", "bill_actual", "saved_solar", "saved_battery", "saved_total"):
+        assert attributes["total"][key] == pytest.approx(sum(row[key] for row in months), abs=0.001), key
 
 
 def test_a_month_with_a_day_that_has_no_money_is_marked_as_a_part() -> None:
