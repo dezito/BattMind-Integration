@@ -371,6 +371,11 @@ private agent memory). Update or remove a note when it stops being true.
   (`#-buy-to-sell`). `docs/development/` is for contributors and coding
   agents, not for users. `docs/history.md` (the story behind BattMind, with its versions) is an intentional exception to
   the no-release-notes rule (user decision); keep it.
+  Keep it up to date: when a change adds or removes something a user would call a milestone (a new feature, a new kind of
+  support, a changed foundation), add a short line in the same task under the version it ships in, or under "Next version"
+  while the number is not known. Give that heading its number once the version is released. Leave out fixes, refactoring,
+  tests and dependency updates. Update the diagram and the figures (commits, releases, size) only for a new minor or major
+  version, and take them from git, never from an estimate.
 - Releases (`hacs.json` `zip_release`, `.github/workflows/release.yml` and
   `release-notes.yml`, `.github/next_version.py`, `.github/check_version.py`):
   read `docs/development/releases.md` before changing them. Keep

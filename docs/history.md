@@ -20,6 +20,9 @@ gitGraph
   commit id: "2026-11-27 storm warning" tag: "v1.2.0"
   commit id: "2026-12-06 prices abroad" tag: "v1.3.0"
   commit id: "2026-12-09 CJP 2.0" tag: "v1.3.4"
+  commit id: "2026-12-13 main fuse" tag: "v1.4.0"
+  commit id: "2026-12-20 flexible load" tag: "v1.4.3"
+  commit id: "2026-12-20 solar savings" tag: "v1.4.4"
 ```
 
 | | PyScript | Integration |
@@ -28,8 +31,8 @@ gitGraph
 | Runs as | `pyscript/battmind.py` in Home Assistant, next to CJP | `custom_components/battmind` |
 | Install and update | Shell scripts, and CJP had to be installed | HACS |
 | Configuration | `battmind_config.yaml` and `input_*` helpers | Config flow in the UI |
-| Commits | 206 (on GitHub from March 2026) | 450 (by 9 December 2026) |
-| Size | `battmind.py` grew from 7,448 to 9,080 lines, plus CJP's modules | About 32,000 lines of Python and 91 test files |
+| Commits | 206 (on GitHub from March 2026) | 525 (by v1.4.4, 20 December 2026) |
+| Size | `battmind.py` grew from 7,448 to 9,080 lines, plus CJP's modules | About 39,000 lines of Python and 113 test files |
 
 ## Chapter 1: PyScript (April 2025 – October 2026)
 
@@ -72,7 +75,7 @@ BattMind shared CJP's limits: one large file, `input_*` helpers, YAML files and 
 
 ## Chapter 2: A native integration (October 2026 onwards)
 
-[BattMind-Integration](https://github.com/dezito/BattMind-Integration) was released as v1.0.0 on 23 October 2026, the same day as the CJP integration. In seven weeks it has had 450 commits and 23 versions, up to v1.3.4 on 9 December 2026. November 2026 alone had 224 commits.
+[BattMind-Integration](https://github.com/dezito/BattMind-Integration) was released as v1.0.0 on 23 October 2026, the same day as the CJP integration. In its first two months it had 525 commits and 29 versions, not counting the betas, up to v1.4.4 on 20 December 2026. November 2026 alone had 224 commits.
 
 The rewrite changed the foundation, the same way as for CJP:
 
@@ -81,7 +84,7 @@ The rewrite changed the foundation, the same way as for CJP:
 - **A real code structure.** The single file became packages: `engine` (planner, optimiser, pricing, energy, history, analysis, what-if), `coordinator`, `prices`, `flow` (setup) and `management`.
 - **Its own worker thread.** The plan is calculated in its own thread without blocking Home Assistant.
 - **[Migration from PyScript](migration.md).** The setup reads the old configuration and database files but never changes them.
-- **Tests and CI.** 91 test files, Ruff checks, and test runs against the latest Home Assistant release.
+- **Tests and CI.** 113 test files, Ruff checks, and test runs against the latest Home Assistant release.
 - **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar, in Danish, English, German, Polish and Ukrainian.
 
 ### Built together with Claude
@@ -122,6 +125,18 @@ Like CJP, the integration was built together with Claude, Anthropic's AI assista
 - A consumption forecast per weekday, and charges and sales that follow 15-minute price periods.
 - v1.3.4 works with Cable Juice Planner 2.0.
 
+### v1.3.5 – v1.4.4 (11 – 20 December 2026)
+
+- [Extra consumption for a period](how-it-works.md#extra-consumption-for-a-period): tell BattMind that the house will use more than usual, and see what the plan does about it and what it costs.
+- [Main fuse](main-fuse.md): a live limit for charging from the grid, shared by several batteries and with CJP's cars, with a choice of whether the home battery or the cars come first. It also has a limit for the cars while the grid is gone.
+- [Flexible load](flexible-load.md): a pool pump, a water heater or a washing machine runs its hours in the cheapest part of a daily window. With it, BattMind plans more than the battery.
+- [Export stop at negative sell prices](actions.md#export-stop-at-negative-sell-prices): a sensor that says when selling costs money, and a blueprint that runs your own actions to stop the export.
+- [Set up with an AI assistant](ai-setup.md): a prompt to paste into an AI chat of your own, which then guides you through the setup.
+- One live notification on the phone while the battery charges from the grid or sells.
+- A guide for [Victron (GX with ESS)](inverters/victron-gx.md), checked against the source but not tested.
+- The dashboard's cards can be used [on your own dashboard](dashboard-analysis.md#using-the-cards-on-your-own-dashboard), and the analysis shows [what the solar panels and the battery save](dashboard-analysis.md#solar-panels-and-battery-together), each and together.
+- A [roadmap](roadmap.md) for what may come, such as an electric car as a battery.
+
 ## BattMind and CJP today
 
-BattMind and CJP are still siblings. They were released as integrations on the same day, share parts of their code, and [work together](cookbook.md#together-with-cable-juice-planner-ev): BattMind leaves CJP's chargers out of the house consumption and takes the charging plans of its cars into account.
+BattMind and CJP are still siblings. They were released as integrations on the same day, share parts of their code, and [work together](cookbook.md#together-with-cable-juice-planner-ev): BattMind leaves CJP's chargers out of the house consumption and takes the charging plans of its cars into account. Since December 2026 they can also share the house's [main fuse](main-fuse.md#together-with-cable-juice-planner).
