@@ -245,7 +245,7 @@ def test_the_view_has_the_charts_only_when_they_can_be_drawn() -> None:
     assert view(simulation(module_comparison=comparison))["module"]["payback_apex"] is None
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_the_series_names_follow_the_language(language: str) -> None:
     sizes = [{"battery_size": 0.0, "profit": 0.0, "bill": 1.0}, {"battery_size": 5.0, "profit": 10.0, "bill": 2.0}]
     result = view(simulation(range=sizes, module_comparison=module_comparison()), language)

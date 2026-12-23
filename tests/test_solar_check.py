@@ -213,7 +213,7 @@ def test_the_section_is_only_there_with_a_forecast() -> None:
     assert not any("solar_check" in card.get("content", "") for card in _settings_cards(""))
 
 
-@pytest.mark.parametrize("language", ['da', 'de', 'en', 'pl', 'uk'])
+@pytest.mark.parametrize("language", ['da', 'de', 'en', 'pl', 'uk', 'nl', 'sv', 'nb', 'fr', 'fi', 'es', 'it'])
 async def test_the_card_renders_in_every_language(hass: HomeAssistant, language: str) -> None:
     card = _solar_card(language)
     names = re.search(r"set sources = (\{.*?\}) %}", card)[1]

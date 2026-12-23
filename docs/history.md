@@ -85,7 +85,7 @@ The rewrite changed the foundation, the same way as for CJP:
 - **Its own worker thread.** The plan is calculated in its own thread without blocking Home Assistant.
 - **[Migration from PyScript](migration.md).** The setup reads the old configuration and database files but never changes them.
 - **Tests and CI.** 113 test files, Ruff checks, and test runs against the latest Home Assistant release.
-- **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar, in Danish, English, German, Polish and Ukrainian.
+- **[A ready-made dashboard](dashboard-analysis.md)** in the sidebar, in Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian.
 
 ### Built together with Claude
 

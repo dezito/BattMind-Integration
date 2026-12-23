@@ -412,7 +412,7 @@ def test_duration_rounds_to_whole_months_and_carries_into_years(years: float, ex
 
 
 def test_every_language_formats_the_view_without_missing_texts() -> None:
-    for language in ("da", "de", "en", "pl", "uk"):
+    for language in ("da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         result = view(simulation(module_comparison=module_comparison()), language)
         text = repr(result)
         assert "dashboard." not in text and "ui.what_if" not in text, language

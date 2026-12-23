@@ -234,17 +234,21 @@ def test_what_if_read_more_covers_the_entities_shown_beneath_it(language: str) -
     texts = load_texts(language)
     inputs_help = texts["dashboard.what_if_inputs_explain"]
     rules_help = texts["dashboard.what_if_rules_explain"]
-    prefix = "What-if – "
+
+    def label_of(name: str) -> str:
+        """The name without its "What-if – " (some languages translate the word)."""
+        return name.split(" – ", 1)[-1]
+
     for platform, keys in (
         ("number", WHAT_IF_INPUT_NUMBERS), ("switch", WHAT_IF_INPUT_SWITCHES),
     ):
         for key in keys:
-            label = names[f"{platform}.{key}"].removeprefix(prefix)
+            label = label_of(names[f"{platform}.{key}"])
             assert label in inputs_help, (language, key, label)
     assert names["switch.what_if_run"] in inputs_help  # one switch: on runs, off stops
     # the rules card: the rule selectors and settings are explained as groups, the text and the reset by name
-    assert names["text.what_if_exclude_sell_hours"].removeprefix(prefix) in rules_help
-    assert names["button.reset_what_if_settings"].removeprefix(prefix) in rules_help
+    assert label_of(names["text.what_if_exclude_sell_hours"]) in rules_help
+    assert label_of(names["button.reset_what_if_settings"]) in rules_help
     view = _what_if_view(language)
     markdown = [node["content"] for node in walk(view) if node.get("type") in ("markdown", "custom:battmind-markdown-card")]
     assert any(inputs_help in content for content in markdown)
@@ -509,7 +513,11 @@ def test_read_more_text_uses_spaced_bold_italic_labels() -> None:
     assert "Сер. кВт·год/год" in format_analysis_help_text("Перше речення. **Сер. кВт·год/год** — споживання.")
     assert load_texts("da")["dashboard.rules_explain"].startswith("Ladning pr. regel:")
     # the abbreviated "estimated gain" label of the rules table stays in one piece in every language
-    for language, label in {"da": "anslået gevinst", "de": "gesch. Gewinn", "en": "est. gain", "pl": "szac. zysk", "uk": "оцін. виграш"}.items():
+    labels = {
+        "da": "anslået gevinst", "de": "gesch. Gewinn", "en": "est. gain", "pl": "szac. zysk", "uk": "оцін. виграш",
+        "nl": "geschatte winst", "sv": "uppskattad vinst", "nb": "anslått gevinst", "fr": "gain estimé", "fi": "arvioitu hyöty", "es": "ganancia est.", "it": "guadagno stimato",
+    }
+    for language, label in labels.items():
         rules = format_analysis_help_text(load_texts(language)["dashboard.rules_explain"])
         assert f"**{label}** =" in rules, language
         assert len(rules.splitlines()) == 6, (language, rules)

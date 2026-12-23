@@ -168,7 +168,7 @@ const make = (cfg, hass) => { const card = new defined[tag('chart-card')](); car
 
   // the texts: every language has the same keys as English, and no form field is left without a label
   const langs = Object.keys(api.presetTxt);
-  check('the form texts are in every language', ['da', 'en', 'de', 'pl', 'uk'].every((l) => langs.includes(l)), langs);
+  check('the form texts are in every language', ['da', 'en', 'de', 'pl', 'uk', 'nl', 'sv', 'nb', 'fr', 'fi', 'es', 'it'].every((l) => langs.includes(l)), langs);
   const en = Object.keys(api.presetTxt.en).sort().join();
   // a regional language (en-GB) holds only the texts that differ from its language
   const regional = langs.filter((l) => l.includes('-'));

@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "battmind"
-LANGUAGE_FILES = {"da.json", "de.json", "en.json", "pl.json", "uk.json"}
+LANGUAGE_FILES = {f"{code}.json" for code in ("da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")}
 MIN_TEXT_KEYS = 700  # the real texts/ files have 732 keys each
 MIN_TRANSLATION_KEYS = 600  # the real translations/ files have 631 keys each
 PLACEHOLDER = re.compile(r"\{([a-zA-Z_0-9]+)\}")
@@ -118,3 +118,13 @@ def test_translations_have_the_same_placeholders_as_english() -> None:
     for name, path in _language_files(COMPONENT / "translations").items():
         reference = strings if name == "en.json" else english
         assert _placeholder_mismatches(reference, _load(path)) == [], name
+
+
+def test_the_short_month_names_are_unique_in_every_language() -> None:
+    from custom_components.battmind.engine.analysis.helpers import MONTH_NAMES
+    from custom_components.battmind.utils.formatting import short_month
+
+    texts = Path(__file__).parents[1] / "custom_components" / "battmind" / "texts"
+    for path in sorted(texts.glob("*.json")):
+        names = json.loads(path.read_text(encoding="utf-8"))["ui"]["calendar"]["month_names"]
+        assert len({short_month(names[month]).lower() for month in MONTH_NAMES}) == 12, path.name

@@ -331,7 +331,7 @@ async def test_the_test_result_is_clicked_open_and_stays_open_while_the_test_run
     assert _shown(hass, card).startswith("<details open><summary>Show the test result</summary>")
 
 
-@pytest.mark.parametrize("language", ['da', 'de', 'en', 'pl', 'uk'])
+@pytest.mark.parametrize("language", ['da', 'de', 'en', 'pl', 'uk', 'nl', 'sv', 'nb', 'fr', 'fi', 'es', 'it'])
 async def test_the_cards_of_every_language_render_and_name_every_provider(hass: HomeAssistant, language: str) -> None:
     card = _settings_card(language, "price_check")
     names = ast.literal_eval(re.search(r"set names = (\{.*?\}) %}", card)[1])

@@ -29,7 +29,7 @@ from .conftest import BATTERY_FLOW, async_advance, async_unload_and_join
 from .test_grid_limit import SENSOR, _load, _phases, _site
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "battmind"
-LANGUAGES = ("da", "de", "en", "pl", "uk")
+LANGUAGES = ("da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
 PHASES = {f"phase_l{i}_entity_id": f"sensor.site_l{i}" for i in (1, 2, 3)}
 OPTIONS = {**SITE_DEFAULTS, **PHASES}  # 25 A per phase, margin 1 A, 230 V, the protection on
 

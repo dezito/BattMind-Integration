@@ -1,0 +1,2346 @@
+{
+  "config": {
+    "step": {
+      "flexible_load": {
+        "title": "Carga flexible",
+        "description": "Una carga que puede funcionar cuando sea más barata dentro de una ventana diaria: una bomba de piscina, un calentador de agua, una lavadora. BattMind planifica su hora de funcionamiento según los precios de electricidad publicados de la batería doméstica elegida, y pone en encendido el sensor binario `binary_sensor.PREFIX_run_now` mientras la carga debe funcionar. BattMind nunca conmuta la carga: tu propia automatización sigue al sensor binario.\n\n**El prefijo de entidad** se usa en los ids de entidad de la carga. No se puede cambiar después.",
+        "data": {
+          "entity_prefix": "Prefijo de entidad",
+          "name": "Nombre",
+          "battery_entry_id": "Precios de",
+          "hours": "Tiempo de funcionamiento por ventana",
+          "window_start": "Inicio de la ventana",
+          "window_end": "Fin de la ventana",
+          "min_run_minutes": "Tiempo de funcionamiento mínimo",
+          "contiguous": "De una vez",
+          "max_starts": "Arranques máximos por ventana",
+          "running_entity_id": "Sensor de funcionamiento (opcional)",
+          "power_kw": "Potencia en kW (opcional)"
+        },
+        "data_description": {
+          "entity_prefix": "Por ejemplo pool_pump o water_heater. No lo usa otra entrada de BattMind.",
+          "name": "Se muestra como nombre del dispositivo, por ejemplo Bomba de piscina.",
+          "battery_entry_id": "La batería doméstica cuyos precios de electricidad se usan (solo los precios publicados, con su reembolso). Sin ellos no hay plan y el sensor binario se queda apagado.",
+          "hours": "Cuánto tiempo debe funcionar la carga en cada ventana (de 0,25 a 24 horas, en pasos de 0,25).",
+          "window_start": "Cuándo empieza la ventana cada día. Con el mismo inicio y fin es el día entero.",
+          "window_end": "Cuando termina la ventana. Un final anterior al inicio cruza la medianoche (por ejemplo de 22:00 a 06:00).",
+          "min_run_minutes": "Una vez iniciada, una ejecución dura al menos este tiempo, también cuando los precios posteriores aún no se conocen. 0 = sin mínimo.",
+          "contiguous": "Ejecutar todas las horas en un solo bloque.",
+          "max_starts": "Los arranques máximos por ventana. 0 = sin límite.",
+          "running_entity_id": "Un interruptor, sensor binario, booleano de entrada o luz que está encendido mientras la carga funciona: el tiempo que está encendido cuenta como tiempo de funcionamiento. Sin él, cuenta el tiempo en que está encendido el sensor binario Ejecutar ahora.",
+          "power_kw": "La potencia de la carga mientras funciona. Con ella BattMind muestra el coste y la energía planificados de las ejecuciones que quedan. El plan no cambia. Déjalo vacío si no hay ninguna."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Previsión solar",
+        "description": "¿Qué previsión solar usas? Sin paneles solares ni previsión, elige Sin previsión.\n\n🧪 = aún no confirmada con datos reales. Puedes elegirla igualmente: compara la previsión en el panel tras la configuración.",
+        "data": {
+          "solar_forecast_source": "Previsión solar"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Previsión solar",
+        "description": "¿Qué previsión solar usas? Sin paneles solares ni previsión, elige Sin previsión.\n\n🧪 = aún no confirmada con datos reales. Puedes elegirla igualmente: compara la previsión en el panel tras la configuración.\n\n**{stored_sensor}** está elegido ahora, pero no se reconoce como una de estas previsiones. Elige la previsión que quieres usar.",
+        "data": {
+          "solar_forecast_source": "Previsión solar"
+        }
+      },
+      "user": {
+        "title": "Añadir BattMind",
+        "description": "Añade una batería doméstica, el fusible principal que comparten todas las baterías (y los coches de Cable Juice Planner), o una carga flexible (una bomba de piscina, un calentador de agua …) que funciona en la parte más barata de una ventana diaria. El fusible principal se añade una sola vez; una carga flexible necesita una batería doméstica, cuyos precios usa.",
+        "menu_options": {
+          "battery": "Batería doméstica",
+          "site": "Fusible principal",
+          "flexible_load": "Carga flexible (bomba de piscina, calentador de agua …)"
+        }
+      },
+      "battery": {
+        "title": "Añadir BattMind",
+        "description": "BattMind planifica cuándo debe cargar la batería doméstica desde la red, descargarse o vender, según los precios, el consumo y la previsión solar. El plan se publica como sensores que usas en tus propias automatizaciones.\n\n**El prefijo de entidad** se usa en cada id de entidad, por ejemplo `sensor.PREFIX_powerwall_action`. Usa un prefijo distinto para cada instancia (y otro distinto del de la versión PyScript si ambas se ejecutan). No se puede cambiar después.",
+        "data": {
+          "entity_prefix": "Prefijo de entidad",
+          "language": "Idioma",
+          "dashboard_icon": "Icono en la barra lateral"
+        },
+        "data_description": {
+          "entity_prefix": "Por ejemplo battmind, battmind_ha o garage_battery",
+          "language": "Idioma usado para los nombres de entidad, la vista general, el historial de carga, la regla de carga y las notificaciones.",
+          "dashboard_icon": "Icono del panel en la barra lateral, por ejemplo mdi:home-battery. Déjalo vacío para el icono predeterminado."
+        }
+      },
+      "site": {
+        "title": "Fusible principal",
+        "description": "El fusible principal de la casa, compartido por todas las baterías de BattMind. Con **Proteger el fusible principal** activado, el sensor *Límite de carga de la red* de cada batería muestra la mayor potencia que puede tomar de la red en ese momento, para que las baterías juntas se mantengan dentro del fusible (el margen se reparte según su potencia de carga), y la conexión a la red de Cable Juice Planner usa este fusible, margen, tensión y estos sensores de fase en lugar de los suyos. Desactivado, no se limita nada y Cable Juice Planner usa sus propios ajustes.",
+        "data": {
+          "fuse_protection": "Proteger el fusible principal",
+          "fuse_l1": "Fusible principal L1",
+          "fuse_l2": "Fusible principal L2",
+          "fuse_l3": "Fusible principal L3",
+          "margin": "Margen",
+          "voltage": "Tensión de fase",
+          "phase_l1_entity_id": "Sensor de fase L1",
+          "phase_l2_entity_id": "Sensor de fase L2",
+          "phase_l3_entity_id": "Sensor de fase L3",
+          "home_battery_priority": "Prioridad de la batería doméstica",
+          "grid_available_entity_id": "Red disponible (funcionamiento en isla)",
+          "offgrid_limit": "Límite en isla"
+        },
+        "data_description": {
+          "fuse_protection": "Limita la carga desde la red de cada batería, y la de los coches de Cable Juice Planner, al fusible principal menos el margen. Necesita un sensor de fase en cada fase.",
+          "fuse_l1": "El fusible principal de la fase (A).",
+          "fuse_l2": "El fusible principal de la fase (A).",
+          "fuse_l3": "El fusible principal de la fase (A).",
+          "margin": "Corriente que se mantiene libre por debajo del fusible en cada fase (A).",
+          "voltage": "Se usa para convertir entre corriente y potencia.",
+          "phase_l1_entity_id": "Corriente (A, mA), potencia (W, kW) o potencia aparente (VA, kVA, mVA) de la fase en el contador principal (por ejemplo un lector HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no es una lectura. Sin una lectura en los últimos 5 minutos, el límite es 0.",
+          "phase_l2_entity_id": "Corriente (A, mA), potencia (W, kW) o potencia aparente (VA, kVA, mVA) de la fase en el contador principal (por ejemplo un lector HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no es una lectura. Sin una lectura en los últimos 5 minutos, el límite es 0.",
+          "phase_l3_entity_id": "Corriente (A, mA), potencia (W, kW) o potencia aparente (VA, kVA, mVA) de la fase en el contador principal (por ejemplo un lector HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no es una lectura. Sin una lectura en los últimos 5 minutos, el límite es 0.",
+          "home_battery_priority": "Si la carga de las baterías domésticas desde la red o la de los coches de Cable Juice Planner recibe primero la corriente. Batería doméstica primero: la batería puede tomar la corriente de los coches que cargan, que entonces se limitan. Coches urgentes primero: un coche por debajo del mínimo diario o con un viaje próximo va antes que la batería. Coches primero: la batería solo recibe lo que dejan los coches.",
+          "grid_available_entity_id": "Opcional: un sensor binario que está encendido mientras hay red y apagado cuando falta (un sensor de plantilla puede invertir un sensor de fallo o de isla). Solo cuenta un apagado explícito: no disponible o desconocido no cambia nada. Lo usa Cable Juice Planner y se muestra en los sensores del fusible principal; BattMind en sí no cambia nada.",
+          "offgrid_limit": "La corriente máxima por fase (A) que los coches de Cable Juice Planner pueden tomar cuando falta la red: lo que puede dar la salida de respaldo del inversor, menos lo que necesita la propia casa. Mientras el sensor de arriba está apagado, los coches pueden tomar como máximo esto cuando es menor que el fusible principal. 0 = sin límite de isla. Lo usa Cable Juice Planner y se muestra en los sensores del fusible principal; BattMind en sí no cambia nada."
+        }
+      },
+      "import_legacy": {
+        "title": "Importar desde la versión PyScript",
+        "description": "Instalaciones de BattMind PyScript encontradas en la carpeta de configuración:\n{files}\n\nElige una desde la que importar (puede tener otro prefijo distinto de **{prefix}**). Los ajustes se usan como predeterminados en las páginas siguientes, y las bases de datos (historial de carga, consumo, precios, solar) se copian en el primer arranque. Los archivos de PyScript solo se leen, nunca se cambian: ambas versiones pueden funcionar a la vez.",
+        "data": {
+          "import_source": "Importar desde"
+        }
+      },
+      "country": {
+        "title": "País",
+        "description": "Elige el país al que corresponden los precios de la electricidad. La página siguiente ofrece los proveedores de precios que tienen precios en este país. Se sugiere el país de Home Assistant; una copia de seguridad restaurada o una importación muestra el suyo propio.",
+        "data": {
+          "price_country": "País"
+        },
+        "data_description": {
+          "price_country": "Decide qué proveedores de precios se pueden elegir. Se puede cambiar más adelante en General."
+        }
+      },
+      "price_provider": {
+        "title": "Precios de la electricidad",
+        "description": "Elige uno o más.\n\n**Con varios,** cada hora usa el primero de este orden que tenga precio (un precio real siempre va antes que una previsión):\n{priority}\n\n🧪 Aún no confirmado con datos reales en {country}. Puedes elegirlo igualmente: comprueba los precios tras la configuración.\n\n**No disponible en {country}:** {unavailable}\nEl país se puede cambiar en General tras la configuración.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Precios y previsión",
+            "description": "Estos pueden dar una previsión. Algunos necesitan activarla en su propia integración.",
+            "data": {
+              "providers": "Proveedores"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Solo precios (hoy y mañana)",
+            "description": "Sin previsión: elige también al menos uno en Precios y previsión.",
+            "data": {
+              "providers": "Proveedores"
+            }
+          }
+        }
+      },
+      "battery_entities": {
+        "title": "Batería doméstica - sensores",
+        "description": "Los sensores que BattMind lee de tu batería doméstica o de tu inversor.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Nivel de batería",
+          "powerwall_watt_flow_entity_id": "Flujo de potencia de la batería",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Sensor con el estado de carga de la batería doméstica en porcentaje (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Sensor con la potencia que entra o sale de la batería (W o kW). Se espera: positiva al descargar, negativa al cargar. Consejo: bloquea la descarga de la batería mientras el VE carga.",
+          "battery_temperature_entity_id": "Sensor de temperatura opcional. Si está configurado, BattMind detiene la batería fuera del rango seguro o mientras el sensor no está disponible."
+        }
+      },
+      "battery_specs": {
+        "title": "Batería doméstica - especificaciones",
+        "description": "Se usa para convertir entre % y kWh, para limitar el plan y para calcular lo que cuesta la energía de la batería.",
+        "data": {
+          "powerwall_battery_size": "Capacidad útil",
+          "powerwall_battery_level_min": "Nivel mínimo",
+          "powerwall_battery_level_max": "Nivel máximo",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Potencia máx. de carga",
+          "powerwall_discharging_power": "Potencia máx. de descarga",
+          "powerwall_charge_discharge_loss": "Pérdida de carga y descarga",
+          "use_charge_discharge_loss_from_history": "Usar la pérdida medida",
+          "battery_charging_efficiency_curve": "Curva de eficiencia de carga (opcional)",
+          "battery_discharging_efficiency_curve": "Curva de eficiencia de descarga (opcional)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Capacidad útil de la batería doméstica.",
+          "powerwall_battery_level_min": "BattMind nunca planifica por debajo de este nivel (la reserva que mantienes en la batería).",
+          "powerwall_battery_level_max": "BattMind nunca planifica cargar por encima de este nivel.",
+          "battery_temperature_min": "Detén la carga y la descarga por debajo de esta temperatura. Usa el límite del fabricante de la batería.",
+          "battery_temperature_max": "Detén la carga y la descarga por encima de esta temperatura. Usa el límite del fabricante de la batería.",
+          "powerwall_charging_power_limit": "La mayor potencia con la que carga la batería. Se usa para calcular cuántos kWh se pueden cargar por hora.",
+          "powerwall_discharging_power": "La potencia máxima con la que se descarga la batería. Limita cuánto se puede vender por hora.",
+          "powerwall_charge_discharge_loss": "Pérdida de ida y vuelta como fracción: 0,1 = 10 % de pérdida. Se suma al precio de la energía de la batería.",
+          "use_charge_discharge_loss_from_history": "Usa en su lugar la pérdida de ida y vuelta medida en la página de Análisis (se usa una vez que los días medidos allí han cargado 6 ciclos completos).",
+          "battery_charging_efficiency_curve": "Asigna a la potencia de carga en CA en W una eficiencia en porcentaje, por ejemplo 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpola entre los puntos. Déjalo vacío para que BattMind mida la curva por sí mismo (se usa la pérdida de ida y vuelta hasta que haya suficientes mediciones).",
+          "battery_discharging_efficiency_curve": "Asigna a la potencia de descarga en CA en W una eficiencia en porcentaje, por ejemplo 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpola entre los puntos. Déjalo vacío para que BattMind mida la curva por sí mismo (se usa la pérdida de ida y vuelta hasta que haya suficientes mediciones)."
+        }
+      },
+      "battery_actions": {
+        "title": "Batería doméstica - modos controlables",
+        "description": "BattMind planifica con estos modos de batería (el sensor Acción de la batería doméstica). Si tu inversor no puede ejecutar un modo, selecciónalo aquí. BattMind entonces nunca lo planifica, y las reglas que lo necesitan se desactivan. El funcionamiento normal (discharge_allowed) y la parada de seguridad por temperatura se usan siempre. Deja todo sin seleccionar si la batería puede ejecutar todos los modos.",
+        "data": {
+          "unsupported_actions": "Modos que la batería no puede ejecutar"
+        },
+        "data_description": {
+          "unsupported_actions": "Carga desde la red: las reglas de carga desde la red están desactivadas (periodos más baratos, periodos más caros, nivel máximo requerido, precios negativos, comprar para vender). Forzar descarga: vender desde la batería está desactivado (maximizar beneficio, vender kWh sobrantes, antes del sol, comprar para vender); la energía antigua solo se usa, no se vende. Carga solo solar: retener la energía para más tarde está desactivado (solo beneficio, priorizar por coste de energía, maximizar beneficio). Bloquear la carga solar: optimizar la carga solar está desactivado. Los interruptores conservan su valor, pero cuentan como apagados."
+        }
+      },
+      "grid_fuse": {
+        "title": "Fusible principal",
+        "description": "Cómo se sitúa esta batería tras el fusible principal. El fusible, el margen y los sensores de fase se configuran en el **Fusible principal** de BattMind (Añadir integración → BattMind → Fusible principal), que comparten todas las baterías. El sensor *Límite de carga de la red* muestra la mayor potencia que la batería puede tomar de la red en ese momento. Tu automatización carga con ella (en la plantilla: `grid_charge_power`); cuando es 0, la plantilla ejecuta *Solo carga solar* en lugar de cargar desde la red. El plan no cambia por ello.\n\nSin un fusible principal protegido, el sensor muestra la potencia máxima de carga.",
+        "data": {
+          "grid_battery_phases": "La batería carga en",
+          "grid_min_power": "Potencia mínima de carga"
+        },
+        "data_description": {
+          "grid_battery_phases": "Tres fases (la misma corriente en cada una), o la única fase en la que está un inversor monofásico.",
+          "grid_min_power": "Por debajo de esta potencia el límite es 0 y la batería no carga desde la red (muchos inversores no pueden cargar con muy poca potencia)."
+        }
+      },
+      "consumption": {
+        "title": "Consumo de la casa",
+        "description": "BattMind guarda el consumo por hora y predice cuánto debe cubrir la batería en los próximos días.\n\nCargadores de Cable Juice Planner encontrados: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Consumo de la casa",
+          "ignore_consumption_from_entity_ids": "Ignorar el consumo de",
+          "ignore_cjp_chargers": "Ignorar los cargadores de Cable Juice Planner"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Sensor con el consumo de la casa (W/kW), no la importación de la red. El historial se usa para predecir el consumo por hora.",
+          "ignore_consumption_from_entity_ids": "Sensores de potencia que se restan del consumo de la casa, por ejemplo cargadores de VE que no deben cubrirse con la batería.",
+          "ignore_cjp_chargers": "Resta la potencia de carga de los cargadores de tus coches de Cable Juice Planner del consumo de la casa, también para los coches añadidos después. Un cargador que también está en la lista de arriba se resta una sola vez. Desactívalo si tu sensor de consumo de la casa no incluye los cargadores."
+        }
+      },
+      "detection_review": {
+        "title": "Revisa los ajustes de batería y consumo",
+        "description": "Sugerido a partir del historial registrado de los sensores de batería y de consumo de la casa, hacia atrás lo necesario. Revisa los números; puedes cambiarlo todo.\n\nEntre paréntesis: h = horas de datos continuos, n = cambios de sentido de la batería comparados, y hasta dónde se encontró.\n\n✅ = activado, ⬜ = desactivado, ❔ = no se pudo determinar (también cuando la carga y la descarga no apuntan al mismo tipo de sensor): se mantiene el valor actual. No se vuelve a buscar nada mientras los sensores no cambien; marca *Detectar de nuevo* para hacerlo.\n\n**Signo de la potencia de la batería** {invert_mark} ({invert_window})\nEl nivel de batería pasó de {soc_start} a {soc_end} % mientras la potencia media de la batería era {power_avg} W. Un nivel que sube con potencia positiva significa que positivo = carga: activa *Invertir el flujo de potencia*.\n\n**El consumo incluye la carga** {charging_mark} ({charging_window})\nAlrededor de los momentos en que la batería empezó o paró de cargar, el consumo de la casa fue de {c_charging} W mientras cargaba {p_charging} W, frente a {c_idle_charging} W justo antes o después, cuando estaba parada. Un salto de aproximadamente la potencia de carga significa que lo incluye; ningún salto significa que no lo incluye.\n\n**El consumo incluye la descarga** {discharging_mark} ({discharging_window})\nAlrededor de los momentos en que la batería empezó o paró de descargarse, el consumo de la casa fue de {c_discharging} W mientras se descargaba {p_discharging} W, frente a {c_idle_discharging} W justo antes o después, cuando estaba parada. Una caída de aproximadamente la potencia de descarga significa que no lo incluye; ninguna caída significa que sí lo incluye (si la casa usa al menos lo que da la batería).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Invertir el flujo de potencia",
+          "power_consumption_entity_id_include_powerwall_charging": "Incluye la carga de la batería",
+          "power_consumption_entity_id_include_powerwall_discharging": "Incluye la descarga de la batería",
+          "redetect": "Detectar de nuevo"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Actívalo si tu sensor es positivo al cargar y negativo al descargar.",
+          "power_consumption_entity_id_include_powerwall_charging": "Actívalo si el sensor de consumo incluye la potencia usada para cargar la batería.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Actívalo si el sensor de consumo ya incluye el consumo que cubre la batería.",
+          "redetect": "Vuelve a mirar el registro de los tres sensores y pone lo que encuentra en los ajustes de arriba. No se guarda nada hasta que continúes sin ello."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Sensores de la integración [Energi Data Service]({eds_url}). Activa Carnot (previsión de precios de AI) en Energi Data Service para planificar más allá de los precios publicados.",
+        "data": {
+          "energidataservice_buy_entity_id": "Precio de compra",
+          "energidataservice_sell_entity_id": "Precio de venta (opcional)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "El sensor de Energi Data Service con el precio total incl. tarifas (atributos raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "Un sensor de Energi Data Service aparte para el precio de venta. Vacío = se usa el precio de compra menos las tarifas."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Sensores de la integración Energy Price Forecast (precios y previsiones para la mayor parte de Europa). Elige su sensor de precio minorista como precio de compra: da los precios publicados de hoy y de mañana y la previsión después. Elige su sensor de precio mayorista como precio de venta. Los precios deben ir por kWh en la moneda (no en céntimos ni peniques); un precio por MWh se convierte a kWh.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Precio de compra (sensor de precio minorista)",
+          "energypriceforecast_sell_entity_id": "Precio de venta"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "El sensor de Energy Price Forecast con el precio minorista, incluidos el margen del suministrador, los impuestos y el cargo de red. En Energy Price Forecast se llama “Current retail price”, que solo existe si el precio minorista (“Estimate” o “Own formula” en “Retail price”) está activado allí",
+          "energypriceforecast_sell_entity_id": "El sensor de Energy Price Forecast con el precio mayorista. El precio de venta es este precio menos la comisión de venta (el precio minorista es más alto que lo que paga una venta, así que no se usa como precio de venta). En Energy Price Forecast se llama “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "El sensor de precio de la integración Spot Forecast (precios spot y previsión de 6 días para Alemania, Luxemburgo, Países Bajos y el sur de Noruega). Da el precio mayorista sin IVA, sin cargos de red y sin el margen del suministrador: el precio de compra se obtiene a partir de él con el IVA y el recargo que introduces en la página de tarifas. Elige el sensor “Price” de tu zona. El precio debe estar en EUR/kWh.",
+        "data": {
+          "spotforecast_buy_entity_id": "Sensor de precio"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "El sensor de Spot Forecast con el precio (su entidad termina en _price). Contiene los precios publicados de hoy y de mañana y la previsión de los días siguientes."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "El sensor de previsión de la integración Elprisprognos (precios spot y previsión de 7 días para las zonas suecas SE1–SE4). Da el precio spot sin IVA: el precio de compra se obtiene a partir de él con el IVA y el recargo que introduces en la página de tarifas. El IVA propio y los costes adicionales de Elprisprognos no se usan.",
+        "data": {
+          "elprognos_buy_entity_id": "Sensor de previsión"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "El sensor de Elprisprognos “Elpris prognos SE3”. Su atributo contiene los precios publicados de hoy y de mañana y la previsión posterior."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "Los sensores de la integración Wattcast (precios spot y previsión de 7 días para Finlandia, Estonia, Letonia y Lituania). Dan el precio en ct/kWh sin IVA, sin cargos de red y sin el margen del suministrador: el precio de compra se obtiene a partir de él con el IVA y el recargo que introduces en la página de tarifas. Wattcast es la única fuente que puede dar ct/kWh; los precios se leen como euros.",
+        "data": {
+          "wattcast_buy_entity_id": "Sensor de precio (hora)",
+          "wattcast_forecast_entity_id": "Sensor de previsión"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "El sensor de Wattcast “Price (hour)” o “Price”. Contiene los precios de hoy y de mañana.",
+          "wattcast_forecast_entity_id": "El sensor de Wattcast “Forecast”. Indica qué precios están publicados (known_until) y contiene la previsión de los días posteriores a mañana."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "Sensores de la integración EPEX Spot (precios del mercado diario para Alemania, Austria, Países Bajos, Bélgica, Francia y más). Elige su sensor **Total Price** como precio de compra (incluye el recargo y el impuesto que configuras en EPEX Spot) y su sensor **Market Price** como precio de venta (el precio de bolsa). Los precios deben estar en moneda por kWh (€/kWh). Solo da hoy y mañana, así que elige también otro proveedor de precios con previsión. No las fuentes Tibber ni Energyforecast.de: sus precios no son el precio de bolsa.",
+        "data": {
+          "epexspot_buy_entity_id": "Precio de compra (Total Price)",
+          "epexspot_sell_entity_id": "Precio de venta (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "El sensor de EPEX Spot “Total Price”: el precio de bolsa con el recargo y el impuesto que configuras en EPEX Spot.",
+          "epexspot_sell_entity_id": "El sensor de EPEX Spot “Market Price”: el precio de bolsa sin recargo ni impuesto. El precio de venta es este precio menos la comisión de venta."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "El sensor de precio de la integración GE-Spot (precios del mercado diario de Nord Pool, ENTSO-E y otros, con tu IVA, tarifa e impuesto). Elige el sensor “Current Price” de tu zona, con el precio por kWh en la moneda (no en céntimos ni öre). Da hoy y mañana (mañana cuando esté completo): su precio es el precio de compra, y su precio de mercado (valor bruto) es el precio de venta cuando la fuente lo tiene. No tiene previsión, así que elige también otro proveedor de precios con previsión.",
+        "data": {
+          "gespot_buy_entity_id": "Sensor de precio (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "El sensor de GE-Spot “Current Price” de tu zona (su entidad termina con la zona, por ejemplo _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "Las tarifas de la integración Octopus Energy (Reino Unido, por ejemplo Agile): los eventos “Current Day Rates” y “Next Day Rates” contienen los precios de media hora en libras por kWh con IVA. Elige los dos de tu contador de importación. Si exportas a la red, elige también los dos del contador de exportación; sin tarifa de exportación, una venta no vale nada. Da hoy y mañana (mañana cuando Octopus lo haya publicado), así que elige también otro proveedor de precios con previsión.",
+        "data": {
+          "octopus_buy_entity_id": "Precio de compra: tarifas del día actual",
+          "octopus_buy_next_day_entity_id": "Precio de compra: tarifas del día siguiente",
+          "octopus_sell_entity_id": "Precio de venta: tarifas de exportación del día actual (opcional)",
+          "octopus_sell_next_day_entity_id": "Precio de venta: tarifas de exportación del día siguiente (opcional)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "El evento “Current Day Rates” del contador de importación de Octopus Energy.",
+          "octopus_buy_next_day_entity_id": "El evento “Next Day Rates” del contador de importación. Está vacío hasta que se publican las tarifas de mañana.",
+          "octopus_sell_entity_id": "El evento “Current Day Rates” del contador de exportación (su nombre incluye export). Déjalo vacío si no exportas.",
+          "octopus_sell_next_day_entity_id": "El evento “Next Day Rates” del contador de exportación."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Sensores de la integración Nord Pool de HACS (no el Nord Pool propio de Home Assistant, que no tiene filas de precio). Elige como precio de compra un sensor con el precio por kWh incluidos el IVA y los costes que configuras en él, y como precio de venta un segundo sensor sin IVA ni costes (el precio de bolsa): añade la integración dos veces, la segunda con el IVA desactivado. Los precios deben ir por kWh en la moneda (no en céntimos ni öre, ni por MWh). Da hoy y mañana, así que elige también otro proveedor de precios con previsión.",
+        "data": {
+          "nordpool_buy_entity_id": "Precio de compra (con IVA)",
+          "nordpool_sell_entity_id": "Precio de venta (sin IVA)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "El sensor de Nord Pool con el precio con IVA y tus costes.",
+          "nordpool_sell_entity_id": "El sensor de Nord Pool sin IVA ni costes (el precio de bolsa). El precio de venta es este precio menos la comisión de venta."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Sensores de la integración Strømligning. El precio de compra es obligatorio; los sensores de venta son necesarios para calcular un precio de venta exacto.\n\nStrømligning desactiva por defecto sus sensores sin IVA, y un sensor desactivado no se puede elegir aquí: actívalos antes en **Ajustes → Dispositivos y servicios → Entidades** (*Mostrar entidades desactivadas*). Las previsiones de precios también necesitan *Include price forecasts for the next week?* en las opciones de Strømligning.\n\n⚠️ Sensores de Strømligning desactivados, que no se pueden elegir aquí: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Precio de compra",
+          "stromligning_buy_tomorrow_available": "Precio de compra de mañana",
+          "stromligning_buy_forecasts": "Previsiones de precio de compra",
+          "stromligning_sell_current_price": "Precio de venta (opcional)",
+          "stromligning_sell_tomorrow_available": "Precio de venta de mañana (opcional)",
+          "stromligning_sell_forecasts": "Previsiones de precio de venta (opcional)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Precio actual de Strømligning con IVA (por ejemplo sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de compra.",
+          "stromligning_buy_forecasts": "Sensor de previsión de Strømligning: se usa para las horas en las que aún no se publica el precio real.",
+          "stromligning_sell_current_price": "Precio actual de Strømligning sin IVA para vender (por ejemplo el sensor ex_vat de 15 min). Activa la página de tarifas.",
+          "stromligning_sell_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de venta.",
+          "stromligning_sell_forecasts": "Sensor de previsión de Strømligning para el precio de venta."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Sensores de la integración Strømligning. El precio de compra es obligatorio; los sensores de venta son necesarios para calcular un precio de venta exacto.\n\nLas previsiones de precios también necesitan *Include price forecasts for the next week?* en las opciones de Strømligning.\n\n✅ Todos los sensores de Strømligning que se pueden elegir en esta página están activados.",
+        "data": {
+          "stromligning_buy_current_price": "Precio de compra",
+          "stromligning_buy_tomorrow_available": "Precio de compra de mañana",
+          "stromligning_buy_forecasts": "Previsiones de precio de compra",
+          "stromligning_sell_current_price": "Precio de venta (opcional)",
+          "stromligning_sell_tomorrow_available": "Precio de venta de mañana (opcional)",
+          "stromligning_sell_forecasts": "Previsiones de precio de venta (opcional)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Precio actual de Strømligning con IVA (por ejemplo sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de compra.",
+          "stromligning_buy_forecasts": "Sensor de previsión de Strømligning: se usa para las horas en las que aún no se publica el precio real.",
+          "stromligning_sell_current_price": "Precio actual de Strømligning sin IVA para vender (por ejemplo el sensor ex_vat de 15 min). Activa la página de tarifas.",
+          "stromligning_sell_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de venta.",
+          "stromligning_sell_forecasts": "Sensor de previsión de Strømligning para el precio de venta."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Sensores de la integración Strømligning. El precio de compra es obligatorio; los sensores de venta son necesarios para calcular un precio de venta exacto.\n\n⚠️ No se encontraron sensores de Strømligning para esta página. Configura antes la integración Strømligning.",
+        "data": {
+          "stromligning_buy_current_price": "Precio de compra",
+          "stromligning_buy_tomorrow_available": "Precio de compra de mañana",
+          "stromligning_buy_forecasts": "Previsiones de precio de compra",
+          "stromligning_sell_current_price": "Precio de venta (opcional)",
+          "stromligning_sell_tomorrow_available": "Precio de venta de mañana (opcional)",
+          "stromligning_sell_forecasts": "Previsiones de precio de venta (opcional)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Precio actual de Strømligning con IVA (por ejemplo sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de compra.",
+          "stromligning_buy_forecasts": "Sensor de previsión de Strømligning: se usa para las horas en las que aún no se publica el precio real.",
+          "stromligning_sell_current_price": "Precio actual de Strømligning sin IVA para vender (por ejemplo el sensor ex_vat de 15 min). Activa la página de tarifas.",
+          "stromligning_sell_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de venta.",
+          "stromligning_sell_forecasts": "Sensor de previsión de Strømligning para el precio de venta."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning - tarifas para vender",
+        "description": "Al vender, se restan las tarifas, los impuestos y el recargo del suministrador del precio, y después lo que cuesta vender: la tasa de venta más la tarifa de red de Energinet y la tarifa del sistema una vez más. Deja un campo vacío para usar 0.\n\nLos sensores de tarifa pueden estar desactivados en Strømligning, y entonces no se pueden elegir aquí: actívalos antes en **Ajustes → Dispositivos y servicios → Entidades** (*Mostrar entidades desactivadas*).\n\n⚠️ Sensores de Strømligning desactivados, que no se pueden elegir aquí: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Tarifa de transporte",
+          "stromligning_sell_electricity_tax": "Impuesto eléctrico",
+          "stromligning_sell_nettariff": "Tarifa de red",
+          "stromligning_sell_systemtariff": "Tarifa del sistema",
+          "stromligning_sell_surcharge": "Recargo del suministrador"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "La tarifa de distribución (transporte) de la compañía de red por periodo. Se resta al calcular el precio de venta (los días sin tarifa usan la misma hora del último día conocido).",
+          "stromligning_sell_electricity_tax": "Sensor del impuesto eléctrico. Se resta al calcular el precio de venta.",
+          "stromligning_sell_nettariff": "El sensor de la tarifa de red de Energinet. Se resta del precio de venta, y otra vez como coste de venta.",
+          "stromligning_sell_systemtariff": "Sensor de la tarifa del sistema. Se resta del precio de venta y, además, como coste de venta.",
+          "stromligning_sell_surcharge": "El recargo del suministrador sobre el precio spot. Se resta al calcular el precio de venta."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning - tarifas para vender",
+        "description": "Al vender, se restan las tarifas, los impuestos y el recargo del suministrador del precio, y después lo que cuesta vender: la tasa de venta más la tarifa de red de Energinet y la tarifa del sistema una vez más. Deja un campo vacío para usar 0.\n\n✅ Todos los sensores de Strømligning que se pueden elegir en esta página están activados.",
+        "data": {
+          "stromligning_sell_distribution": "Tarifa de transporte",
+          "stromligning_sell_electricity_tax": "Impuesto eléctrico",
+          "stromligning_sell_nettariff": "Tarifa de red",
+          "stromligning_sell_systemtariff": "Tarifa del sistema",
+          "stromligning_sell_surcharge": "Recargo del suministrador"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "La tarifa de distribución (transporte) de la compañía de red por periodo. Se resta al calcular el precio de venta (los días sin tarifa usan la misma hora del último día conocido).",
+          "stromligning_sell_electricity_tax": "Sensor del impuesto eléctrico. Se resta al calcular el precio de venta.",
+          "stromligning_sell_nettariff": "El sensor de la tarifa de red de Energinet. Se resta del precio de venta, y otra vez como coste de venta.",
+          "stromligning_sell_systemtariff": "Sensor de la tarifa del sistema. Se resta del precio de venta y, además, como coste de venta.",
+          "stromligning_sell_surcharge": "El recargo del suministrador sobre el precio spot. Se resta al calcular el precio de venta."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning - tarifas para vender",
+        "description": "Al vender, se restan las tarifas, los impuestos y el recargo del suministrador del precio, y después lo que cuesta vender: la tasa de venta más la tarifa de red de Energinet y la tarifa del sistema una vez más. Deja un campo vacío para usar 0.\n\n⚠️ No se encontraron sensores de Strømligning para esta página. Configura antes la integración Strømligning.",
+        "data": {
+          "stromligning_sell_distribution": "Tarifa de transporte",
+          "stromligning_sell_electricity_tax": "Impuesto eléctrico",
+          "stromligning_sell_nettariff": "Tarifa de red",
+          "stromligning_sell_systemtariff": "Tarifa del sistema",
+          "stromligning_sell_surcharge": "Recargo del suministrador"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "La tarifa de distribución (transporte) de la compañía de red por periodo. Se resta al calcular el precio de venta (los días sin tarifa usan la misma hora del último día conocido).",
+          "stromligning_sell_electricity_tax": "Sensor del impuesto eléctrico. Se resta al calcular el precio de venta.",
+          "stromligning_sell_nettariff": "El sensor de la tarifa de red de Energinet. Se resta del precio de venta, y otra vez como coste de venta.",
+          "stromligning_sell_systemtariff": "Sensor de la tarifa del sistema. Se resta del precio de venta y, además, como coste de venta.",
+          "stromligning_sell_surcharge": "El recargo del suministrador sobre el precio spot. Se resta al calcular el precio de venta."
+        }
+      },
+      "price_fees": {
+        "title": "Reembolso y tasas",
+        "description": "Importes por kWh en la moneda de los precios, que cambian lo que valen cargar, vender y usar la batería.",
+        "data": {
+          "refund": "Reembolso",
+          "sell_fee": "Comisión de venta",
+          "spot_vat": "IVA (precios spot)",
+          "spot_surcharge": "Recargo (precios spot)",
+          "powerwall_wear_cost_per_kwh": "Coste de desgaste"
+        },
+        "data_description": {
+          "refund": "Reembolso por kWh del estado, de la compañía de red o del suministrador. Se resta del precio de cada kWh comprado, nunca de un kWh vendido. 0 si no hay.",
+          "sell_fee": "La tasa por kWh que cobra el comprador de tu electricidad por comprarla. Se resta del precio de venta, junto con Energi Data Service y Strømligning, y con la tarifa de red y del sistema de Energinet, que también cuesta vender.",
+          "spot_vat": "El IVA en porcentaje que se suma al precio mayorista de los proveedores de precio spot. Sin valor por defecto: depende de tu país y de tu contrato.",
+          "spot_surcharge": "Lo que se suma por kWh al precio mayorista con IVA: cargo de red, impuestos y margen de tu suministrador (con IVA). Sin valor por defecto: con 0 el precio de compra sería demasiado bajo y el plan demasiado optimista. Tómalo de tu factura. Introdúcelo en la moneda del sensor de precio.",
+          "powerwall_wear_cost_per_kwh": "Coste de desgaste por kWh tomado de la batería (precio de la batería / vida útil esperada en kWh). Descargar debe ganar más que esto."
+        }
+      },
+      "solar": {
+        "title": "Paneles solares",
+        "description": "Opcional. Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`. Déjalo vacío sin solar.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW). Déjalo vacío si no tienes paneles solares.",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Paneles solares – Solcast PV Forecast",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast desactiva por defecto los sensores de previsión del día 3 y siguientes: actívalos en **Ajustes → Dispositivos y servicios → Entidades** (*Mostrar entidades desactivadas*) y activa *Detalle por hora* en *Desglose de atributos de la previsión* en las opciones de Solcast; si no, esos días se planifican sin Solcast.\n\n⚠️ Sensores de Solcast desactivados, que faltan, no están disponibles o no tienen detalle por hora: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Solcast PV Forecast"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Por ejemplo sensor.solcast_pv_forecast_forecast_today; los días siguientes se encuentran automáticamente. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Paneles solares – Solcast PV Forecast",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Todos los sensores de Solcast que se necesitan están activados.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Solcast PV Forecast"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Por ejemplo sensor.solcast_pv_forecast_forecast_today; los días siguientes se encuentran automáticamente. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Paneles solares – Forecast.Solar",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar se lee de su previsión solar para el panel de Energía; las horas que no cubre se planifican a partir de la previsión meteorológica y del historial solar guardado; una hora sin ninguna de las dos cuenta como sin sol.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Forecast.Solar"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Cualquiera de sus sensores; los planos de tejado de la misma fuente solar en el panel de energía se suman. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "solar_helios": {
+        "title": "Paneles solares – Helios Forecast",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast se lee de su previsión solar para el panel de Energía; las horas que no cubre se planifican a partir de la previsión meteorológica y del historial solar guardado; una hora sin ninguna de las dos cuenta como sin sol.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Helios Forecast"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Por ejemplo, sensor.helios_forecast_power_now. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "weather": {
+        "title": "Previsión del tiempo",
+        "description": "Se usa junto con el historial solar guardado para predecir el excedente solar. Funciona cualquier integración meteorológica que admita `weather.get_forecasts` (Met.no, AccuWeather, OpenWeather, …).",
+        "data": {
+          "hourly_service_entity_id": "Previsión por hora",
+          "daily_service_entity_id": "Previsión diaria"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Entidad meteorológica que admite previsiones por hora. La nubosidad, el UV y la temperatura se usan para estimar el excedente solar.",
+          "daily_service_entity_id": "Entidad meteorológica que admite previsiones diarias. Se usa para las horas que no cubre la previsión por hora."
+        }
+      },
+      "advanced": {
+        "title": "Planificación",
+        "description": "El planificador, las reglas y los umbrales se controlan desde las entidades de BattMind (interruptores y números); estos son los ajustes técnicos.",
+        "data": {
+          "days_to_predict": "Días a planificar",
+          "cron_interval": "Intervalo de planificación",
+          "dashboard": "Panel en la barra lateral",
+          "enable_diagnostic_file_log": "Registro de diagnóstico en archivo"
+        },
+        "data_description": {
+          "days_to_predict": "Número de días (incluido hoy) que cubren el plan de carga, la predicción de consumo y la predicción solar. Más días dan mejores decisiones sobre qué energía guardar, pero cuestan más CPU y dependen de las previsiones de precios.",
+          "cron_interval": "Minutos entre cada comprobación del plan. El plan solo se recalcula cuando cambian los precios, el nivel de batería o los ajustes.",
+          "dashboard": "Añade a la barra lateral un panel de BattMind ya hecho, con el plan, los precios, el historial y todos los ajustes de esta instancia. Sus tarjetas vienen con BattMind: no hacen falta tarjetas de HACS.",
+          "enable_diagnostic_file_log": "Escribe un registro detallado en battmind_{prefix}.log en la carpeta de configuración (2 MB por archivo, 3 rotaciones). Para resolver problemas."
+        }
+      },
+      "database": {
+        "title": "Almacenamiento de datos",
+        "description": "Cuánto historial guarda BattMind. Más historial da predicciones más estables, pero se adapta más despacio a los cambios.",
+        "data": {
+          "power_values_db_data_to_save": "Historial de consumo",
+          "solar_available_db_data_to_save": "Historial solar por tipo de tiempo",
+          "kwh_avg_prices_db_data_to_save": "Historial de precios",
+          "charging_history_db_data_to_save": "Historial de carga"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Número de días de consumo por hora que se guardan para la predicción de consumo. Con al menos 28 días, la previsión puede usar el mismo día de la semana (predeterminado 56 días = 8 semanas).",
+          "solar_available_db_data_to_save": "Número de mediciones del excedente solar que se guardan por hora y por puntuación del tiempo.",
+          "kwh_avg_prices_db_data_to_save": "Número de días de precios que se guardan. Se usan como precios de reserva cuando la integración de precios no está disponible.",
+          "charging_history_db_data_to_save": "Número de meses de historial de carga que se guardan (se muestra en el historial y se usa para el coste de la batería)."
+        }
+      },
+      "restore_backup": {
+        "title": "Restaurar desde una copia de seguridad",
+        "description": "Copias de seguridad de BattMind encontradas en **battmind_backups** (escritas por Exportar datos y cuando se elimina un dispositivo de BattMind).\n\nElige una para restaurarla como **{prefix}**: su configuración se usa como predeterminada en las páginas siguientes, y las bases de datos y los ajustes se restauran en el primer arranque.",
+        "data": {
+          "backup": "Restaurar"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Introduce un nombre.",
+      "battery_required": "Elige una de las baterías domésticas de BattMind.",
+      "invalid_hours": "Usa de 0,25 a 24 horas, en pasos de 0,25.",
+      "invalid_window": "Usa una hora del día como 22:00.",
+      "invalid_min_run": "Usa de 0 a 720 minutos.",
+      "invalid_power": "Usa más de 0 y como máximo 100 kW.",
+      "power_entities_exist": "Las entidades de coste y energía planificados de este prefijo ya existen por otra cosa. Renómbralas o elimínalas antes.",
+      "invalid_max_starts": "Usa de 0 a 10 (0 = sin límite).",
+      "window_too_short": "La ventana es más corta que el tiempo de funcionamiento.",
+      "price_sensor_required": "Elige este sensor. Si no lo tienes, envía de nuevo sin él para volver a los proveedores de precios.",
+      "price_sensor_not_chosen": "No se eligió un sensor de precio obligatorio. Desmarca el proveedor sin sensor, o mantenlo y elige el sensor en su página.",
+      "solcast_check_again": "Algunos sensores de Solcast del elegido no están listos (ver la lista). Envía de nuevo para continuar igualmente.",
+      "forecast_wrong_source": "Este sensor no es de la previsión solar elegida. Elige otro sensor, o borra el campo para volver a elegir la previsión.",
+      "forecast_sensor_missing": "No se eligió ningún sensor. Elige la previsión solar de nuevo o Sin previsión.",
+      "detection_recorder": "No se pudieron hacer las sugerencias: el Recorder no está en marcha, así que no hay historial. Se mantienen los valores actuales.",
+      "detection_timeout": "La lectura del historial tardó demasiado. Se mantienen los valores actuales; marca *Detectar de nuevo* para intentarlo otra vez.",
+      "detection_error": "No se pudo leer el historial. Se mantienen los valores actuales; marca *Detectar de nuevo* para intentarlo otra vez.",
+      "detection_data": "Los sensores no tienen historial utilizable (o es demasiado corto). Se mantienen los valores actuales.",
+      "detection_unit": "Un sensor de potencia tiene una unidad desconocida (no W, kW …), así que no se puede comparar el historial. Se mantienen los valores actuales.",
+      "detection_entities": "Elige primero los sensores.",
+      "invalid_prefix": "Usa de 1 a 50 letras minúsculas, dígitos o guiones bajos, empezando por una letra.",
+      "prefix_in_use": "Este prefijo ya lo usa otra entrada de BattMind.",
+      "prefix_entities_exist": "Ya existen entidades con este prefijo (por ejemplo de la versión PyScript). Elige otro prefijo para ejecutar ambas a la vez.",
+      "min_above_max": "El nivel mínimo debe ser menor que el nivel máximo.",
+      "invalid_icon": "Usa un nombre de icono como mdi:home-battery.",
+      "invalid_efficiency_curve": "Usa un objeto que asigne a una potencia superior a 0 W una eficiencia superior a 0 y como máximo del 100 por ciento.",
+      "price_unit_subunit": "Este sensor da el precio en céntimos o peniques (o, para Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot y Nord Pool, por MWh o Wh, y para Energy Price Forecast por Wh). Elige un sensor con el precio por kWh en la moneda (por ejemplo EUR/kWh). El sensor de precio de Wattcast debe dar ct/kWh; cualquier otra unidad es incorrecta para él.",
+      "price_sensor_not_retail": "Este no es el sensor de precio minorista. Elige el sensor de precio minorista de Energy Price Forecast como precio de compra (el precio mayorista es el precio de venta).",
+      "price_sensor_not_wholesale": "Este es el sensor de precio minorista. Elige el sensor de precio mayorista de Energy Price Forecast como precio de venta (el precio minorista es más alto que lo que paga una venta).",
+      "price_sensor_forecast_only": "Este sensor no tiene precios publicados para hoy en este momento, solo una previsión. Si Energy Price Forecast no publica precios para tu mercado (por ejemplo Finlandia o Gran Bretaña), pon un sensor de Nord Pool o ENTSO-E como “Own price source” en Energy Price Forecast (para el precio de compra, elige también “Own formula” en “Retail price” allí: la estimación no usa la fuente de precios propia) y elige de nuevo el sensor. Si no, vuelve a intentarlo cuando se publiquen los precios.",
+      "price_sensor_no_published": "Este sensor tiene filas de precio pero ninguna está publicada, así que probablemente no es el sensor de precio de la integración (o sus atributos no son los esperados). Elige el sensor de precio de la integración; para Wattcast, el sensor de precio y, como sensor de previsión, su sensor de previsión (no deben intercambiarse). Si el sensor acaba de empezar, vuelve a intentarlo cuando se publiquen los precios.",
+      "price_sensor_no_rows": "Este sensor no tiene filas de precio, así que no es el sensor de precio de la integración (el Nord Pool propio de Home Assistant, por ejemplo, no tiene ninguna). Elige el sensor de precio de la integración.",
+      "price_sensor_not_exchange": "Este sensor de EPEX Spot obtiene sus precios de una fuente que no da el precio de bolsa (Tibber da su propio precio total, Energyforecast.de una previsión). Elige un sensor de otra fuente, por ejemplo Awattar, ENTSO-E o Energy-Charts.",
+      "price_sensor_same_sensor": "El precio de venta necesita otro sensor que el precio de compra. Elige el sensor con el precio de mercado (sin IVA ni costes), o para Octopus Energy las tarifas de exportación.",
+      "price_sensor_wrong_role": "Este sensor no encaja en este campo: para EPEX Spot el precio de compra es el sensor “Total Price” y el de venta “Market Price”; para Octopus Energy el precio de compra es un evento de importación de electricidad y el de venta un evento de exportación, y el día debe coincidir (el actual o el siguiente).",
+      "price_currency_mismatch": "Este sensor está en otra moneda que los demás sensores de precio. Usa sensores de precio en una sola moneda (o desmarca el otro proveedor de precios).",
+      "no_price_provider": "Elige al menos un proveedor de precios.",
+      "price_provider_country": "Un proveedor de precios elegido no tiene precios en este país. Strømligning solo funciona en Dinamarca, y Energi Data Service en Dinamarca, Noruega, Suecia, Finlandia, Estonia, Letonia, Lituania, Francia, Países Bajos, Bélgica, Austria, Alemania y Luxemburgo. Elige un proveedor que tenga precios en este país, por ejemplo Energy Price Forecast (la mayor parte de Europa). Las integraciones de previsión spot: Spot Forecast en Alemania, Luxemburgo, Países Bajos y Noruega, Elprisprognos en Suecia y Wattcast en Finlandia, Estonia, Letonia y Lituania. EPEX Spot y GE-Spot: la mayor parte de Europa (GE-Spot también Australia y Estados Unidos). Octopus Energy: Gran Bretaña. Nord Pool: Dinamarca, Noruega, Suecia, Finlandia, los países bálticos, Francia, Países Bajos, Bélgica, Austria y Alemania.",
+      "price_provider_no_forecast": "Ninguno de los proveedores de precios elegidos da una previsión de precios, así que la planificación solo podría usar los precios de hoy y de mañana. Elige también otro proveedor de precios.",
+      "production_required": "Una previsión solar necesita un sensor de producción solar.",
+      "phase_sensor_required": "Elige un sensor de fase para cada fase mientras el fusible principal esté protegido.",
+      "fuse_below_margin": "El fusible debe ser mayor que el margen."
+    },
+    "abort": {
+      "no_battery": "Añade primero una batería doméstica: una carga flexible se planifica con los precios de electricidad de una batería doméstica de BattMind.",
+      "already_configured": "Ya configurado",
+      "site_exists": "El fusible principal ya está añadido: cámbialo en su propio Configurar."
+    }
+  },
+  "options": {
+    "step": {
+      "flexible_load": {
+        "title": "Carga flexible",
+        "description": "Cambia la carga flexible **{prefix}** (el prefijo de entidad se mantiene). La entrada se recarga al guardar y el plan se vuelve a calcular.",
+        "data": {
+          "name": "Nombre",
+          "battery_entry_id": "Precios de",
+          "hours": "Tiempo de funcionamiento por ventana",
+          "window_start": "Inicio de la ventana",
+          "window_end": "Fin de la ventana",
+          "min_run_minutes": "Tiempo de funcionamiento mínimo",
+          "contiguous": "De una vez",
+          "max_starts": "Arranques máximos por ventana",
+          "running_entity_id": "Sensor de funcionamiento (opcional)",
+          "power_kw": "Potencia en kW (opcional)"
+        },
+        "data_description": {
+          "name": "Se muestra como nombre del dispositivo, por ejemplo Bomba de piscina.",
+          "battery_entry_id": "La batería doméstica cuyos precios de electricidad se usan (solo los precios publicados, con su reembolso). Sin ellos no hay plan y el sensor binario se queda apagado.",
+          "hours": "Cuánto tiempo debe funcionar la carga en cada ventana (de 0,25 a 24 horas, en pasos de 0,25).",
+          "window_start": "Cuándo empieza la ventana cada día. Con el mismo inicio y fin es el día entero.",
+          "window_end": "Cuando termina la ventana. Un final anterior al inicio cruza la medianoche (por ejemplo de 22:00 a 06:00).",
+          "min_run_minutes": "Una vez iniciada, una ejecución dura al menos este tiempo, también cuando los precios posteriores aún no se conocen. 0 = sin mínimo.",
+          "contiguous": "Ejecutar todas las horas en un solo bloque.",
+          "max_starts": "Los arranques máximos por ventana. 0 = sin límite.",
+          "running_entity_id": "Un interruptor, sensor binario, booleano de entrada o luz que está encendido mientras la carga funciona: el tiempo que está encendido cuenta como tiempo de funcionamiento. Sin él, cuenta el tiempo en que está encendido el sensor binario Ejecutar ahora.",
+          "power_kw": "La potencia de la carga mientras funciona. Con ella BattMind muestra el coste y la energía planificados de las ejecuciones que quedan. El plan no cambia. Déjalo vacío si no hay ninguna."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Previsión solar",
+        "description": "¿Qué previsión solar usas? Sin paneles solares ni previsión, elige Sin previsión.\n\n🧪 = aún no confirmada con datos reales. Puedes elegirla igualmente: compara la previsión en el panel tras la configuración.",
+        "data": {
+          "solar_forecast_source": "Previsión solar"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Previsión solar",
+        "description": "¿Qué previsión solar usas? Sin paneles solares ni previsión, elige Sin previsión.\n\n🧪 = aún no confirmada con datos reales. Puedes elegirla igualmente: compara la previsión en el panel tras la configuración.\n\n**{stored_sensor}** está elegido ahora, pero no se reconoce como una de estas previsiones. Elige la previsión que quieres usar.",
+        "data": {
+          "solar_forecast_source": "Previsión solar"
+        }
+      },
+      "init": {
+        "title": "BattMind",
+        "description": "Elige qué cambiar. La integración se recarga al guardar.",
+        "menu_options": {
+          "menu_general": "General",
+          "menu_battery": "Batería doméstica",
+          "menu_grid_fuse": "Fusible principal",
+          "menu_consumption": "Consumo de la casa",
+          "menu_prices": "Precios de la electricidad",
+          "menu_solar": "Paneles solares, tiempo y aviso de tormenta",
+          "menu_advanced": "Planificación y almacenamiento de datos",
+          "menu_notifications": "Notificaciones push",
+          "backup": "Copia de seguridad (exportar / importar)"
+        }
+      },
+      "price_provider": {
+        "title": "Precios de la electricidad",
+        "description": "Elige uno o más.\n\n**Con varios,** cada hora usa el primero de este orden que tenga precio (un precio real siempre va antes que una previsión):\n{priority}\n\n🧪 Aún no confirmado con datos reales en {country}. Puedes elegirlo igualmente: comprueba los precios tras la configuración.\n\n**No disponible en {country}:** {unavailable}\nEl país se configura en General.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Precios y previsión",
+            "description": "Estos pueden dar una previsión. Algunos necesitan activarla en su propia integración.",
+            "data": {
+              "providers": "Proveedores"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Solo precios (hoy y mañana)",
+            "description": "Sin previsión: elige también al menos uno en Precios y previsión.",
+            "data": {
+              "providers": "Proveedores"
+            }
+          }
+        }
+      },
+      "general": {
+        "title": "General",
+        "data": {
+          "language": "Idioma",
+          "price_country": "País",
+          "dashboard_icon": "Icono en la barra lateral"
+        },
+        "data_description": {
+          "language": "Idioma usado para los nombres de entidad, la vista general, el historial de carga, la regla de carga y las notificaciones.",
+          "price_country": "El país al que corresponden los precios de la electricidad. Decide qué proveedores de precios se pueden elegir. Si un proveedor elegido no tiene precios en este país, las páginas de precios siguen, para que puedas volver a elegir.",
+          "dashboard_icon": "Icono del panel en la barra lateral, por ejemplo mdi:home-battery. Déjalo vacío para el icono predeterminado."
+        }
+      },
+      "battery_entities": {
+        "title": "Batería doméstica - sensores",
+        "description": "Los sensores que BattMind lee de tu batería doméstica o de tu inversor.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Nivel de batería",
+          "powerwall_watt_flow_entity_id": "Flujo de potencia de la batería",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Sensor con el estado de carga de la batería doméstica en porcentaje (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Sensor con la potencia que entra o sale de la batería (W o kW). Se espera: positiva al descargar, negativa al cargar. Consejo: bloquea la descarga de la batería mientras el VE carga.",
+          "battery_temperature_entity_id": "Sensor de temperatura opcional. Si está configurado, BattMind detiene la batería fuera del rango seguro o mientras el sensor no está disponible."
+        }
+      },
+      "battery_specs": {
+        "title": "Batería doméstica - especificaciones",
+        "description": "Se usa para convertir entre % y kWh, para limitar el plan y para calcular lo que cuesta la energía de la batería.",
+        "data": {
+          "powerwall_battery_size": "Capacidad útil",
+          "powerwall_battery_level_min": "Nivel mínimo",
+          "powerwall_battery_level_max": "Nivel máximo",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Potencia máx. de carga",
+          "powerwall_discharging_power": "Potencia máx. de descarga",
+          "powerwall_charge_discharge_loss": "Pérdida de carga y descarga",
+          "use_charge_discharge_loss_from_history": "Usar la pérdida medida",
+          "battery_charging_efficiency_curve": "Curva de eficiencia de carga (opcional)",
+          "battery_discharging_efficiency_curve": "Curva de eficiencia de descarga (opcional)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Capacidad útil de la batería doméstica.",
+          "powerwall_battery_level_min": "BattMind nunca planifica por debajo de este nivel (la reserva que mantienes en la batería).",
+          "powerwall_battery_level_max": "BattMind nunca planifica cargar por encima de este nivel.",
+          "battery_temperature_min": "Detén la carga y la descarga por debajo de esta temperatura. Usa el límite del fabricante de la batería.",
+          "battery_temperature_max": "Detén la carga y la descarga por encima de esta temperatura. Usa el límite del fabricante de la batería.",
+          "powerwall_charging_power_limit": "La mayor potencia con la que carga la batería. Se usa para calcular cuántos kWh se pueden cargar por hora.",
+          "powerwall_discharging_power": "La potencia máxima con la que se descarga la batería. Limita cuánto se puede vender por hora.",
+          "powerwall_charge_discharge_loss": "Pérdida de ida y vuelta como fracción: 0,1 = 10 % de pérdida. Se suma al precio de la energía de la batería.",
+          "use_charge_discharge_loss_from_history": "Usa en su lugar la pérdida de ida y vuelta medida en la página de Análisis (se usa una vez que los días medidos allí han cargado 6 ciclos completos).",
+          "battery_charging_efficiency_curve": "Asigna a la potencia de carga en CA en W una eficiencia en porcentaje, por ejemplo 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpola entre los puntos. Déjalo vacío para que BattMind mida la curva por sí mismo (se usa la pérdida de ida y vuelta hasta que haya suficientes mediciones).",
+          "battery_discharging_efficiency_curve": "Asigna a la potencia de descarga en CA en W una eficiencia en porcentaje, por ejemplo 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpola entre los puntos. Déjalo vacío para que BattMind mida la curva por sí mismo (se usa la pérdida de ida y vuelta hasta que haya suficientes mediciones)."
+        }
+      },
+      "battery_actions": {
+        "title": "Batería doméstica - modos controlables",
+        "description": "BattMind planifica con estos modos de batería (el sensor Acción de la batería doméstica). Si tu inversor no puede ejecutar un modo, selecciónalo aquí. BattMind entonces nunca lo planifica, y las reglas que lo necesitan se desactivan. El funcionamiento normal (discharge_allowed) y la parada de seguridad por temperatura se usan siempre. Deja todo sin seleccionar si la batería puede ejecutar todos los modos.",
+        "data": {
+          "unsupported_actions": "Modos que la batería no puede ejecutar"
+        },
+        "data_description": {
+          "unsupported_actions": "Carga desde la red: las reglas de carga desde la red están desactivadas (periodos más baratos, periodos más caros, nivel máximo requerido, precios negativos, comprar para vender). Forzar descarga: vender desde la batería está desactivado (maximizar beneficio, vender kWh sobrantes, antes del sol, comprar para vender); la energía antigua solo se usa, no se vende. Carga solo solar: retener la energía para más tarde está desactivado (solo beneficio, priorizar por coste de energía, maximizar beneficio). Bloquear la carga solar: optimizar la carga solar está desactivado. Los interruptores conservan su valor, pero cuentan como apagados."
+        }
+      },
+      "grid_fuse": {
+        "title": "Fusible principal",
+        "description": "Cómo se sitúa esta batería tras el fusible principal. El fusible, el margen y los sensores de fase se configuran en el **Fusible principal** de BattMind (Añadir integración → BattMind → Fusible principal), que comparten todas las baterías. El sensor *Límite de carga de la red* muestra la mayor potencia que la batería puede tomar de la red en ese momento. Tu automatización carga con ella (en la plantilla: `grid_charge_power`); cuando es 0, la plantilla ejecuta *Solo carga solar* en lugar de cargar desde la red. El plan no cambia por ello.\n\nSin un fusible principal protegido, el sensor muestra la potencia máxima de carga.",
+        "data": {
+          "grid_battery_phases": "La batería carga en",
+          "grid_min_power": "Potencia mínima de carga"
+        },
+        "data_description": {
+          "grid_battery_phases": "Tres fases (la misma corriente en cada una), o la única fase en la que está un inversor monofásico.",
+          "grid_min_power": "Por debajo de esta potencia el límite es 0 y la batería no carga desde la red (muchos inversores no pueden cargar con muy poca potencia)."
+        }
+      },
+      "site": {
+        "title": "Fusible principal",
+        "description": "El fusible principal de la casa, compartido por todas las baterías de BattMind. Con **Proteger el fusible principal** activado, el sensor *Límite de carga de la red* de cada batería muestra la mayor potencia que puede tomar de la red en ese momento, para que las baterías juntas se mantengan dentro del fusible (el margen se reparte según su potencia de carga), y la conexión a la red de Cable Juice Planner usa este fusible, margen, tensión y estos sensores de fase en lugar de los suyos. Desactivado, no se limita nada y Cable Juice Planner usa sus propios ajustes.",
+        "data": {
+          "fuse_protection": "Proteger el fusible principal",
+          "fuse_l1": "Fusible principal L1",
+          "fuse_l2": "Fusible principal L2",
+          "fuse_l3": "Fusible principal L3",
+          "margin": "Margen",
+          "voltage": "Tensión de fase",
+          "phase_l1_entity_id": "Sensor de fase L1",
+          "phase_l2_entity_id": "Sensor de fase L2",
+          "phase_l3_entity_id": "Sensor de fase L3",
+          "home_battery_priority": "Prioridad de la batería doméstica",
+          "grid_available_entity_id": "Red disponible (funcionamiento en isla)",
+          "offgrid_limit": "Límite en isla"
+        },
+        "data_description": {
+          "fuse_protection": "Limita la carga desde la red de cada batería, y la de los coches de Cable Juice Planner, al fusible principal menos el margen. Necesita un sensor de fase en cada fase.",
+          "fuse_l1": "El fusible principal de la fase (A).",
+          "fuse_l2": "El fusible principal de la fase (A).",
+          "fuse_l3": "El fusible principal de la fase (A).",
+          "margin": "Corriente que se mantiene libre por debajo del fusible en cada fase (A).",
+          "voltage": "Se usa para convertir entre corriente y potencia.",
+          "phase_l1_entity_id": "Corriente (A, mA), potencia (W, kW) o potencia aparente (VA, kVA, mVA) de la fase en el contador principal (por ejemplo un lector HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no es una lectura. Sin una lectura en los últimos 5 minutos, el límite es 0.",
+          "phase_l2_entity_id": "Corriente (A, mA), potencia (W, kW) o potencia aparente (VA, kVA, mVA) de la fase en el contador principal (por ejemplo un lector HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no es una lectura. Sin una lectura en los últimos 5 minutos, el límite es 0.",
+          "phase_l3_entity_id": "Corriente (A, mA), potencia (W, kW) o potencia aparente (VA, kVA, mVA) de la fase en el contador principal (por ejemplo un lector HAN/P1). Un sensor en una unidad de energía (Wh, kWh) o de potencia reactiva (var, kvar) no es una lectura. Sin una lectura en los últimos 5 minutos, el límite es 0.",
+          "home_battery_priority": "Si la carga de las baterías domésticas desde la red o la de los coches de Cable Juice Planner recibe primero la corriente. Batería doméstica primero: la batería puede tomar la corriente de los coches que cargan, que entonces se limitan. Coches urgentes primero: un coche por debajo del mínimo diario o con un viaje próximo va antes que la batería. Coches primero: la batería solo recibe lo que dejan los coches.",
+          "grid_available_entity_id": "Opcional: un sensor binario que está encendido mientras hay red y apagado cuando falta (un sensor de plantilla puede invertir un sensor de fallo o de isla). Solo cuenta un apagado explícito: no disponible o desconocido no cambia nada. Lo usa Cable Juice Planner y se muestra en los sensores del fusible principal; BattMind en sí no cambia nada.",
+          "offgrid_limit": "La corriente máxima por fase (A) que los coches de Cable Juice Planner pueden tomar cuando falta la red: lo que puede dar la salida de respaldo del inversor, menos lo que necesita la propia casa. Mientras el sensor de arriba está apagado, los coches pueden tomar como máximo esto cuando es menor que el fusible principal. 0 = sin límite de isla. Lo usa Cable Juice Planner y se muestra en los sensores del fusible principal; BattMind en sí no cambia nada."
+        }
+      },
+      "consumption": {
+        "title": "Consumo de la casa",
+        "description": "BattMind guarda el consumo por hora y predice cuánto debe cubrir la batería en los próximos días.\n\nCargadores de Cable Juice Planner encontrados: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Consumo de la casa",
+          "ignore_consumption_from_entity_ids": "Ignorar el consumo de",
+          "ignore_cjp_chargers": "Ignorar los cargadores de Cable Juice Planner"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Sensor con el consumo de la casa (W/kW), no la importación de la red. El historial se usa para predecir el consumo por hora.",
+          "ignore_consumption_from_entity_ids": "Sensores de potencia que se restan del consumo de la casa, por ejemplo cargadores de VE que no deben cubrirse con la batería.",
+          "ignore_cjp_chargers": "Resta la potencia de carga de los cargadores de tus coches de Cable Juice Planner del consumo de la casa, también para los coches añadidos después. Un cargador que también está en la lista de arriba se resta una sola vez. Desactívalo si tu sensor de consumo de la casa no incluye los cargadores."
+        }
+      },
+      "detection_review": {
+        "title": "Revisa los ajustes de batería y consumo",
+        "description": "Sugerido a partir del historial registrado de los sensores de batería y de consumo de la casa, hacia atrás lo necesario. Revisa los números; puedes cambiarlo todo.\n\nEntre paréntesis: h = horas de datos continuos, n = cambios de sentido de la batería comparados, y hasta dónde se encontró.\n\n✅ = activado, ⬜ = desactivado, ❔ = no se pudo determinar (también cuando la carga y la descarga no apuntan al mismo tipo de sensor): se mantiene el valor actual. No se vuelve a buscar nada mientras los sensores no cambien; marca *Detectar de nuevo* para hacerlo.\n\n**Signo de la potencia de la batería** {invert_mark} ({invert_window})\nEl nivel de batería pasó de {soc_start} a {soc_end} % mientras la potencia media de la batería era {power_avg} W. Un nivel que sube con potencia positiva significa que positivo = carga: activa *Invertir el flujo de potencia*.\n\n**El consumo incluye la carga** {charging_mark} ({charging_window})\nAlrededor de los momentos en que la batería empezó o paró de cargar, el consumo de la casa fue de {c_charging} W mientras cargaba {p_charging} W, frente a {c_idle_charging} W justo antes o después, cuando estaba parada. Un salto de aproximadamente la potencia de carga significa que lo incluye; ningún salto significa que no lo incluye.\n\n**El consumo incluye la descarga** {discharging_mark} ({discharging_window})\nAlrededor de los momentos en que la batería empezó o paró de descargarse, el consumo de la casa fue de {c_discharging} W mientras se descargaba {p_discharging} W, frente a {c_idle_discharging} W justo antes o después, cuando estaba parada. Una caída de aproximadamente la potencia de descarga significa que no lo incluye; ninguna caída significa que sí lo incluye (si la casa usa al menos lo que da la batería).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Invertir el flujo de potencia",
+          "power_consumption_entity_id_include_powerwall_charging": "Incluye la carga de la batería",
+          "power_consumption_entity_id_include_powerwall_discharging": "Incluye la descarga de la batería",
+          "redetect": "Detectar de nuevo"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Actívalo si tu sensor es positivo al cargar y negativo al descargar.",
+          "power_consumption_entity_id_include_powerwall_charging": "Actívalo si el sensor de consumo incluye la potencia usada para cargar la batería.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Actívalo si el sensor de consumo ya incluye el consumo que cubre la batería.",
+          "redetect": "Vuelve a mirar el registro de los tres sensores y pone lo que encuentra en los ajustes de arriba. No se guarda nada hasta que continúes sin ello."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Sensores de la integración [Energi Data Service]({eds_url}). Activa Carnot (previsión de precios de AI) en Energi Data Service para planificar más allá de los precios publicados.",
+        "data": {
+          "energidataservice_buy_entity_id": "Precio de compra",
+          "energidataservice_sell_entity_id": "Precio de venta (opcional)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "El sensor de Energi Data Service con el precio total incl. tarifas (atributos raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "Un sensor de Energi Data Service aparte para el precio de venta. Vacío = se usa el precio de compra menos las tarifas."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Sensores de la integración Energy Price Forecast (precios y previsiones para la mayor parte de Europa). Elige su sensor de precio minorista como precio de compra: da los precios publicados de hoy y de mañana y la previsión después. Elige su sensor de precio mayorista como precio de venta. Los precios deben ir por kWh en la moneda (no en céntimos ni peniques); un precio por MWh se convierte a kWh.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Precio de compra (sensor de precio minorista)",
+          "energypriceforecast_sell_entity_id": "Precio de venta"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "El sensor de Energy Price Forecast con el precio minorista, incluidos el margen del suministrador, los impuestos y el cargo de red. En Energy Price Forecast se llama “Current retail price”, que solo existe si el precio minorista (“Estimate” o “Own formula” en “Retail price”) está activado allí",
+          "energypriceforecast_sell_entity_id": "El sensor de Energy Price Forecast con el precio mayorista. El precio de venta es este precio menos la comisión de venta (el precio minorista es más alto que lo que paga una venta, así que no se usa como precio de venta). En Energy Price Forecast se llama “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "El sensor de precio de la integración Spot Forecast (precios spot y previsión de 6 días para Alemania, Luxemburgo, Países Bajos y el sur de Noruega). Da el precio mayorista sin IVA, sin cargos de red y sin el margen del suministrador: el precio de compra se obtiene a partir de él con el IVA y el recargo que introduces en la página de tarifas. Elige el sensor “Price” de tu zona. El precio debe estar en EUR/kWh.",
+        "data": {
+          "spotforecast_buy_entity_id": "Sensor de precio"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "El sensor de Spot Forecast con el precio (su entidad termina en _price). Contiene los precios publicados de hoy y de mañana y la previsión de los días siguientes."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "El sensor de previsión de la integración Elprisprognos (precios spot y previsión de 7 días para las zonas suecas SE1–SE4). Da el precio spot sin IVA: el precio de compra se obtiene a partir de él con el IVA y el recargo que introduces en la página de tarifas. El IVA propio y los costes adicionales de Elprisprognos no se usan.",
+        "data": {
+          "elprognos_buy_entity_id": "Sensor de previsión"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "El sensor de Elprisprognos “Elpris prognos SE3”. Su atributo contiene los precios publicados de hoy y de mañana y la previsión posterior."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "Los sensores de la integración Wattcast (precios spot y previsión de 7 días para Finlandia, Estonia, Letonia y Lituania). Dan el precio en ct/kWh sin IVA, sin cargos de red y sin el margen del suministrador: el precio de compra se obtiene a partir de él con el IVA y el recargo que introduces en la página de tarifas. Wattcast es la única fuente que puede dar ct/kWh; los precios se leen como euros.",
+        "data": {
+          "wattcast_buy_entity_id": "Sensor de precio (hora)",
+          "wattcast_forecast_entity_id": "Sensor de previsión"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "El sensor de Wattcast “Price (hour)” o “Price”. Contiene los precios de hoy y de mañana.",
+          "wattcast_forecast_entity_id": "El sensor de Wattcast “Forecast”. Indica qué precios están publicados (known_until) y contiene la previsión de los días posteriores a mañana."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "Sensores de la integración EPEX Spot (precios del mercado diario para Alemania, Austria, Países Bajos, Bélgica, Francia y más). Elige su sensor **Total Price** como precio de compra (incluye el recargo y el impuesto que configuras en EPEX Spot) y su sensor **Market Price** como precio de venta (el precio de bolsa). Los precios deben estar en moneda por kWh (€/kWh). Solo da hoy y mañana, así que elige también otro proveedor de precios con previsión. No las fuentes Tibber ni Energyforecast.de: sus precios no son el precio de bolsa.",
+        "data": {
+          "epexspot_buy_entity_id": "Precio de compra (Total Price)",
+          "epexspot_sell_entity_id": "Precio de venta (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "El sensor de EPEX Spot “Total Price”: el precio de bolsa con el recargo y el impuesto que configuras en EPEX Spot.",
+          "epexspot_sell_entity_id": "El sensor de EPEX Spot “Market Price”: el precio de bolsa sin recargo ni impuesto. El precio de venta es este precio menos la comisión de venta."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "El sensor de precio de la integración GE-Spot (precios del mercado diario de Nord Pool, ENTSO-E y otros, con tu IVA, tarifa e impuesto). Elige el sensor “Current Price” de tu zona, con el precio por kWh en la moneda (no en céntimos ni öre). Da hoy y mañana (mañana cuando esté completo): su precio es el precio de compra, y su precio de mercado (valor bruto) es el precio de venta cuando la fuente lo tiene. No tiene previsión, así que elige también otro proveedor de precios con previsión.",
+        "data": {
+          "gespot_buy_entity_id": "Sensor de precio (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "El sensor de GE-Spot “Current Price” de tu zona (su entidad termina con la zona, por ejemplo _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "Las tarifas de la integración Octopus Energy (Reino Unido, por ejemplo Agile): los eventos “Current Day Rates” y “Next Day Rates” contienen los precios de media hora en libras por kWh con IVA. Elige los dos de tu contador de importación. Si exportas a la red, elige también los dos del contador de exportación; sin tarifa de exportación, una venta no vale nada. Da hoy y mañana (mañana cuando Octopus lo haya publicado), así que elige también otro proveedor de precios con previsión.",
+        "data": {
+          "octopus_buy_entity_id": "Precio de compra: tarifas del día actual",
+          "octopus_buy_next_day_entity_id": "Precio de compra: tarifas del día siguiente",
+          "octopus_sell_entity_id": "Precio de venta: tarifas de exportación del día actual (opcional)",
+          "octopus_sell_next_day_entity_id": "Precio de venta: tarifas de exportación del día siguiente (opcional)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "El evento “Current Day Rates” del contador de importación de Octopus Energy.",
+          "octopus_buy_next_day_entity_id": "El evento “Next Day Rates” del contador de importación. Está vacío hasta que se publican las tarifas de mañana.",
+          "octopus_sell_entity_id": "El evento “Current Day Rates” del contador de exportación (su nombre incluye export). Déjalo vacío si no exportas.",
+          "octopus_sell_next_day_entity_id": "El evento “Next Day Rates” del contador de exportación."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Sensores de la integración Nord Pool de HACS (no el Nord Pool propio de Home Assistant, que no tiene filas de precio). Elige como precio de compra un sensor con el precio por kWh incluidos el IVA y los costes que configuras en él, y como precio de venta un segundo sensor sin IVA ni costes (el precio de bolsa): añade la integración dos veces, la segunda con el IVA desactivado. Los precios deben ir por kWh en la moneda (no en céntimos ni öre, ni por MWh). Da hoy y mañana, así que elige también otro proveedor de precios con previsión.",
+        "data": {
+          "nordpool_buy_entity_id": "Precio de compra (con IVA)",
+          "nordpool_sell_entity_id": "Precio de venta (sin IVA)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "El sensor de Nord Pool con el precio con IVA y tus costes.",
+          "nordpool_sell_entity_id": "El sensor de Nord Pool sin IVA ni costes (el precio de bolsa). El precio de venta es este precio menos la comisión de venta."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Sensores de la integración Strømligning. El precio de compra es obligatorio; los sensores de venta son necesarios para calcular un precio de venta exacto.\n\nStrømligning desactiva por defecto sus sensores sin IVA, y un sensor desactivado no se puede elegir aquí: actívalos antes en **Ajustes → Dispositivos y servicios → Entidades** (*Mostrar entidades desactivadas*). Las previsiones de precios también necesitan *Include price forecasts for the next week?* en las opciones de Strømligning.\n\n⚠️ Sensores de Strømligning desactivados, que no se pueden elegir aquí: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Precio de compra",
+          "stromligning_buy_tomorrow_available": "Precio de compra de mañana",
+          "stromligning_buy_forecasts": "Previsiones de precio de compra",
+          "stromligning_sell_current_price": "Precio de venta (opcional)",
+          "stromligning_sell_tomorrow_available": "Precio de venta de mañana (opcional)",
+          "stromligning_sell_forecasts": "Previsiones de precio de venta (opcional)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Precio actual de Strømligning con IVA (por ejemplo sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de compra.",
+          "stromligning_buy_forecasts": "Sensor de previsión de Strømligning: se usa para las horas en las que aún no se publica el precio real.",
+          "stromligning_sell_current_price": "Precio actual de Strømligning sin IVA para vender (por ejemplo el sensor ex_vat de 15 min). Activa la página de tarifas.",
+          "stromligning_sell_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de venta.",
+          "stromligning_sell_forecasts": "Sensor de previsión de Strømligning para el precio de venta."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Sensores de la integración Strømligning. El precio de compra es obligatorio; los sensores de venta son necesarios para calcular un precio de venta exacto.\n\nLas previsiones de precios también necesitan *Include price forecasts for the next week?* en las opciones de Strømligning.\n\n✅ Todos los sensores de Strømligning que se pueden elegir en esta página están activados.",
+        "data": {
+          "stromligning_buy_current_price": "Precio de compra",
+          "stromligning_buy_tomorrow_available": "Precio de compra de mañana",
+          "stromligning_buy_forecasts": "Previsiones de precio de compra",
+          "stromligning_sell_current_price": "Precio de venta (opcional)",
+          "stromligning_sell_tomorrow_available": "Precio de venta de mañana (opcional)",
+          "stromligning_sell_forecasts": "Previsiones de precio de venta (opcional)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Precio actual de Strømligning con IVA (por ejemplo sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de compra.",
+          "stromligning_buy_forecasts": "Sensor de previsión de Strømligning: se usa para las horas en las que aún no se publica el precio real.",
+          "stromligning_sell_current_price": "Precio actual de Strømligning sin IVA para vender (por ejemplo el sensor ex_vat de 15 min). Activa la página de tarifas.",
+          "stromligning_sell_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de venta.",
+          "stromligning_sell_forecasts": "Sensor de previsión de Strømligning para el precio de venta."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Sensores de la integración Strømligning. El precio de compra es obligatorio; los sensores de venta son necesarios para calcular un precio de venta exacto.\n\n⚠️ No se encontraron sensores de Strømligning para esta página. Configura antes la integración Strømligning.",
+        "data": {
+          "stromligning_buy_current_price": "Precio de compra",
+          "stromligning_buy_tomorrow_available": "Precio de compra de mañana",
+          "stromligning_buy_forecasts": "Previsiones de precio de compra",
+          "stromligning_sell_current_price": "Precio de venta (opcional)",
+          "stromligning_sell_tomorrow_available": "Precio de venta de mañana (opcional)",
+          "stromligning_sell_forecasts": "Previsiones de precio de venta (opcional)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Precio actual de Strømligning con IVA (por ejemplo sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de compra.",
+          "stromligning_buy_forecasts": "Sensor de previsión de Strømligning: se usa para las horas en las que aún no se publica el precio real.",
+          "stromligning_sell_current_price": "Precio actual de Strømligning sin IVA para vender (por ejemplo el sensor ex_vat de 15 min). Activa la página de tarifas.",
+          "stromligning_sell_tomorrow_available": "Entidad de Strømligning ’tomorrow available’ para el precio de venta.",
+          "stromligning_sell_forecasts": "Sensor de previsión de Strømligning para el precio de venta."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning - tarifas para vender",
+        "description": "Al vender, se restan las tarifas, los impuestos y el recargo del suministrador del precio, y después lo que cuesta vender: la tasa de venta más la tarifa de red de Energinet y la tarifa del sistema una vez más. Deja un campo vacío para usar 0.\n\nLos sensores de tarifa pueden estar desactivados en Strømligning, y entonces no se pueden elegir aquí: actívalos antes en **Ajustes → Dispositivos y servicios → Entidades** (*Mostrar entidades desactivadas*).\n\n⚠️ Sensores de Strømligning desactivados, que no se pueden elegir aquí: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Tarifa de transporte",
+          "stromligning_sell_electricity_tax": "Impuesto eléctrico",
+          "stromligning_sell_nettariff": "Tarifa de red",
+          "stromligning_sell_systemtariff": "Tarifa del sistema",
+          "stromligning_sell_surcharge": "Recargo del suministrador"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "La tarifa de distribución (transporte) de la compañía de red por periodo. Se resta al calcular el precio de venta (los días sin tarifa usan la misma hora del último día conocido).",
+          "stromligning_sell_electricity_tax": "Sensor del impuesto eléctrico. Se resta al calcular el precio de venta.",
+          "stromligning_sell_nettariff": "El sensor de la tarifa de red de Energinet. Se resta del precio de venta, y otra vez como coste de venta.",
+          "stromligning_sell_systemtariff": "Sensor de la tarifa del sistema. Se resta del precio de venta y, además, como coste de venta.",
+          "stromligning_sell_surcharge": "El recargo del suministrador sobre el precio spot. Se resta al calcular el precio de venta."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning - tarifas para vender",
+        "description": "Al vender, se restan las tarifas, los impuestos y el recargo del suministrador del precio, y después lo que cuesta vender: la tasa de venta más la tarifa de red de Energinet y la tarifa del sistema una vez más. Deja un campo vacío para usar 0.\n\n✅ Todos los sensores de Strømligning que se pueden elegir en esta página están activados.",
+        "data": {
+          "stromligning_sell_distribution": "Tarifa de transporte",
+          "stromligning_sell_electricity_tax": "Impuesto eléctrico",
+          "stromligning_sell_nettariff": "Tarifa de red",
+          "stromligning_sell_systemtariff": "Tarifa del sistema",
+          "stromligning_sell_surcharge": "Recargo del suministrador"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "La tarifa de distribución (transporte) de la compañía de red por periodo. Se resta al calcular el precio de venta (los días sin tarifa usan la misma hora del último día conocido).",
+          "stromligning_sell_electricity_tax": "Sensor del impuesto eléctrico. Se resta al calcular el precio de venta.",
+          "stromligning_sell_nettariff": "El sensor de la tarifa de red de Energinet. Se resta del precio de venta, y otra vez como coste de venta.",
+          "stromligning_sell_systemtariff": "Sensor de la tarifa del sistema. Se resta del precio de venta y, además, como coste de venta.",
+          "stromligning_sell_surcharge": "El recargo del suministrador sobre el precio spot. Se resta al calcular el precio de venta."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning - tarifas para vender",
+        "description": "Al vender, se restan las tarifas, los impuestos y el recargo del suministrador del precio, y después lo que cuesta vender: la tasa de venta más la tarifa de red de Energinet y la tarifa del sistema una vez más. Deja un campo vacío para usar 0.\n\n⚠️ No se encontraron sensores de Strømligning para esta página. Configura antes la integración Strømligning.",
+        "data": {
+          "stromligning_sell_distribution": "Tarifa de transporte",
+          "stromligning_sell_electricity_tax": "Impuesto eléctrico",
+          "stromligning_sell_nettariff": "Tarifa de red",
+          "stromligning_sell_systemtariff": "Tarifa del sistema",
+          "stromligning_sell_surcharge": "Recargo del suministrador"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "La tarifa de distribución (transporte) de la compañía de red por periodo. Se resta al calcular el precio de venta (los días sin tarifa usan la misma hora del último día conocido).",
+          "stromligning_sell_electricity_tax": "Sensor del impuesto eléctrico. Se resta al calcular el precio de venta.",
+          "stromligning_sell_nettariff": "El sensor de la tarifa de red de Energinet. Se resta del precio de venta, y otra vez como coste de venta.",
+          "stromligning_sell_systemtariff": "Sensor de la tarifa del sistema. Se resta del precio de venta y, además, como coste de venta.",
+          "stromligning_sell_surcharge": "El recargo del suministrador sobre el precio spot. Se resta al calcular el precio de venta."
+        }
+      },
+      "price_fees": {
+        "title": "Reembolso y tasas",
+        "description": "Importes por kWh en la moneda de los precios, que cambian lo que valen cargar, vender y usar la batería.",
+        "data": {
+          "refund": "Reembolso",
+          "sell_fee": "Comisión de venta",
+          "spot_vat": "IVA (precios spot)",
+          "spot_surcharge": "Recargo (precios spot)",
+          "powerwall_wear_cost_per_kwh": "Coste de desgaste"
+        },
+        "data_description": {
+          "refund": "Reembolso por kWh del estado, de la compañía de red o del suministrador. Se resta del precio de cada kWh comprado, nunca de un kWh vendido. 0 si no hay.",
+          "sell_fee": "La tasa por kWh que cobra el comprador de tu electricidad por comprarla. Se resta del precio de venta, junto con Energi Data Service y Strømligning, y con la tarifa de red y del sistema de Energinet, que también cuesta vender.",
+          "spot_vat": "El IVA en porcentaje que se suma al precio mayorista de los proveedores de precio spot. Sin valor por defecto: depende de tu país y de tu contrato.",
+          "spot_surcharge": "Lo que se suma por kWh al precio mayorista con IVA: cargo de red, impuestos y margen de tu suministrador (con IVA). Sin valor por defecto: con 0 el precio de compra sería demasiado bajo y el plan demasiado optimista. Tómalo de tu factura. Introdúcelo en la moneda del sensor de precio.",
+          "powerwall_wear_cost_per_kwh": "Coste de desgaste por kWh tomado de la batería (precio de la batería / vida útil esperada en kWh). Descargar debe ganar más que esto."
+        }
+      },
+      "solar": {
+        "title": "Paneles solares",
+        "description": "Opcional. Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`. Déjalo vacío sin solar.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW). Déjalo vacío si no tienes paneles solares.",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Paneles solares – Solcast PV Forecast",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast desactiva por defecto los sensores de previsión del día 3 y siguientes: actívalos en **Ajustes → Dispositivos y servicios → Entidades** (*Mostrar entidades desactivadas*) y activa *Detalle por hora* en *Desglose de atributos de la previsión* en las opciones de Solcast; si no, esos días se planifican sin Solcast.\n\n⚠️ Sensores de Solcast desactivados, que faltan, no están disponibles o no tienen detalle por hora: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Solcast PV Forecast"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Por ejemplo sensor.solcast_pv_forecast_forecast_today; los días siguientes se encuentran automáticamente. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Paneles solares – Solcast PV Forecast",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Todos los sensores de Solcast que se necesitan están activados.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Solcast PV Forecast"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Por ejemplo sensor.solcast_pv_forecast_forecast_today; los días siguientes se encuentran automáticamente. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Paneles solares – Forecast.Solar",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar se lee de su previsión solar para el panel de Energía; las horas que no cubre se planifican a partir de la previsión meteorológica y del historial solar guardado; una hora sin ninguna de las dos cuenta como sin sol.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Forecast.Solar"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Cualquiera de sus sensores; los planos de tejado de la misma fuente solar en el panel de energía se suman. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "solar_helios": {
+        "title": "Paneles solares – Helios Forecast",
+        "description": "Con solar, BattMind predice el excedente que carga la batería gratis, puede mover la carga solar a horas más baratas y acumula `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast se lee de su previsión solar para el panel de Energía; las horas que no cubre se planifican a partir de la previsión meteorológica y del historial solar guardado; una hora sin ninguna de las dos cuenta como sin sol.",
+        "data": {
+          "production_entity_id": "Producción solar",
+          "inverter_discharging_power_limit": "Límite de potencia del inversor",
+          "production_price": "Precio de venta fijo para el excedente solar",
+          "solar_export_limited": "El sistema limita la exportación",
+          "forecast_entity_id": "Sensor de Helios Forecast"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor con la producción solar actual (W/kW).",
+          "inverter_discharging_power_limit": "Potencia CA máxima del inversor. Limita cuánta potencia solar + batería está disponible al mismo tiempo.",
+          "production_price": "Precio por kWh (en la moneda de Home Assistant) usado para valorar el excedente solar que se vende, por ejemplo un precio fijo de tu compañía eléctrica. Ponlo en -1 para usar el precio de venta por hora.",
+          "solar_export_limited": "Activa esta opción si el inversor tiene exportación cero o un límite de exportación y por tanto puede recortar el sol. Con ella activada, el interruptor “Corregir la previsión solar con la producción medida” deja fuera las horas en que el sol pudo haber sido recortado, y Cable Juice Planner busca la potencia solar que retiene el inversor (BattMind es el maestro: la opción de configuración propia de Cable Juice Planner queda oculta).",
+          "forecast_entity_id": "Por ejemplo, sensor.helios_forecast_power_now. Déjalo vacío para volver a elegir la previsión solar."
+        }
+      },
+      "weather": {
+        "title": "Previsión del tiempo",
+        "description": "Se usa junto con el historial solar guardado para predecir el excedente solar. Funciona cualquier integración meteorológica que admita `weather.get_forecasts` (Met.no, AccuWeather, OpenWeather, …).",
+        "data": {
+          "hourly_service_entity_id": "Previsión por hora",
+          "daily_service_entity_id": "Previsión diaria"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Entidad meteorológica que admite previsiones por hora. La nubosidad, el UV y la temperatura se usan para estimar el excedente solar.",
+          "daily_service_entity_id": "Entidad meteorológica que admite previsiones diarias. Se usa para las horas que no cubre la previsión por hora."
+        }
+      },
+      "storm": {
+        "title": "Aviso de tormenta",
+        "description": "Mantén la batería cargada ante un aviso de tormenta. Elige el sensor binario de MeteoAlarm; déjalo vacío para desactivar la función. Solo cuentan los avisos de viento, nieve/hielo o tormentas con un nivel igual o superior al elegido, y solo los avisos con hora de inicio. La necesidad es el consumo previsto de la casa durante el aviso sin solar, más un margen para una previsión que falle (al menos 20 %). Sin una fuente de alimentación de respaldo, una batería llena no alimenta la casa en un corte de luz.",
+        "data": {
+          "storm_warning_entity_id": "Aviso de tormenta (MeteoAlarm)",
+          "storm_min_level": "Nivel mínimo que cuenta"
+        },
+        "data_description": {
+          "storm_warning_entity_id": "El sensor binario de MeteoAlarm para tu región. Vacío = desactivado: no se crean la función, su sensor ni su número.",
+          "storm_min_level": "2 = amarillo, 3 = naranja, 4 = rojo."
+        }
+      },
+      "notifications": {
+        "title": "Notificaciones push",
+        "description": "Envía notificaciones push a través de los servicios o entidades de notificación que elijas (por ejemplo la app móvil). Deja la lista vacía para no enviar ninguna. Se envía un mensaje cuando algo cambia: empieza un problema (y otro cuando termina), un aviso de tormenta, algo que BattMind ha aprendido, o una vez al día un resumen del plan de mañana. Los datos que faltan o no están claros nunca indican que un problema ha terminado. Los mensajes van en el idioma que elegiste para BattMind.",
+        "data": {
+          "notify_list": "Enviar a través de",
+          "notify_problems": "Problemas",
+          "notify_storm": "Aviso de tormenta",
+          "notify_learning": "Aprendizaje terminado",
+          "notify_summary": "Resumen diario",
+          "notify_summary_hour": "Enviar el resumen a partir de (hora)",
+          "notify_live_status": "Estado en vivo"
+        },
+        "data_description": {
+          "notify_list": "Servicios de notificación (notify.mobile_app_...) y entidades de notificación. Vacío = sin notificaciones push.",
+          "notify_problems": "Se pierde el nivel de batería, el plan no se sigue, faltan sensores, están bloqueados o no disponibles, la batería se detiene por su temperatura, o BattMind no consigue arrancar, calcular o guardar el historial de carga. También se envía un mensaje cuando termina.",
+          "notify_storm": "Cuando llega o se mantiene un aviso de tormenta, y cuando termina.",
+          "notify_learning": "Una vez cada una: la previsión de consumo, las curvas de eficiencia y la capacidad medida están listas.",
+          "notify_summary": "Una vez al día: lo que está planificado para mañana (carga desde la red y venta). Se envía cuando se conocen los precios de mañana.",
+          "notify_summary_hour": "El resumen se envía al final de la primera hora desde esta en la que se conocen los precios de mañana (0-23).",
+          "notify_live_status": "Una notificación en directo (Live Activity en iPhone o Live Update en Android) mientras hay carga desde la red o una venta: hasta cuándo, y el nivel ahora y aproximadamente al final. Empieza con la ventana, se actualiza cuando cambian el final o el nivel (5 puntos), y se elimina cuando termina la ventana o el plan ya no la necesita. Solo se envía a los servicios de la app Companion (notify.mobile_app_...) entre los elegidos arriba."
+        }
+      },
+      "advanced": {
+        "title": "Planificación",
+        "description": "El planificador, las reglas y los umbrales se controlan desde las entidades de BattMind (interruptores y números); estos son los ajustes técnicos.",
+        "data": {
+          "days_to_predict": "Días a planificar",
+          "cron_interval": "Intervalo de planificación",
+          "dashboard": "Panel en la barra lateral",
+          "enable_diagnostic_file_log": "Registro de diagnóstico en archivo"
+        },
+        "data_description": {
+          "days_to_predict": "Número de días (incluido hoy) que cubren el plan de carga, la predicción de consumo y la predicción solar. Más días dan mejores decisiones sobre qué energía guardar, pero cuestan más CPU y dependen de las previsiones de precios.",
+          "cron_interval": "Minutos entre cada comprobación del plan. El plan solo se recalcula cuando cambian los precios, el nivel de batería o los ajustes.",
+          "dashboard": "Añade a la barra lateral un panel de BattMind ya hecho, con el plan, los precios, el historial y todos los ajustes de esta instancia. Sus tarjetas vienen con BattMind: no hacen falta tarjetas de HACS.",
+          "enable_diagnostic_file_log": "Escribe un registro detallado en battmind_{prefix}.log en la carpeta de configuración (2 MB por archivo, 3 rotaciones). Para resolver problemas."
+        }
+      },
+      "database": {
+        "title": "Almacenamiento de datos",
+        "description": "Cuánto historial guarda BattMind. Más historial da predicciones más estables, pero se adapta más despacio a los cambios.",
+        "data": {
+          "power_values_db_data_to_save": "Historial de consumo",
+          "solar_available_db_data_to_save": "Historial solar por tipo de tiempo",
+          "kwh_avg_prices_db_data_to_save": "Historial de precios",
+          "charging_history_db_data_to_save": "Historial de carga"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Número de días de consumo por hora que se guardan para la predicción de consumo. Con al menos 28 días, la previsión puede usar el mismo día de la semana (predeterminado 56 días = 8 semanas).",
+          "solar_available_db_data_to_save": "Número de mediciones del excedente solar que se guardan por hora y por puntuación del tiempo.",
+          "kwh_avg_prices_db_data_to_save": "Número de días de precios que se guardan. Se usan como precios de reserva cuando la integración de precios no está disponible.",
+          "charging_history_db_data_to_save": "Número de meses de historial de carga que se guardan (se muestra en el historial y se usa para el coste de la batería)."
+        }
+      },
+      "backup": {
+        "title": "Copia de seguridad",
+        "description": "La exportación escribe las bases de datos, los ajustes y la configuración en un archivo de **battmind_backups**.\n\nImportar un archivo sustituye las bases de datos y los ajustes de **{prefix}** por la copia de seguridad (antes se exportan los datos actuales, como un archivo *_before_import*) y recarga la integración.",
+        "data": {
+          "backup": "Acción",
+          "restore_configuration": "Restaurar también la configuración"
+        },
+        "data_description": {
+          "restore_configuration": "Usa también las entidades y las opciones de la copia de seguridad. Desactívalo cuando la copia viene de otro Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Introduce un nombre.",
+      "battery_required": "Elige una de las baterías domésticas de BattMind.",
+      "invalid_hours": "Usa de 0,25 a 24 horas, en pasos de 0,25.",
+      "invalid_window": "Usa una hora del día como 22:00.",
+      "invalid_min_run": "Usa de 0 a 720 minutos.",
+      "invalid_power": "Usa más de 0 y como máximo 100 kW.",
+      "power_entities_exist": "Las entidades de coste y energía planificados de este prefijo ya existen por otra cosa. Renómbralas o elimínalas antes.",
+      "invalid_max_starts": "Usa de 0 a 10 (0 = sin límite).",
+      "window_too_short": "La ventana es más corta que el tiempo de funcionamiento.",
+      "price_sensor_required": "Elige este sensor. Si no lo tienes, envía de nuevo sin él para volver a los proveedores de precios.",
+      "price_sensor_not_chosen": "No se eligió un sensor de precio obligatorio. Desmarca el proveedor sin sensor, o mantenlo y elige el sensor en su página.",
+      "solcast_check_again": "Algunos sensores de Solcast del elegido no están listos (ver la lista). Envía de nuevo para continuar igualmente.",
+      "forecast_wrong_source": "Este sensor no es de la previsión solar elegida. Elige otro sensor, o borra el campo para volver a elegir la previsión.",
+      "forecast_sensor_missing": "No se eligió ningún sensor. Elige la previsión solar de nuevo o Sin previsión.",
+      "detection_recorder": "No se pudieron hacer las sugerencias: el Recorder no está en marcha, así que no hay historial. Se mantienen los valores actuales.",
+      "detection_timeout": "La lectura del historial tardó demasiado. Se mantienen los valores actuales; marca *Detectar de nuevo* para intentarlo otra vez.",
+      "detection_error": "No se pudo leer el historial. Se mantienen los valores actuales; marca *Detectar de nuevo* para intentarlo otra vez.",
+      "detection_data": "Los sensores no tienen historial utilizable (o es demasiado corto). Se mantienen los valores actuales.",
+      "detection_unit": "Un sensor de potencia tiene una unidad desconocida (no W, kW …), así que no se puede comparar el historial. Se mantienen los valores actuales.",
+      "detection_entities": "Elige primero los sensores.",
+      "invalid_prefix": "Usa de 1 a 50 letras minúsculas, dígitos o guiones bajos, empezando por una letra.",
+      "prefix_in_use": "Este prefijo ya lo usa otra entrada de BattMind.",
+      "prefix_entities_exist": "Ya existen entidades con este prefijo (por ejemplo de la versión PyScript). Elige otro prefijo para ejecutar ambas a la vez.",
+      "min_above_max": "El nivel mínimo debe ser menor que el nivel máximo.",
+      "invalid_icon": "Usa un nombre de icono como mdi:home-battery.",
+      "invalid_efficiency_curve": "Usa un objeto que asigne a una potencia superior a 0 W una eficiencia superior a 0 y como máximo del 100 por ciento.",
+      "price_unit_subunit": "Este sensor da el precio en céntimos o peniques (o, para Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot y Nord Pool, por MWh o Wh, y para Energy Price Forecast por Wh). Elige un sensor con el precio por kWh en la moneda (por ejemplo EUR/kWh). El sensor de precio de Wattcast debe dar ct/kWh; cualquier otra unidad es incorrecta para él.",
+      "price_sensor_not_retail": "Este no es el sensor de precio minorista. Elige el sensor de precio minorista de Energy Price Forecast como precio de compra (el precio mayorista es el precio de venta).",
+      "price_sensor_not_wholesale": "Este es el sensor de precio minorista. Elige el sensor de precio mayorista de Energy Price Forecast como precio de venta (el precio minorista es más alto que lo que paga una venta).",
+      "price_sensor_forecast_only": "Este sensor no tiene precios publicados para hoy en este momento, solo una previsión. Si Energy Price Forecast no publica precios para tu mercado (por ejemplo Finlandia o Gran Bretaña), pon un sensor de Nord Pool o ENTSO-E como “Own price source” en Energy Price Forecast (para el precio de compra, elige también “Own formula” en “Retail price” allí: la estimación no usa la fuente de precios propia) y elige de nuevo el sensor. Si no, vuelve a intentarlo cuando se publiquen los precios.",
+      "price_sensor_no_published": "Este sensor tiene filas de precio pero ninguna está publicada, así que probablemente no es el sensor de precio de la integración (o sus atributos no son los esperados). Elige el sensor de precio de la integración; para Wattcast, el sensor de precio y, como sensor de previsión, su sensor de previsión (no deben intercambiarse). Si el sensor acaba de empezar, vuelve a intentarlo cuando se publiquen los precios.",
+      "price_sensor_no_rows": "Este sensor no tiene filas de precio, así que no es el sensor de precio de la integración (el Nord Pool propio de Home Assistant, por ejemplo, no tiene ninguna). Elige el sensor de precio de la integración.",
+      "price_sensor_not_exchange": "Este sensor de EPEX Spot obtiene sus precios de una fuente que no da el precio de bolsa (Tibber da su propio precio total, Energyforecast.de una previsión). Elige un sensor de otra fuente, por ejemplo Awattar, ENTSO-E o Energy-Charts.",
+      "price_sensor_same_sensor": "El precio de venta necesita otro sensor que el precio de compra. Elige el sensor con el precio de mercado (sin IVA ni costes), o para Octopus Energy las tarifas de exportación.",
+      "price_sensor_wrong_role": "Este sensor no encaja en este campo: para EPEX Spot el precio de compra es el sensor “Total Price” y el de venta “Market Price”; para Octopus Energy el precio de compra es un evento de importación de electricidad y el de venta un evento de exportación, y el día debe coincidir (el actual o el siguiente).",
+      "price_currency_mismatch": "Este sensor está en otra moneda que los demás sensores de precio. Usa sensores de precio en una sola moneda (o desmarca el otro proveedor de precios).",
+      "no_price_provider": "Elige al menos un proveedor de precios.",
+      "price_provider_country": "Un proveedor de precios elegido no tiene precios en este país. Strømligning solo funciona en Dinamarca, y Energi Data Service en Dinamarca, Noruega, Suecia, Finlandia, Estonia, Letonia, Lituania, Francia, Países Bajos, Bélgica, Austria, Alemania y Luxemburgo. Elige un proveedor que tenga precios en este país, por ejemplo Energy Price Forecast (la mayor parte de Europa). Las integraciones de previsión spot: Spot Forecast en Alemania, Luxemburgo, Países Bajos y Noruega, Elprisprognos en Suecia y Wattcast en Finlandia, Estonia, Letonia y Lituania. EPEX Spot y GE-Spot: la mayor parte de Europa (GE-Spot también Australia y Estados Unidos). Octopus Energy: Gran Bretaña. Nord Pool: Dinamarca, Noruega, Suecia, Finlandia, los países bálticos, Francia, Países Bajos, Bélgica, Austria y Alemania.",
+      "price_provider_no_forecast": "Ninguno de los proveedores de precios elegidos da una previsión de precios, así que la planificación solo podría usar los precios de hoy y de mañana. Elige también otro proveedor de precios.",
+      "production_required": "Una previsión solar necesita un sensor de producción solar.",
+      "phase_sensor_required": "Elige un sensor de fase para cada fase mientras el fusible principal esté protegido.",
+      "fuse_below_margin": "El fusible debe ser mayor que el margen."
+    },
+    "abort": {
+      "backup_exported": "La copia de seguridad se guardó como **{file}**.",
+      "backup_imported": "**{file}** se ha importado y la integración se ha recargado.",
+      "backup_failed": "La importación ha fallado: {error}"
+    }
+  },
+  "selector": {
+    "solar_forecast_sources": {
+      "options": {
+        "none": "Sin previsión",
+        "solcast_solar": "Solcast PV Forecast",
+        "solcast_solar_unconfirmed": "🧪 Solcast PV Forecast",
+        "forecast_solar": "Forecast.Solar",
+        "forecast_solar_unconfirmed": "🧪 Forecast.Solar",
+        "helios_forecast": "Helios Forecast",
+        "helios_forecast_unconfirmed": "🧪 Helios Forecast"
+      }
+    },
+    "unsupported_actions": {
+      "options": {
+        "grid_charging": "Carga desde la red (grid_charging)",
+        "force_discharge": "Forzar descarga a la red (force_discharge)",
+        "force_solar_only_charging": "Solo carga solar, sin descarga (force_solar_only_charging)",
+        "blocked_solar_charge": "Bloquear la carga solar (blocked_solar_charge)"
+      }
+    },
+    "grid_battery_phases": {
+      "options": {
+        "three": "Tres fases",
+        "l1": "Una fase: L1",
+        "l2": "Una fase: L2",
+        "l3": "Una fase: L3"
+      }
+    },
+    "home_battery_priority": {
+      "options": {
+        "battery_first": "Batería doméstica primero",
+        "urgent_cars_first": "Coches urgentes primero, luego la batería doméstica",
+        "cars_first": "Coches primero"
+      }
+    },
+    "import_source": {
+      "options": {
+        "none": "No importar"
+      }
+    },
+    "price_providers": {
+      "options": {
+        "energidataservice": "Energi Data Service",
+        "energidataservice_unconfirmed": "🧪 Energi Data Service",
+        "energypriceforecast": "Energy Price Forecast (Europa)",
+        "energypriceforecast_unconfirmed": "🧪 Energy Price Forecast (Europa)",
+        "spotforecast": "Spot Forecast (DE, LU, NL, NO)",
+        "spotforecast_unconfirmed": "🧪 Spot Forecast (DE, LU, NL, NO)",
+        "elprognos": "Elprisprognos (Suecia)",
+        "elprognos_unconfirmed": "🧪 Elprisprognos (Suecia)",
+        "wattcast": "Wattcast (Finlandia, países bálticos)",
+        "wattcast_unconfirmed": "🧪 Wattcast (Finlandia, países bálticos)",
+        "epexspot": "EPEX Spot (Europa, sin previsión)",
+        "epexspot_unconfirmed": "🧪 EPEX Spot (Europa, sin previsión)",
+        "gespot": "GE-Spot (Europa y más, sin previsión)",
+        "gespot_unconfirmed": "🧪 GE-Spot (Europa y más, sin previsión)",
+        "octopus": "Octopus Energy (Gran Bretaña, sin previsión)",
+        "octopus_unconfirmed": "🧪 Octopus Energy (Gran Bretaña, sin previsión)",
+        "nordpool": "Nord Pool (HACS, sin previsión)",
+        "nordpool_unconfirmed": "🧪 Nord Pool (HACS, sin previsión)",
+        "stromligning": "Strømligning",
+        "stromligning_unconfirmed": "🧪 Strømligning"
+      }
+    },
+    "restore_backup": {
+      "options": {
+        "none": "No restaurar (empezar vacío)"
+      }
+    },
+    "backup_action": {
+      "options": {
+        "export": "Exportar ahora"
+      }
+    }
+  },
+  "services": {
+    "debug_info": {
+      "name": "Mostrar depuración",
+      "description": "Muestra el estado de BattMind como notificación persistente (también se devuelve como respuesta).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "Ejecutar solo para esta entrada de BattMind (por defecto: todas)."
+        }
+      }
+    },
+    "export_debug": {
+      "name": "Exportar información de depuración",
+      "description": "Guarda un archivo de depuración anonimizado (battmind_debug) para una incidencia de GitHub y muestra una notificación con un enlace de descarga y cómo informar del problema.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "Exporta solo esta entrada (por defecto: todas)."
+        }
+      }
+    },
+    "recalc_charging_history_today": {
+      "name": "Recalcular el historial de carga de hoy",
+      "description": "Recalcula el historial de carga de hoy hora a hora.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "Ejecutar solo para esta entrada de BattMind (por defecto: todas)."
+        }
+      }
+    },
+    "enforce_planning": {
+      "name": "Forzar planificación",
+      "description": "Recalcula ahora el plan de carga.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "Ejecutar solo para esta entrada de BattMind (por defecto: todas)."
+        }
+      }
+    },
+    "what_if": {
+      "name": "Simulador «qué pasaría si»",
+      "description": "Repite el planificador de BattMind sobre hasta un año de historial por horas. Actual es una estimación que supone la configuración actual durante todo el periodo, no el resultado histórico real. Céntrate en la diferencia entre actual y escenario; también es una estimación. Se guarda el último resultado; el plan activo y los ajustes no cambian.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "Simular solo esta entrada de BattMind (por defecto: todas)."
+        },
+        "history_days": {
+          "name": "Historial",
+          "description": "Número de días de historial horario que comparar (por defecto: 365)."
+        },
+        "battery_size": {
+          "name": "Capacidad útil de la batería",
+          "description": "Capacidad útil temporal en kWh. Omítelo para usar el ajuste actual."
+        },
+        "range_start": {
+          "name": "Inicio del rango de capacidad",
+          "description": "Primera capacidad de batería del intervalo opcional, en kWh. Indícala junto con range_end y range_step."
+        },
+        "range_end": {
+          "name": "Fin del rango de capacidad",
+          "description": "Última capacidad de batería permitida en el intervalo opcional, en kWh. Indícala junto con range_start y range_step."
+        },
+        "range_step": {
+          "name": "Paso del rango de capacidad",
+          "description": "Incremento positivo de capacidad en kWh. Indícalo junto con range_start y range_end; se simulan como máximo 12 valores."
+        },
+        "module_capacity": {
+          "name": "Capacidad del módulo de batería",
+          "description": "Comparación opcional de módulos. Indícala junto con module_price; los candidatos añaden módulos completos a la capacidad actual."
+        },
+        "module_price": {
+          "name": "Precio del módulo de batería",
+          "description": "Precio de un módulo en la moneda configurada; no incluye la instalación ni otros costes. Se admite cero."
+        },
+        "current_battery_cost": {
+          "name": "Coste de la batería actual",
+          "description": "Opcional: cuánto costó en total la batería actual, con inversor e instalación. Sin la comparación de módulos da el periodo de amortización de la batería actual; con ella, sustituye al precio calculado a partir del precio del módulo (necesita un precio de módulo superior a 0). 0 significa que no se ha introducido."
+        },
+        "standby_power": {
+          "name": "Potencia en espera de la batería",
+          "description": "Opcional. Potencia constante en W que consume el sistema de batería las 24 horas. Se suma a la factura de cualquier instalación con batería; el plan no la tiene en cuenta. 0 significa que no está incluida."
+        },
+        "practice_share": {
+          "name": "Parte esperada en la práctica",
+          "description": "Opcional. Porcentaje de la ganancia simulada que esperas en la práctica. Solo lo usa la pestaña Simulación «qué pasaría si», que lo muestra junto al resultado; la respuesta no cambia. 0 significa que no se ha introducido."
+        },
+        "module_count": {
+          "name": "Módulos de batería adicionales",
+          "description": "Número de módulos completos sobre la base de la capacidad actual; por defecto 5 y limitado a 12."
+        },
+        "minimum_level": {
+          "name": "Nivel mínimo de batería",
+          "description": "Nivel mínimo temporal de carga de la batería en porcentaje. Omítelo para usar el ajuste actual."
+        },
+        "maximum_level": {
+          "name": "Nivel máximo de batería",
+          "description": "Nivel máximo temporal de carga de la batería en porcentaje. Omítelo para usar el ajuste actual."
+        },
+        "starting_level": {
+          "name": "Nivel de batería inicial",
+          "description": "Estado de carga al inicio de ambas comparaciones. Omítelo para usar el mínimo configurado."
+        },
+        "max_charging_power": {
+          "name": "Potencia máxima de carga",
+          "description": "Potencia máxima temporal de carga en CA en W. Omítela para usar el ajuste actual."
+        },
+        "max_discharging_power": {
+          "name": "Potencia máxima de descarga",
+          "description": "Potencia máxima temporal de descarga en CA en W. Omítela para usar el ajuste actual."
+        },
+        "round_trip_loss": {
+          "name": "Pérdida de ida y vuelta",
+          "description": "Pérdida de ida y vuelta temporal en porcentaje. Si se indica, sustituye las curvas de eficiencia configuradas en esta simulación. Omítelo para usar el ajuste actual."
+        },
+        "wear_cost_per_kwh": {
+          "name": "Coste de desgaste",
+          "description": "Coste de desgaste temporal por kWh descargado. Omítelo para usar el ajuste actual."
+        },
+        "usage_reserve": {
+          "name": "Reserva para el consumo de la casa",
+          "description": "Porcentaje temporal reservado para la casa y que no se exporta. Omítelo para usar el ajuste actual."
+        },
+        "min_profit_per_kwh": {
+          "name": "Beneficio mínimo por kWh",
+          "description": "Cada kWh que sale de la batería (usado en la casa o vendido) debe dar esta ganancia por kWh. Omítelo para usar el ajuste actual."
+        },
+        "min_total_profit": {
+          "name": "Beneficio total mínimo",
+          "description": "Una venta a la red debe alcanzar este beneficio total. Omítelo para usar el ajuste actual."
+        },
+        "min_sell_kwh": {
+          "name": "Cantidad mínima a vender",
+          "description": "Cantidad más pequeña vendida cada vez. Omítelo para usar el ajuste actual."
+        },
+        "cheap_price_periods": {
+          "name": "Periodos de precio barato",
+          "description": "Valor temporal en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "cheapest_price_rise_threshold": {
+          "name": "Aumento para el precio más barato",
+          "description": "Valor temporal en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "cheap_price_period_rise_threshold": {
+          "name": "Aumento para los periodos baratos",
+          "description": "Valor temporal en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "powerwall_max_hours_old": {
+          "name": "Antigüedad máx. de los kWh en la batería doméstica",
+          "description": "Valor temporal en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "exclude_sell_hours": {
+          "name": "Excluir horas de venta",
+          "description": "Horas (por ejemplo 17,18,19) sin vender en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "optimizer_control": {
+          "name": "Controlar la batería con la optimización de todo el periodo",
+          "description": "Activado: la optimización de todo el periodo controla la batería. Desactivado: controlan las reglas. Omítelo para usar el ajuste actual."
+        },
+        "use_midnight_battery_level": {
+          "name": "Usar el nivel de batería de medianoche",
+          "description": "Planifica solo hasta medianoche en lugar de hasta el final de los precios conocidos. Omítelo para usar el ajuste actual."
+        },
+        "solar_charging": {
+          "name": "Carga con excedente solar",
+          "description": "Incluir el excedente solar en el plan. Omítelo para usar el ajuste actual."
+        },
+        "enhance_battery_efficiency": {
+          "name": "Mejorar la eficiencia de la batería",
+          "description": "Usa las curvas de eficiencia que dependen de la potencia (configuradas o medidas). Ignorado cuando se indica una pérdida de ida y vuelta. Omítelo para usar el ajuste actual."
+        },
+        "cheapest_hour_fill_planner": {
+          "name": "Carga: planificador de las horas más baratas",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "cheapest_hour_fill_up": {
+          "name": "Carga: llenar durante el periodo más barato",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "most_expensive_planner": {
+          "name": "Carga: planificador de los periodos más caros",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "needed_before_max_level_planner": {
+          "name": "Carga: planificador de lo necesario antes del nivel máximo",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "negative_price_planner": {
+          "name": "Carga: precios negativos",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "grid_charge_to_sell": {
+          "name": "Carga: comprar para vender",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "most_profit": {
+          "name": "Descarga: maximizar el beneficio",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "sell_excess_kwh_available": {
+          "name": "Descarga: vender los kWh sobrantes",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "force_powerwall_max_hours_old_discharge": {
+          "name": "Descarga forzada: antigüedad máx. de los kWh en horas",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "discharge_before_solar": {
+          "name": "Descarga: antes del sol",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "only_discharge_on_profit": {
+          "name": "Descarga: solo beneficio",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "prioritize_discharge_hours_by_energy_cost": {
+          "name": "Descarga: priorizar por coste de energía",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        },
+        "optimize_solar_charging": {
+          "name": "Optimizar la carga solar",
+          "description": "Estado temporal de este ajuste en el escenario. Omítelo para usar el ajuste actual."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Exportar datos",
+      "description": "Guarda las bases de datos, los ajustes y la configuración como archivo de copia de seguridad en la carpeta de configuración (battmind_backups).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "Exporta solo esta entrada (por defecto: todas)."
+        }
+      }
+    },
+    "import_data": {
+      "name": "Importar datos",
+      "description": "Sustituye las bases de datos y los ajustes de una entrada por un archivo de copia de seguridad de battmind_backups. Antes se exportan los datos actuales.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "La entrada en la que restaurar."
+        },
+        "file": {
+          "name": "Archivo de copia",
+          "description": "Nombre del archivo en battmind_backups (tal como lo devuelve Exportar datos)."
+        },
+        "restore_configuration": {
+          "name": "Restaurar configuración",
+          "description": "Sustituye también la configuración (entidades y opciones) por la de la copia de seguridad."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "flexible_planning": {
+        "name": "Planificación"
+      },
+      "export_stop_enabled": {
+        "name": "Parar la exportación con precios de venta negativos"
+      },
+      "surplus_battery_first": {
+        "name": "Batería doméstica primero en el excedente solar"
+      },
+      "automation_test_run": {
+        "name": "Probar mi automatización"
+      },
+      "what_if_run": {
+        "name": "Ejecutar simulación"
+      },
+      "solar_charging": {
+        "name": "Carga con excedente solar"
+      },
+      "cheapest_hour_fill_planner": {
+        "name": "Carga: planificador de las horas más baratas"
+      },
+      "cheapest_hour_fill_up": {
+        "name": "Carga: llenar durante el periodo más barato"
+      },
+      "most_expensive_planner": {
+        "name": "Carga: planificador de los periodos más caros"
+      },
+      "needed_before_max_level_planner": {
+        "name": "Carga: planificador de lo necesario antes del nivel máximo"
+      },
+      "only_discharge_on_profit": {
+        "name": "Descarga: solo beneficio"
+      },
+      "prioritize_discharge_hours_by_energy_cost": {
+        "name": "Descarga: priorizar por coste de energía"
+      },
+      "sell_excess_kwh_available": {
+        "name": "Descarga: vender los kWh sobrantes"
+      },
+      "use_midnight_battery_level": {
+        "name": "Usar el nivel de batería de medianoche"
+      },
+      "most_profit": {
+        "name": "Descarga: maximizar el beneficio"
+      },
+      "force_powerwall_max_hours_old_discharge": {
+        "name": "Descarga forzada: antigüedad máx. de los kWh en horas"
+      },
+      "optimize_solar_charging": {
+        "name": "Optimizar la carga solar"
+      },
+      "negative_price_planner": {
+        "name": "Carga: precios negativos"
+      },
+      "grid_charge_to_sell": {
+        "name": "Carga: comprar para vender"
+      },
+      "discharge_before_solar": {
+        "name": "Descarga: antes del sol"
+      },
+      "optimizer_control": {
+        "name": "Controlar la batería con la optimización de todo el periodo"
+      },
+      "enhance_battery_efficiency": {
+        "name": "Mejorar la eficiencia de la batería"
+      },
+      "learn_charge_taper": {
+        "name": "Aprender la potencia de carga según el nivel de batería"
+      },
+      "learn_discharge_taper": {
+        "name": "Aprender la potencia de descarga con nivel de batería bajo"
+      },
+      "learn_battery_capacity": {
+        "name": "Usar la capacidad medida de la batería"
+      },
+      "standby_drain_in_plan": {
+        "name": "Contar el consumo en espera en el plan"
+      },
+      "forecast_error_reserve": {
+        "name": "Reserva mayor cuando la previsión suele fallar"
+      },
+      "price_forecast_correction": {
+        "name": "Corregir la previsión de precios"
+      },
+      "solar_forecast_correction": {
+        "name": "Corregir la previsión solar con la producción medida"
+      },
+      "auto_forecast_type": {
+        "name": "Elegir el tipo de previsión automáticamente"
+      },
+      "what_if_range": {
+        "name": "Simulación – Comparar un rango de tamaños de batería"
+      },
+      "what_if_modules": {
+        "name": "Simulación – Comparar módulos de batería"
+      }
+    },
+    "number": {
+      "export_stop_threshold": {
+        "name": "Parar la exportación cuando el precio de venta esté por debajo de"
+      },
+      "price_hours_per_day": {
+        "name": "Horas baratas y caras por día"
+      },
+      "cheap_price_periods": {
+        "name": "Periodos de precio barato"
+      },
+      "cheapest_price_rise_threshold": {
+        "name": "Aumento para el precio más barato"
+      },
+      "cheap_price_period_rise_threshold": {
+        "name": "Aumento para los periodos baratos"
+      },
+      "min_profit_per_kwh": {
+        "name": "Beneficio mín. por kWh (descarga)"
+      },
+      "min_total_profit": {
+        "name": "Beneficio total mín. (venta a la red)"
+      },
+      "min_sell_kwh": {
+        "name": "kWh sobrantes mínimos para exportar"
+      },
+      "usage_reserve": {
+        "name": "Reserva para el consumo de la casa (no se vende)"
+      },
+      "powerwall_max_hours_old": {
+        "name": "Antigüedad máx. de los kWh en la batería doméstica"
+      },
+      "full_charge_recommended": {
+        "name": "Carga completa recomendada cada"
+      },
+      "storm_cover_hours": {
+        "name": "Horas que cubre un aviso de tormenta sin hora de fin"
+      },
+      "extra_consumption_kw": {
+        "name": "Consumo extra (kW)"
+      },
+      "extra_consumption_percent": {
+        "name": "Consumo extra (%)"
+      },
+      "what_if_history_days": {
+        "name": "Simulación – Historial (días)"
+      },
+      "what_if_battery_size": {
+        "name": "Simulación – Capacidad de la batería (kWh)"
+      },
+      "what_if_range_start": {
+        "name": "Simulación – Desde (kWh)"
+      },
+      "what_if_range_end": {
+        "name": "Simulación – Hasta (kWh)"
+      },
+      "what_if_range_step": {
+        "name": "Simulación – Paso (kWh)"
+      },
+      "what_if_module_capacity": {
+        "name": "Simulación – Capacidad del módulo (kWh)"
+      },
+      "what_if_module_price": {
+        "name": "Simulación – Precio por módulo"
+      },
+      "what_if_practice_share": {
+        "name": "Simulación – Parte esperada en la práctica"
+      },
+      "what_if_standby_power": {
+        "name": "Simulación – Potencia en espera de la batería"
+      },
+      "what_if_current_battery_cost": {
+        "name": "Simulación – Precio de la batería actual"
+      },
+      "what_if_module_count": {
+        "name": "Simulación – Módulos adicionales"
+      },
+      "what_if_usage_reserve": {
+        "name": "Simulación – Reserva para el consumo de la casa (no se vende)"
+      },
+      "what_if_min_profit_per_kwh": {
+        "name": "Simulación – Beneficio mín. por kWh (descarga)"
+      },
+      "what_if_min_total_profit": {
+        "name": "Simulación – Beneficio total mín. (venta a la red)"
+      },
+      "what_if_min_sell_kwh": {
+        "name": "Simulación – kWh sobrantes mínimos para exportar"
+      },
+      "what_if_cheap_price_periods": {
+        "name": "Simulación – Periodos de precio barato"
+      },
+      "what_if_cheapest_price_rise_threshold": {
+        "name": "Simulación – Aumento para el precio más barato"
+      },
+      "what_if_cheap_price_period_rise_threshold": {
+        "name": "Simulación – Aumento para los periodos baratos"
+      },
+      "what_if_powerwall_max_hours_old": {
+        "name": "Simulación – Antigüedad máx. de los kWh en la batería doméstica"
+      }
+    },
+    "select": {
+      "forecast_type": {
+        "name": "Seleccionar tipo de previsión"
+      },
+      "what_if_optimizer_control": {
+        "name": "Simulación – Controlar la batería con la optimización de todo el periodo",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_use_midnight_battery_level": {
+        "name": "Simulación – Usar el nivel de batería de medianoche",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_solar_charging": {
+        "name": "Simulación – Carga con excedente solar",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_enhance_battery_efficiency": {
+        "name": "Simulación – Mejorar la eficiencia de la batería",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_cheapest_hour_fill_planner": {
+        "name": "Simulación – Carga: planificador de las horas más baratas",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_cheapest_hour_fill_up": {
+        "name": "Simulación – Carga: llenar durante el periodo más barato",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_most_expensive_planner": {
+        "name": "Simulación – Carga: planificador de los periodos más caros",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_needed_before_max_level_planner": {
+        "name": "Simulación – Carga: planificador de lo necesario antes del nivel máximo",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_negative_price_planner": {
+        "name": "Simulación – Carga: precios negativos",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_grid_charge_to_sell": {
+        "name": "Simulación – Carga: comprar para vender",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_most_profit": {
+        "name": "Simulación – Descarga: maximizar el beneficio",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_sell_excess_kwh_available": {
+        "name": "Simulación – Descarga: vender los kWh sobrantes",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_force_powerwall_max_hours_old_discharge": {
+        "name": "Simulación – Descarga forzada: antigüedad máx. de los kWh en horas",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_discharge_before_solar": {
+        "name": "Simulación – Descarga: antes del sol",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_only_discharge_on_profit": {
+        "name": "Simulación – Descarga: solo beneficio",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_prioritize_discharge_hours_by_energy_cost": {
+        "name": "Simulación – Descarga: priorizar por coste de energía",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      },
+      "what_if_optimize_solar_charging": {
+        "name": "Simulación – Optimizar la carga solar",
+        "state": {
+          "current": "Actual",
+          "on": "Encendido",
+          "off": "Apagado"
+        }
+      }
+    },
+    "datetime": {
+      "extra_consumption_start": {
+        "name": "Consumo extra desde"
+      },
+      "extra_consumption_end": {
+        "name": "Consumo extra hasta"
+      }
+    },
+    "text": {
+      "exclude_sell_hours": {
+        "name": "Excluir horas de venta"
+      },
+      "what_if_exclude_sell_hours": {
+        "name": "Simulación – Excluir horas de venta"
+      }
+    },
+    "button": {
+      "enforce_planning": {
+        "name": "Forzar planificación"
+      },
+      "reset_dashboard": {
+        "name": "Restablecer panel"
+      },
+      "export_data": {
+        "name": "Exportar datos"
+      },
+      "export_debug": {
+        "name": "Exportar información de depuración"
+      },
+      "reset_what_if_settings": {
+        "name": "Simulación – Restablecer a los actuales"
+      },
+      "extra_consumption_reset": {
+        "name": "Restablecer consumo extra"
+      }
+    },
+    "sensor": {
+      "flexible_next_start": {
+        "name": "Próximo arranque"
+      },
+      "flexible_remaining": {
+        "name": "Tiempo restante"
+      },
+      "flexible_planned_cost": {
+        "name": "Coste planificado de los arranques restantes"
+      },
+      "flexible_planned_energy": {
+        "name": "Energía planificada de los arranques restantes"
+      },
+      "price_now": {
+        "name": "Precio de la electricidad ahora"
+      },
+      "flexible_surplus": {
+        "name": "Excedente solar para otros consumidores"
+      },
+      "grid_charge_limit": {
+        "name": "Límite de carga de la red"
+      },
+      "site_available_l1": {
+        "name": "Corriente disponible L1"
+      },
+      "site_available_l2": {
+        "name": "Corriente disponible L2"
+      },
+      "site_available_l3": {
+        "name": "Corriente disponible L3"
+      },
+      "site_grid_l1": {
+        "name": "Corriente de red L1"
+      },
+      "site_grid_l2": {
+        "name": "Corriente de red L2"
+      },
+      "site_grid_l3": {
+        "name": "Corriente de red L3"
+      },
+      "site_house_l1": {
+        "name": "Corriente de la casa L1"
+      },
+      "site_house_l2": {
+        "name": "Corriente de la casa L2"
+      },
+      "site_house_l3": {
+        "name": "Corriente de la casa L3"
+      },
+      "site_status": {
+        "name": "Estado",
+        "state": {
+          "active": "Protegiendo el fusible",
+          "off": "Protección desactivada",
+          "no_sensors": "Sin sensores de fase",
+          "no_measurement": "Sin medición",
+          "overloaded": "Por encima del fusible",
+          "islanded": "Funcionamiento en isla"
+        }
+      },
+      "site_load": {
+        "name": "Carga del fusible"
+      },
+      "site_members": {
+        "name": "Baterías detrás del fusible"
+      },
+      "site_allocated": {
+        "name": "Potencia permitida para la carga desde la red"
+      },
+      "site_cars_allocated": {
+        "name": "Potencia asignada a los coches"
+      },
+      "current_charging_rule": {
+        "name": "Regla de carga actual"
+      },
+      "powerwall_action": {
+        "name": "Acción de la batería doméstica"
+      },
+      "overview": {
+        "name": "Vista general"
+      },
+      "charging_history": {
+        "name": "Historial de carga"
+      },
+      "emoji_description": {
+        "name": "Explicación de emojis"
+      },
+      "battery_level_needed": {
+        "name": "Nivel de batería necesario hasta la próxima carga"
+      },
+      "kwh_charged_by_solar": {
+        "name": "kWh cargados con energía solar"
+      },
+      "storm_warning": {
+        "name": "Aviso de tormenta",
+        "state": {
+          "no_warning": "Sin aviso",
+          "entity_unavailable": "Entidad de aviso no disponible",
+          "below_level": "Por debajo del nivel elegido",
+          "other_type": "No es un aviso de tormenta",
+          "no_start": "Sin hora de inicio (ignorado)",
+          "unreadable": "Nivel o tipo ilegible (ignorado)",
+          "expired": "Terminado",
+          "invalid": "Fin antes del inicio (ignorado)",
+          "later": "Empieza después del plan",
+          "coming": "Llegando",
+          "active": "Activo"
+        }
+      },
+      "extra_consumption": {
+        "name": "Consumo extra",
+        "state": {
+          "none": "Sin periodo",
+          "planned": "Planificado",
+          "active": "Activo"
+        }
+      },
+      "last_full_charge": {
+        "name": "Última carga completa"
+      },
+      "analysis": {
+        "name": "Ahorro de este mes"
+      },
+      "what_if": {
+        "name": "Resultado de la simulación"
+      },
+      "automation_test": {
+        "name": "Prueba de automatización",
+        "state": {
+          "idle": "En reposo",
+          "running": "En curso",
+          "done": "Terminada",
+          "stopped": "Detenida",
+          "failed": "Fallida"
+        }
+      },
+      "what_if_status": {
+        "name": "Estado de la simulación",
+        "state": {
+          "idle": "En reposo",
+          "running": "En curso",
+          "stopping": "Deteniendo",
+          "stopped": "Detenida",
+          "failed": "Fallida"
+        }
+      },
+      "what_if_progress": {
+        "name": "Progreso de la simulación"
+      }
+    },
+    "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Ejecutar ahora"
+      },
+      "site_islanded": {
+        "name": "Funcionamiento en isla"
+      },
+      "export_stop": {
+        "name": "Parar la exportación ahora"
+      },
+      "cheap_now": {
+        "name": "Hora barata ahora"
+      },
+      "expensive_now": {
+        "name": "Hora cara ahora"
+      },
+      "what_if_has_months": {
+        "name": "El resultado de la simulación tiene datos mensuales"
+      },
+      "what_if_has_range": {
+        "name": "El resultado de la simulación tiene un intervalo de capacidad"
+      },
+      "what_if_has_modules": {
+        "name": "El resultado de la simulación tiene una comparación de módulos"
+      }
+    }
+  },
+  "exceptions": {
+    "action_failed": {
+      "message": "La acción ha fallado: {error}"
+    },
+    "backup_invalid_name": {
+      "message": "Nombre de archivo de copia de seguridad no válido: {name}"
+    },
+    "backup_not_found": {
+      "message": "No se encuentra la copia de seguridad {path}"
+    },
+    "backup_unreadable": {
+      "message": "No se pudo leer la copia de seguridad {name}: {error}"
+    },
+    "backup_wrong_integration": {
+      "message": "{name} no es una copia de seguridad de BattMind"
+    },
+    "backup_unsupported_format": {
+      "message": "Esta versión de BattMind no puede leer el formato de la copia de seguridad {name} ({format}). Actualiza BattMind antes de importarla"
+    },
+    "entry_not_loaded": {
+      "message": "La entrada de configuración de BattMind {entry_id} no está cargada"
+    },
+    "number_not_finite": {
+      "message": "El valor debe ser un número finito (no NaN ni infinito)."
+    },
+    "not_an_entry": {
+      "message": "{entry_id} no es una entrada de configuración de BattMind"
+    },
+    "what_if_history_failed": {
+      "message": "No se pudo leer el historial del Recorder y las estadísticas a largo plazo: {error}"
+    },
+    "what_if_no_buy_price": {
+      "message": "Se necesita una entidad de precio de compra para la comparación histórica de la simulación"
+    },
+    "what_if_no_recorder": {
+      "message": "La comparación de la simulación necesita el historial de Home Assistant (Recorder)"
+    },
+    "what_if_range_incomplete": {
+      "message": "Indica range_start, range_end y range_step juntos"
+    },
+    "what_if_range_invalid": {
+      "message": "El intervalo de capacidad debe usar valores finitos de 0 a 1000 kWh, un paso positivo, un final no inferior al inicio, y no más de 12 valores"
+    },
+    "what_if_module_incomplete": {
+      "message": "Indica module_capacity y module_price juntos; module_count es opcional"
+    },
+    "what_if_module_invalid": {
+      "message": "La capacidad del módulo debe ser mayor que 0 y como máximo 1000 kWh, el precio no puede ser negativo, y module_count debe estar entre 1 y 12"
+    }
+  },
+  "issues": {
+    "dashboard_old_cards": {
+      "title": "El panel de BattMind guardado ({prefix}) usa tarjetas antiguas",
+      "description": "El panel que guardaste en la interfaz todavía usa ApexCharts, Config Template o Timer Bar. BattMind ahora dibuja su panel con sus propias tarjetas, y una copia guardada no las recibe. Pulsa **Restablecer panel** en BattMind para usar el panel generado, o sustituye esas tarjetas en tu copia tú mismo. La reparación desaparece cuando la copia ya no las usa."
+    },
+    "blueprint_update": {
+      "title": "Nueva versión de la plantilla {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Actualizar la plantilla {name}",
+            "description": "BattMind incluye una versión de la plantilla **{name}** que difiere de `{path}`.\n\nSelecciona **Enviar** para sustituir el archivo por la versión incluida y recargar las automatizaciones que la usan. Los cambios que hayas hecho tú en el archivo se sobrescriben: cópialo primero con otro nombre si quieres conservarlos.\n\nIgnora esta reparación para conservar tu propio archivo."
+          }
+        }
+      }
+    },
+    "energypriceforecast_forecast_only": {
+      "title": "Los sensores de previsión de Energy Price Forecast que usa BattMind no tienen precios publicados ({prefix})",
+      "description": "BattMind ({prefix}) usa sensores de Energy Price Forecast que no han tenido precios publicados para hoy ni para mañana durante al menos una hora, solo una previsión:\n{entities}\n\nSin precio para hoy, las horas que ya han pasado no tienen precio, así que faltan en el historial de carga, en el precio de la energía de la batería y en el historial de precios.\n\nSi Energy Price Forecast no publica precios para tu mercado (por ejemplo Finlandia o Gran Bretaña), configura un sensor de Nord Pool o ENTSO-e como “Own price source” en Energy Price Forecast (para el precio de compra, elige también “Own formula” en “Retail price” allí: la estimación no usa la fuente de precio propia). Si no, los precios solo llegan tarde.\n\nEsta reparación desaparece sola cuando los sensores vuelven a publicar precios."
+    },
+    "stromligning_entities": {
+      "title": "No están disponibles los sensores de Strømligning que necesita BattMind ({prefix})",
+      "description": "BattMind ({prefix}) usa sensores de Strømligning que están desactivados o que Strømligning no proporciona. Mientras un sensor de tarifa de venta que elegiste no dé ningún número, se descarta el precio de venta calculado en lugar de quedar demasiado alto (puede completarlo un precio de otra fuente o los precios guardados), y sin los sensores de precio se usan los precios guardados.\n\nDesactivados en Home Assistant (Strømligning desactiva por defecto sus sensores sin IVA: actívalos en **Ajustes → Dispositivos y servicios → Entidades**, con *Mostrar entidades desactivadas*):\n{disabled}\n\nNo proporcionados por Strømligning (por ejemplo las previsiones de precios están desactivadas en sus opciones):\n{not_provided}\n\nEsta reparación desaparece sola cuando los sensores vuelven a funcionar."
+    },
+    "solcast_entities": {
+      "title": "No están disponibles los sensores de previsión de Solcast que necesita BattMind ({prefix})",
+      "description": "BattMind ({prefix}) no puede usar todos los sensores de previsión de Solcast que necesita, así que los días sin uno se planifican a partir de la previsión meteorológica y del historial solar guardado. Solcast desactiva por defecto los sensores de previsión del día 3 y siguientes.\n\nDesactivados en Home Assistant (actívalos en **Ajustes → Dispositivos y servicios → Entidades**, con *Mostrar entidades desactivadas*):\n{disabled}\n\nNo tienen el nombre que espera BattMind (el id de entidad debe terminar en _today, _tomorrow o _day_3 …):\n{renamed}\n\nSin detalle por hora (activa *Detalle por hora* en *Desglose de atributos de la previsión* en las opciones de Solcast):\n{no_detail}\n\nEsta reparación desaparece sola cuando se corrigen los sensores."
+    },
+    "entities_missing": {
+      "title": "Los sensores que usa BattMind están desactivados o faltan ({prefix})",
+      "description": "BattMind ({prefix}) usa sensores que están desactivados en Home Assistant, o que ya no existen porque se eliminaron o se renombraron. El plan trabaja entonces con valores que faltan, y la batería puede no seguirlo.\n\nDesactivados (actívalos en **Ajustes → Dispositivos y servicios → Entidades**, con *Mostrar entidades desactivadas*):\n{disabled}\n\nQue faltan (vuelve a elegir el sensor en **Configurar** en la integración BattMind, o devuélvele su nombre antiguo):\n{missing}\n\nPara comprobar que la batería sigue el plan, ejecuta *Probar mi automatización* en el panel de BattMind.\n\nEsta reparación desaparece sola cuando todos los sensores están activados y se vuelven a encontrar."
+    },
+    "entity_units": {
+      "title": "Unidades de sensor que BattMind no puede leer ({prefix})",
+      "description": "BattMind ({prefix}) lee los sensores de potencia en mW, W, kW, MW o GW (una unidad con h, como Wh o kWh, se lee como la misma unidad sin h), y el nivel de batería en %. Estos sensores informan de otra unidad, así que sus valores se leen con un tamaño incorrecto y el plan es erróneo:\n{entities}\n\nCambia la unidad en la integración que crea el sensor, o elige en **Configurar** de la integración BattMind un sensor que informe de potencia o del nivel de batería en estas unidades. Después ejecuta *Probar mi automatización* en el panel de BattMind para comprobar que la batería sigue el plan.\n\nEsta reparación desaparece sola cuando cada sensor informa de una unidad que BattMind puede leer."
+    },
+    "blueprint_automation_lost": {
+      "title": "La automatización creada a partir de la plantilla de BattMind está desactivada ({prefix})",
+      "description": "BattMind ({prefix}) ha detectado que una automatización creada a partir de su plantilla de batería está activada. Ahora está desactivada o eliminada, así que la batería ya no recibe las acciones del plan.\n\nDesactivadas (un guion indica que la automatización se eliminó de automations.yaml):\n{automations}\n\nVuelve a activar la automatización en **Ajustes → Automatizaciones y escenas**, o crea una nueva a partir de la plantilla de BattMind y ejecuta *Probar mi automatización* en el panel de BattMind.\n\nEsta reparación desaparece sola cuando la automatización vuelve a estar activada. Si dejaste de usar la plantilla a propósito, ignora esta reparación."
+    },
+    "power_without_unit": {
+      "title": "Sensores de potencia sin unidad ({prefix})",
+      "description": "BattMind ({prefix}) lee estos sensores de potencia en vatios (W), porque no tienen unidad. El número detrás de ≤ es el valor más alto visto (sin signo):\n{entities}\n\nDurante los últimos {days} días sus valores nunca superaron {max}, y algunos son números decimales. Eso parece kilovatios (kW): leídos como W, los valores son 1000 veces más pequeños, y el plan usa muy poca potencia.\n\nSolúcionalo en el origen: pon a su sensor la unidad, por ejemplo `unit_of_measurement: kW` en un sensor de plantilla, o la unidad que da la integración que crea el sensor. Después ejecuta *Probar mi automatización* en el panel de BattMind para comprobar que la batería sigue el plan.\n\nSi los valores están de verdad en W, ignora esta reparación. Desaparece sola cuando los sensores tienen una unidad, o cuando sus valores muestran que están en W."
+    },
+    "battery_level_fraction": {
+      "title": "El nivel de batería parece una fracción, no un porcentaje ({prefix})",
+      "description": "BattMind ({prefix}) lee el sensor del nivel de batería como porcentaje (%). El número detrás de ≤ es el valor más alto visto (sin signo):\n{entities}\n\nDurante los últimos {days} días, todos los valores estuvieron entre 0 y 1, así que parece una proporción (0,85 = 85 %). Leído como porcentaje, 0,85 es un 0,85 % en lugar de un 85 %.\n\nSolúcionalo en el origen: haz que el sensor informe de 0 a 100, por ejemplo multiplicando por 100 en un sensor de plantilla, y elige ese sensor en **Configurar** en la integración BattMind. Después ejecuta *Probar mi automatización* en el panel de BattMind para comprobar que la batería sigue el plan.\n\nSi el nivel de batería de verdad se mantiene por debajo de 1 %, ignora esta reparación. Desaparece sola cuando el sensor informa de valores superiores a 1."
+    },
+    "price_unit_scale": {
+      "title": "Sensores de precio en subunidad, por MWh o por Wh ({prefix})",
+      "description": "BattMind ({prefix}) lee precios de estos sensores, pero están en una unidad que BattMind no convierte:\n{entities}\n\nLos precios están en una subunidad de la moneda (øre o céntimo), por MWh o por Wh (Energy Price Forecast convierte por sí mismo un precio por MWh), así que son 100 veces demasiado grandes (subunidad), 1000 veces demasiado grandes (por MWh) o 1000 veces demasiado pequeños (por Wh). BattMind no usa los precios de un sensor así de Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot o Nord Pool: se usan en su lugar los precios del siguiente proveedor o los precios guardados. Un sensor de Strømligning, un sensor de Octopus Energy o un sensor de tarifa se lee tal cual, así que para ellos el plan y el cálculo del ahorro son erróneos.\n\nSoluciónalo en el origen: en Energi Data Service desactiva **Show prices in cent** y pon **Price calculated in** en kWh en las opciones de la integración. O elige un sensor con la moneda por kWh (por ejemplo kr/kWh) en **Configurar** de la integración BattMind. Después ejecuta *Probar mi automatización* en el panel de BattMind para comprobar que la batería sigue el plan.\n\nSi los precios están de verdad en la moneda por kWh, ignora esta reparación. Desaparece sola cuando ningún sensor de precio está en una subunidad, por MWh o por Wh.\n\nEl sensor de precios de Wattcast debe dar ct/kWh; cualquier otra unidad es incorrecta para él."
+    },
+    "consumption_frozen": {
+      "title": "El sensor de consumo de la casa muestra siempre el mismo valor ({prefix})",
+      "description": "BattMind ({prefix}) usa el sensor de consumo de la casa {entity} para el plan. Lleva mostrando el mismo valor, {value}, desde {since}. Cuando un sensor de consumo deja de cambiar, normalmente la integración o el dispositivo que lo entrega está bloqueado, así que el plan usa un valor antiguo para el consumo de la casa.\n\nRevisa la integración o el dispositivo que entrega este sensor, y reinícialo si hace falta. Después ejecuta *Probar mi automatización* en el panel de BattMind para comprobar que la batería sigue el plan.\n\nEsta reparación desaparece sola cuando el sensor muestra otro valor. No cambia nada en BattMind ni en tus automatizaciones: ignórala si el valor es de verdad constante."
+    },
+    "plan_not_followed": {
+      "title": "La batería no sigue el plan ({prefix})",
+      "description": "En los últimos {days} días BattMind juzgó {checked} horas en las que la batería debía hacer lo que dice la acción de `sensor.{prefix}_powerwall_action`. En {mismatches} de ellas la batería no lo hizo, y coincidió el {percent} %. Esta reparación se activa con {min_checked} o más horas juzgadas, con al menos {min_mismatches} discrepancias y una coincidencia inferior al {max_percent} %.\n\nDiscrepancias más recientes (hora, acción, kWh cargados / descargados):\n{latest}\n\nCausas habituales:\n- la automatización no ejecuta el paso de esa acción: ejecuta *Probar mi automatización* en el panel de BattMind y lee el resultado de cada acción\n- otra app, otra automatización o el propio horario del inversor también controlan la batería\n- un signo incorrecto: la carga se mide como descarga, o al revés (revisa el sensor de potencia de la batería)\n- un ajuste del inversor, como su nivel mínimo de carga o su potencia máxima, detiene la batería\n\nNo se cuentan las horas en que la batería no pudo seguir el plan: estaba en un límite, se ejecutaba la prueba, faltaban datos, o la acción cambió durante la hora.\n\nEsta reparación desaparece sola cuando la batería vuelve a seguir el plan: menos de {min_mismatches} horas con discrepancias, o al menos un {max_percent} % de coincidencia. Las horas se cuentan en los últimos {days} días, así que puede tardar varios días."
+    }
+  }
+}

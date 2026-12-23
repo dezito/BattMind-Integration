@@ -1,0 +1,2346 @@
+{
+  "config": {
+    "step": {
+      "flexible_load": {
+        "title": "Fleksibel last",
+        "description": "En last som kan gå når den er billigst innenfor et daglig tidsvindu: en basseng-pumpe, en vannvarmer, en vaskemaskin. BattMind planlegger kjøretiden ut fra de publiserte strømprisene til det valgte hjemmebatteriet, og slår binærsensoren `binary_sensor.PREFIX_run_now` på mens lasten bør gå. BattMind bytter aldri lasten: din egen automatisering følger binærsensoren.\n\n**Entitetsprefiks** brukes i entitets-ID-ene til lasten. Det kan ikke endres senere.",
+        "data": {
+          "entity_prefix": "Entitetsprefiks",
+          "name": "Navn",
+          "battery_entry_id": "Priser fra",
+          "hours": "Driftstid per vindu",
+          "window_start": "Vindusstart",
+          "window_end": "Vindusslutt",
+          "min_run_minutes": "Minste driftstid",
+          "contiguous": "I ett strekk",
+          "max_starts": "Flest starter per vindu",
+          "running_entity_id": "Driftssensor (valgfri)",
+          "power_kw": "Effekt i kW (valgfri)"
+        },
+        "data_description": {
+          "entity_prefix": "F.eks. pool_pump eller water_heater. Brukes ikke av en annen BattMind-oppføring.",
+          "name": "Vises som enhetsnavn, for eksempel Pool pump.",
+          "battery_entry_id": "Hjemmebatteriet som prisene brukes fra (bare publiserte priser, med refusjonen). Uten dem finnes ingen plan, og binærsensoren forblir av.",
+          "hours": "Hvor lenge lasten må kjøre i hvert vindu (0,25 til 24 timer, i trinn på 0,25).",
+          "window_start": "Når vinduet starter hver dag. Samme start og slutt betyr hele døgnet.",
+          "window_end": "Når vinduet slutter. En slutt før starten går over midnatt (for eksempel 22:00 til 06:00).",
+          "min_run_minutes": "Når den har startet, går en kjøring minst så lenge, også når prisene etter den ennå ikke er kjent. 0 = ingen minimumstid.",
+          "contiguous": "Kjør alle timene i ett strekk.",
+          "max_starts": "Flest kjøringer per vindu. 0 = ingen grense.",
+          "running_entity_id": "En bryter, binærsensor, input boolean eller lys som er på mens lasten går: tiden den er på, telles som kjøretid. Uten den telles tiden binærsensoren Kjør nå er på.",
+          "power_kw": "Effekten til lasten mens den går. Med den viser BattMind planlagt kostnad og energi for de gjenstående kjøringene. Planen endres ikke. La stå tom for ingen."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Solprognose",
+        "description": "Hvilken solprognose bruker du? Uten solceller eller prognose velger du Ingen prognose.\n\n🧪 = ikke bekreftet med reelle data ennå. Du kan fortsatt velge den: sammenlign prognosen på dashbordet etter oppsettet.",
+        "data": {
+          "solar_forecast_source": "Solprognose"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Solprognose",
+        "description": "Hvilken solprognose bruker du? Uten solceller eller prognose velger du Ingen prognose.\n\n🧪 = ikke bekreftet med reelle data ennå. Du kan fortsatt velge den: sammenlign prognosen på dashbordet etter oppsettet.\n\n**{stored_sensor}** er valgt nå, men den gjenkjennes ikke som en av disse prognosene. Velg prognosen som skal brukes.",
+        "data": {
+          "solar_forecast_source": "Solprognose"
+        }
+      },
+      "user": {
+        "title": "Legg til BattMind",
+        "description": "Legg til et hjemmebatteri, hovedsikringen som alle batterier (og Cable Juice Planners biler) deler, eller en fleksibel last (en basseng-pumpe, en vannvarmer …) som går i den billigste delen av et daglig tidsvindu. Hovedsikringen legges til én gang; en fleksibel last trenger et hjemmebatteri, hvis priser den bruker.",
+        "menu_options": {
+          "battery": "Hjemmebatteri",
+          "site": "Hovedsikring",
+          "flexible_load": "Fleksibel last (bassengpumpe, varmtvannsbereder …)"
+        }
+      },
+      "battery": {
+        "title": "Legg til BattMind",
+        "description": "BattMind planlegger når hjemmebatteriet skal lade fra nettet, lade ut eller selge, ut fra priser, forbruk og solprognose. Planen publiseres som sensorer du bruker i dine egne automatiseringer.\n\n**Entitetsprefiks** brukes i hver entitets-ID, f.eks. `sensor.PREFIX_powerwall_action`. Bruk et annet prefiks for hver instans (og et annet enn PyScript-versjonen hvis begge kjører). Det kan ikke endres senere.",
+        "data": {
+          "entity_prefix": "Entitetsprefiks",
+          "language": "Språk",
+          "dashboard_icon": "Ikon i sidepanelet"
+        },
+        "data_description": {
+          "entity_prefix": "F.eks. battmind, battmind_ha eller garage_battery",
+          "language": "Språk for entitetsnavn, oversikten, ladehistorikken, laderegelen og varsler.",
+          "dashboard_icon": "Ikon for dashbordet i sidemenyen, f.eks. mdi:home-battery. La stå tom for standardikonet."
+        }
+      },
+      "site": {
+        "title": "Hovedsikring",
+        "description": "Husets hovedsikring, delt av alle BattMind-batterier. Med **Beskytt hovedsikringen** på, viser hvert batteris sensor *Grense for lading fra nettet* hvor mye effekt det høyest kan ta fra nettet nå, slik at batteriene sammen holder seg innenfor sikringen (plassen deles etter deres ladeeffekt), og Cable Juice Planners nettilkobling bruker denne sikringen, marginen, spenningen og disse fasesensorene i stedet for sine egne. Av: ingenting begrenses, og Cable Juice Planner bruker sine egne innstillinger.",
+        "data": {
+          "fuse_protection": "Beskytt hovedsikringen",
+          "fuse_l1": "Hovedsikring L1",
+          "fuse_l2": "Hovedsikring L2",
+          "fuse_l3": "Hovedsikring L3",
+          "margin": "Margin",
+          "voltage": "Fasespenning",
+          "phase_l1_entity_id": "Fasesensor L1",
+          "phase_l2_entity_id": "Fasesensor L2",
+          "phase_l3_entity_id": "Fasesensor L3",
+          "home_battery_priority": "Husbatteriets prioritet",
+          "grid_available_entity_id": "Nett tilgjengelig (øydrift)",
+          "offgrid_limit": "Grense ved øydrift"
+        },
+        "data_description": {
+          "fuse_protection": "Begrenser all nettlading for hvert batteri og Cable Juice Planners biler til hovedsikringen minus marginen. Krever en fasesensor på hver fase.",
+          "fuse_l1": "Fasens hovedsikring (A).",
+          "fuse_l2": "Fasens hovedsikring (A).",
+          "fuse_l3": "Fasens hovedsikring (A).",
+          "margin": "Strøm som holdes ledig under sikringen på hver fase (A).",
+          "voltage": "Brukes til å veksle mellom strøm og effekt.",
+          "phase_l1_entity_id": "Strøm (A, mA), effekt (W, kW) eller tilsynelatende effekt (VA, kVA, mVA) for fasen ved hovedmåleren (f.eks. en HAN/P1-leser). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) er ingen avlesning. Uten avlesning de siste 5 minuttene er grensen 0.",
+          "phase_l2_entity_id": "Strøm (A, mA), effekt (W, kW) eller tilsynelatende effekt (VA, kVA, mVA) for fasen ved hovedmåleren (f.eks. en HAN/P1-leser). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) er ingen avlesning. Uten avlesning de siste 5 minuttene er grensen 0.",
+          "phase_l3_entity_id": "Strøm (A, mA), effekt (W, kW) eller tilsynelatende effekt (VA, kVA, mVA) for fasen ved hovedmåleren (f.eks. en HAN/P1-leser). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) er ingen avlesning. Uten avlesning de siste 5 minuttene er grensen 0.",
+          "home_battery_priority": "Om hjemmebatteriets lading fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet kan ta strømmen til ladende biler, som da begrenses. Hastebiler først: en bil under det daglige minimum eller med en tur snart kommer før batteriet. Biler først: batteriet får bare det bilene lar være.",
+          "grid_available_entity_id": "Valgfritt: en binærsensor som er på mens nettet er der, og av når det er borte (en malsensor kan snu en feil- eller frakoblet-sensor). Bare en eksplisitt av teller: utilgjengelig eller ukjent endrer ingenting. Brukes av Cable Juice Planner og vises på hovedsikringens sensorer; BattMind selv endrer ingenting.",
+          "offgrid_limit": "Høyeste strøm per fase (A) Cable Juice Planners biler kan trekke mens nettet er borte: det som inverterens reserveuttak kan gi, minus det huset selv trenger. Mens sensoren over er av, kan bilene trekke høyst dette når det er lavere enn hovedsikringen. 0 = ingen øygrense. Brukes av Cable Juice Planner og vises på hovedsikringens sensorer; BattMind selv endrer ingenting."
+        }
+      },
+      "import_legacy": {
+        "title": "Importer fra PyScript-versjonen",
+        "description": "BattMind PyScript-installasjoner funnet i konfigurasjonsmappen:\n{files}\n\nVelg en å importere fra (den kan ha et annet prefiks enn **{prefix}**). Innstillingene brukes som standard på de neste sidene, og databasene (ladehistorikk, forbruk, priser, sol) kopieres ved første oppstart. PyScript-filene leses bare, aldri endres – begge versjonene kan kjøre samtidig.",
+        "data": {
+          "import_source": "Importer fra"
+        }
+      },
+      "country": {
+        "title": "Land",
+        "description": "Velg landet strømprisene gjelder for. Neste side tilbyr prisleverandørene som har priser i dette landet. Home Assistants land foreslås; en gjenopprettet backup eller en import viser sitt eget.",
+        "data": {
+          "price_country": "Land"
+        },
+        "data_description": {
+          "price_country": "Den avgjør hvilke prisleverandører som kan velges. Den kan endres senere under Generelt."
+        }
+      },
+      "price_provider": {
+        "title": "Strømpriser",
+        "description": "Velg én eller flere.\n\n**Med flere** bruker hver time den første i denne rekkefølgen som har en pris (en reell pris går alltid foran en prognose):\n{priority}\n\n🧪 Ikke bekreftet med reelle data i {country} ennå. Du kan fortsatt velge den: sjekk prisene etter oppsettet.\n\n**Ikke tilgjengelig i {country}:** {unavailable}\nLandet kan endres under Generelt etter oppsettet.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Priser og prognose",
+            "description": "Disse kan gi en prognose. Noen må slås på i sin egen integrasjon.",
+            "data": {
+              "providers": "Leverandører"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Bare priser (i dag og i morgen)",
+            "description": "Ingen prognose: velg også minst én under Priser og prognose.",
+            "data": {
+              "providers": "Leverandører"
+            }
+          }
+        }
+      },
+      "battery_entities": {
+        "title": "Husbatteri - sensorer",
+        "description": "Sensorene BattMind leser fra husbatteriet / vekselretteren.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Batterinivå",
+          "powerwall_watt_flow_entity_id": "Batteriets effektflyt",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Sensor med husbatteriets ladenivå i prosent (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Sensor for effekten inn i/ut av batteriet (W eller kW). Forventet: positiv ved utlading, negativ ved lading. Tips: blokker batteriutlading mens elbilen lader.",
+          "battery_temperature_entity_id": "Valgfri temperatursensor. Når den er satt opp, stopper BattMind batteriet utenfor det sikre området, eller mens sensoren er utilgjengelig."
+        }
+      },
+      "battery_specs": {
+        "title": "Husbatteri - spesifikasjoner",
+        "description": "Brukes til å regne om mellom % og kWh, til å begrense planen og til å beregne hva energien i batteriet koster.",
+        "data": {
+          "powerwall_battery_size": "Brukbar kapasitet",
+          "powerwall_battery_level_min": "Minimumsnivå",
+          "powerwall_battery_level_max": "Maksimumsnivå",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Maks. ladeeffekt",
+          "powerwall_discharging_power": "Maks. utladingseffekt",
+          "powerwall_charge_discharge_loss": "Lade-/utladingstap",
+          "use_charge_discharge_loss_from_history": "Bruk målt tap",
+          "battery_charging_efficiency_curve": "Virkningsgradskurve for lading (valgfri)",
+          "battery_discharging_efficiency_curve": "Virkningsgradskurve for utlading (valgfri)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Husbatteriets brukbare kapasitet.",
+          "powerwall_battery_level_min": "BattMind planlegger aldri under dette nivået (reserven du holder i batteriet).",
+          "powerwall_battery_level_max": "BattMind planlegger aldri lading over dette nivået.",
+          "battery_temperature_min": "Stopp lading og utlading under denne temperaturen. Bruk batteriprodusentens grense.",
+          "battery_temperature_max": "Stopp lading og utlading over denne temperaturen. Bruk batteriprodusentens grense.",
+          "powerwall_charging_power_limit": "Høyeste effekt batteriet lader med. Brukes til å regne ut hvor mange kWh som kan lades per time.",
+          "powerwall_discharging_power": "Høyeste effekt batteriet lades ut med. Begrenser hvor mye som kan selges per time.",
+          "powerwall_charge_discharge_loss": "Toveis tap som en brøkdel: 0,1 = 10 % tap. Legges til prisen på energien i batteriet.",
+          "use_charge_discharge_loss_from_history": "Bruk det toveistapet som måles på analysesiden i stedet (brukes når dagene målt der har ladet 6 fulle sykluser).",
+          "battery_charging_efficiency_curve": "Koble AC-ladeeffekt i W til virkningsgrad i prosent, f.eks. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpolerer mellom punktene. La stå tom for at BattMind selv skal måle kurven (toveistapet brukes inntil det er nok målinger).",
+          "battery_discharging_efficiency_curve": "Koble AC-utladeeffekt i W til virkningsgrad i prosent, f.eks. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpolerer mellom punktene. La stå tom for at BattMind selv skal måle kurven (toveistapet brukes inntil det er nok målinger)."
+        }
+      },
+      "battery_actions": {
+        "title": "Husbatteri - styrbare moduser",
+        "description": "BattMind planlegger med disse batterimodusene (sensoren Powerwall-handling). Hvis omformeren ikke kan kjøre en modus, velg den her. BattMind planlegger den da aldri, og reglene som trenger den slås av. Normal drift (discharge_allowed) og temperatursikkerhetsstoppen brukes alltid. La alt være umerket hvis batteriet kan kjøre alle moduser.",
+        "data": {
+          "unsupported_actions": "Moduser batteriet ikke kan kjøre"
+        },
+        "data_description": {
+          "unsupported_actions": "Nettlading: reglene for nettlading er av (billigste perioder, dyreste perioder, påkrevd før maksnivå, negative priser, kjøp for salg). Tvangsutlading: salg fra batteriet er av (maksimer fortjeneste, selg overskudd-kWh, før solen, kjøp for salg); gammel energi brukes bare, den selges ikke. Kun sol: å holde energien til senere er av (bare fortjeneste, prioriter etter energikostnad, maksimer fortjeneste). Blokker solladning: optimalisering av solladning er av. Bryterne beholder verdien sin, men teller som av."
+        }
+      },
+      "grid_fuse": {
+        "title": "Hovedsikring",
+        "description": "Hvordan dette batteriet sitter bak hovedsikringen. Sikringen, marginen og fasesensorene settes under BattMinds **Hovedsikring** (Legg til integrasjon → BattMind → Hovedsikring), som alle batterier deler. Sensoren *Grense for lading fra nettet* viser høyeste effekt batteriet kan ta fra nettet nå. Automatiseringen din lader med den (i blueprintet: `grid_charge_power`); når den er 0, kjører blueprintet *Kun sol* i stedet for å lade fra nettet. Planen endres ikke av den.\n\nUten en beskyttet hovedsikring viser sensoren maks ladeeffekt.",
+        "data": {
+          "grid_battery_phases": "Batteriet lader på",
+          "grid_min_power": "Minste ladeeffekt"
+        },
+        "data_description": {
+          "grid_battery_phases": "Tre faser (samme strøm på hver), eller den ene fasen en enfase-vekselretter er koblet til.",
+          "grid_min_power": "Under denne effekten er grensen 0, og batteriet lader ikke fra nettet (mange omformere kan ikke lade med svært lite effekt)."
+        }
+      },
+      "consumption": {
+        "title": "Husets forbruk",
+        "description": "BattMind lagrer forbruket per time og predikerer hvor mye batteriet må dekke de neste dagene.\n\nCable Juice Planner-ladere funnet: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Husets forbruk",
+          "ignore_consumption_from_entity_ids": "Ignorer forbruk fra",
+          "ignore_cjp_chargers": "Ignorer Cable Juice Planner-ladere"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Sensor for husforbruket (W/kW) – ikke nettimporten. Historikken brukes til å predikere forbruket per time.",
+          "ignore_consumption_from_entity_ids": "Effektsensorer som trekkes fra husforbruket, f.eks. elbil-ladere som ikke skal dekkes av batteriet.",
+          "ignore_cjp_chargers": "Trekker ladeeffekten til laderne for dine Cable Juice Planner-biler fra husforbruket, også for biler lagt til senere. En lader som også står i listen over, trekkes bare fra én gang. Slå av hvis husforbruksensoren din ikke inkluderer laderne."
+        }
+      },
+      "detection_review": {
+        "title": "Sjekk innstillingene for batteri og forbruk",
+        "description": "Foreslått ut fra den registrerte historikken for batteri- og husforbruksensorene, så langt tilbake som nødvendig. Kontroller tallene – du kan endre alt.\n\nI parentesene: h = timer med sammenhengende data, n = batteribytter som er sammenlignet, og hvor langt tilbake det ble funnet.\n\n✅ = på, ⬜ = av, ❔ = kunne ikke avgjøres (også når lading og utlading ikke peker på samme type sensor): den nåværende verdien beholdes. Ingenting slås opp på nytt så lenge sensorene er uendret; huk av *Finn på nytt* for å gjøre det.\n\n**Fortegn for batteriets effekt** {invert_mark} ({invert_window})\nBatterinivået gikk fra {soc_start} til {soc_end} % mens gjennomsnittlig batterieffekt var {power_avg} W. Et stigende nivå med positiv effekt betyr at positiv = lading: slå på *Snu fortegnet på effekten*.\n\n**Forbruket inkluderer lading** {charging_mark} ({charging_window})\nRundt tidspunktene batteriet startet eller stoppet lading, var husforbruket {c_charging} W mens det lot {p_charging} W, mot {c_idle_charging} W rett før eller etter, når det var i ro. Et sprang på omtrent ladeeffekten betyr at det inkluderer den; ingen sprang betyr at det ikke gjør det.\n\n**Forbruket inkluderer utlading** {discharging_mark} ({discharging_window})\nRundt tidspunktene batteriet startet eller stoppet utlading, var husforbruket {c_discharging} W mens det ladet ut {p_discharging} W, mot {c_idle_discharging} W rett før eller etter, når det var i ro. Et fall på omtrent utladingseffekten betyr at det ikke inkluderer den; ingen fall betyr at det gjør det (hvis huset bruker minst like mye som batteriet gir).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Snu fortegnet på effekten",
+          "power_consumption_entity_id_include_powerwall_charging": "Inkluderer batterilading",
+          "power_consumption_entity_id_include_powerwall_discharging": "Inkluderer batteriutlading",
+          "redetect": "Finn på nytt"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Slå på hvis sensoren er positiv når den lader og negativ når den lades ut.",
+          "power_consumption_entity_id_include_powerwall_charging": "Slå på hvis forbruksensoren inkluderer effekten som brukes til å lade batteriet.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Slå på hvis forbruksensoren allerede inkluderer forbruket som dekkes av batteriet.",
+          "redetect": "Ser på recorderen igjen for de tre sensorene og legger det den finner i innstillingene over. Ingenting lagres før du fortsetter uten den."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Sensorer fra [Energi Data Service]({eds_url})-integrasjonen. Slå på Carnot (AI-prisprognose) i Energi Data Service for å planlegge mer enn de publiserte prisene.",
+        "data": {
+          "energidataservice_buy_entity_id": "Kjøpspris",
+          "energidataservice_sell_entity_id": "Salgspris (valgfri)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "Energi Data Service-sensoren med totalprisen inkl. tariffer (attributtene raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "En egen Energi Data Service-sensor for salgsprisen. Tom = kjøpsprisen minus tariffer brukes."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Sensorer fra integrasjonen Energy Price Forecast (priser og prognoser for det meste av Europa). Velg dens detaljprissensor som kjøpspris: den gir de publiserte prisene for i dag og i morgen, og prognosen etterpå. Velg dens engrosprissensor som salgspris. Prisene må være per kWh i valutaen (ikke i øre eller cent); en pris per MWh omregnes til kWh.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Kjøpspris (sensor med detaljpris)",
+          "energypriceforecast_sell_entity_id": "Salgspris"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "Energy Price Forecast-sensoren med detaljprisen, inkludert leverandørens påslag, avgifter og nettavgift. I Energy Price Forecast heter den “Current retail price”, som bare finnes når detaljprising (“Estimate” eller “Own formula” under “Retail price”) er slått på der",
+          "energypriceforecast_sell_entity_id": "Energy Price Forecast-sensoren med engrosprisen. Salgsprisen er denne prisen minus salgsgebyret (detaljprisen er høyere enn det et salg gir, så den brukes ikke som salgspris). I Energy Price Forecast heter den “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "Prissensoren i integrasjonen Spot Forecast (spotpriser og 6-dagers prognose for Tyskland, Luxembourg, Nederland og Sør-Norge). Den gir engrosprisen uten mva., nettavgifter og leverandørens påslag: kjøpsprisen lages av den med mva. og tillegget du skriver inn på avgiftssiden. Velg sensoren “Price” for din sone. Prisen må være i EUR/kWh.",
+        "data": {
+          "spotforecast_buy_entity_id": "Prissensor"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "Spot Forecast-sensoren med prisen (entiteten slutter på _price). Den har de publiserte prisene for i dag og i morgen, og prognosen etterpå."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "Prognosesensoren i integrasjonen Elprisprognos (spotpriser og 7-dagers prognose for de svenske sonene SE1–SE4). Den gir spotprisen uten mva.: kjøpsprisen lages av den med mva. og tillegget du skriver inn på avgiftssiden. Elprisprognosens egen mva. og tilleggskostnader brukes ikke.",
+        "data": {
+          "elprognos_buy_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "Elprisprognos-sensoren “Elpris prognos SE3”. Attributtet har de publiserte prisene for i dag og i morgen, og prognosen etterpå."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "Sensorene i integrasjonen Wattcast (spotpriser og 7-dagers prognose for Finland, Estland, Latvia og Litauen). De gir prisen i ct/kWh uten mva., nettavgifter og leverandørens påslag: kjøpsprisen lages av den med mva. og tillegget du skriver inn på avgiftssiden. Wattcast er den eneste kilden som kan gi ct/kWh; prisene leses som euro.",
+        "data": {
+          "wattcast_buy_entity_id": "Prissensor (time)",
+          "wattcast_forecast_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "Wattcast-sensoren “Price (hour)” eller “Price”. Den har prisene for i dag og i morgen.",
+          "wattcast_forecast_entity_id": "Wattcast-sensoren “Forecast”. Den sier hvilke priser som er publisert (known_until) og har prognosen for dagene etter i morgen."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "Sensorer fra integrasjonen EPEX Spot (dagen-før-priser for Tyskland, Østerrike, Nederland, Belgia, Frankrike og flere). Velg **Total Price**-sensoren som kjøpspris (den har påslaget og avgiften du satte i EPEX Spot) og **Market Price**-sensoren som salgspris (børsprisen). Prisene må være i valutaen per kWh (€/kWh). Den gir bare i dag og i morgen, så velg også en annen prisleverandør med prognose. Ikke kildene Tibber og Energyforecast.de: prisene deres er ikke børsprisen.",
+        "data": {
+          "epexspot_buy_entity_id": "Kjøpspris (Total Price)",
+          "epexspot_sell_entity_id": "Salgspris (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "EPEX Spot-sensoren “Total Price”: børsprisen med påslaget og avgiften du satte i EPEX Spot.",
+          "epexspot_sell_entity_id": "EPEX Spot-sensoren “Market Price”: børsprisen uten påslag og avgift. Salgsprisen er denne prisen minus salgsgebyret."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "Prissensoren i integrasjonen GE-Spot (dagen-før-priser fra Nord Pool, ENTSO-E og andre, med din mva., tariff og avgift). Velg sensoren “Current Price” for ditt område, med prisen per kWh i valutaen (ikke i cent eller øre). Den gir i dag og i morgen (i morgen når den er komplett): prisen er kjøpsprisen, og markedsprisen (råverdi) er salgsprisen når kilden har en. Den har ingen prognose, så velg også en annen prisleverandør med prognose.",
+        "data": {
+          "gespot_buy_entity_id": "Prissensor (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "GE-Spot-sensoren “Current Price” for ditt område (entiteten slutter med området, for eksempel _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "Satsene i integrasjonen Octopus Energy (Storbritannia, for eksempel Agile): hendelsene “Current Day Rates” og “Next Day Rates” har prisene per halvtime i pund per kWh med mva. Velg de to for importmåleren din. Hvis du eksporterer til nettet, velg også de samme to for eksportmåleren; uten eksporttariff er et salg ikke verdt noe. Den gir i dag og i morgen (i morgen når Octopus har publisert den), så velg også en annen prisleverandør med prognose.",
+        "data": {
+          "octopus_buy_entity_id": "Kjøpspris: dagens priser",
+          "octopus_buy_next_day_entity_id": "Kjøpspris: morgendagens priser",
+          "octopus_sell_entity_id": "Salgspris: eksport, dagens priser (valgfri)",
+          "octopus_sell_next_day_entity_id": "Salgspris: eksport, morgendagens priser (valgfri)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "Eventen “Current Day Rates” for importmåleren til Octopus Energy.",
+          "octopus_buy_next_day_entity_id": "Hendelsen “Next Day Rates” for importmåleren. Den er tom til morgendagens satser er publisert.",
+          "octopus_sell_entity_id": "Hendelsen “Current Day Rates” for eksportmåleren (navnet har export). La stå tomt hvis du ikke eksporterer.",
+          "octopus_sell_next_day_entity_id": "Eventen “Next Day Rates” for eksportmåleren."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Sensorer fra integrasjonen Nord Pool fra HACS (ikke Home Assistants egen Nord Pool, den har ingen prisrader). Velg en sensor med prisen per kWh inkl. mva. og kostnader du satte i den, som kjøpspris, og en andre sensor uten mva. og kostnader (børsprisen) som salgspris: legg til integrasjonen to ganger, den andre med mva. slått av. Prisene må være per kWh i valutaen (ikke i cent eller øre, ikke per MWh). Den gir i dag og i morgen, så velg også en annen prisleverandør med prognose.",
+        "data": {
+          "nordpool_buy_entity_id": "Kjøpspris (med moms)",
+          "nordpool_sell_entity_id": "Salgspris (uten moms)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "Nord Pool-sensoren med prisen inkl. moms og dine kostnader.",
+          "nordpool_sell_entity_id": "Nord Pool-sensoren uten mva. og kostnader (børsprisen). Salgsprisen er denne prisen minus salgsgebyret."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Sensorer fra Strømligning-integrasjonen. Kjøpsprisen er påkrevd; salgssensorene trengs for å regne ut en nøyaktig salgspris.\n\nStrømligning slår av sine ekskl. mva-sensorer som standard, og en deaktivert sensor kan ikke velges her: slå dem på først under **Innstillinger → Enheter og tjenester → Entiteter** (*Vis deaktiverte entiteter*). Prisprognosene trenger også *Include price forecasts for the next week?* i Strømligning-innstillingene.\n\n⚠️ Deaktiverte Strømligning-sensorer, som ikke kan velges her: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Kjøpspris",
+          "stromligning_buy_tomorrow_available": "Kjøpspris i morgen",
+          "stromligning_buy_forecasts": "Kjøpsprognoser",
+          "stromligning_sell_current_price": "Salgspris (valgfri)",
+          "stromligning_sell_tomorrow_available": "Salgspris i morgen (valgfri)",
+          "stromligning_sell_forecasts": "Salgsprognoser (valgfri)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning nåværende pris inkl. moms (f.eks. sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for kjøpsprisen.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor, brukt for timene der det ikke er publisert noen reell pris ennå.",
+          "stromligning_sell_current_price": "Strømligning nåpris ekskl. mva for salg (f.eks. 15 min ex_vat-sensoren). Slår på tariffsiden.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for salgsprisen.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor for salgsprisen."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Sensorer fra Strømligning-integrasjonen. Kjøpsprisen er påkrevd; salgssensorene trengs for å regne ut en nøyaktig salgspris.\n\nPrisprognosene trenger også *Include price forecasts for the next week?* i Strømligning-innstillingene.\n\n✅ Alle Strømligning-sensorene som kan velges på denne siden, er slått på.",
+        "data": {
+          "stromligning_buy_current_price": "Kjøpspris",
+          "stromligning_buy_tomorrow_available": "Kjøpspris i morgen",
+          "stromligning_buy_forecasts": "Kjøpsprognoser",
+          "stromligning_sell_current_price": "Salgspris (valgfri)",
+          "stromligning_sell_tomorrow_available": "Salgspris i morgen (valgfri)",
+          "stromligning_sell_forecasts": "Salgsprognoser (valgfri)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning nåværende pris inkl. moms (f.eks. sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for kjøpsprisen.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor, brukt for timene der det ikke er publisert noen reell pris ennå.",
+          "stromligning_sell_current_price": "Strømligning nåpris ekskl. mva for salg (f.eks. 15 min ex_vat-sensoren). Slår på tariffsiden.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for salgsprisen.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor for salgsprisen."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Sensorer fra Strømligning-integrasjonen. Kjøpsprisen er påkrevd; salgssensorene trengs for å regne ut en nøyaktig salgspris.\n\n⚠️ Fant ingen Strømligning-sensorer for denne siden. Sett opp Strømligning-integrasjonen først.",
+        "data": {
+          "stromligning_buy_current_price": "Kjøpspris",
+          "stromligning_buy_tomorrow_available": "Kjøpspris i morgen",
+          "stromligning_buy_forecasts": "Kjøpsprognoser",
+          "stromligning_sell_current_price": "Salgspris (valgfri)",
+          "stromligning_sell_tomorrow_available": "Salgspris i morgen (valgfri)",
+          "stromligning_sell_forecasts": "Salgsprognoser (valgfri)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning nåværende pris inkl. moms (f.eks. sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for kjøpsprisen.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor, brukt for timene der det ikke er publisert noen reell pris ennå.",
+          "stromligning_sell_current_price": "Strømligning nåpris ekskl. mva for salg (f.eks. 15 min ex_vat-sensoren). Slår på tariffsiden.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for salgsprisen.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor for salgsprisen."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning - tariffer for salg",
+        "description": "Ved salg trekkes tariffer, avgifter og leverandørtillegg i prisen fra, og deretter det salg koster: salgsgebyret pluss Energinets nettariff og systemtariffen én gang til. La et felt stå tomt for å bruke 0.\n\nTariffsensorene kan være deaktivert i Strømligning, og da kan de ikke velges her: slå dem på først under **Innstillinger → Enheter og tjenester → Entiteter** (*Vis deaktiverte entiteter*).\n\n⚠️ Deaktiverte Strømligning-sensorer, som ikke kan velges her: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Overføringstariff",
+          "stromligning_sell_electricity_tax": "Elavgift",
+          "stromligning_sell_nettariff": "Nettariff",
+          "stromligning_sell_systemtariff": "Systemtariff",
+          "stromligning_sell_surcharge": "Tillegg fra leverandør"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Nettselskapets distribusjonstariff (transport) per periode. Trekkes fra når salgsprisen beregnes (dager uten tariff bruker samme tid på den seneste kjente dagen).",
+          "stromligning_sell_electricity_tax": "Sensor for elavgift. Trekkes fra når salgsprisen beregnes.",
+          "stromligning_sell_nettariff": "Energinets nettariff-sensor. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_systemtariff": "Sensor for systemtariff. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_surcharge": "Leverandørens tillegg på spotprisen. Trekkes fra når salgsprisen beregnes."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning - tariffer for salg",
+        "description": "Ved salg trekkes tariffer, avgifter og leverandørtillegg i prisen fra, og deretter det salg koster: salgsgebyret pluss Energinets nettariff og systemtariffen én gang til. La et felt stå tomt for å bruke 0.\n\n✅ Alle Strømligning-sensorene som kan velges på denne siden, er slått på.",
+        "data": {
+          "stromligning_sell_distribution": "Overføringstariff",
+          "stromligning_sell_electricity_tax": "Elavgift",
+          "stromligning_sell_nettariff": "Nettariff",
+          "stromligning_sell_systemtariff": "Systemtariff",
+          "stromligning_sell_surcharge": "Tillegg fra leverandør"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Nettselskapets distribusjonstariff (transport) per periode. Trekkes fra når salgsprisen beregnes (dager uten tariff bruker samme tid på den seneste kjente dagen).",
+          "stromligning_sell_electricity_tax": "Sensor for elavgift. Trekkes fra når salgsprisen beregnes.",
+          "stromligning_sell_nettariff": "Energinets nettariff-sensor. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_systemtariff": "Sensor for systemtariff. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_surcharge": "Leverandørens tillegg på spotprisen. Trekkes fra når salgsprisen beregnes."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning - tariffer for salg",
+        "description": "Ved salg trekkes tariffer, avgifter og leverandørtillegg i prisen fra, og deretter det salg koster: salgsgebyret pluss Energinets nettariff og systemtariffen én gang til. La et felt stå tomt for å bruke 0.\n\n⚠️ Fant ingen Strømligning-sensorer for denne siden. Sett opp Strømligning-integrasjonen først.",
+        "data": {
+          "stromligning_sell_distribution": "Overføringstariff",
+          "stromligning_sell_electricity_tax": "Elavgift",
+          "stromligning_sell_nettariff": "Nettariff",
+          "stromligning_sell_systemtariff": "Systemtariff",
+          "stromligning_sell_surcharge": "Tillegg fra leverandør"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Nettselskapets distribusjonstariff (transport) per periode. Trekkes fra når salgsprisen beregnes (dager uten tariff bruker samme tid på den seneste kjente dagen).",
+          "stromligning_sell_electricity_tax": "Sensor for elavgift. Trekkes fra når salgsprisen beregnes.",
+          "stromligning_sell_nettariff": "Energinets nettariff-sensor. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_systemtariff": "Sensor for systemtariff. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_surcharge": "Leverandørens tillegg på spotprisen. Trekkes fra når salgsprisen beregnes."
+        }
+      },
+      "price_fees": {
+        "title": "Refusjon og gebyrer",
+        "description": "Beløp per kWh i valutaen for prisene, som endrer hva lading, salg og bruk av batteriet er verdt.",
+        "data": {
+          "refund": "Refusjon",
+          "sell_fee": "Salgsgebyr",
+          "spot_vat": "Moms (spotpriser)",
+          "spot_surcharge": "Tillegg (spotpriser)",
+          "powerwall_wear_cost_per_kwh": "Slitasjekostnad"
+        },
+        "data_description": {
+          "refund": "Refusjon per kWh fra stat/nettselskap/leverandør. Den trekkes fra prisen på hver kWh som kjøpes, aldri fra en kWh som selges. 0 hvis ingen.",
+          "sell_fee": "Gebyret per kWh som kjøperen av strømmen din tar for å kjøpe den. Trekkes fra salgsprisen, sammen med Energi Data Service og Strømligning-tariffene, og Energinets nett- og systemtariff, som salg også koster.",
+          "spot_vat": "Mva. i prosent som legges til engrosprisen fra spotprisleverandørene. Ingen standard: det avhenger av landet og avtalen din.",
+          "spot_surcharge": "Det som legges til per kWh på engrosprisen med mva.: nettavgift, avgifter og leverandørens påslag (med mva.). Ingen standard: med 0 blir kjøpsprisen for lav og planen for optimistisk. Ta den fra regningen din. Oppgi den i valutaen til prissensoren.",
+          "powerwall_wear_cost_per_kwh": "Kostnad for slitasje per kWh som tas ut av batteriet (batteripris / forventet levetid i kWh). Utlading må tjene mer enn dette."
+        }
+      },
+      "solar": {
+        "title": "Solceller",
+        "description": "Valgfritt. Med sol predikerer BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`. La stå tom uten sol.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW). La stå tomt hvis du ikke har solceller.",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Solceller – Solcast PV Forecast",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast slår av prognosesensorene for dag 3 og oppover som standard: slå dem på under **Innstillinger → Enheter og tjenester → Entiteter** (*Vis deaktiverte entiteter*) og slå på *Timedetaljer* under *Oppdeling av prognoseattributter* i Solcast-innstillingene, ellers planlegges de dagene uten Solcast.\n\n⚠️ Solcast-sensorer som er deaktivert, mangler, er utilgjengelige eller uten timedetaljer: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; dagene fremover blir funnet automatisk. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Solceller – Solcast PV Forecast",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Alle Solcast-sensorene som trengs, er slått på.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; dagene fremover blir funnet automatisk. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Solceller – Forecast.Solar",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar leses fra solprognosen sin for Energi-dashbordet; timene den ikke dekker, planlegges ut fra værprognosen og den lagrede solhistorikken; en time uten noen av dem regnes som ingen sol.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Forecast.Solar-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "Hvilken som helst av sensorene; takplanene for samme solkilde i Energy-dashbordet legges sammen. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "solar_helios": {
+        "title": "Solceller – Helios Forecast",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast leses fra solprognosen sin for Energi-dashbordet; timene den ikke dekker, planlegges ut fra værprognosen og den lagrede solhistorikken; en time uten noen av dem regnes som ingen sol.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Helios Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "F.eks. sensor.helios_forecast_power_now. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "weather": {
+        "title": "Værprognose",
+        "description": "Brukes sammen med den lagrede solhistorikken for å forutsi soloverskuddet. Enhver værintegrasjon som støtter `weather.get_forecasts`, fungerer (Met.no, AccuWeather, OpenWeather …).",
+        "data": {
+          "hourly_service_entity_id": "Timeprognose",
+          "daily_service_entity_id": "Dagsprognose"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Værentitet som støtter timeprognoser. Skyer, UV og temperatur brukes til å anslå soloverskuddet.",
+          "daily_service_entity_id": "Værentitet som støtter døgnprognoser. Brukes for timene timeprognosen ikke dekker."
+        }
+      },
+      "advanced": {
+        "title": "Planlegging",
+        "description": "Planleggeren, reglene og grensene styres fra BattMind-entitetene (brytere og tall) – dette er de tekniske innstillingene.",
+        "data": {
+          "days_to_predict": "Dager å planlegge",
+          "cron_interval": "Planleggingsintervall",
+          "dashboard": "Dashbord i sidepanelet",
+          "enable_diagnostic_file_log": "Diagnostisk fil-logg"
+        },
+        "data_description": {
+          "days_to_predict": "Antall dager (inkl. i dag) som ladeplanen, forbruksprognosen og solprognosen dekker. Flere dager gir bedre valg om lagring av energi, men koster mer CPU og er avhengig av prisprognoser.",
+          "cron_interval": "Minutter mellom hver kontroll av planen. Planen beregnes bare på nytt når priser, batterinivå eller innstillinger er endret.",
+          "dashboard": "Legger til et ferdig BattMind-dashbord i sidemenyen med planen, prisene, historikken og alle innstillingene for denne forekomsten. Kortene følger med BattMind: ingen HACS-kort trengs.",
+          "enable_diagnostic_file_log": "Skriver en detaljert logg til battmind_{prefix}.log i konfigurasjonsmappen (2 MB per fil, 3 rotasjoner). For feilsøking."
+        }
+      },
+      "database": {
+        "title": "Datalagring",
+        "description": "Hvor mye historikk BattMind beholder. Mer historikk gir stabilere prognoser, men tilpasser seg endringer saktere.",
+        "data": {
+          "power_values_db_data_to_save": "Forbrukshistorikk",
+          "solar_available_db_data_to_save": "Solhistorikk per værtype",
+          "kwh_avg_prices_db_data_to_save": "Prishistorikk",
+          "charging_history_db_data_to_save": "Ladehistorikk"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Antall dager med forbruk per time som beholdes for forbruksprognosen. Med minst 28 dager kan prognosen bruke samme ukedag (standard 56 dager = 8 uker).",
+          "solar_available_db_data_to_save": "Antall målinger av soloverskudd som lagres per time og værscore.",
+          "kwh_avg_prices_db_data_to_save": "Antall dager med priser som beholdes. Brukes som reservepriser når prisintegrasjonen er offline.",
+          "charging_history_db_data_to_save": "Antall måneder med ladehistorikk som beholdes (vises i historikken og brukes til batterikostnaden)."
+        }
+      },
+      "restore_backup": {
+        "title": "Gjenopprett fra en backup",
+        "description": "BattMind-sikkerhetskopier funnet i **battmind_backups** (skrevet av Eksporter data og når en BattMind-enhet slettes).\n\nVelg en for å gjenopprette den som **{prefix}**: konfigurasjonen brukes som standard på de neste sidene, og databasene og innstillingene gjenopprettes ved første oppstart.",
+        "data": {
+          "backup": "Gjenopprett"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Angi et navn.",
+      "battery_required": "Velg ett av BattMinds hjemmebatterier.",
+      "invalid_hours": "Bruk 0,25 til 24 timer, i trinn på 0,25.",
+      "invalid_window": "Bruk et klokkeslett som 22:00.",
+      "invalid_min_run": "Bruk 0 til 720 minutter.",
+      "invalid_power": "Bruk mer enn 0 og høyst 100 kW.",
+      "power_entities_exist": "Entitetene for planlagt kostnad og energi med dette prefikset finnes allerede fra noe annet. Gi dem nytt navn eller fjern dem først.",
+      "invalid_max_starts": "Bruk 0 til 10 (0 = ingen grense).",
+      "window_too_short": "Vinduet er kortere enn driftstiden.",
+      "price_sensor_required": "Velg denne sensoren. Hvis du ikke har den, send inn på nytt uten den for å gå tilbake til prisleverandørene.",
+      "price_sensor_not_chosen": "En påkrevd prissensor ble ikke valgt. Fjern haken for leverandøren uten sensor, eller behold den og velg sensoren på dens side.",
+      "solcast_check_again": "Noen Solcast-sensorer av den valgte er ikke klare (se listen). Send inn på nytt for å fortsette likevel.",
+      "forecast_wrong_source": "Denne sensoren er ikke fra den valgte solprognosen. Velg en annen sensor, eller tøm feltet for å velge solprognosen på nytt.",
+      "forecast_sensor_missing": "Ingen sensor ble valgt. Velg solprognosen på nytt, eller Ingen prognose.",
+      "detection_recorder": "Forslagene kunne ikke lages: recorderen kjører ikke, så det finnes ingen historikk. De nåværende verdiene beholdes.",
+      "detection_timeout": "Lesing av historikken tok for lang tid. De nåværende verdiene beholdes; kryss av *Finn på nytt* for å prøve igjen.",
+      "detection_error": "Historikken kunne ikke leses. De nåværende verdiene beholdes; kryss av *Finn på nytt* for å prøve igjen.",
+      "detection_data": "Sensorene har ingen brukbar historikk (eller den er for kort). De nåværende verdiene beholdes.",
+      "detection_unit": "En effektsensor har en ukjent enhet (ikke W, kW …), så historikken kan ikke sammenlignes. De nåværende verdiene beholdes.",
+      "detection_entities": "Velg sensorene først.",
+      "invalid_prefix": "Bruk 1-50 små bokstaver, siffer eller understreker, og start med en bokstav.",
+      "prefix_in_use": "Dette prefikset brukes allerede av en annen BattMind-oppføring.",
+      "prefix_entities_exist": "Entiteter med dette prefikset finnes allerede (f.eks. fra PyScript-versjonen). Velg et annet prefiks for å kjøre begge samtidig.",
+      "min_above_max": "Minimumsnivået må være lavere enn maksimumsnivået.",
+      "invalid_icon": "Bruk et ikonnavn som mdi:home-battery.",
+      "invalid_efficiency_curve": "Bruk et objekt som kobler effekt over 0 W til en virkningsgrad over 0 og høyst 100 prosent.",
+      "price_unit_subunit": "Denne sensoren gir prisen i cent eller pence (eller, for Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot og Nord Pool, per MWh eller Wh, og for Energy Price Forecast per Wh). Velg en sensor med prisen per kWh i valutaen (for eksempel EUR/kWh). Wattcasts prissensor må gi ct/kWh; en annen enhet er feil for den.",
+      "price_sensor_not_retail": "Dette er ikke sensoren for detaljpris. Velg detaljprissensoren til Energy Price Forecast som kjøpspris (engrosprisen er salgsprisen).",
+      "price_sensor_not_wholesale": "Dette er detaljprissensoren. Velg engrosprissensoren til Energy Price Forecast som salgspris (detaljprisen er høyere enn det et salg gir).",
+      "price_sensor_forecast_only": "Denne sensoren har ingen publiserte priser for i dag akkurat nå, bare en prognose. Hvis Energy Price Forecast ikke publiserer priser for ditt marked (for eksempel Finland eller Storbritannia), sett en Nord Pool- eller ENTSO-e-sensor som “Own price source” i Energy Price Forecast (for kjøpsprisen, velg også “Own formula” under “Retail price” der: estimatet bruker ikke den egne priskilden) og velg sensoren på nytt. Ellers prøv igjen når prisene er publisert.",
+      "price_sensor_no_published": "Denne sensoren har prisrader, men ingen av dem er publisert, så den er sannsynligvis ikke prissensoren til integrasjonen (eller attributtene er annerledes enn forventet). Velg prissensoren til integrasjonen; for Wattcast: prissensoren, og som prognosesensor dens prognosesensor (de må ikke byttes). Hvis sensoren nettopp har startet, prøv igjen når prisene er publisert.",
+      "price_sensor_no_rows": "Denne sensoren har ingen prisrader, så den er ikke prissensoren til integrasjonen (Home Assistants egen Nord Pool har for eksempel ingen). Velg prissensoren til integrasjonen.",
+      "price_sensor_not_exchange": "Denne EPEX Spot-sensoren henter prisene sine fra en kilde som ikke gir børsprisen (Tibber gir sin egen totalpris, Energyforecast.de en prognose). Velg en sensor fra en annen kilde, for eksempel Awattar, ENTSO-E eller Energy-Charts.",
+      "price_sensor_same_sensor": "Salgsprisen trenger en annen sensor enn kjøpsprisen. Velg sensoren med markedsprisen (uten mva. og kostnader), eller for Octopus Energy eksportsatsene.",
+      "price_sensor_wrong_role": "Denne sensoren hører ikke hjemme i dette feltet: for EPEX Spot er kjøpsprisen sensoren “Total Price” og salgsprisen “Market Price”; for Octopus Energy er kjøpsprisen en importhendelse for strøm og salgsprisen en eksporthendelse, og dagen må stemme (i dag eller i morgen).",
+      "price_currency_mismatch": "Denne sensoren er i en annen valuta enn de andre prissensorene. Bruk prissensorer i én valuta (eller fjern merket for den andre prisleverandøren).",
+      "no_price_provider": "Velg minst én prisleverandør.",
+      "price_provider_country": "En valgt prisleverandør har ingen priser i dette landet. Strømligning fungerer bare i Danmark, og Energi Data Service i Danmark, Norge, Sverige, Finland, Estland, Latvia, Litauen, Frankrike, Nederland, Belgia, Østerrike, Tyskland og Luxembourg. Velg en leverandør som har priser i dette landet, for eksempel Energy Price Forecast (det meste av Europa). Spot-prognoseintegrasjonene: Spot Forecast i Tyskland, Luxembourg, Nederland og Norge, Elprisprognos i Sverige og Wattcast i Finland, Estland, Latvia og Litauen. EPEX Spot og GE-Spot: det meste av Europa (GE-Spot også Australia og USA), Octopus Energy: Storbritannia, Nord Pool: Danmark, Norge, Sverige, Finland, Baltikum, Frankrike, Nederland, Belgia, Østerrike og Tyskland.",
+      "price_provider_no_forecast": "Ingen av de valgte prisleverandørene gir en prisprognose, så planleggingen kunne bare bruke prisene for i dag og i morgen. Velg også en annen prisleverandør.",
+      "production_required": "En solprognose krever en sensor for solproduksjon.",
+      "phase_sensor_required": "Velg en fasesensor for hver fase mens hovedsikringen er beskyttet.",
+      "fuse_below_margin": "Sikringen må være større enn marginen."
+    },
+    "abort": {
+      "no_battery": "Legg til et hjemmebatteri først: en fleksibel last planlegges ut fra strømprisene til et BattMind-hjemmebatteri.",
+      "already_configured": "Allerede konfigurert",
+      "site_exists": "Hovedsikringen er allerede lagt til: endre den under sin egen Konfigurer."
+    }
+  },
+  "options": {
+    "step": {
+      "flexible_load": {
+        "title": "Fleksibel last",
+        "description": "Endre den fleksible lasten **{prefix}** (entitetsprefikset beholdes). Oppføringen lastes på nytt når du lagrer, og planen lages på nytt.",
+        "data": {
+          "name": "Navn",
+          "battery_entry_id": "Priser fra",
+          "hours": "Driftstid per vindu",
+          "window_start": "Vindusstart",
+          "window_end": "Vindusslutt",
+          "min_run_minutes": "Minste driftstid",
+          "contiguous": "I ett strekk",
+          "max_starts": "Flest starter per vindu",
+          "running_entity_id": "Driftssensor (valgfri)",
+          "power_kw": "Effekt i kW (valgfri)"
+        },
+        "data_description": {
+          "name": "Vises som enhetsnavn, for eksempel Pool pump.",
+          "battery_entry_id": "Hjemmebatteriet som prisene brukes fra (bare publiserte priser, med refusjonen). Uten dem finnes ingen plan, og binærsensoren forblir av.",
+          "hours": "Hvor lenge lasten må kjøre i hvert vindu (0,25 til 24 timer, i trinn på 0,25).",
+          "window_start": "Når vinduet starter hver dag. Samme start og slutt betyr hele døgnet.",
+          "window_end": "Når vinduet slutter. En slutt før starten går over midnatt (for eksempel 22:00 til 06:00).",
+          "min_run_minutes": "Når den har startet, går en kjøring minst så lenge, også når prisene etter den ennå ikke er kjent. 0 = ingen minimumstid.",
+          "contiguous": "Kjør alle timene i ett strekk.",
+          "max_starts": "Flest kjøringer per vindu. 0 = ingen grense.",
+          "running_entity_id": "En bryter, binærsensor, input boolean eller lys som er på mens lasten går: tiden den er på, telles som kjøretid. Uten den telles tiden binærsensoren Kjør nå er på.",
+          "power_kw": "Effekten til lasten mens den går. Med den viser BattMind planlagt kostnad og energi for de gjenstående kjøringene. Planen endres ikke. La stå tom for ingen."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Solprognose",
+        "description": "Hvilken solprognose bruker du? Uten solceller eller prognose velger du Ingen prognose.\n\n🧪 = ikke bekreftet med reelle data ennå. Du kan fortsatt velge den: sammenlign prognosen på dashbordet etter oppsettet.",
+        "data": {
+          "solar_forecast_source": "Solprognose"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Solprognose",
+        "description": "Hvilken solprognose bruker du? Uten solceller eller prognose velger du Ingen prognose.\n\n🧪 = ikke bekreftet med reelle data ennå. Du kan fortsatt velge den: sammenlign prognosen på dashbordet etter oppsettet.\n\n**{stored_sensor}** er valgt nå, men den gjenkjennes ikke som en av disse prognosene. Velg prognosen som skal brukes.",
+        "data": {
+          "solar_forecast_source": "Solprognose"
+        }
+      },
+      "init": {
+        "title": "BattMind",
+        "description": "Velg hva som skal endres. Integrasjonen lastes på nytt når du lagrer.",
+        "menu_options": {
+          "menu_general": "Generelt",
+          "menu_battery": "Hjemmebatteri",
+          "menu_grid_fuse": "Hovedsikring",
+          "menu_consumption": "Husets forbruk",
+          "menu_prices": "Strømpriser",
+          "menu_solar": "Solceller, vær og stormvarsel",
+          "menu_advanced": "Planlegging og datalagring",
+          "menu_notifications": "Push-varsler",
+          "backup": "Backup (eksporter / importer)"
+        }
+      },
+      "price_provider": {
+        "title": "Strømpriser",
+        "description": "Velg én eller flere.\n\n**Med flere** bruker hver time den første i denne rekkefølgen som har en pris (en reell pris går alltid foran en prognose):\n{priority}\n\n🧪 Ikke bekreftet med reelle data i {country} ennå. Du kan fortsatt velge den: sjekk prisene etter oppsettet.\n\n**Ikke tilgjengelig i {country}:** {unavailable}\nLandet settes under Generelt.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Priser og prognose",
+            "description": "Disse kan gi en prognose. Noen må slås på i sin egen integrasjon.",
+            "data": {
+              "providers": "Leverandører"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Bare priser (i dag og i morgen)",
+            "description": "Ingen prognose: velg også minst én under Priser og prognose.",
+            "data": {
+              "providers": "Leverandører"
+            }
+          }
+        }
+      },
+      "general": {
+        "title": "Generelt",
+        "data": {
+          "language": "Språk",
+          "price_country": "Land",
+          "dashboard_icon": "Ikon i sidepanelet"
+        },
+        "data_description": {
+          "language": "Språk for entitetsnavn, oversikten, ladehistorikken, laderegelen og varsler.",
+          "price_country": "Landet strømprisene gjelder for. Det avgjør hvilke prisleverandører som kan velges. Hvis en valgt leverandør ikke har priser i dette landet, kommer prissidene etter, slik at du kan velge på nytt.",
+          "dashboard_icon": "Ikon for dashbordet i sidemenyen, f.eks. mdi:home-battery. La stå tom for standardikonet."
+        }
+      },
+      "battery_entities": {
+        "title": "Husbatteri - sensorer",
+        "description": "Sensorene BattMind leser fra husbatteriet / vekselretteren.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Batterinivå",
+          "powerwall_watt_flow_entity_id": "Batteriets effektflyt",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Sensor med husbatteriets ladenivå i prosent (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Sensor for effekten inn i/ut av batteriet (W eller kW). Forventet: positiv ved utlading, negativ ved lading. Tips: blokker batteriutlading mens elbilen lader.",
+          "battery_temperature_entity_id": "Valgfri temperatursensor. Når den er satt opp, stopper BattMind batteriet utenfor det sikre området, eller mens sensoren er utilgjengelig."
+        }
+      },
+      "battery_specs": {
+        "title": "Husbatteri - spesifikasjoner",
+        "description": "Brukes til å regne om mellom % og kWh, til å begrense planen og til å beregne hva energien i batteriet koster.",
+        "data": {
+          "powerwall_battery_size": "Brukbar kapasitet",
+          "powerwall_battery_level_min": "Minimumsnivå",
+          "powerwall_battery_level_max": "Maksimumsnivå",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Maks. ladeeffekt",
+          "powerwall_discharging_power": "Maks. utladingseffekt",
+          "powerwall_charge_discharge_loss": "Lade-/utladingstap",
+          "use_charge_discharge_loss_from_history": "Bruk målt tap",
+          "battery_charging_efficiency_curve": "Virkningsgradskurve for lading (valgfri)",
+          "battery_discharging_efficiency_curve": "Virkningsgradskurve for utlading (valgfri)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Husbatteriets brukbare kapasitet.",
+          "powerwall_battery_level_min": "BattMind planlegger aldri under dette nivået (reserven du holder i batteriet).",
+          "powerwall_battery_level_max": "BattMind planlegger aldri lading over dette nivået.",
+          "battery_temperature_min": "Stopp lading og utlading under denne temperaturen. Bruk batteriprodusentens grense.",
+          "battery_temperature_max": "Stopp lading og utlading over denne temperaturen. Bruk batteriprodusentens grense.",
+          "powerwall_charging_power_limit": "Høyeste effekt batteriet lader med. Brukes til å regne ut hvor mange kWh som kan lades per time.",
+          "powerwall_discharging_power": "Høyeste effekt batteriet lades ut med. Begrenser hvor mye som kan selges per time.",
+          "powerwall_charge_discharge_loss": "Toveis tap som en brøkdel: 0,1 = 10 % tap. Legges til prisen på energien i batteriet.",
+          "use_charge_discharge_loss_from_history": "Bruk det toveistapet som måles på analysesiden i stedet (brukes når dagene målt der har ladet 6 fulle sykluser).",
+          "battery_charging_efficiency_curve": "Koble AC-ladeeffekt i W til virkningsgrad i prosent, f.eks. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpolerer mellom punktene. La stå tom for at BattMind selv skal måle kurven (toveistapet brukes inntil det er nok målinger).",
+          "battery_discharging_efficiency_curve": "Koble AC-utladeeffekt i W til virkningsgrad i prosent, f.eks. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpolerer mellom punktene. La stå tom for at BattMind selv skal måle kurven (toveistapet brukes inntil det er nok målinger)."
+        }
+      },
+      "battery_actions": {
+        "title": "Husbatteri - styrbare moduser",
+        "description": "BattMind planlegger med disse batterimodusene (sensoren Powerwall-handling). Hvis omformeren ikke kan kjøre en modus, velg den her. BattMind planlegger den da aldri, og reglene som trenger den slås av. Normal drift (discharge_allowed) og temperatursikkerhetsstoppen brukes alltid. La alt være umerket hvis batteriet kan kjøre alle moduser.",
+        "data": {
+          "unsupported_actions": "Moduser batteriet ikke kan kjøre"
+        },
+        "data_description": {
+          "unsupported_actions": "Nettlading: reglene for nettlading er av (billigste perioder, dyreste perioder, påkrevd før maksnivå, negative priser, kjøp for salg). Tvangsutlading: salg fra batteriet er av (maksimer fortjeneste, selg overskudd-kWh, før solen, kjøp for salg); gammel energi brukes bare, den selges ikke. Kun sol: å holde energien til senere er av (bare fortjeneste, prioriter etter energikostnad, maksimer fortjeneste). Blokker solladning: optimalisering av solladning er av. Bryterne beholder verdien sin, men teller som av."
+        }
+      },
+      "grid_fuse": {
+        "title": "Hovedsikring",
+        "description": "Hvordan dette batteriet sitter bak hovedsikringen. Sikringen, marginen og fasesensorene settes under BattMinds **Hovedsikring** (Legg til integrasjon → BattMind → Hovedsikring), som alle batterier deler. Sensoren *Grense for lading fra nettet* viser høyeste effekt batteriet kan ta fra nettet nå. Automatiseringen din lader med den (i blueprintet: `grid_charge_power`); når den er 0, kjører blueprintet *Kun sol* i stedet for å lade fra nettet. Planen endres ikke av den.\n\nUten en beskyttet hovedsikring viser sensoren maks ladeeffekt.",
+        "data": {
+          "grid_battery_phases": "Batteriet lader på",
+          "grid_min_power": "Minste ladeeffekt"
+        },
+        "data_description": {
+          "grid_battery_phases": "Tre faser (samme strøm på hver), eller den ene fasen en enfase-vekselretter er koblet til.",
+          "grid_min_power": "Under denne effekten er grensen 0, og batteriet lader ikke fra nettet (mange omformere kan ikke lade med svært lite effekt)."
+        }
+      },
+      "site": {
+        "title": "Hovedsikring",
+        "description": "Husets hovedsikring, delt av alle BattMind-batterier. Med **Beskytt hovedsikringen** på, viser hvert batteris sensor *Grense for lading fra nettet* hvor mye effekt det høyest kan ta fra nettet nå, slik at batteriene sammen holder seg innenfor sikringen (plassen deles etter deres ladeeffekt), og Cable Juice Planners nettilkobling bruker denne sikringen, marginen, spenningen og disse fasesensorene i stedet for sine egne. Av: ingenting begrenses, og Cable Juice Planner bruker sine egne innstillinger.",
+        "data": {
+          "fuse_protection": "Beskytt hovedsikringen",
+          "fuse_l1": "Hovedsikring L1",
+          "fuse_l2": "Hovedsikring L2",
+          "fuse_l3": "Hovedsikring L3",
+          "margin": "Margin",
+          "voltage": "Fasespenning",
+          "phase_l1_entity_id": "Fasesensor L1",
+          "phase_l2_entity_id": "Fasesensor L2",
+          "phase_l3_entity_id": "Fasesensor L3",
+          "home_battery_priority": "Husbatteriets prioritet",
+          "grid_available_entity_id": "Nett tilgjengelig (øydrift)",
+          "offgrid_limit": "Grense ved øydrift"
+        },
+        "data_description": {
+          "fuse_protection": "Begrenser all nettlading for hvert batteri og Cable Juice Planners biler til hovedsikringen minus marginen. Krever en fasesensor på hver fase.",
+          "fuse_l1": "Fasens hovedsikring (A).",
+          "fuse_l2": "Fasens hovedsikring (A).",
+          "fuse_l3": "Fasens hovedsikring (A).",
+          "margin": "Strøm som holdes ledig under sikringen på hver fase (A).",
+          "voltage": "Brukes til å veksle mellom strøm og effekt.",
+          "phase_l1_entity_id": "Strøm (A, mA), effekt (W, kW) eller tilsynelatende effekt (VA, kVA, mVA) for fasen ved hovedmåleren (f.eks. en HAN/P1-leser). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) er ingen avlesning. Uten avlesning de siste 5 minuttene er grensen 0.",
+          "phase_l2_entity_id": "Strøm (A, mA), effekt (W, kW) eller tilsynelatende effekt (VA, kVA, mVA) for fasen ved hovedmåleren (f.eks. en HAN/P1-leser). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) er ingen avlesning. Uten avlesning de siste 5 minuttene er grensen 0.",
+          "phase_l3_entity_id": "Strøm (A, mA), effekt (W, kW) eller tilsynelatende effekt (VA, kVA, mVA) for fasen ved hovedmåleren (f.eks. en HAN/P1-leser). En sensor i energienhet (Wh, kWh) eller reaktiv effekt (var, kvar) er ingen avlesning. Uten avlesning de siste 5 minuttene er grensen 0.",
+          "home_battery_priority": "Om hjemmebatteriets lading fra nettet eller Cable Juice Planners biler får strømmen først. Husbatteriet først: batteriet kan ta strømmen til ladende biler, som da begrenses. Hastebiler først: en bil under det daglige minimum eller med en tur snart kommer før batteriet. Biler først: batteriet får bare det bilene lar være.",
+          "grid_available_entity_id": "Valgfritt: en binærsensor som er på mens nettet er der, og av når det er borte (en malsensor kan snu en feil- eller frakoblet-sensor). Bare en eksplisitt av teller: utilgjengelig eller ukjent endrer ingenting. Brukes av Cable Juice Planner og vises på hovedsikringens sensorer; BattMind selv endrer ingenting.",
+          "offgrid_limit": "Høyeste strøm per fase (A) Cable Juice Planners biler kan trekke mens nettet er borte: det som inverterens reserveuttak kan gi, minus det huset selv trenger. Mens sensoren over er av, kan bilene trekke høyst dette når det er lavere enn hovedsikringen. 0 = ingen øygrense. Brukes av Cable Juice Planner og vises på hovedsikringens sensorer; BattMind selv endrer ingenting."
+        }
+      },
+      "consumption": {
+        "title": "Husets forbruk",
+        "description": "BattMind lagrer forbruket per time og predikerer hvor mye batteriet må dekke de neste dagene.\n\nCable Juice Planner-ladere funnet: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Husets forbruk",
+          "ignore_consumption_from_entity_ids": "Ignorer forbruk fra",
+          "ignore_cjp_chargers": "Ignorer Cable Juice Planner-ladere"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Sensor for husforbruket (W/kW) – ikke nettimporten. Historikken brukes til å predikere forbruket per time.",
+          "ignore_consumption_from_entity_ids": "Effektsensorer som trekkes fra husforbruket, f.eks. elbil-ladere som ikke skal dekkes av batteriet.",
+          "ignore_cjp_chargers": "Trekker ladeeffekten til laderne for dine Cable Juice Planner-biler fra husforbruket, også for biler lagt til senere. En lader som også står i listen over, trekkes bare fra én gang. Slå av hvis husforbruksensoren din ikke inkluderer laderne."
+        }
+      },
+      "detection_review": {
+        "title": "Sjekk innstillingene for batteri og forbruk",
+        "description": "Foreslått ut fra den registrerte historikken for batteri- og husforbruksensorene, så langt tilbake som nødvendig. Kontroller tallene – du kan endre alt.\n\nI parentesene: h = timer med sammenhengende data, n = batteribytter som er sammenlignet, og hvor langt tilbake det ble funnet.\n\n✅ = på, ⬜ = av, ❔ = kunne ikke avgjøres (også når lading og utlading ikke peker på samme type sensor): den nåværende verdien beholdes. Ingenting slås opp på nytt så lenge sensorene er uendret; huk av *Finn på nytt* for å gjøre det.\n\n**Fortegn for batteriets effekt** {invert_mark} ({invert_window})\nBatterinivået gikk fra {soc_start} til {soc_end} % mens gjennomsnittlig batterieffekt var {power_avg} W. Et stigende nivå med positiv effekt betyr at positiv = lading: slå på *Snu fortegnet på effekten*.\n\n**Forbruket inkluderer lading** {charging_mark} ({charging_window})\nRundt tidspunktene batteriet startet eller stoppet lading, var husforbruket {c_charging} W mens det lot {p_charging} W, mot {c_idle_charging} W rett før eller etter, når det var i ro. Et sprang på omtrent ladeeffekten betyr at det inkluderer den; ingen sprang betyr at det ikke gjør det.\n\n**Forbruket inkluderer utlading** {discharging_mark} ({discharging_window})\nRundt tidspunktene batteriet startet eller stoppet utlading, var husforbruket {c_discharging} W mens det ladet ut {p_discharging} W, mot {c_idle_discharging} W rett før eller etter, når det var i ro. Et fall på omtrent utladingseffekten betyr at det ikke inkluderer den; ingen fall betyr at det gjør det (hvis huset bruker minst like mye som batteriet gir).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Snu fortegnet på effekten",
+          "power_consumption_entity_id_include_powerwall_charging": "Inkluderer batterilading",
+          "power_consumption_entity_id_include_powerwall_discharging": "Inkluderer batteriutlading",
+          "redetect": "Finn på nytt"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Slå på hvis sensoren er positiv når den lader og negativ når den lades ut.",
+          "power_consumption_entity_id_include_powerwall_charging": "Slå på hvis forbruksensoren inkluderer effekten som brukes til å lade batteriet.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Slå på hvis forbruksensoren allerede inkluderer forbruket som dekkes av batteriet.",
+          "redetect": "Ser på recorderen igjen for de tre sensorene og legger det den finner i innstillingene over. Ingenting lagres før du fortsetter uten den."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Sensorer fra [Energi Data Service]({eds_url})-integrasjonen. Slå på Carnot (AI-prisprognose) i Energi Data Service for å planlegge mer enn de publiserte prisene.",
+        "data": {
+          "energidataservice_buy_entity_id": "Kjøpspris",
+          "energidataservice_sell_entity_id": "Salgspris (valgfri)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "Energi Data Service-sensoren med totalprisen inkl. tariffer (attributtene raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "En egen Energi Data Service-sensor for salgsprisen. Tom = kjøpsprisen minus tariffer brukes."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Sensorer fra integrasjonen Energy Price Forecast (priser og prognoser for det meste av Europa). Velg dens detaljprissensor som kjøpspris: den gir de publiserte prisene for i dag og i morgen, og prognosen etterpå. Velg dens engrosprissensor som salgspris. Prisene må være per kWh i valutaen (ikke i øre eller cent); en pris per MWh omregnes til kWh.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Kjøpspris (sensor med detaljpris)",
+          "energypriceforecast_sell_entity_id": "Salgspris"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "Energy Price Forecast-sensoren med detaljprisen, inkludert leverandørens påslag, avgifter og nettavgift. I Energy Price Forecast heter den “Current retail price”, som bare finnes når detaljprising (“Estimate” eller “Own formula” under “Retail price”) er slått på der",
+          "energypriceforecast_sell_entity_id": "Energy Price Forecast-sensoren med engrosprisen. Salgsprisen er denne prisen minus salgsgebyret (detaljprisen er høyere enn det et salg gir, så den brukes ikke som salgspris). I Energy Price Forecast heter den “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "Prissensoren i integrasjonen Spot Forecast (spotpriser og 6-dagers prognose for Tyskland, Luxembourg, Nederland og Sør-Norge). Den gir engrosprisen uten mva., nettavgifter og leverandørens påslag: kjøpsprisen lages av den med mva. og tillegget du skriver inn på avgiftssiden. Velg sensoren “Price” for din sone. Prisen må være i EUR/kWh.",
+        "data": {
+          "spotforecast_buy_entity_id": "Prissensor"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "Spot Forecast-sensoren med prisen (entiteten slutter på _price). Den har de publiserte prisene for i dag og i morgen, og prognosen etterpå."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "Prognosesensoren i integrasjonen Elprisprognos (spotpriser og 7-dagers prognose for de svenske sonene SE1–SE4). Den gir spotprisen uten mva.: kjøpsprisen lages av den med mva. og tillegget du skriver inn på avgiftssiden. Elprisprognosens egen mva. og tilleggskostnader brukes ikke.",
+        "data": {
+          "elprognos_buy_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "Elprisprognos-sensoren “Elpris prognos SE3”. Attributtet har de publiserte prisene for i dag og i morgen, og prognosen etterpå."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "Sensorene i integrasjonen Wattcast (spotpriser og 7-dagers prognose for Finland, Estland, Latvia og Litauen). De gir prisen i ct/kWh uten mva., nettavgifter og leverandørens påslag: kjøpsprisen lages av den med mva. og tillegget du skriver inn på avgiftssiden. Wattcast er den eneste kilden som kan gi ct/kWh; prisene leses som euro.",
+        "data": {
+          "wattcast_buy_entity_id": "Prissensor (time)",
+          "wattcast_forecast_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "Wattcast-sensoren “Price (hour)” eller “Price”. Den har prisene for i dag og i morgen.",
+          "wattcast_forecast_entity_id": "Wattcast-sensoren “Forecast”. Den sier hvilke priser som er publisert (known_until) og har prognosen for dagene etter i morgen."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "Sensorer fra integrasjonen EPEX Spot (dagen-før-priser for Tyskland, Østerrike, Nederland, Belgia, Frankrike og flere). Velg **Total Price**-sensoren som kjøpspris (den har påslaget og avgiften du satte i EPEX Spot) og **Market Price**-sensoren som salgspris (børsprisen). Prisene må være i valutaen per kWh (€/kWh). Den gir bare i dag og i morgen, så velg også en annen prisleverandør med prognose. Ikke kildene Tibber og Energyforecast.de: prisene deres er ikke børsprisen.",
+        "data": {
+          "epexspot_buy_entity_id": "Kjøpspris (Total Price)",
+          "epexspot_sell_entity_id": "Salgspris (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "EPEX Spot-sensoren “Total Price”: børsprisen med påslaget og avgiften du satte i EPEX Spot.",
+          "epexspot_sell_entity_id": "EPEX Spot-sensoren “Market Price”: børsprisen uten påslag og avgift. Salgsprisen er denne prisen minus salgsgebyret."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "Prissensoren i integrasjonen GE-Spot (dagen-før-priser fra Nord Pool, ENTSO-E og andre, med din mva., tariff og avgift). Velg sensoren “Current Price” for ditt område, med prisen per kWh i valutaen (ikke i cent eller øre). Den gir i dag og i morgen (i morgen når den er komplett): prisen er kjøpsprisen, og markedsprisen (råverdi) er salgsprisen når kilden har en. Den har ingen prognose, så velg også en annen prisleverandør med prognose.",
+        "data": {
+          "gespot_buy_entity_id": "Prissensor (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "GE-Spot-sensoren “Current Price” for ditt område (entiteten slutter med området, for eksempel _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "Satsene i integrasjonen Octopus Energy (Storbritannia, for eksempel Agile): hendelsene “Current Day Rates” og “Next Day Rates” har prisene per halvtime i pund per kWh med mva. Velg de to for importmåleren din. Hvis du eksporterer til nettet, velg også de samme to for eksportmåleren; uten eksporttariff er et salg ikke verdt noe. Den gir i dag og i morgen (i morgen når Octopus har publisert den), så velg også en annen prisleverandør med prognose.",
+        "data": {
+          "octopus_buy_entity_id": "Kjøpspris: dagens priser",
+          "octopus_buy_next_day_entity_id": "Kjøpspris: morgendagens priser",
+          "octopus_sell_entity_id": "Salgspris: eksport, dagens priser (valgfri)",
+          "octopus_sell_next_day_entity_id": "Salgspris: eksport, morgendagens priser (valgfri)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "Eventen “Current Day Rates” for importmåleren til Octopus Energy.",
+          "octopus_buy_next_day_entity_id": "Hendelsen “Next Day Rates” for importmåleren. Den er tom til morgendagens satser er publisert.",
+          "octopus_sell_entity_id": "Hendelsen “Current Day Rates” for eksportmåleren (navnet har export). La stå tomt hvis du ikke eksporterer.",
+          "octopus_sell_next_day_entity_id": "Eventen “Next Day Rates” for eksportmåleren."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Sensorer fra integrasjonen Nord Pool fra HACS (ikke Home Assistants egen Nord Pool, den har ingen prisrader). Velg en sensor med prisen per kWh inkl. mva. og kostnader du satte i den, som kjøpspris, og en andre sensor uten mva. og kostnader (børsprisen) som salgspris: legg til integrasjonen to ganger, den andre med mva. slått av. Prisene må være per kWh i valutaen (ikke i cent eller øre, ikke per MWh). Den gir i dag og i morgen, så velg også en annen prisleverandør med prognose.",
+        "data": {
+          "nordpool_buy_entity_id": "Kjøpspris (med moms)",
+          "nordpool_sell_entity_id": "Salgspris (uten moms)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "Nord Pool-sensoren med prisen inkl. moms og dine kostnader.",
+          "nordpool_sell_entity_id": "Nord Pool-sensoren uten mva. og kostnader (børsprisen). Salgsprisen er denne prisen minus salgsgebyret."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Sensorer fra Strømligning-integrasjonen. Kjøpsprisen er påkrevd; salgssensorene trengs for å regne ut en nøyaktig salgspris.\n\nStrømligning slår av sine ekskl. mva-sensorer som standard, og en deaktivert sensor kan ikke velges her: slå dem på først under **Innstillinger → Enheter og tjenester → Entiteter** (*Vis deaktiverte entiteter*). Prisprognosene trenger også *Include price forecasts for the next week?* i Strømligning-innstillingene.\n\n⚠️ Deaktiverte Strømligning-sensorer, som ikke kan velges her: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Kjøpspris",
+          "stromligning_buy_tomorrow_available": "Kjøpspris i morgen",
+          "stromligning_buy_forecasts": "Kjøpsprognoser",
+          "stromligning_sell_current_price": "Salgspris (valgfri)",
+          "stromligning_sell_tomorrow_available": "Salgspris i morgen (valgfri)",
+          "stromligning_sell_forecasts": "Salgsprognoser (valgfri)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning nåværende pris inkl. moms (f.eks. sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for kjøpsprisen.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor, brukt for timene der det ikke er publisert noen reell pris ennå.",
+          "stromligning_sell_current_price": "Strømligning nåpris ekskl. mva for salg (f.eks. 15 min ex_vat-sensoren). Slår på tariffsiden.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for salgsprisen.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor for salgsprisen."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Sensorer fra Strømligning-integrasjonen. Kjøpsprisen er påkrevd; salgssensorene trengs for å regne ut en nøyaktig salgspris.\n\nPrisprognosene trenger også *Include price forecasts for the next week?* i Strømligning-innstillingene.\n\n✅ Alle Strømligning-sensorene som kan velges på denne siden, er slått på.",
+        "data": {
+          "stromligning_buy_current_price": "Kjøpspris",
+          "stromligning_buy_tomorrow_available": "Kjøpspris i morgen",
+          "stromligning_buy_forecasts": "Kjøpsprognoser",
+          "stromligning_sell_current_price": "Salgspris (valgfri)",
+          "stromligning_sell_tomorrow_available": "Salgspris i morgen (valgfri)",
+          "stromligning_sell_forecasts": "Salgsprognoser (valgfri)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning nåværende pris inkl. moms (f.eks. sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for kjøpsprisen.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor, brukt for timene der det ikke er publisert noen reell pris ennå.",
+          "stromligning_sell_current_price": "Strømligning nåpris ekskl. mva for salg (f.eks. 15 min ex_vat-sensoren). Slår på tariffsiden.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for salgsprisen.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor for salgsprisen."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Sensorer fra Strømligning-integrasjonen. Kjøpsprisen er påkrevd; salgssensorene trengs for å regne ut en nøyaktig salgspris.\n\n⚠️ Fant ingen Strømligning-sensorer for denne siden. Sett opp Strømligning-integrasjonen først.",
+        "data": {
+          "stromligning_buy_current_price": "Kjøpspris",
+          "stromligning_buy_tomorrow_available": "Kjøpspris i morgen",
+          "stromligning_buy_forecasts": "Kjøpsprognoser",
+          "stromligning_sell_current_price": "Salgspris (valgfri)",
+          "stromligning_sell_tomorrow_available": "Salgspris i morgen (valgfri)",
+          "stromligning_sell_forecasts": "Salgsprognoser (valgfri)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning nåværende pris inkl. moms (f.eks. sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for kjøpsprisen.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor, brukt for timene der det ikke er publisert noen reell pris ennå.",
+          "stromligning_sell_current_price": "Strømligning nåpris ekskl. mva for salg (f.eks. 15 min ex_vat-sensoren). Slår på tariffsiden.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entitet ’tomorrow available’ for salgsprisen.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor for salgsprisen."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning - tariffer for salg",
+        "description": "Ved salg trekkes tariffer, avgifter og leverandørtillegg i prisen fra, og deretter det salg koster: salgsgebyret pluss Energinets nettariff og systemtariffen én gang til. La et felt stå tomt for å bruke 0.\n\nTariffsensorene kan være deaktivert i Strømligning, og da kan de ikke velges her: slå dem på først under **Innstillinger → Enheter og tjenester → Entiteter** (*Vis deaktiverte entiteter*).\n\n⚠️ Deaktiverte Strømligning-sensorer, som ikke kan velges her: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Overføringstariff",
+          "stromligning_sell_electricity_tax": "Elavgift",
+          "stromligning_sell_nettariff": "Nettariff",
+          "stromligning_sell_systemtariff": "Systemtariff",
+          "stromligning_sell_surcharge": "Tillegg fra leverandør"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Nettselskapets distribusjonstariff (transport) per periode. Trekkes fra når salgsprisen beregnes (dager uten tariff bruker samme tid på den seneste kjente dagen).",
+          "stromligning_sell_electricity_tax": "Sensor for elavgift. Trekkes fra når salgsprisen beregnes.",
+          "stromligning_sell_nettariff": "Energinets nettariff-sensor. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_systemtariff": "Sensor for systemtariff. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_surcharge": "Leverandørens tillegg på spotprisen. Trekkes fra når salgsprisen beregnes."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning - tariffer for salg",
+        "description": "Ved salg trekkes tariffer, avgifter og leverandørtillegg i prisen fra, og deretter det salg koster: salgsgebyret pluss Energinets nettariff og systemtariffen én gang til. La et felt stå tomt for å bruke 0.\n\n✅ Alle Strømligning-sensorene som kan velges på denne siden, er slått på.",
+        "data": {
+          "stromligning_sell_distribution": "Overføringstariff",
+          "stromligning_sell_electricity_tax": "Elavgift",
+          "stromligning_sell_nettariff": "Nettariff",
+          "stromligning_sell_systemtariff": "Systemtariff",
+          "stromligning_sell_surcharge": "Tillegg fra leverandør"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Nettselskapets distribusjonstariff (transport) per periode. Trekkes fra når salgsprisen beregnes (dager uten tariff bruker samme tid på den seneste kjente dagen).",
+          "stromligning_sell_electricity_tax": "Sensor for elavgift. Trekkes fra når salgsprisen beregnes.",
+          "stromligning_sell_nettariff": "Energinets nettariff-sensor. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_systemtariff": "Sensor for systemtariff. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_surcharge": "Leverandørens tillegg på spotprisen. Trekkes fra når salgsprisen beregnes."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning - tariffer for salg",
+        "description": "Ved salg trekkes tariffer, avgifter og leverandørtillegg i prisen fra, og deretter det salg koster: salgsgebyret pluss Energinets nettariff og systemtariffen én gang til. La et felt stå tomt for å bruke 0.\n\n⚠️ Fant ingen Strømligning-sensorer for denne siden. Sett opp Strømligning-integrasjonen først.",
+        "data": {
+          "stromligning_sell_distribution": "Overføringstariff",
+          "stromligning_sell_electricity_tax": "Elavgift",
+          "stromligning_sell_nettariff": "Nettariff",
+          "stromligning_sell_systemtariff": "Systemtariff",
+          "stromligning_sell_surcharge": "Tillegg fra leverandør"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Nettselskapets distribusjonstariff (transport) per periode. Trekkes fra når salgsprisen beregnes (dager uten tariff bruker samme tid på den seneste kjente dagen).",
+          "stromligning_sell_electricity_tax": "Sensor for elavgift. Trekkes fra når salgsprisen beregnes.",
+          "stromligning_sell_nettariff": "Energinets nettariff-sensor. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_systemtariff": "Sensor for systemtariff. Trekkes fra salgsprisen, og igjen som en salgskostnad.",
+          "stromligning_sell_surcharge": "Leverandørens tillegg på spotprisen. Trekkes fra når salgsprisen beregnes."
+        }
+      },
+      "price_fees": {
+        "title": "Refusjon og gebyrer",
+        "description": "Beløp per kWh i valutaen for prisene, som endrer hva lading, salg og bruk av batteriet er verdt.",
+        "data": {
+          "refund": "Refusjon",
+          "sell_fee": "Salgsgebyr",
+          "spot_vat": "Moms (spotpriser)",
+          "spot_surcharge": "Tillegg (spotpriser)",
+          "powerwall_wear_cost_per_kwh": "Slitasjekostnad"
+        },
+        "data_description": {
+          "refund": "Refusjon per kWh fra stat/nettselskap/leverandør. Den trekkes fra prisen på hver kWh som kjøpes, aldri fra en kWh som selges. 0 hvis ingen.",
+          "sell_fee": "Gebyret per kWh som kjøperen av strømmen din tar for å kjøpe den. Trekkes fra salgsprisen, sammen med Energi Data Service og Strømligning-tariffene, og Energinets nett- og systemtariff, som salg også koster.",
+          "spot_vat": "Mva. i prosent som legges til engrosprisen fra spotprisleverandørene. Ingen standard: det avhenger av landet og avtalen din.",
+          "spot_surcharge": "Det som legges til per kWh på engrosprisen med mva.: nettavgift, avgifter og leverandørens påslag (med mva.). Ingen standard: med 0 blir kjøpsprisen for lav og planen for optimistisk. Ta den fra regningen din. Oppgi den i valutaen til prissensoren.",
+          "powerwall_wear_cost_per_kwh": "Kostnad for slitasje per kWh som tas ut av batteriet (batteripris / forventet levetid i kWh). Utlading må tjene mer enn dette."
+        }
+      },
+      "solar": {
+        "title": "Solceller",
+        "description": "Valgfritt. Med sol predikerer BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`. La stå tom uten sol.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW). La stå tomt hvis du ikke har solceller.",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Solceller – Solcast PV Forecast",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast slår av prognosesensorene for dag 3 og oppover som standard: slå dem på under **Innstillinger → Enheter og tjenester → Entiteter** (*Vis deaktiverte entiteter*) og slå på *Timedetaljer* under *Oppdeling av prognoseattributter* i Solcast-innstillingene, ellers planlegges de dagene uten Solcast.\n\n⚠️ Solcast-sensorer som er deaktivert, mangler, er utilgjengelige eller uten timedetaljer: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; dagene fremover blir funnet automatisk. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Solceller – Solcast PV Forecast",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Alle Solcast-sensorene som trengs, er slått på.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "F.eks. sensor.solcast_pv_forecast_forecast_today; dagene fremover blir funnet automatisk. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Solceller – Forecast.Solar",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar leses fra solprognosen sin for Energi-dashbordet; timene den ikke dekker, planlegges ut fra værprognosen og den lagrede solhistorikken; en time uten noen av dem regnes som ingen sol.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Forecast.Solar-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "Hvilken som helst av sensorene; takplanene for samme solkilde i Energy-dashbordet legges sammen. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "solar_helios": {
+        "title": "Solceller – Helios Forecast",
+        "description": "Med sol forutsier BattMind overskuddet som lader batteriet gratis, kan flytte solladingen til billigere timer og akkumulerer `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast leses fra solprognosen sin for Energi-dashbordet; timene den ikke dekker, planlegges ut fra værprognosen og den lagrede solhistorikken; en time uten noen av dem regnes som ingen sol.",
+        "data": {
+          "production_entity_id": "Solproduksjon",
+          "inverter_discharging_power_limit": "Inverterens effektgrense",
+          "production_price": "Fast salgspris for soloverskudd",
+          "solar_export_limited": "Anlegget begrenser eksporten",
+          "forecast_entity_id": "Helios Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor med nåværende solproduksjon (W/kW).",
+          "inverter_discharging_power_limit": "Høyeste AC-effekt for omformeren. Begrenser hvor mye sol + batterieffekt som er tilgjengelig samtidig.",
+          "production_price": "Pris per kWh (i valutaen til Home Assistant) brukt for å verdsette soloverskudd som selges, f.eks. en fast pris fra strømselskapet ditt. Sett til -1 for å bruke timens salgspris.",
+          "solar_export_limited": "Slå på hvis omformeren har nulleksport eller en eksportgrense og derfor kan kutte solen. Med den på utelater bryteren “Korriger solprognosen med målt produksjon” timene der solen kan ha vært kuttet, og Cable Juice Planner leter etter solkraften omformeren holder tilbake (BattMind er master: Cable Juice Planners eget oppsettvalg er skjult).",
+          "forecast_entity_id": "F.eks. sensor.helios_forecast_power_now. La stå tomt for å velge solprognosen på nytt."
+        }
+      },
+      "weather": {
+        "title": "Værprognose",
+        "description": "Brukes sammen med den lagrede solhistorikken for å forutsi soloverskuddet. Enhver værintegrasjon som støtter `weather.get_forecasts`, fungerer (Met.no, AccuWeather, OpenWeather …).",
+        "data": {
+          "hourly_service_entity_id": "Timeprognose",
+          "daily_service_entity_id": "Dagsprognose"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Værentitet som støtter timeprognoser. Skyer, UV og temperatur brukes til å anslå soloverskuddet.",
+          "daily_service_entity_id": "Værentitet som støtter døgnprognoser. Brukes for timene timeprognosen ikke dekker."
+        }
+      },
+      "storm": {
+        "title": "Stormvarsel",
+        "description": "Hold batteriet ladet for et stormvarsel. Velg MeteoAlarms binærsensor; la den stå tom for å slå funksjonen av. Bare varsler om vind, snø/is eller tordenvær på eller over valgt nivå teller, og bare varsler med starttidspunkt. Behovet er det huset forventes å bruke under varselet uten sol, pluss en buffer for en prognose som er feil (minst 20 %). Uten en reservestrømforsyning kan et fullt batteri ikke drive huset under et strømbrudd.",
+        "data": {
+          "storm_warning_entity_id": "Stormvarsel (MeteoAlarm)",
+          "storm_min_level": "Laveste nivå som teller"
+        },
+        "data_description": {
+          "storm_warning_entity_id": "MeteoAlarms binærsensor for din region. Tom = av: funksjonen, sensoren og tallet lages ikke.",
+          "storm_min_level": "2 = gul, 3 = oransje, 4 = rød."
+        }
+      },
+      "notifications": {
+        "title": "Push-varsler",
+        "description": "Send push-varsler gjennom varslingstjenestene eller entitetene du velger (for eksempel mobilappen). La listen stå tom for å sende ingen. En melding sendes når noe endres: et problem starter (og et nytt når det er over), et stormvarsel, noe BattMind har lært, eller én gang i døgnet et sammendrag av morgendagens plan. Manglende eller uklare data sier aldri at et problem er over. Meldingene er på språket du valgte for BattMind.",
+        "data": {
+          "notify_list": "Send via",
+          "notify_problems": "Problemer",
+          "notify_storm": "Stormvarsel",
+          "notify_learning": "Læring fullført",
+          "notify_summary": "Daglig oppsummering",
+          "notify_summary_hour": "Send oppsummeringen fra (time)",
+          "notify_live_status": "Live-status"
+        },
+        "data_description": {
+          "notify_list": "Varslingstjenester (notify.mobile_app_...) og varslingsentiteter. Tom = ingen push-varsler.",
+          "notify_problems": "Batterinivået går tapt, planen følges ikke, sensorer mangler, er frosne eller utilgjengelige, batteriet stoppes av temperaturen, eller BattMind klarer ikke å starte, beregne eller lagre ladehistorikken. En melding når det er over også.",
+          "notify_storm": "Et stormvarsel kommer eller pågår, og når det er over.",
+          "notify_learning": "Én gang hver: forbruksprognosen, virkningsgradskurvene og den målte kapasiteten er klare.",
+          "notify_summary": "Én gang i døgnet: hva som er planlagt for i morgen (lading fra nettet og salg). Sendes når morgendagens priser er kjent.",
+          "notify_summary_hour": "Sammendraget sendes ved slutten av første time fra denne og utover der morgendagens priser er kjent (0–23).",
+          "notify_live_status": "Ett live-varsel (iPhone Live Activity eller Android Live Update) mens lading fra nettet eller et salg pågår: til når, og nivået nå og omtrent ved slutten. Det starter med vinduet, oppdateres når slutten eller nivået (5 prosentpoeng) endres, og fjernes når vinduet er over, eller planen ikke lenger gjør det. Sendes bare til Companion-appens tjenester (notify.mobile_app_...) blant dem du valgte over."
+        }
+      },
+      "advanced": {
+        "title": "Planlegging",
+        "description": "Planleggeren, reglene og grensene styres fra BattMind-entitetene (brytere og tall) – dette er de tekniske innstillingene.",
+        "data": {
+          "days_to_predict": "Dager å planlegge",
+          "cron_interval": "Planleggingsintervall",
+          "dashboard": "Dashbord i sidepanelet",
+          "enable_diagnostic_file_log": "Diagnostisk fil-logg"
+        },
+        "data_description": {
+          "days_to_predict": "Antall dager (inkl. i dag) som ladeplanen, forbruksprognosen og solprognosen dekker. Flere dager gir bedre valg om lagring av energi, men koster mer CPU og er avhengig av prisprognoser.",
+          "cron_interval": "Minutter mellom hver kontroll av planen. Planen beregnes bare på nytt når priser, batterinivå eller innstillinger er endret.",
+          "dashboard": "Legger til et ferdig BattMind-dashbord i sidemenyen med planen, prisene, historikken og alle innstillingene for denne forekomsten. Kortene følger med BattMind: ingen HACS-kort trengs.",
+          "enable_diagnostic_file_log": "Skriver en detaljert logg til battmind_{prefix}.log i konfigurasjonsmappen (2 MB per fil, 3 rotasjoner). For feilsøking."
+        }
+      },
+      "database": {
+        "title": "Datalagring",
+        "description": "Hvor mye historikk BattMind beholder. Mer historikk gir stabilere prognoser, men tilpasser seg endringer saktere.",
+        "data": {
+          "power_values_db_data_to_save": "Forbrukshistorikk",
+          "solar_available_db_data_to_save": "Solhistorikk per værtype",
+          "kwh_avg_prices_db_data_to_save": "Prishistorikk",
+          "charging_history_db_data_to_save": "Ladehistorikk"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Antall dager med forbruk per time som beholdes for forbruksprognosen. Med minst 28 dager kan prognosen bruke samme ukedag (standard 56 dager = 8 uker).",
+          "solar_available_db_data_to_save": "Antall målinger av soloverskudd som lagres per time og værscore.",
+          "kwh_avg_prices_db_data_to_save": "Antall dager med priser som beholdes. Brukes som reservepriser når prisintegrasjonen er offline.",
+          "charging_history_db_data_to_save": "Antall måneder med ladehistorikk som beholdes (vises i historikken og brukes til batterikostnaden)."
+        }
+      },
+      "backup": {
+        "title": "Backup",
+        "description": "Eksporter skriver databasene, innstillingene og konfigurasjonen til en fil i **battmind_backups**.\n\nÅ importere en fil erstatter databasene og innstillingene til **{prefix}** med sikkerhetskopien (de gjeldende dataene eksporteres først, som en *_before_import*-fil) og laster integrasjonen på nytt.",
+        "data": {
+          "backup": "Handling",
+          "restore_configuration": "Gjenopprett også konfigurasjonen"
+        },
+        "data_description": {
+          "restore_configuration": "Bruk også entitetene og valgene i backupen. La være av når backupen kommer fra en annen Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Angi et navn.",
+      "battery_required": "Velg ett av BattMinds hjemmebatterier.",
+      "invalid_hours": "Bruk 0,25 til 24 timer, i trinn på 0,25.",
+      "invalid_window": "Bruk et klokkeslett som 22:00.",
+      "invalid_min_run": "Bruk 0 til 720 minutter.",
+      "invalid_power": "Bruk mer enn 0 og høyst 100 kW.",
+      "power_entities_exist": "Entitetene for planlagt kostnad og energi med dette prefikset finnes allerede fra noe annet. Gi dem nytt navn eller fjern dem først.",
+      "invalid_max_starts": "Bruk 0 til 10 (0 = ingen grense).",
+      "window_too_short": "Vinduet er kortere enn driftstiden.",
+      "price_sensor_required": "Velg denne sensoren. Hvis du ikke har den, send inn på nytt uten den for å gå tilbake til prisleverandørene.",
+      "price_sensor_not_chosen": "En påkrevd prissensor ble ikke valgt. Fjern haken for leverandøren uten sensor, eller behold den og velg sensoren på dens side.",
+      "solcast_check_again": "Noen Solcast-sensorer av den valgte er ikke klare (se listen). Send inn på nytt for å fortsette likevel.",
+      "forecast_wrong_source": "Denne sensoren er ikke fra den valgte solprognosen. Velg en annen sensor, eller tøm feltet for å velge solprognosen på nytt.",
+      "forecast_sensor_missing": "Ingen sensor ble valgt. Velg solprognosen på nytt, eller Ingen prognose.",
+      "detection_recorder": "Forslagene kunne ikke lages: recorderen kjører ikke, så det finnes ingen historikk. De nåværende verdiene beholdes.",
+      "detection_timeout": "Lesing av historikken tok for lang tid. De nåværende verdiene beholdes; kryss av *Finn på nytt* for å prøve igjen.",
+      "detection_error": "Historikken kunne ikke leses. De nåværende verdiene beholdes; kryss av *Finn på nytt* for å prøve igjen.",
+      "detection_data": "Sensorene har ingen brukbar historikk (eller den er for kort). De nåværende verdiene beholdes.",
+      "detection_unit": "En effektsensor har en ukjent enhet (ikke W, kW …), så historikken kan ikke sammenlignes. De nåværende verdiene beholdes.",
+      "detection_entities": "Velg sensorene først.",
+      "invalid_prefix": "Bruk 1-50 små bokstaver, siffer eller understreker, og start med en bokstav.",
+      "prefix_in_use": "Dette prefikset brukes allerede av en annen BattMind-oppføring.",
+      "prefix_entities_exist": "Entiteter med dette prefikset finnes allerede (f.eks. fra PyScript-versjonen). Velg et annet prefiks for å kjøre begge samtidig.",
+      "min_above_max": "Minimumsnivået må være lavere enn maksimumsnivået.",
+      "invalid_icon": "Bruk et ikonnavn som mdi:home-battery.",
+      "invalid_efficiency_curve": "Bruk et objekt som kobler effekt over 0 W til en virkningsgrad over 0 og høyst 100 prosent.",
+      "price_unit_subunit": "Denne sensoren gir prisen i cent eller pence (eller, for Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot og Nord Pool, per MWh eller Wh, og for Energy Price Forecast per Wh). Velg en sensor med prisen per kWh i valutaen (for eksempel EUR/kWh). Wattcasts prissensor må gi ct/kWh; en annen enhet er feil for den.",
+      "price_sensor_not_retail": "Dette er ikke sensoren for detaljpris. Velg detaljprissensoren til Energy Price Forecast som kjøpspris (engrosprisen er salgsprisen).",
+      "price_sensor_not_wholesale": "Dette er detaljprissensoren. Velg engrosprissensoren til Energy Price Forecast som salgspris (detaljprisen er høyere enn det et salg gir).",
+      "price_sensor_forecast_only": "Denne sensoren har ingen publiserte priser for i dag akkurat nå, bare en prognose. Hvis Energy Price Forecast ikke publiserer priser for ditt marked (for eksempel Finland eller Storbritannia), sett en Nord Pool- eller ENTSO-e-sensor som “Own price source” i Energy Price Forecast (for kjøpsprisen, velg også “Own formula” under “Retail price” der: estimatet bruker ikke den egne priskilden) og velg sensoren på nytt. Ellers prøv igjen når prisene er publisert.",
+      "price_sensor_no_published": "Denne sensoren har prisrader, men ingen av dem er publisert, så den er sannsynligvis ikke prissensoren til integrasjonen (eller attributtene er annerledes enn forventet). Velg prissensoren til integrasjonen; for Wattcast: prissensoren, og som prognosesensor dens prognosesensor (de må ikke byttes). Hvis sensoren nettopp har startet, prøv igjen når prisene er publisert.",
+      "price_sensor_no_rows": "Denne sensoren har ingen prisrader, så den er ikke prissensoren til integrasjonen (Home Assistants egen Nord Pool har for eksempel ingen). Velg prissensoren til integrasjonen.",
+      "price_sensor_not_exchange": "Denne EPEX Spot-sensoren henter prisene sine fra en kilde som ikke gir børsprisen (Tibber gir sin egen totalpris, Energyforecast.de en prognose). Velg en sensor fra en annen kilde, for eksempel Awattar, ENTSO-E eller Energy-Charts.",
+      "price_sensor_same_sensor": "Salgsprisen trenger en annen sensor enn kjøpsprisen. Velg sensoren med markedsprisen (uten mva. og kostnader), eller for Octopus Energy eksportsatsene.",
+      "price_sensor_wrong_role": "Denne sensoren hører ikke hjemme i dette feltet: for EPEX Spot er kjøpsprisen sensoren “Total Price” og salgsprisen “Market Price”; for Octopus Energy er kjøpsprisen en importhendelse for strøm og salgsprisen en eksporthendelse, og dagen må stemme (i dag eller i morgen).",
+      "price_currency_mismatch": "Denne sensoren er i en annen valuta enn de andre prissensorene. Bruk prissensorer i én valuta (eller fjern merket for den andre prisleverandøren).",
+      "no_price_provider": "Velg minst én prisleverandør.",
+      "price_provider_country": "En valgt prisleverandør har ingen priser i dette landet. Strømligning fungerer bare i Danmark, og Energi Data Service i Danmark, Norge, Sverige, Finland, Estland, Latvia, Litauen, Frankrike, Nederland, Belgia, Østerrike, Tyskland og Luxembourg. Velg en leverandør som har priser i dette landet, for eksempel Energy Price Forecast (det meste av Europa). Spot-prognoseintegrasjonene: Spot Forecast i Tyskland, Luxembourg, Nederland og Norge, Elprisprognos i Sverige og Wattcast i Finland, Estland, Latvia og Litauen. EPEX Spot og GE-Spot: det meste av Europa (GE-Spot også Australia og USA), Octopus Energy: Storbritannia, Nord Pool: Danmark, Norge, Sverige, Finland, Baltikum, Frankrike, Nederland, Belgia, Østerrike og Tyskland.",
+      "price_provider_no_forecast": "Ingen av de valgte prisleverandørene gir en prisprognose, så planleggingen kunne bare bruke prisene for i dag og i morgen. Velg også en annen prisleverandør.",
+      "production_required": "En solprognose krever en sensor for solproduksjon.",
+      "phase_sensor_required": "Velg en fasesensor for hver fase mens hovedsikringen er beskyttet.",
+      "fuse_below_margin": "Sikringen må være større enn marginen."
+    },
+    "abort": {
+      "backup_exported": "Backupen ble lagret som **{file}**.",
+      "backup_imported": "**{file}** ble importert, og integrasjonen er lastet på nytt.",
+      "backup_failed": "Importen mislyktes: {error}"
+    }
+  },
+  "selector": {
+    "solar_forecast_sources": {
+      "options": {
+        "none": "Ingen prognose",
+        "solcast_solar": "Solcast PV Forecast",
+        "solcast_solar_unconfirmed": "🧪 Solcast PV Forecast",
+        "forecast_solar": "Forecast.Solar",
+        "forecast_solar_unconfirmed": "🧪 Forecast.Solar",
+        "helios_forecast": "Helios Forecast",
+        "helios_forecast_unconfirmed": "🧪 Helios Forecast"
+      }
+    },
+    "unsupported_actions": {
+      "options": {
+        "grid_charging": "Lading fra nettet (grid_charging)",
+        "force_discharge": "Tving utlading til nettet (force_discharge)",
+        "force_solar_only_charging": "Bare solcellelading, ingen utlading (force_solar_only_charging)",
+        "blocked_solar_charge": "Blokker solcellelading (blocked_solar_charge)"
+      }
+    },
+    "grid_battery_phases": {
+      "options": {
+        "three": "Tre faser",
+        "l1": "En fase: L1",
+        "l2": "En fase: L2",
+        "l3": "En fase: L3"
+      }
+    },
+    "home_battery_priority": {
+      "options": {
+        "battery_first": "Husbatteriet først",
+        "urgent_cars_first": "Hastende biler først, så husbatteriet",
+        "cars_first": "Biler først"
+      }
+    },
+    "import_source": {
+      "options": {
+        "none": "Ikke importer"
+      }
+    },
+    "price_providers": {
+      "options": {
+        "energidataservice": "Energi Data Service",
+        "energidataservice_unconfirmed": "🧪 Energi Data Service",
+        "energypriceforecast": "Energy Price Forecast (Europa)",
+        "energypriceforecast_unconfirmed": "🧪 Energy Price Forecast (Europa)",
+        "spotforecast": "Spot Forecast (DE, LU, NL, NO)",
+        "spotforecast_unconfirmed": "🧪 Spot Forecast (DE, LU, NL, NO)",
+        "elprognos": "Elprisprognos (Sverige)",
+        "elprognos_unconfirmed": "🧪 Elprisprognos (Sverige)",
+        "wattcast": "Wattcast (Finland, Baltikum)",
+        "wattcast_unconfirmed": "🧪 Wattcast (Finland, Baltikum)",
+        "epexspot": "EPEX Spot (Europa, ingen prognose)",
+        "epexspot_unconfirmed": "🧪 EPEX Spot (Europa, ingen prognose)",
+        "gespot": "GE-Spot (Europa og flere, ingen prognose)",
+        "gespot_unconfirmed": "🧪 GE-Spot (Europa og flere, ingen prognose)",
+        "octopus": "Octopus Energy (Storbritannia, ingen prognose)",
+        "octopus_unconfirmed": "🧪 Octopus Energy (Storbritannia, ingen prognose)",
+        "nordpool": "Nord Pool (HACS, ingen prognose)",
+        "nordpool_unconfirmed": "🧪 Nord Pool (HACS, ingen prognose)",
+        "stromligning": "Strømligning",
+        "stromligning_unconfirmed": "🧪 Strømligning"
+      }
+    },
+    "restore_backup": {
+      "options": {
+        "none": "Ikke gjenopprett (start tomt)"
+      }
+    },
+    "backup_action": {
+      "options": {
+        "export": "Eksporter nå"
+      }
+    }
+  },
+  "services": {
+    "debug_info": {
+      "name": "Vis debug-info",
+      "description": "Viser BattMind-status som et vedvarende varsel (returneres også som svar).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Kjør bare for denne BattMind-oppføringen (standard: alle)."
+        }
+      }
+    },
+    "export_debug": {
+      "name": "Eksporter debug-info",
+      "description": "Lagrer en anonymisert debug-fil (battmind_debug) for en GitHub-issue og viser et varsel med en nedlastingslenke og hvordan problemet meldes.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Eksporter bare denne forekomsten (standard: alle)."
+        }
+      }
+    },
+    "recalc_charging_history_today": {
+      "name": "Genberegn ladehistorikk i dag",
+      "description": "Beregner dagens ladehistorikk time for time på nytt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Kjør bare for denne BattMind-oppføringen (standard: alle)."
+        }
+      }
+    },
+    "enforce_planning": {
+      "name": "Tving planlegging",
+      "description": "Beregner ladeplanen på nytt nå.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Kjør bare for denne BattMind-oppføringen (standard: alle)."
+        }
+      }
+    },
+    "what_if": {
+      "name": "What-if-simulator",
+      "description": "Spiller av BattMind-planleggeren over inntil ett års timehistorikk. «Nåværende» er et anslag som forutsetter gjeldende konfigurasjon gjennom hele perioden, ikke det faktiske historiske resultatet. Fokuser på forskjellen mellom «Nåværende» og scenariet; også den er et anslag. Det siste resultatet lagres; den aktive planen og innstillingene endres ikke.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Simuler bare denne BattMind-oppføringen (standard: alle)."
+        },
+        "history_days": {
+          "name": "Historikk",
+          "description": "Antall dager med timehistorikk å sammenligne (standard: 365)."
+        },
+        "battery_size": {
+          "name": "Brukbar batterikapasitet",
+          "description": "Midlertidig brukbar kapasitet i kWh. Utelat for å bruke den nåværende innstillingen."
+        },
+        "range_start": {
+          "name": "Start på kapasitetsintervall",
+          "description": "Første batterikapasitet i det valgfrie intervallet, i kWh. Oppgi denne sammen med range_end og range_step."
+        },
+        "range_end": {
+          "name": "Slutt på kapasitetsintervall",
+          "description": "Siste tillatte batterikapasitet i det valgfrie intervallet, i kWh. Oppgi denne sammen med range_start og range_step."
+        },
+        "range_step": {
+          "name": "Trinn i kapasitetsintervall",
+          "description": "Positiv økning i kapasitet i kWh. Oppgi denne sammen med range_start og range_end; høyst 12 verdier simuleres."
+        },
+        "module_capacity": {
+          "name": "Kapasitet per batterimodul",
+          "description": "Valgfri modulsammenligning. Oppgi denne sammen med module_price; kandidatene legger til hele moduler på gjeldende kapasitet."
+        },
+        "module_price": {
+          "name": "Pris per batterimodul",
+          "description": "Pris for én modul i den konfigurerte valutaen; uten installasjon og andre kostnader. Null er tillatt."
+        },
+        "current_battery_cost": {
+          "name": "Nåværende batterikostnad",
+          "description": "Valgfritt: hva det gjeldende batteriet kostet totalt, med omformer og installasjon. Uten modulsammenligningen gir det tilbakebetalingen for det gjeldende batteriet; med den erstatter det prisen beregnet fra modulprisen (krever en modulpris over 0). 0 betyr ikke angitt."
+        },
+        "standby_power": {
+          "name": "Batteriets standbyforbruk",
+          "description": "Valgfritt. Konstant effekt i W som batterisystemet bruker døgnet rundt. Legges til regningen for hvert oppsett med batteri; planen tar den ikke med. 0 betyr ikke inkludert."
+        },
+        "practice_share": {
+          "name": "Andel forventet i praksis",
+          "description": "Valgfritt. Prosent av den simulerte gevinsten du forventer i praksis. Brukes bare av fanen What-if, som viser den ved siden av resultatet; svaret er uendret. 0 betyr ikke angitt."
+        },
+        "module_count": {
+          "name": "Ekstra batterimoduler",
+          "description": "Antall hele moduler etter basislinjen for gjeldende kapasitet; standard er 5 og begrenset til 12."
+        },
+        "minimum_level": {
+          "name": "Minimum batterinivå",
+          "description": "Midlertidig minste batterinivå i prosent. Utelat for å bruke gjeldende innstilling."
+        },
+        "maximum_level": {
+          "name": "Maksimum batterinivå",
+          "description": "Midlertidig høyeste batterinivå i prosent. Utelat for å bruke gjeldende innstilling."
+        },
+        "starting_level": {
+          "name": "Batterinivå ved start",
+          "description": "Ladenivå ved start av begge sammenligningene. Utelat for å bruke konfigurert minimum."
+        },
+        "max_charging_power": {
+          "name": "Maksimal ladeeffekt",
+          "description": "Midlertidig maks. AC-ladeeffekt i W. Utelat for å bruke den nåværende innstillingen."
+        },
+        "max_discharging_power": {
+          "name": "Maksimal utladingseffekt",
+          "description": "Midlertidig maks. AC-utladingseffekt i W. Utelat for å bruke den nåværende innstillingen."
+        },
+        "round_trip_loss": {
+          "name": "Tur-retur-tap",
+          "description": "Midlertidig toveistap i prosent. Når den settes, erstatter den de konfigurerte virkningsgradskurvene for denne simuleringen. Utelat for å bruke gjeldende innstilling."
+        },
+        "wear_cost_per_kwh": {
+          "name": "Slitasjekostnad",
+          "description": "Midlertidig slitasjekostnad per utladet kWh. Utelat for å bruke den nåværende innstillingen."
+        },
+        "usage_reserve": {
+          "name": "Reserve til huset",
+          "description": "Midlertidig prosent reservert for huset og ikke eksportert. Utelat for å bruke gjeldende innstilling."
+        },
+        "min_profit_per_kwh": {
+          "name": "Min. fortjeneste per kWh",
+          "description": "Hver kWh ut av batteriet (brukt i huset eller solgt) må gi denne fortjenesten per kWh. Utelat for å bruke gjeldende innstilling."
+        },
+        "min_total_profit": {
+          "name": "Min. samlet fortjeneste",
+          "description": "Et salg til nettet må gi denne samlede fortjenesten. Utelat for å bruke den nåværende innstillingen."
+        },
+        "min_sell_kwh": {
+          "name": "Minste mengde å selge",
+          "description": "Minste mengde som selges om gangen. Utelat for å bruke den nåværende innstillingen."
+        },
+        "cheap_price_periods": {
+          "name": "Billige prisperioder",
+          "description": "Midlertidig verdi i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "cheapest_price_rise_threshold": {
+          "name": "Tillegg for billigste pris",
+          "description": "Midlertidig verdi i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "cheap_price_period_rise_threshold": {
+          "name": "Tillegg for billige prisperioder",
+          "description": "Midlertidig verdi i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "powerwall_max_hours_old": {
+          "name": "Maks. alder på kWh i husbatteriet",
+          "description": "Midlertidig verdi i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "exclude_sell_hours": {
+          "name": "Ekskluder salgstimer",
+          "description": "Timer (f.eks. 17,18,19) uten salg i scenariet. Utelat for å bruke gjeldende innstilling."
+        },
+        "optimizer_control": {
+          "name": "Styr batteriet med optimalisering over hele perioden",
+          "description": "På: optimeringen for hele perioden styrer batteriet. Av: reglene styrer det. Utelat for å bruke gjeldende innstilling."
+        },
+        "use_midnight_battery_level": {
+          "name": "Bruk batterinivå ved midnatt",
+          "description": "Planlegg bare til midnatt i stedet for til slutten av de kjente prisene. Utelat for å bruke gjeldende innstilling."
+        },
+        "solar_charging": {
+          "name": "Solcelleoverskudd til lading",
+          "description": "Ta med soloverskuddet i planen. Utelat for å bruke den nåværende innstillingen."
+        },
+        "enhance_battery_efficiency": {
+          "name": "Forbedre batteriets virkningsgrad",
+          "description": "Bruk de effektavhengige virkningsgradskurvene (konfigurerte eller målte). Ignoreres når et toveistap er satt. Utelat for å bruke gjeldende innstilling."
+        },
+        "cheapest_hour_fill_planner": {
+          "name": "Lading: planlegger for billigste perioder",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "cheapest_hour_fill_up": {
+          "name": "Lading: Fyll opp i billigste periode",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "most_expensive_planner": {
+          "name": "Lading: planlegger for dyreste perioder",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "needed_before_max_level_planner": {
+          "name": "Lading: planlegger for det som trengs før maks. nivå",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "negative_price_planner": {
+          "name": "Lading: Negative priser",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "grid_charge_to_sell": {
+          "name": "Lading: Kjøp for å selge",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "most_profit": {
+          "name": "Utlading: Maksimer fortjeneste",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "sell_excess_kwh_available": {
+          "name": "Utlading: Selg overskytende kWh",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "force_powerwall_max_hours_old_discharge": {
+          "name": "Tvangsutlading: Maks. alder på kWh i timer",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "discharge_before_solar": {
+          "name": "Utlading: Før solen",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "only_discharge_on_profit": {
+          "name": "Utlading: Bare ved fortjeneste",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "prioritize_discharge_hours_by_energy_cost": {
+          "name": "Utlading: Prioriter etter energikostnad",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        },
+        "optimize_solar_charging": {
+          "name": "Optimer solcellelading",
+          "description": "Midlertidig tilstand for denne innstillingen i scenarioet. Utelat for å bruke den nåværende innstillingen."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Eksporter data",
+      "description": "Lagrer databasene, innstillingene og konfigurasjonen som en sikkerhetskopifil i konfigurasjonsmappen (battmind_backups).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Eksporter bare denne forekomsten (standard: alle)."
+        }
+      }
+    },
+    "import_data": {
+      "name": "Importer data",
+      "description": "Erstatter databasene og innstillingene til en oppføring med en sikkerhetskopifil fra battmind_backups. De gjeldende dataene eksporteres først.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Forekomsten som skal gjenopprettes."
+        },
+        "file": {
+          "name": "Backup-fil",
+          "description": "Filnavn i battmind_backups (som returneres av Eksporter data)."
+        },
+        "restore_configuration": {
+          "name": "Gjenopprett konfigurasjon",
+          "description": "Erstatt også konfigurasjonen (entiteter og innstillinger) med backupen."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "flexible_planning": {
+        "name": "Planlegging"
+      },
+      "export_stop_enabled": {
+        "name": "Stopp eksport ved negative salgspriser"
+      },
+      "surplus_battery_first": {
+        "name": "Husbatteriet først i soloverskuddet"
+      },
+      "automation_test_run": {
+        "name": "Test min automatisering"
+      },
+      "what_if_run": {
+        "name": "Start simulering"
+      },
+      "solar_charging": {
+        "name": "Solcelleoverskudd til lading"
+      },
+      "cheapest_hour_fill_planner": {
+        "name": "Lading: planlegger for billigste perioder"
+      },
+      "cheapest_hour_fill_up": {
+        "name": "Lading: Fyll opp i billigste periode"
+      },
+      "most_expensive_planner": {
+        "name": "Lading: planlegger for dyreste perioder"
+      },
+      "needed_before_max_level_planner": {
+        "name": "Lading: planlegger for det som trengs før maks. nivå"
+      },
+      "only_discharge_on_profit": {
+        "name": "Utlading: Bare ved fortjeneste"
+      },
+      "prioritize_discharge_hours_by_energy_cost": {
+        "name": "Utlading: Prioriter etter energikostnad"
+      },
+      "sell_excess_kwh_available": {
+        "name": "Utlading: Selg overskytende kWh"
+      },
+      "use_midnight_battery_level": {
+        "name": "Bruk batterinivå ved midnatt"
+      },
+      "most_profit": {
+        "name": "Utlading: Maksimer fortjeneste"
+      },
+      "force_powerwall_max_hours_old_discharge": {
+        "name": "Tvangsutlading: Maks. alder på kWh i timer"
+      },
+      "optimize_solar_charging": {
+        "name": "Optimer solcellelading"
+      },
+      "negative_price_planner": {
+        "name": "Lading: Negative priser"
+      },
+      "grid_charge_to_sell": {
+        "name": "Lading: Kjøp for å selge"
+      },
+      "discharge_before_solar": {
+        "name": "Utlading: Før solen"
+      },
+      "optimizer_control": {
+        "name": "Styr batteriet med optimalisering over hele perioden"
+      },
+      "enhance_battery_efficiency": {
+        "name": "Forbedre batteriets virkningsgrad"
+      },
+      "learn_charge_taper": {
+        "name": "Lær ladeeffekt etter batterinivå"
+      },
+      "learn_discharge_taper": {
+        "name": "Lær utladingseffekt ved lavt batterinivå"
+      },
+      "learn_battery_capacity": {
+        "name": "Bruk målt batterikapasitet"
+      },
+      "standby_drain_in_plan": {
+        "name": "Medregn standbyforbruk i planen"
+      },
+      "forecast_error_reserve": {
+        "name": "Større reserve når prognosen ofte er feil"
+      },
+      "price_forecast_correction": {
+        "name": "Korriger prisprognosen"
+      },
+      "solar_forecast_correction": {
+        "name": "Korriger solprognosen med målt produksjon"
+      },
+      "auto_forecast_type": {
+        "name": "Velg prognosetype automatisk"
+      },
+      "what_if_range": {
+        "name": "What-if – Sammenlign en rekke batteristørrelser"
+      },
+      "what_if_modules": {
+        "name": "What-if – Sammenlign batterimoduler"
+      }
+    },
+    "number": {
+      "export_stop_threshold": {
+        "name": "Stopp eksport når salgsprisen er under"
+      },
+      "price_hours_per_day": {
+        "name": "Billige og dyre timer per døgn"
+      },
+      "cheap_price_periods": {
+        "name": "Billige prisperioder"
+      },
+      "cheapest_price_rise_threshold": {
+        "name": "Tillegg for billigste pris"
+      },
+      "cheap_price_period_rise_threshold": {
+        "name": "Tillegg for billige prisperioder"
+      },
+      "min_profit_per_kwh": {
+        "name": "Min. fortjeneste per kWh (utlading)"
+      },
+      "min_total_profit": {
+        "name": "Min. samlet fortjeneste (salg til nettet)"
+      },
+      "min_sell_kwh": {
+        "name": "Minste overskytende kWh for eksport"
+      },
+      "usage_reserve": {
+        "name": "Reserve til huset (selges ikke)"
+      },
+      "powerwall_max_hours_old": {
+        "name": "Maks. alder på kWh i husbatteriet"
+      },
+      "full_charge_recommended": {
+        "name": "Anbefalt full lading hver"
+      },
+      "storm_cover_hours": {
+        "name": "Hvor mange timer et stormvarsel uten sluttid dekker"
+      },
+      "extra_consumption_kw": {
+        "name": "Ekstra forbruk (kW)"
+      },
+      "extra_consumption_percent": {
+        "name": "Ekstra forbruk (%)"
+      },
+      "what_if_history_days": {
+        "name": "What-if – Historikk (dager)"
+      },
+      "what_if_battery_size": {
+        "name": "What-if – Batteristørrelse (kWh)"
+      },
+      "what_if_range_start": {
+        "name": "What-if – Fra (kWh)"
+      },
+      "what_if_range_end": {
+        "name": "What-if – Til (kWh)"
+      },
+      "what_if_range_step": {
+        "name": "What-if – Trinn (kWh)"
+      },
+      "what_if_module_capacity": {
+        "name": "What-if – Modulkapasitet (kWh)"
+      },
+      "what_if_module_price": {
+        "name": "What-if – Pris per modul"
+      },
+      "what_if_practice_share": {
+        "name": "What-if – Andel forventet i praksis"
+      },
+      "what_if_standby_power": {
+        "name": "What-if – Batteriets standbyforbruk"
+      },
+      "what_if_current_battery_cost": {
+        "name": "What-if – Pris på nåværende batteri"
+      },
+      "what_if_module_count": {
+        "name": "What-if – Ekstra moduler"
+      },
+      "what_if_usage_reserve": {
+        "name": "What-if – Reserve til huset (selges ikke)"
+      },
+      "what_if_min_profit_per_kwh": {
+        "name": "What-if – Min. fortjeneste per kWh (utlading)"
+      },
+      "what_if_min_total_profit": {
+        "name": "What-if – Min. samlet fortjeneste (salg til nettet)"
+      },
+      "what_if_min_sell_kwh": {
+        "name": "What-if – Minste overskytende kWh for eksport"
+      },
+      "what_if_cheap_price_periods": {
+        "name": "What-if – Billige prisperioder"
+      },
+      "what_if_cheapest_price_rise_threshold": {
+        "name": "What-if – Tillegg for billigste pris"
+      },
+      "what_if_cheap_price_period_rise_threshold": {
+        "name": "What-if – Tillegg for billige prisperioder"
+      },
+      "what_if_powerwall_max_hours_old": {
+        "name": "What-if – Maks. alder på kWh i husbatteriet"
+      }
+    },
+    "select": {
+      "forecast_type": {
+        "name": "Velg prognosetype"
+      },
+      "what_if_optimizer_control": {
+        "name": "What-if – Styr batteriet med optimalisering over hele perioden",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_use_midnight_battery_level": {
+        "name": "What-if – Bruk batterinivå ved midnatt",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_solar_charging": {
+        "name": "What-if – Solcelleoverskudd til lading",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_enhance_battery_efficiency": {
+        "name": "What-if – Forbedre batteriets virkningsgrad",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_cheapest_hour_fill_planner": {
+        "name": "What-if – Lading: planlegger for billigste perioder",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_cheapest_hour_fill_up": {
+        "name": "What-if – Lading: Fyll opp i billigste periode",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_most_expensive_planner": {
+        "name": "What-if – Lading: planlegger for dyreste perioder",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_needed_before_max_level_planner": {
+        "name": "What-if – Lading: planlegger for det som trengs før maks. nivå",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_negative_price_planner": {
+        "name": "What-if – Lading: Negative priser",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_grid_charge_to_sell": {
+        "name": "What-if – Lading: Kjøp for å selge",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_most_profit": {
+        "name": "What-if – Utlading: Maksimer fortjeneste",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_sell_excess_kwh_available": {
+        "name": "What-if – Utlading: Selg overskytende kWh",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_force_powerwall_max_hours_old_discharge": {
+        "name": "What-if – Tvangsutlading: Maks. alder på kWh i timer",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_discharge_before_solar": {
+        "name": "What-if – Utlading: Før solen",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_only_discharge_on_profit": {
+        "name": "What-if – Utlading: Bare ved fortjeneste",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_prioritize_discharge_hours_by_energy_cost": {
+        "name": "What-if – Utlading: Prioriter etter energikostnad",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      },
+      "what_if_optimize_solar_charging": {
+        "name": "What-if – Optimer solcellelading",
+        "state": {
+          "current": "Nåværende",
+          "on": "På",
+          "off": "Av"
+        }
+      }
+    },
+    "datetime": {
+      "extra_consumption_start": {
+        "name": "Ekstra forbruk fra"
+      },
+      "extra_consumption_end": {
+        "name": "Ekstra forbruk til"
+      }
+    },
+    "text": {
+      "exclude_sell_hours": {
+        "name": "Ekskluder salgstimer"
+      },
+      "what_if_exclude_sell_hours": {
+        "name": "What-if – Ekskluder salgstimer"
+      }
+    },
+    "button": {
+      "enforce_planning": {
+        "name": "Tving planlegging"
+      },
+      "reset_dashboard": {
+        "name": "Nullstill dashbord"
+      },
+      "export_data": {
+        "name": "Eksporter data"
+      },
+      "export_debug": {
+        "name": "Eksporter debug-info"
+      },
+      "reset_what_if_settings": {
+        "name": "What-if – Nullstill til nåværende"
+      },
+      "extra_consumption_reset": {
+        "name": "Nullstill ekstra forbruk"
+      }
+    },
+    "sensor": {
+      "flexible_next_start": {
+        "name": "Neste start"
+      },
+      "flexible_remaining": {
+        "name": "Gjenstående driftstid"
+      },
+      "flexible_planned_cost": {
+        "name": "Planlagt kostnad for de gjenstående kjøringene"
+      },
+      "flexible_planned_energy": {
+        "name": "Planlagt energi for de gjenstående kjøringene"
+      },
+      "price_now": {
+        "name": "Strømpris nå"
+      },
+      "flexible_surplus": {
+        "name": "Soloverskudd til andre forbrukere"
+      },
+      "grid_charge_limit": {
+        "name": "Grense for lading fra nettet"
+      },
+      "site_available_l1": {
+        "name": "Ledig strøm L1"
+      },
+      "site_available_l2": {
+        "name": "Ledig strøm L2"
+      },
+      "site_available_l3": {
+        "name": "Ledig strøm L3"
+      },
+      "site_grid_l1": {
+        "name": "Nettstrøm L1"
+      },
+      "site_grid_l2": {
+        "name": "Nettstrøm L2"
+      },
+      "site_grid_l3": {
+        "name": "Nettstrøm L3"
+      },
+      "site_house_l1": {
+        "name": "Husets strøm L1"
+      },
+      "site_house_l2": {
+        "name": "Husets strøm L2"
+      },
+      "site_house_l3": {
+        "name": "Husets strøm L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "Beskytter sikringen",
+          "off": "Beskyttelse slått av",
+          "no_sensors": "Ingen fasesensorer",
+          "no_measurement": "Ingen måling",
+          "overloaded": "Over sikringen",
+          "islanded": "Øydrift"
+        }
+      },
+      "site_load": {
+        "name": "Sikringens belastning"
+      },
+      "site_members": {
+        "name": "Batterier bak sikringen"
+      },
+      "site_allocated": {
+        "name": "Tillatt effekt fra nettet"
+      },
+      "site_cars_allocated": {
+        "name": "Effekt gitt til bilene"
+      },
+      "current_charging_rule": {
+        "name": "Nåværende laderegel"
+      },
+      "powerwall_action": {
+        "name": "Powerwall-handling"
+      },
+      "overview": {
+        "name": "Oversikt"
+      },
+      "charging_history": {
+        "name": "Ladehistorikk"
+      },
+      "emoji_description": {
+        "name": "Emoji-forklaring"
+      },
+      "battery_level_needed": {
+        "name": "Nødvendig batterinivå frem til neste lading"
+      },
+      "kwh_charged_by_solar": {
+        "name": "kWh ladet av solcellene"
+      },
+      "storm_warning": {
+        "name": "Stormvarsel",
+        "state": {
+          "no_warning": "Ingen varsel",
+          "entity_unavailable": "Varsel-entitet utilgjengelig",
+          "below_level": "Under det valgte nivået",
+          "other_type": "Ikke et stormvarsel",
+          "no_start": "Ingen starttid (ignoreres)",
+          "unreadable": "Nivå eller type kan ikke leses (ignoreres)",
+          "expired": "Slutt",
+          "invalid": "Slutt før start (ignoreres)",
+          "later": "Starter etter planen",
+          "coming": "Kommer",
+          "active": "Aktivt"
+        }
+      },
+      "extra_consumption": {
+        "name": "Ekstra forbruk",
+        "state": {
+          "none": "Ingen periode",
+          "planned": "Planlagt",
+          "active": "Aktiv"
+        }
+      },
+      "last_full_charge": {
+        "name": "Siste fulle lading"
+      },
+      "analysis": {
+        "name": "Besparelse denne måneden"
+      },
+      "what_if": {
+        "name": "What-if-resultat"
+      },
+      "automation_test": {
+        "name": "Automatiseringstest",
+        "state": {
+          "idle": "Inaktiv",
+          "running": "Kjører",
+          "done": "Ferdig",
+          "stopped": "Stoppet",
+          "failed": "Mislyktes"
+        }
+      },
+      "what_if_status": {
+        "name": "What-if-status",
+        "state": {
+          "idle": "Inaktiv",
+          "running": "Kjører",
+          "stopping": "Stopper",
+          "stopped": "Stoppet",
+          "failed": "Mislyktes"
+        }
+      },
+      "what_if_progress": {
+        "name": "What-if-fremdrift"
+      }
+    },
+    "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Kjør nå"
+      },
+      "site_islanded": {
+        "name": "Øydrift"
+      },
+      "export_stop": {
+        "name": "Stopp eksport nå"
+      },
+      "cheap_now": {
+        "name": "Billig time nå"
+      },
+      "expensive_now": {
+        "name": "Dyr time nå"
+      },
+      "what_if_has_months": {
+        "name": "What-if-resultatet har månedsdata"
+      },
+      "what_if_has_range": {
+        "name": "What-if-resultatet har et kapasitetsintervall"
+      },
+      "what_if_has_modules": {
+        "name": "What-if-resultatet har en modulsammenligning"
+      }
+    }
+  },
+  "exceptions": {
+    "action_failed": {
+      "message": "Handlingen mislyktes: {error}"
+    },
+    "backup_invalid_name": {
+      "message": "Ugyldig navn på backup-fil: {name}"
+    },
+    "backup_not_found": {
+      "message": "Backupen {path} ble ikke funnet"
+    },
+    "backup_unreadable": {
+      "message": "Kunne ikke lese backupen {name}: {error}"
+    },
+    "backup_wrong_integration": {
+      "message": "{name} er ikke en BattMind-backup"
+    },
+    "backup_unsupported_format": {
+      "message": "Denne versjonen av BattMind kan ikke lese formatet til sikkerhetskopien {name} ({format}). Oppdater BattMind før du importerer den"
+    },
+    "entry_not_loaded": {
+      "message": "BattMind-konfigurasjonen {entry_id} er ikke lastet"
+    },
+    "number_not_finite": {
+      "message": "Verdien må være et endelig tall (ikke NaN eller uendelig)."
+    },
+    "not_an_entry": {
+      "message": "{entry_id} er ikke en BattMind-konfigurasjonsoppføring"
+    },
+    "what_if_history_failed": {
+      "message": "Kunne ikke lese Recorder-historikken og langtidsstatistikken: {error}"
+    },
+    "what_if_no_buy_price": {
+      "message": "En kjøpsprisentitet kreves for den historiske what-if-sammenligningen"
+    },
+    "what_if_no_recorder": {
+      "message": "What-if-sammenligningen trenger Home Assistants historikk (Recorder)"
+    },
+    "what_if_range_incomplete": {
+      "message": "Angi range_start, range_end og range_step sammen"
+    },
+    "what_if_range_invalid": {
+      "message": "Kapasitetsintervallet må bruke endelige verdier fra 0 til 1000 kWh, et positivt steg, en slutt som ikke er lavere enn starten, og høyst 12 verdier"
+    },
+    "what_if_module_incomplete": {
+      "message": "Angi module_capacity og module_price sammen; module_count er valgfri"
+    },
+    "what_if_module_invalid": {
+      "message": "Modulkapasiteten må være større enn 0 og høyst 1000 kWh, prisen må være ikke-negativ, og module_count må være fra 1 til 12"
+    }
+  },
+  "issues": {
+    "dashboard_old_cards": {
+      "title": "Det lagrede BattMind-dashbordet ({prefix}) bruker gamle kort",
+      "description": "Dashbordet du lagret i brukergrensesnittet, bruker fortsatt ApexCharts, Config Template eller Timer Bar. BattMind tegner nå dashbordet sitt med egne kort, og en lagret kopi får dem ikke. Trykk **Nullstill dashbord** på BattMind for å bruke det genererte dashbordet, eller erstatt disse kortene i kopien selv. Reparasjonen forsvinner når kopien ikke lenger bruker dem."
+    },
+    "blueprint_update": {
+      "title": "Ny versjon av blueprinten {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Oppdater blueprinten {name}",
+            "description": "BattMind leveres med en versjon av blueprintet **{name}** som avviker fra `{path}`.\n\nVelg **Send inn** for å erstatte filen med den medleverte versjonen og laste automatiseringene som bruker den, på nytt. Endringer du har gjort i filen selv, overskrives – kopier den til et annet filnavn først hvis du vil beholde dem.\n\nIgnorer denne reparasjonen for å beholde din egen fil."
+          }
+        }
+      }
+    },
+    "energypriceforecast_forecast_only": {
+      "title": "Energy Price Forecast-sensorene BattMind bruker, har ingen publiserte priser ({prefix})",
+      "description": "BattMind ({prefix}) bruker sensorer fra Energy Price Forecast som ikke har hatt publiserte priser for i dag eller i morgen på minst en time, bare en prognose:\n{entities}\n\nUten en pris for i dag har timene som har gått, ingen pris, så de mangler i ladehistorikken, prisen på energien i batteriet og prishistorikken.\n\nHvis Energy Price Forecast ikke publiserer priser for ditt marked (for eksempel Finland eller Storbritannia), sett en Nord Pool- eller ENTSO-e-sensor som “Own price source” i Energy Price Forecast (for kjøpsprisen, velg også “Own formula” under “Retail price” der: anslaget bruker ikke den egne priskilden). Ellers kommer prisene bare for sent.\n\nDenne reparasjonen forsvinner av seg selv når sensorene igjen har publiserte priser."
+    },
+    "stromligning_entities": {
+      "title": "Strømligning-sensorene BattMind trenger, er ikke tilgjengelige ({prefix})",
+      "description": "BattMind ({prefix}) bruker Strømligning-sensorer som er deaktivert, eller som Strømligning ikke leverer. Mens en salgstariffsensor du valgte, ikke gir noe tall, utelates den beregnede salgsprisen i stedet for å bli for høy (en pris fra en annen kilde eller de lagrede prisene kan fylle inn), og uten prissensorene brukes de lagrede prisene.\n\nDeaktivert i Home Assistant (Strømligning slår av sine ekskl. mva-sensorer som standard – slå dem på under **Innstillinger → Enheter og tjenester → Entiteter**, med *Vis deaktiverte entiteter*):\n{disabled}\n\nLevert ikke av Strømligning (f.eks. er prisprognosene av i innstillingene):\n{not_provided}\n\nDenne reparasjonen forsvinner av seg selv når sensorene fungerer igjen."
+    },
+    "solcast_entities": {
+      "title": "Solcast-prognosesensorene BattMind trenger, er ikke tilgjengelige ({prefix})",
+      "description": "BattMind ({prefix}) kan ikke bruke alle Solcast-prognosesensorene den trenger, så dagene uten en blir planlagt ut fra værprognosen og den lagrede solhistorikken i stedet. Solcast slår av prognosesensorene for dag 3 og oppover som standard.\n\nDeaktivert i Home Assistant (slå dem på under **Innstillinger → Enheter og tjenester → Entiteter**, med *Vis deaktiverte entiteter*):\n{disabled}\n\nNavngitt på en måte BattMind ikke forventer (entitets-ID-en må slutte på _today, _tomorrow eller _day_3 …):\n{renamed}\n\nUten timedetaljer (slå på *Timedetaljer* under *Oppdeling av prognoseattributter* i Solcast-innstillingene):\n{no_detail}\n\nDenne reparasjonen forsvinner av seg selv når sensorene er rettet."
+    },
+    "entities_missing": {
+      "title": "Sensorene BattMind bruker, er deaktivert eller mangler ({prefix})",
+      "description": "BattMind ({prefix}) bruker sensorer som er deaktivert i Home Assistant, eller som ikke lenger finnes fordi de er slettet eller gitt nytt navn. Planen arbeider da med manglende verdier, og batteriet følger kanskje ikke den.\n\nDeaktivert (slå dem på under **Innstillinger → Enheter og tjenester → Entiteter**, med *Vis deaktiverte entiteter*):\n{disabled}\n\nManglende (velg sensoren på nytt under **Konfigurer** i BattMind-integrasjonen, eller gi den det gamle navnet tilbake):\n{missing}\n\nFor å kontrollere at batteriet fortsatt følger planen, kjør *Test min automatisering* på BattMind-dashbordet.\n\nDenne reparasjonen forsvinner av seg selv når alle sensorene er slått på og funnet igjen."
+    },
+    "entity_units": {
+      "title": "Sensorenheter BattMind ikke kan lese ({prefix})",
+      "description": "BattMind ({prefix}) leser effektsensorer i mW, W, kW, MW eller GW (en enhet med h, som Wh eller kWh, leses som enheten uten den), og batterinivået i %. Disse sensorene rapporterer en annen enhet, så verdiene deres leses i feil størrelse, og planen blir feil:\n{entities}\n\nEndre enheten i integrasjonen som lager sensoren, eller velg en sensor som rapporterer effekt eller batterinivå i disse enhetene under **Konfigurer** i BattMind-integrasjonen. Kjør deretter *Test min automatisering* på BattMind-dashbordet for å kontrollere at batteriet fortsatt følger planen.\n\nDenne reparasjonen forsvinner av seg selv når hver sensor rapporterer en enhet BattMind kan lese."
+    },
+    "blueprint_automation_lost": {
+      "title": "Automatiseringen laget fra BattMind-blueprinten er av ({prefix})",
+      "description": "BattMind ({prefix}) har sett en automatisering laget fra batteriblueprintet sitt slått på. Den er nå slått av eller slettet, så batteriet får ikke lenger handlingene i planen.\n\nSlått av (en strek betyr at automatiseringen er slettet fra automations.yaml):\n{automations}\n\nSlå automatiseringen på igjen under **Innstillinger → Automatiseringer og scener**, eller lag en ny fra BattMind-blueprintet og kjør *Test min automatisering* på BattMind-dashbordet.\n\nDenne reparasjonen forsvinner av seg selv når automatiseringen er på igjen. Hvis du sluttet å bruke blueprintet med vilje, ignorer denne reparasjonen."
+    },
+    "power_without_unit": {
+      "title": "Effektsensorer uten enhet ({prefix})",
+      "description": "BattMind ({prefix}) leser disse effektsensorene i watt (W), siden de ikke har noen enhet. Tallet etter ≤ er den høyeste verdien som er sett (uten fortegn):\n{entities}\n\nDe siste {days} dagene har verdiene deres aldri gått over {max}, og noen av dem er desimaltall. Det ser ut som kilowatt (kW): leses som W, er verdiene 1000 ganger for små, og planen bruker alt for lite effekt.\n\nRett det ved kilden: gi sensoren enheten, for eksempel `unit_of_measurement: kW` på en malsensor, eller enheten integrasjonen som lager sensoren gir. Kjør deretter *Test min automatisering* på BattMind-dashbordet for å kontrollere at batteriet fortsatt følger planen.\n\nHvis verdiene virkelig er i W, ignorer denne reparasjonen. Den forsvinner av seg selv når sensorene har en enhet, eller når verdiene viser at de er i W."
+    },
+    "battery_level_fraction": {
+      "title": "Batterinivået ser ut som en andel, ikke en prosent ({prefix})",
+      "description": "BattMind ({prefix}) leser batterinivåsensoren som en prosent (%). Tallet etter ≤ er den høyeste verdien som er sett (uten fortegn):\n{entities}\n\nDe siste {days} dagene lå hver verdi mellom 0 og 1, så det ser ut som en andel (0,85 = 85 %). Leses som prosent, er 0,85 lik 0,85 % i stedet for 85 %.\n\nRett det ved kilden: få sensoren til å rapportere 0 til 100, for eksempel ved å multiplisere med 100 i en malsensor, og velg den sensoren under **Konfigurer** i BattMind-integrasjonen. Kjør deretter *Test min automatisering* på BattMind-dashbordet for å kontrollere at batteriet fortsatt følger planen.\n\nHvis batterinivået virkelig holder seg under 1 %, ignorer denne reparasjonen. Den forsvinner av seg selv når sensoren rapporterer verdier over 1."
+    },
+    "price_unit_scale": {
+      "title": "Prissensorer i en underenhet, per MWh eller per Wh ({prefix})",
+      "description": "BattMind ({prefix}) leser priser fra disse sensorene, men de er i en enhet BattMind ikke konverterer:\n{entities}\n\nPrisene er i en underenhet av valutaen (øre eller cent), per MWh eller per Wh (Energy Price Forecast konverterer selv en pris per MWh), så de er 100 ganger for store (underenhet), 1000 ganger for store (per MWh) eller 1000 ganger for små (per Wh). BattMind bruker ikke prisene til en slik sensor fra Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot eller Nord Pool: neste leverandørs priser eller de lagrede prisene brukes i stedet. En Strømligning-sensor, en Octopus Energy-sensor eller en tariffsensor leses slik den er, så for dem er planen og besparelsesberegningen feil.\n\nRett det ved kilden: i Energi Data Service slå av **Show prices in cent** og sett **Price calculated in** til kWh i integrasjonens innstillinger. Eller velg en sensor med valutaen per kWh (f.eks. kr/kWh) under **Konfigurer** i BattMind-integrasjonen. Kjør deretter *Test min automatisering* på BattMind-dashbordet for å kontrollere at batteriet fortsatt følger planen.\n\nHvis prisene virkelig er i valutaen per kWh, ignorer denne reparasjonen. Den forsvinner av seg selv når ingen prissensor er i en underenhet, per MWh eller per Wh.\n\nWattcasts prissensor må gi ct/kWh; enhver annen enhet er feil for den."
+    },
+    "consumption_frozen": {
+      "title": "Husets forbruksensor viser samme verdi ({prefix})",
+      "description": "BattMind ({prefix}) bruker forbrukssensoren {entity} for planen. Den har vist samme verdi, {value}, siden {since}. Når en forbrukssensor slutter å endre seg, er integrasjonen eller enheten som leverer den vanligvis fastlåst, så planen bruker en gammel verdi for husforbruket.\n\nKontroller integrasjonen eller enheten som leverer denne sensoren, og start den på nytt ved behov. Kjør deretter *Test min automatisering* på BattMind-dashbordet for å kontrollere at batteriet fortsatt følger planen.\n\nDenne reparasjonen forsvinner av seg selv når sensoren viser en annen verdi. Den endrer ingenting i BattMind eller i automatiseringene dine: ignorer den hvis verdien virkelig er stabil."
+    },
+    "plan_not_followed": {
+      "title": "Batteriet følger ikke planen ({prefix})",
+      "description": "De siste {days} dagene vurderte BattMind {checked} timer der batteriet skulle gjøre det handlingen til `sensor.{prefix}_powerwall_action` sier. I {mismatches} av dem gjorde ikke batteriet det, og {percent} % stemte. Denne reparasjonen reises ved {min_checked} eller flere vurderte timer med minst {min_mismatches} avvik og en treffsikkerhet under {max_percent} %.\n\nSiste avvik (time, handling, ladet / utladet kWh):\n{latest}\n\nVanlige årsaker:\n- automatiseringen kjører ikke steget for den handlingen: kjør *Test min automatisering* på BattMind-dashbordet og les resultatet for hver handling\n- en annen app, en annen automatisering eller omformerens egen plan styrer også batteriet\n- feil fortegn: lading måles som utlading, eller omvendt (kontroller effektsensoren for batteriet)\n- en innstilling i omformeren, for eksempel minste ladenivå eller maks effekt, stopper batteriet\n\nTimer der batteriet ikke kunne følge med, telles ikke: batteriet var ved en grense, testen kjørte, data manglet, eller handlingen endret seg i løpet av timen.\n\nDenne reparasjonen forsvinner av seg selv når batteriet følger planen igjen: færre enn {min_mismatches} timer avviker, eller minst {max_percent} % stemmer. Timene telles de siste {days} dagene, så det kan ta flere dager."
+    }
+  }
+}
