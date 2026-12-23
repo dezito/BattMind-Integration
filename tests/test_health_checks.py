@@ -984,7 +984,7 @@ def test_the_automation_reloaded_event_is_the_one_home_assistant_fires() -> None
 def test_the_repair_texts_are_in_every_language_with_the_same_placeholders() -> None:
     component = Path(__file__).parents[1] / "custom_components" / "battmind"
     sources = [component / "strings.json", *(component / "translations").glob("*.json")]
-    assert len(sources) == 6
+    assert len(sources) == 13
     for path in sources:
         issues = json.loads(path.read_text(encoding="utf-8"))["issues"]
         for key, placeholders in EXPECTED_PLACEHOLDERS.items():
@@ -996,7 +996,7 @@ def test_the_repair_texts_are_in_every_language_with_the_same_placeholders() -> 
 def test_every_language_names_the_actions_of_the_plan_check() -> None:
     texts = Path(__file__).parents[1] / "custom_components" / "battmind" / "texts"
     files = list(texts.glob("*.json"))
-    assert len(files) == 5
+    assert len(files) == 12
     for path in files:
         actions = json.loads(path.read_text(encoding="utf-8"))["ui"]["automation_test"]["action"]
         assert set(CHECKED_ACTIONS) <= set(actions), path.name
@@ -1517,7 +1517,8 @@ async def test_a_flagged_sensor_without_a_known_highest_value_shows_no_number(
 
 def test_the_highest_value_seen_is_said_without_sign_in_every_language() -> None:
     component = Path(__file__).parents[1] / "custom_components" / "battmind"
-    phrases = {"strings": "without sign", "da": "uden fortegn", "de": "ohne Vorzeichen", "en": "without sign", "pl": "bez znaku", "uk": "без знака"}
+    phrases = {"strings": "without sign", "da": "uden fortegn", "de": "ohne Vorzeichen", "en": "without sign", "pl": "bez znaku", "uk": "без знака",
+               "nl": "zonder teken", "sv": "utan tecken", "nb": "uten fortegn", "fr": "sans signe", "fi": "ilman etumerkkiä", "es": "sin signo", "it": "senza segno"}
     for path in [component / "strings.json", *(component / "translations").glob("*.json")]:
         issues = json.loads(path.read_text(encoding="utf-8"))["issues"]
         for key in ("power_without_unit", "battery_level_fraction"):

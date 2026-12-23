@@ -34,7 +34,7 @@ const render = async (cfg, hs) => { const el = new defined[tag('chart-card')]();
     const el = await render(Object.assign({}, JSON.parse(JSON.stringify(cfg).replace(/@@forecast_span@@/g, '96h')), { analysis: true }));
     console.log(`#${String(n).padStart(2)} ${String(cfg.graph_span || '').padEnd(6)} ${String((cfg.header || {}).title || '').slice(0, 40).padEnd(40)} ${tabs(el.shadowRoot.innerHTML) || '-'}`);
   }
-  for (const lang of ['da', 'en', 'de', 'pl', 'uk']) {
+  for (const lang of ['da', 'en', 'de', 'pl', 'uk', 'nl', 'sv', 'nb', 'fr', 'fi', 'es', 'it']) {
     const out = [];
     for (const gs of ['72h', '31d', '400d']) { const el = await render({ graph_span: gs, series: [{ entity: 'sensor.x', data_generator: 'return [[Date.now(), 1]];' }] }, Object.assign({}, hass, { locale: { language: lang } })); out.push(tabs(el.shadowRoot.innerHTML)); }
     console.log(`zoom ${lang}: ${out.join('  //  ')}`);

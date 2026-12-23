@@ -332,7 +332,7 @@ def test_a_day_at_100_percent_or_without_a_percent_starts_no_work() -> None:
 # the dashboard card ----------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 async def test_the_score_card_shows_the_reason_column_in_every_language(hass, language: str) -> None:
     config = build_config({**default_options(), "language": language})
     dashboard = yaml.safe_load(render_dashboard(config, "mine"))

@@ -213,7 +213,7 @@ restart, until the problem is gone.
   (Danish *Pris beregnes i*, German *Preis wird berechnet in*) to kWh in the integration's options. Or select a sensor
   with the currency per kWh (e.g. kr/kWh) under **Configure**. The repair disappears when no price sensor is in a
   subunit, per MWh or per Wh, checked every hour. If the prices really are in the currency per kWh, ignore the repair.
-  In the Polish and Ukrainian repair text, the Energi Data Service options are only in English.
+  In the repair text of the other languages than Danish, English and German, the Energi Data Service options are only in English.
 - **The automation made from the blueprint is off:** the automation that uses the BattMind blueprint for the battery
   was switched on before, and is now turned off or deleted. A repair is only raised after BattMind has seen that
   automation on, so one you never made from the blueprint, or one kept in another file than `automations.yaml`, never

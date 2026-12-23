@@ -5,7 +5,7 @@ import datetime
 import logging
 
 from ...const import CHARGING_HISTORY_COMBINE_AFTER
-from ...utils.formatting import emoji_parse, emoji_text_format
+from ...utils.formatting import emoji_parse, emoji_text_format, short_month
 from ...utils.helpers import days_between, month_first_day
 
 from .queries import HistoryQueries
@@ -448,7 +448,7 @@ class History(HistoryStorage, HistoryQueries):
             charge_str = f"<br>({_fmt(cc / ck, 2, '')})" if ck > 0 else ""
             discharge_str = f"<br>({_fmt(dc / dk, 2, '')})" if dk > 0 else ""
             savings_str = f"<br>({_fmt(sav / dk, 2, '')})" if dk > 0 else ""
-            month_name = t(f"ui.calendar.month_names.{month.strftime('%B').lower()}")[:3]  # (shortened: the table has 8 columns)
+            month_name = short_month(t(f"ui.calendar.month_names.{month.strftime('%B').lower()}"))  # (shortened: the table has 8 columns)
             history.append(
                 f"| {month_name}<br>{month.strftime('%Y')} | {ck:.1f} | -{dk:.1f} | {ck - dk:.1f} | "
                 f"{cc:.2f}{charge_str} | {dc:.2f}{discharge_str} | {sav:.2f}{savings_str} | {_bare_text(bare_by_month.get(month, [0.0, 0.0, False, 0]))} |"

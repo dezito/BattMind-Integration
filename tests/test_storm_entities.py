@@ -157,7 +157,7 @@ def test_the_read_more_text_names_what_the_section_shows() -> None:
     """The Read more text covers every row below it: the status, when it starts and ends, the level, the use, the buffer and the number."""
     from custom_components.battmind.utils.formatting import load_texts
 
-    for language in ("da", "de", "en", "pl", "uk"):
+    for language in ("da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         texts = load_texts(language, None)
         help_text = texts["dashboard.help_storm"]
         assert texts["dashboard.section_storm"] and help_text

@@ -25,7 +25,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-LANGS = ("da", "en", "de", "pl", "uk")
+LANGS = ("da", "en", "de", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
 START = "/* ---- generated presets (tools/gen_presets.py): do not edit by hand ---- */"
 END = "/* ---- end generated presets ---- */"
 # the generated block sits just before the integration's texts join the shared tables
@@ -190,12 +190,12 @@ SPLITS = {
 }
 # the dropdown text of a split that has no title of its own (one with a title uses that text); en-GB holds only what differs from English
 SPLIT_LABELS = {
-    "price_only": {"da": "Kun elpriser", "en": "Electricity prices only", "de": "Nur Strompreise", "pl": "Tylko ceny prądu", "uk": "Лише ціни на електроенергію"},
+    "price_only": {"da": "Kun elpriser", "en": "Electricity prices only", "de": "Nur Strompreise", "pl": "Tylko ceny prądu", "uk": "Лише ціни на електроенергію", "nl": "Alleen elektriciteitsprijzen", "sv": "Endast elpriser", "nb": "Kun elpriser", "fr": "Uniquement les prix de l’électricité", "fi": "Vain sähkön hinnat", "es": "Solo precios de la electricidad", "it": "Solo prezzi dell’elettricità"},
     "price_plan": {
-        "cjp": {"da": "Priser og ladeplan", "en": "Prices and charging plan", "de": "Preise und Ladeplan", "pl": "Ceny i plan ładowania", "uk": "Ціни та план заряджання"},
-        "battmind": {"da": "Priser og batteriplan", "en": "Prices and battery plan", "de": "Preise und Batterieplan", "pl": "Ceny i plan pracy baterii", "uk": "Ціни та план роботи батареї"},
+        "cjp": {"da": "Priser og ladeplan", "en": "Prices and charging plan", "de": "Preise und Ladeplan", "pl": "Ceny i plan ładowania", "uk": "Ціни та план заряджання", "nl": "Prijzen en laadplan", "sv": "Priser och laddplan", "nb": "Priser og ladeplan", "fr": "Prix et plan de recharge", "fi": "Hinnat ja lataussuunnitelma", "es": "Precios y plan de carga", "it": "Prezzi e piano di ricarica"},
+        "battmind": {"da": "Priser og batteriplan", "en": "Prices and battery plan", "de": "Preise und Batterieplan", "pl": "Ceny i plan pracy baterii", "uk": "Ціни та план роботи батареї", "nl": "Prijzen en accuplan", "sv": "Priser och batteriplan", "nb": "Priser og batteriplan", "fr": "Prix et plan de batterie", "fi": "Hinnat ja akkusuunnitelma", "es": "Precios y plan de batería", "it": "Prezzi e piano della batteria"},
     },
-    "battery_level": {"da": "Batteriniveau og opladning", "en": "Battery level and charging", "de": "Akkustand und Laden", "pl": "Poziom baterii i ładowanie", "uk": "Рівень батареї та заряджання"},
+    "battery_level": {"da": "Batteriniveau og opladning", "en": "Battery level and charging", "de": "Akkustand und Laden", "pl": "Poziom baterii i ładowanie", "uk": "Рівень батареї та заряджання", "nl": "Accustand en laden", "sv": "Batterinivå och laddning", "nb": "Batterinivå og lading", "fr": "Niveau de batterie et recharge", "fi": "Akun varaustaso ja lataus", "es": "Nivel de batería y carga", "it": "Livello della batteria e ricarica"},
 }
 # the options of a preset: the name is also the key in the config of the card
 OPTIONS = {

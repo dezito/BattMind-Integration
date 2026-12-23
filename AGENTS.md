@@ -277,7 +277,7 @@ Read the relevant documentation before changing behavior. In particular:
   missing data that could not safely be added, or if HA-dev is unavailable.
 - If changing any file under `custom_components/battmind/texts/` or
   `custom_components/battmind/translations/`, update every supported language
-  (`da`, `de`, `en`, `pl`, and `uk`) consistently. Check that keys and
+  (`da`, `de`, `en`, `pl`, `uk`, `nl`, `sv`, `nb`, `fr`, `fi`, `es`, and `it`) consistently. Check that keys and
   placeholders match across languages; do not update only Danish or English.
 - Read the dashboard template only through `template_text()` (`management/dashboard_build.py`). There is one price
   chart for every price integration, `dashboard/price_chart.yaml`, included by a `# @include` line: never a copy per

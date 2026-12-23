@@ -256,7 +256,7 @@ PLACEHOLDERS = {
 }
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_the_texts_exist_in_every_language_with_the_same_placeholders(language: str) -> None:
     texts = json.loads((TEXTS_DIR / f"{language}.json").read_text(encoding="utf-8"))["ui"]["cheap_grid_charge_hours"]
     for key in KEYS:

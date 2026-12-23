@@ -171,3 +171,8 @@ def load_texts(language: str, currency: str | None = None) -> dict[str, str]:
     texts["dashboard.valuta"] = valuta["{valuta}"]
     texts["dashboard.valuta_kwh"] = valuta["{valuta_kwh}"]
     return texts
+
+
+def short_month(name: str) -> str:
+    """The month name cut for a table: three letters, but four for the French "Juin" and "Juillet", which would both be "Jui"."""
+    return name[:4] if name.lower().startswith("jui") else name[:3]

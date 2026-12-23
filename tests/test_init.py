@@ -145,7 +145,7 @@ def test_what_if_fields_are_translated_with_the_setting_names_in_every_language(
     }
     assert set(settings) <= set(fields)
     sources = [component / "strings.json", *(component / "translations").glob("*.json")]
-    assert len(sources) == 6
+    assert len(sources) == 13
     for path in sources:
         translations = json.loads(path.read_text(encoding="utf-8"))
         service_fields = translations["services"]["what_if"]["fields"]

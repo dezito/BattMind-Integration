@@ -9,6 +9,7 @@ from ...const import CHARGING_TYPES, price_decimals, scaled
 from ...utils.capacity import capacity_summary
 from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_steps, parse_efficiency_curve
 from ...utils.discharge_taper import discharge_band_powers, discharge_bands
+from ...utils.formatting import short_month
 from ...utils.standby import clean_standby, standby_power
 from ...utils.taper import band_powers
 from .helpers import ANALYSIS_LIST_DAYS, ANALYSIS_MONTHS, ANALYSIS_SCORE_DAYS, ANALYSIS_TABLE_DAYS, DAY_SUMS, FORECAST_AUTO_MIN_DAYS, FORECAST_TYPES, FORECAST_WEEKDAY_DAYS, forecast_errors_by_weekday, MONEY_KEYS, MONTH_NAMES, PRICE_CHART_DAYS, PRICE_CHART_LEADS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_RANK_HOURS, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, _num, forecast_errors, old_score_figures, period_loss, score_figures
@@ -31,7 +32,7 @@ class AnalysisPublishing:
 
     def _month_label(self, month: str) -> str:
         name = MONTH_NAMES[int(month[5:7]) - 1]
-        return f"{self.t(f'ui.calendar.month_names.{name}', default=name.capitalize())[:3]} {month[2:4]}"
+        return f"{short_month(self.t(f'ui.calendar.month_names.{name}', default=name.capitalize()))} {month[2:4]}"
 
     def _efficiency_curves(self) -> dict:
         """Per direction the curve BattMind uses (configured, else measured), where it comes from and every measured power step."""

@@ -88,7 +88,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   forced mode with normal operation, and runs normal operation when BattMind is not loaded after a start. Only in
   that last case can a temperature stop be lifted ([read more](actions.md#fail-safe))
 - **Multiple instances:** each instance has its own prefix (e.g. one per battery)
-- **Languages:** Danish, English, German, Polish and Ukrainian
+- **Languages:** Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian
 - **Does not run in Home Assistant's main thread:** all calculations run in BattMind's own worker threads (the what-if
   simulator has a thread of its own), so Home Assistant is not blocked while the plan is calculated
 

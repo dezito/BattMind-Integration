@@ -505,7 +505,7 @@ STEP_RESULTS = (
 )
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_every_text_of_the_result_exists_in_every_language(language) -> None:
     texts = _texts(language)
 
@@ -531,7 +531,7 @@ def test_the_placeholders_of_a_text_are_the_same_in_every_language() -> None:
 
     english = {key: value for key, value in _texts("en").items() if key.startswith("ui.automation_test.")}
     assert len(english) > 40
-    for language in ("da", "de", "pl", "uk"):
+    for language in ("da", "de", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
         texts = _texts(language)
         for key, value in english.items():
             assert key in texts, f"{language}: {key}"
@@ -955,7 +955,7 @@ async def test_a_restored_step_at_a_limit_tells_the_side_when_it_has_one(hass, l
     assert text in coordinator.automation_test_state["markdown"]
 
 
-@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk"])
+@pytest.mark.parametrize("language", ["da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"])
 def test_the_dashboard_shows_the_switch_the_status_and_the_result(language) -> None:
     content = render_dashboard(build_config({**OPTIONS, "language": language}), "mybatt")
     for entity in ("switch.mybatt_automation_test_run", "sensor.mybatt_automation_test"):

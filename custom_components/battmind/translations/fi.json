@@ -1,0 +1,2346 @@
+{
+  "config": {
+    "step": {
+      "flexible_load": {
+        "title": "Joustava kuorma",
+        "description": "Kuorma, joka voi käydä aina halvimpana päivän aikaikkunassa: uima-altaan pumppu, vedenlämmitin, pesukone. BattMind suunnittelee sen käyntiajan valitun kotiakun julkaistujen sähkön hintojen perusteella ja kytkee binäärianturin `binary_sensor.PREFIX_run_now` päälle, kun kuorman pitäisi käydä. BattMind ei koskaan kytke kuormaa: oma automaatiosi seuraa binäärianturia.\n\n**Entiteetin etuliitettä** käytetään kuorman entiteetti-id:issä. Sitä ei voi muuttaa myöhemmin.",
+        "data": {
+          "entity_prefix": "Entiteetin etuliite",
+          "name": "Nimi",
+          "battery_entry_id": "Hinnat lähteestä",
+          "hours": "Käyttöaika aikavälillä",
+          "window_start": "Aikavälin alku",
+          "window_end": "Aikavälin loppu",
+          "min_run_minutes": "Vähimmäiskäyttöaika",
+          "contiguous": "Yhdessä jaksossa",
+          "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä",
+          "running_entity_id": "Käyntianturi (valinnainen)",
+          "power_kw": "Teho kW:na (valinnainen)"
+        },
+        "data_description": {
+          "entity_prefix": "Esimerkiksi pool_pump tai water_heater. Ei saa olla toisen BattMind-merkinnän käytössä.",
+          "name": "Näkyy laitteen nimenä, esimerkiksi Poolpumppu.",
+          "battery_entry_id": "Kotiakku, jonka sähkön hintoja käytetään (vain julkaistut hinnat, hyvityksineen). Ilman niitä ei ole suunnitelmaa, ja binäärianturi pysyy pois päältä.",
+          "hours": "Kuinka kauan kuorman täytyy käydä kussakin aikavälissä (0,25 ja 24 tunnin välillä, 0,25 tunnin askelin).",
+          "window_start": "Milloin aikaväli alkaa joka päivä. Sama alku ja loppu tarkoittaa koko vuorokautta.",
+          "window_end": "Kun ikkuna päättyy. Lopetusaika ennen alkuaikaa ylittää keskiyön (esim. 22:00–06:00).",
+          "min_run_minutes": "Kun käynnistys on alkanut, käynti kestää vähintään tämän ajan, myös kun sen jälkeisiä hintoja ei vielä tiedetä. 0 = ei vähimmäisaikaa.",
+          "contiguous": "Aja kaikki tunnit yhtenä jaksona.",
+          "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä. 0 = ei rajaa.",
+          "running_entity_id": "Kytkin, binäärianturi, input_boolean tai valo, joka on päällä kuorman käydessä: aika, jolloin se on päällä, lasketaan käyntiajaksi. Ilman sitä lasketaan aika, jolloin binäärianturi Käynnistä nyt on päällä.",
+          "power_kw": "Kuorman teho sen käydessä. Sen avulla BattMind näyttää jäljellä olevien käyntien suunnitellun kustannuksen ja energian. Suunnitelma ei muutu. Jätä tyhjäksi, jos ei ole."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Aurinkoennuste",
+        "description": "Mitä aurinkoennustetta käytät? Ilman aurinkopaneeleita tai ennustetta valitse Ei ennustetta.\n\n🧪 = ei vielä vahvistettu oikeilla tiedoilla. Voit silti valita sen: vertaa ennustetta koontinäkymässä asennuksen jälkeen.",
+        "data": {
+          "solar_forecast_source": "Aurinkoennuste"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Aurinkoennuste",
+        "description": "Mitä aurinkoennustetta käytät? Ilman aurinkopaneeleita tai ennustetta valitse Ei ennustetta.\n\n🧪 = ei vielä vahvistettu oikeilla tiedoilla. Voit silti valita sen: vertaa ennustetta koontinäkymässä asennuksen jälkeen.\n\n**{stored_sensor}** on valittu nyt, mutta sitä ei tunnisteta yhdeksi näistä ennusteista. Valitse käytettävä ennuste.",
+        "data": {
+          "solar_forecast_source": "Aurinkoennuste"
+        }
+      },
+      "user": {
+        "title": "Lisää BattMind",
+        "description": "Lisää kotiakku, pääsulake, jonka kaikki akut (ja Cable Juice Plannerin autot) jakavat, tai joustava kuorma (uima-altaan pumppu, vedenlämmitin …), joka käy päivän ikkunan halvimmassa osassa. Pääsulake lisätään kerran; joustava kuorma tarvitsee kotiakun, jonka hintoja se käyttää.",
+        "menu_options": {
+          "battery": "Kotiakku",
+          "site": "Pääsulake",
+          "flexible_load": "Joustava kuorma (poolpumppu, vedenlämmitin …)"
+        }
+      },
+      "battery": {
+        "title": "Lisää BattMind",
+        "description": "BattMind suunnittelee, milloin kotiakun pitää ladata verkosta, purkautua tai myydä hintojen, kulutuksen ja aurinkoennusteen perusteella. Suunnitelma julkaistaan antureina, joita käytät omissa automaatioissasi.\n\n**Entiteetin etuliitettä** käytetään jokaisessa entiteetti-id:ssä, esim. `sensor.PREFIX_powerwall_action`. Käytä eri etuliitettä jokaiselle instanssille (ja muuta etuliite kuin PyScript-versiossa, jos molemmat ovat käynnissä). Sitä ei voi muuttaa myöhemmin.",
+        "data": {
+          "entity_prefix": "Entiteetin etuliite",
+          "language": "Kieli",
+          "dashboard_icon": "Sivupalkin kuvake"
+        },
+        "data_description": {
+          "entity_prefix": "Esimerkiksi battmind, battmind_ha tai garage_battery",
+          "language": "Kieli, jota käytetään entiteettien nimissä, yleiskatsauksessa, latushistoriassa, lataussäännössä ja ilmoituksissa.",
+          "dashboard_icon": "Koontinäkymän kuvake sivupalkissa, esim. mdi:home-battery. Jätä tyhjäksi oletuskuvake."
+        }
+      },
+      "site": {
+        "title": "Pääsulake",
+        "description": "Talon pääsulake, jonka kaikki BattMind-akut jakavat. Kun **Suojaa pääsulake** on päällä, jokaisen akun anturi *Verkkolatauksen raja* näyttää suurimman tehon, jonka se saa ottaa verkosta juuri nyt, jotta akut yhdessä pysyvät sulakkeen sisällä (tila jaetaan niiden latausteholla), ja Cable Juice Plannerin verkkoliitäntä käyttää tätä sulaketta, marginaalia, jännitettä ja näitä vaihe-antureita omien sijaan. Kun se on pois päältä, mitään ei rajoiteta ja Cable Juice Planner käyttää omia asetuksiaan.",
+        "data": {
+          "fuse_protection": "Suojaa pääsulake",
+          "fuse_l1": "Pääsulake L1",
+          "fuse_l2": "Pääsulake L2",
+          "fuse_l3": "Pääsulake L3",
+          "margin": "Marginaali",
+          "voltage": "Vaihejännite",
+          "phase_l1_entity_id": "Vaiheanturi L1",
+          "phase_l2_entity_id": "Vaiheanturi L2",
+          "phase_l3_entity_id": "Vaiheanturi L3",
+          "home_battery_priority": "Kotiakun prioriteetti",
+          "grid_available_entity_id": "Verkko saatavilla (saarikäyttö)",
+          "offgrid_limit": "Saarikäytön raja"
+        },
+        "data_description": {
+          "fuse_protection": "Rajoittaa jokaisen akun verkkolatauksen ja Cable Juice Plannerin autot pääsulakkeen miinus marginaali. Vaatii vaihe-anturin jokaiselle vaiheelle.",
+          "fuse_l1": "Vaiheen pääsulake (A).",
+          "fuse_l2": "Vaiheen pääsulake (A).",
+          "fuse_l3": "Vaiheen pääsulake (A).",
+          "margin": "Virta, joka jätetään vapaaksi sulakkeen alapuolelle kussakin vaiheessa (A).",
+          "voltage": "Käytetään virran ja tehon väliseen muuntamiseen.",
+          "phase_l1_entity_id": "Pääjohdon mittarin vaiheen virta (A, mA), teho (W, kW) tai näennäisteho (VA, kVA, mVA) (esim. HAN/P1-lukija). Energiayksikön (Wh, kWh) tai loistehoyksikön (var, kvar) anturi ei ole lukema. Ilman lukemaa viimeisen 5 minuutin ajalta raja on 0.",
+          "phase_l2_entity_id": "Pääjohdon mittarin vaiheen virta (A, mA), teho (W, kW) tai näennäisteho (VA, kVA, mVA) (esim. HAN/P1-lukija). Energiayksikön (Wh, kWh) tai loistehoyksikön (var, kvar) anturi ei ole lukema. Ilman lukemaa viimeisen 5 minuutin ajalta raja on 0.",
+          "phase_l3_entity_id": "Pääjohdon mittarin vaiheen virta (A, mA), teho (W, kW) tai näennäisteho (VA, kVA, mVA) (esim. HAN/P1-lukija). Energiayksikön (Wh, kWh) tai loistehoyksikön (var, kvar) anturi ei ole lukema. Ilman lukemaa viimeisen 5 minuutin ajalta raja on 0.",
+          "home_battery_priority": "Lataavatko kotiakut verkosta vai Cable Juice Plannerin autot ensin virran. Kotiakku ensin: akku saa virran ladattavilta autoilta, jotka silloin rajoitetaan. Kiireelliset autot ensin: auto, joka on päivittäisen vähimmäismäärän alapuolella tai jolla on pian matka, tulee ennen akkua. Autot ensin: akku saa vain sen, minkä autot jättävät.",
+          "grid_available_entity_id": "Valinnainen: binäärianturi, joka on päällä, kun verkko on paikalla, ja pois, kun se on poissa (mallianturi voi kääntää vian tai verkon ulkopuolisen anturin). Vain nimenomainen pois lasketaan: unavailable tai unknown ei muuta mitään. Cable Juice Planner käyttää sitä, ja se näytetään pääsulakkeen antureissa; BattMind itse ei muuta mitään.",
+          "offgrid_limit": "Suurin virta vaihetta kohden (A), jonka Cable Juice Plannerin autot saavat vetää verkon ollessa poissa: se, mitä invertterin varalähtö voi antaa, vähennettynä talon omalla tarpeella. Kun yllä oleva anturi on pois, autot saavat vetää enintään tämän, kun se on pienempi kuin pääsulake. 0 = ei saarirajaa. Cable Juice Planner käyttää sitä, ja se näytetään pääsulakkeen antureissa; BattMind itse ei muuta mitään."
+        }
+      },
+      "import_legacy": {
+        "title": "Tuo PyScript-versiosta",
+        "description": "BattMind PyScript -asennuksia löytyi asetuskansiosta:\n{files}\n\nValitse yksi, josta tuodaan (etuliite voi olla **{prefix}** eri). Asetukset käytetään oletuksina seuraavilla sivuilla, ja tietokannat (latushistoria, kulutus, hinnat, aurinko) kopioidaan ensimmäisellä käynnistyksellä. PyScript-tiedostoja vain luetaan, niitä ei koskaan muuteta – molemmat versiot voivat olla käynnissä samaan aikaan.",
+        "data": {
+          "import_source": "Tuo lähteestä"
+        }
+      },
+      "country": {
+        "title": "Maa",
+        "description": "Valitse maa, jolle sähkön hinnat koskevat. Seuraava sivu tarjoaa hintapalvelut, joilla on hintoja tässä maassa. Home Assistantin maa ehdotetaan; palautettu varmuuskopio tai tuonti näyttää oman.",
+        "data": {
+          "price_country": "Maa"
+        },
+        "data_description": {
+          "price_country": "Se määrää, mitkä hintapalvelut voi valita. Maata voi muuttaa myöhemmin kohdassa Yleiset."
+        }
+      },
+      "price_provider": {
+        "title": "Sähkön hinnat",
+        "description": "Valitse yksi tai useampi.\n\n**Usean valinnan kanssa,** kukin tunti käyttää ensimmäistä tässä järjestyksessä olevaa, jolla on hinta (todellinen hinta menee aina ennusteen edelle):\n{priority}\n\n🧪 Ei vielä vahvistettu oikeilla tiedoilla maassa {country}. Voit silti valita sen: tarkista hinnat asennuksen jälkeen.\n\n**Ei saatavilla maassa {country}:** {unavailable}\nMaan voi vaihtaa kohdassa Yleiset asennuksen jälkeen.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Hinnat ja ennuste",
+            "description": "Nämä voivat antaa ennusteen. Osa vaatii, että se on käytössä omassa integraatiossaan.",
+            "data": {
+              "providers": "Palveluntarjoajat"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Vain hinnat (tänään ja huomenna)",
+            "description": "Ei ennustetta: valitse myös vähintään yksi kohdassa Hinnat ja ennuste.",
+            "data": {
+              "providers": "Palveluntarjoajat"
+            }
+          }
+        }
+      },
+      "battery_entities": {
+        "title": "Kotiakku – anturit",
+        "description": "Anturit, joista BattMind lukee kotiakun / vaihtosuuntaajan tiedot.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Akun varaustaso",
+          "powerwall_watt_flow_entity_id": "Akun tehovirta",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Anturi, jossa on kotiakun varaustaso prosentteina (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Anturi akkuun tulevalle/siitä lähtevälle teholle (W tai kW). Odotettu: positiivinen purettaessa, negatiivinen ladattaessa. Vinkki: estä akun purku, kun sähköauto latautuu.",
+          "battery_temperature_entity_id": "Valinnainen lämpötila-anturi. Kun se on määritetty, BattMind pysäyttää akun turvallisen alueen ulkopuolella tai kun anturi ei ole saatavilla."
+        }
+      },
+      "battery_specs": {
+        "title": "Kotiakku – tekniset tiedot",
+        "description": "Käytetään muuntamaan %:n ja kWh:n välillä, rajoittamaan suunnitelmaa ja laskemaan, mitä akussa olevan energian hinta on.",
+        "data": {
+          "powerwall_battery_size": "Käytettävissä oleva koko",
+          "powerwall_battery_level_min": "Vähimmäistaso",
+          "powerwall_battery_level_max": "Enimmäistaso",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Suurin latausteho",
+          "powerwall_discharging_power": "Suurin purkuteho",
+          "powerwall_charge_discharge_loss": "Lataus-/purkuhäviö",
+          "use_charge_discharge_loss_from_history": "Käytä mitattua häviötä",
+          "battery_charging_efficiency_curve": "Latauksen hyötysuhdekäyrä (valinnainen)",
+          "battery_discharging_efficiency_curve": "Purun hyötysuhdekäyrä (valinnainen)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Kotiakun käytettävissä oleva kapasiteetti.",
+          "powerwall_battery_level_min": "BattMind ei koskaan suunnittele tämän tason alapuolelle (varaus, jonka pidät akussa).",
+          "powerwall_battery_level_max": "BattMind ei koskaan suunnittele latausta tämän tason yläpuolelle.",
+          "battery_temperature_min": "Lopeta lataus ja purku tämän lämpötilan alapuolella. Käytä akun valmistajan rajaa.",
+          "battery_temperature_max": "Lopeta lataus ja purku tämän lämpötilan yläpuolella. Käytä akun valmistajan rajaa.",
+          "powerwall_charging_power_limit": "Suurin teho, jolla akku latautuu. Käytetään laskemaan, kuinka monta kWh voidaan ladata tunnissa.",
+          "powerwall_discharging_power": "Suurin teho, jolla akku purkautuu. Rajoittaa, kuinka paljon voidaan myydä tunnissa.",
+          "powerwall_charge_discharge_loss": "Kierrätyshäviö murto-osana: 0,1 = 10 % häviö. Lisätään akussa olevan energian hintaan.",
+          "use_charge_discharge_loss_from_history": "Käytä sen sijaan Analyysi-sivulla mitattua kierrätyshäviötä (käytetään, kun siellä mitatut päivät ovat ladanneet 6 täyttä sykliä).",
+          "battery_charging_efficiency_curve": "Kartoita AC-latausteho wateina hyötysuhteeseen prosentteina, esim. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoloi pisteiden välillä. Jätä tyhjäksi, jolloin BattMind mittaa käyrän itse (kierrätyshäviötä käytetään, kunnes mittauksia on tarpeeksi).",
+          "battery_discharging_efficiency_curve": "Kartoita AC-purkausteho wateina hyötysuhteeseen prosentteina, esim. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoloi pisteiden välillä. Jätä tyhjäksi, jolloin BattMind mittaa käyrän itse (kierrätyshäviötä käytetään, kunnes mittauksia on tarpeeksi)."
+        }
+      },
+      "battery_actions": {
+        "title": "Kotiakku – ohjattavat tilat",
+        "description": "BattMind suunnittelee näillä akkutiloilla (anturi Powerwall-toiminto). Jos invertterisi ei osaa jotain tilaa, valitse se tässä. BattMind ei silloin suunnittele sitä koskaan, ja sitä tarvitsevat säännöt kytketään pois. Normaali käyttö (discharge_allowed) ja lämpötilan turvapysäytys käytetään aina. Jätä kaikki valitsematta, jos akku osaa jokaisen tilan.",
+        "data": {
+          "unsupported_actions": "Tilat, joita akku ei voi ajaa"
+        },
+        "data_description": {
+          "unsupported_actions": "Verkkolataus: verkkolatauksen säännöt ovat pois päältä (halvimmat jaksot, kalleimmat jaksot, tarvittu ennen enimmäistasoa, negatiiviset hinnat, osto myyntiin). Pakotettu purku: myynti akusta on pois päältä (voiton maksimointi, ylimääräisten kWh:n myynti, ennen aurinkoa, osto myyntiin); vanha energia vain käytetään, ei myydä. Vain aurinkolataus: energian säilyttäminen myöhempään on pois päältä (vain voitto, priorisointi energian kustannuksella, voiton maksimointi). Estä aurinkolataus: aurinkolatauksen optimointi on pois päältä. Kytkimet säilyttävät arvonsa, mutta lasketaan pois päältä olevaksi."
+        }
+      },
+      "grid_fuse": {
+        "title": "Pääsulake",
+        "description": "Miten tämä akku on pääsulakkeen takana. Sulake, marginaali ja vaihe-anturit asetetaan BattMindin **Pääsulake**-kohdassa (Lisää integraatio → BattMind → Pääsulake), jonka kaikki akut jakavat. Anturi *Verkkolatauksen raja* näyttää suurimman tehon, jonka akku saa ottaa verkosta juuri nyt. Automaatiosi lataa sen mukaan (blueprintissä: `grid_charge_power`); kun se on 0, blueprint ajaa *Vain aurinkolataus* verkkolatauksen sijaan. Suunnitelma ei muutu sen takia.\n\nIlman suojattua pääsulaketta anturi näyttää suurimman latausvirran.",
+        "data": {
+          "grid_battery_phases": "Akku lataa vaiheilla",
+          "grid_min_power": "Pienin latausteho"
+        },
+        "data_description": {
+          "grid_battery_phases": "Kolme vaihetta (sama virta kussakin), tai se yksi vaihe, jolla yksivaiheinen vaihtosuuntaaja on.",
+          "grid_min_power": "Tämän tehon alapuolella raja on 0, eikä akku lataudu verkosta (monet invertterit eivät voi ladata hyvin pienellä teholla)."
+        }
+      },
+      "consumption": {
+        "title": "Talon kulutus",
+        "description": "BattMind tallentaa kulutuksen tunneittain ja ennustaa, kuinka paljon akun pitää kattaa seuraavina päivinä.\n\nLöydetyt Cable Juice Planner -laturit: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Talon kulutus",
+          "ignore_consumption_from_entity_ids": "Jätä kulutus huomioimatta lähteistä",
+          "ignore_cjp_chargers": "Jätä Cable Juice Planner -laturit huomioimatta"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Anturi talon kulutukselle (W/kW) – ei verkosta otettu teho. Historiaa käytetään kulutuksen ennustamiseen tunneittain.",
+          "ignore_consumption_from_entity_ids": "Tehoanturit, jotka vähennetään talon kulutuksesta, esim. sähköauton laturit, joita akun ei pidä kattaa.",
+          "ignore_cjp_chargers": "Vähentää Cable Juice Plannerin autojen laturien latausteho talon kulutuksesta, myös myöhemmin lisätyille autoille. Laturi, joka on myös yllä olevassa listassa, vähennetään vain kerran. Kytke pois, jos talon kulutusanturi ei sisällä latureita."
+        }
+      },
+      "detection_review": {
+        "title": "Tarkista akun ja kulutuksen asetukset",
+        "description": "Ehdotettu akun ja talon kulutusanturien tallennetusta historiasta niin pitkältä kuin tarpeen. Tarkista luvut – voit muuttaa kaiken.\n\nSulkeissa: h = tunnit yhtäjaksoista dataa, n = verrattuja akun kytkentöjä ja kuinka kauas historiaan löydettiin.\n\n✅ = päällä, ⬜ = pois, ❔ = ei voitu määrittää (myös kun lataus ja purku eivät viittaa samantyyppiseen anturiin): nykyinen arvo säilytetään. Mitään ei haeta uudelleen, kun anturit eivät muutu; ruksi *Tunnista uudelleen* tehdäksesi sen.\n\n**Akun tehon etumerkki** {invert_mark} ({invert_window})\nAkun varaustaso meni tasosta {soc_start} tasoon {soc_end} %, kun akun keskimääräinen teho oli {power_avg} W. Nouseva taso positiivisella teholla tarkoittaa, että positiivinen = lataus: ruksi *Käännä tehovirta* päälle.\n\n**Kulutus sisältää latauksen** {charging_mark} ({charging_window})\nAkun latauksen alkaessa tai loppuessa talon kulutus oli {c_charging} W, kun se latasi {p_charging} W, verrattuna {c_idle_charging} W juuri ennen tai jälkeen, kun se oli joutilaana. Noin latausvirran suuruinen askel tarkoittaa, että se sisältyy; ei askelta tarkoittaa, ettei sisälly.\n\n**Kulutus sisältää purun** {discharging_mark} ({discharging_window})\nAkun purun alkaessa tai loppuessa talon kulutus oli {c_discharging} W, kun se purki {p_discharging} W, verrattuna {c_idle_discharging} W juuri ennen tai jälkeen, kun se oli joutilaana. Noin purkutehon suuruinen lasku tarkoittaa, ettei se sisälly; ei laskua tarkoittaa, että se sisältyy (jos talo kuluttaa vähintään yhtä paljon kuin akku antaa).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Käännä tehovirta",
+          "power_consumption_entity_id_include_powerwall_charging": "Sisältää akun latauksen",
+          "power_consumption_entity_id_include_powerwall_discharging": "Sisältää akun purun",
+          "redetect": "Tunnista uudelleen"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Ota käyttöön, jos anturisi on positiivinen latauksessa ja negatiivinen purussa.",
+          "power_consumption_entity_id_include_powerwall_charging": "Ota käyttöön, jos kulutusanturi sisältää akun lataamiseen käytetyn tehon.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Ota käyttöön, jos kulutusanturi sisältää jo akun kattaman kulutuksen.",
+          "redetect": "Katsoo recorderia uudelleen kolmen anturin osalta ja asettaa löydetyt arvot yllä oleviin asetuksiin. Mitään ei tallenneta, ennen kuin jatkat ilman sitä."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Anturit [Energi Data Service]({eds_url}) -integraatiosta. Ota Carnot (AI-hintaennuste) käyttöön Energi Data Servicessa, jotta suunnittelu ulottuu julkaistujen hintojen ulkopuolelle.",
+        "data": {
+          "energidataservice_buy_entity_id": "Ostohinta",
+          "energidataservice_sell_entity_id": "Myyntihinta (valinnainen)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "Energi Data Service -anturi kokonaishinnalla tariffit mukaan lukien (attribuutit raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "Erillinen Energi Data Service -anturi myyntihinnalle. Tyhjä = käytetään ostohintaa miinus tariffit."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Energy Price Forecast -integraation anturit (hinnat ja ennusteet suurimmassa osassa Eurooppaa). Valitse sen vähittäishinta-anturi ostohinnaksi: se antaa tämän päivän ja huomisen julkaistut hinnat sekä niiden jälkeisen ennusteen. Valitse sen tukkuhinta-anturi myyntihinnaksi. Hintojen on oltava per kWh valuutassa (ei sentteinä tai penceinä); MWh-hinta muunnetaan kWh:ksi.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Ostohinta (vähittäishinta-anturi)",
+          "energypriceforecast_sell_entity_id": "Myyntihinta"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "Energy Price Forecast -anturi vähittäishinnalla, mukaan lukien toimittajan marginaali, verot ja verkkomaksu. Energy Price Forecastissa se on “Current retail price”, joka on olemassa vain, kun vähittäishinnoittelu (“Estimate” tai “Own formula” kohdassa “Retail price”) on päällä siellä",
+          "energypriceforecast_sell_entity_id": "Energy Price Forecast -anturi tukkuhinnalla. Myyntihinta on tämä hinta vähennettynä myyntimaksulla (vähittäishinta on korkeampi kuin myynnistä maksettava, joten sitä ei käytetä myyntihintana). Energy Price Forecastissa se on “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "Spot Forecast -integraation hinta-anturi (spot-hinnat ja 6 päivän ennuste Saksalle, Luxemburgille, Alankomaille ja Etelä-Norjalle). Se antaa tukkuhinnan ilman arvonlisäveroa, verkkomaksuja ja toimittajan marginaalia: ostohinta muodostetaan siitä arvonlisäverolla ja lisämaksulla, jonka syötät maksusivulla. Valitse vyöhykkeesi anturi “Price”. Hinnan on oltava EUR/kWh.",
+        "data": {
+          "spotforecast_buy_entity_id": "Hinta-anturi"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "Spot Forecast -anturi hinnalla (sen entiteetti päättyy _price). Se sisältää tämän päivän ja huomisen julkaistut hinnat sekä niiden jälkeisen ennusteen."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "Elprisprognos-integraation ennusteanturi (spot-hinnat ja 7 päivän ennuste Ruotsin vyöhykkeille SE1–SE4). Se antaa spot-hinnan ilman arvonlisäveroa: ostohinta muodostetaan siitä arvonlisäverolla ja lisämaksulla, jonka syötät maksusivulla. Elprisprognosin omaa arvonlisäveroa ja lisäkustannuksia ei käytetä.",
+        "data": {
+          "elprognos_buy_entity_id": "Ennusteanturi"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "Elprisprognos-anturi “Elpris prognos SE3”. Sen attribuutti sisältää tämän päivän ja huomisen julkaistut hinnat sekä niiden jälkeisen ennusteen."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "Wattcast-integraation anturit (spot-hinnat ja 7 päivän ennuste Suomelle, Virolle, Latvialle ja Liettualle). Ne antavat hinnan ct/kWh ilman arvonlisäveroa, verkkomaksuja ja toimittajan marginaalia: ostohinta muodostetaan siitä arvonlisäverolla ja lisämaksulla, jonka syötät maksusivulla. Wattcast on ainoa lähde, joka saa antaa ct/kWh; hinnat luetaan euroina.",
+        "data": {
+          "wattcast_buy_entity_id": "Hinta-anturi (tunti)",
+          "wattcast_forecast_entity_id": "Ennusteanturi"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "Wattcast-anturi “Price (hour)” tai “Price”. Siinä ovat tämän päivän ja huomisen hinnat.",
+          "wattcast_forecast_entity_id": "Wattcast-anturi “Forecast”. Se kertoo, mitkä hinnat on julkaistu (known_until), ja sisältää ennusteen ylihuomisen jälkeisille päiville."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "EPEX Spot -integraation anturit (päivänvaihdon hinnat Saksalle, Itävallalle, Alankomaille, Belgialle, Ranskalle ja muille). Valitse ostohinnaksi sen **Total Price** -anturi (siinä on lisämaksu ja vero, jotka asetit EPEX Spotissa) ja myyntihinnaksi **Market Price** -anturi (pörssihinta). Hintojen on oltava valuutassa per kWh (€/kWh). Se antaa vain tämän päivän ja huomisen, joten valitse myös toinen hintapalvelu, jossa on ennuste. Ei lähteitä Tibber tai Energyforecast.de: niiden hinnat eivät ole pörssihinta.",
+        "data": {
+          "epexspot_buy_entity_id": "Ostohinta (Total Price)",
+          "epexspot_sell_entity_id": "Myyntihinta (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "EPEX Spot -anturi “Total Price”: pörssihinta lisämaksulla ja verolla, jotka asetit EPEX Spotissa.",
+          "epexspot_sell_entity_id": "EPEX Spot -anturi “Market Price”: pörssihinta ilman lisämaksua ja veroa. Myyntihinta on tämä hinta vähennettynä myyntimaksulla."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "GE-Spot-integraation hinta-anturi (päivänvaihdon hinnat Nord Poolilta, ENTSO-E:ltä ja muilta, arvonlisäverosi, tariffisi ja verosi mukaan). Valitse alueesi anturi “Current Price”, jonka hinta on per kWh valuutassa (ei sentteinä tai øreinä). Se antaa tämän päivän ja huomisen (huomisen, kun se on valmis): sen hinta on ostohinta, ja sen markkinahinta (raaka-arvo) on myyntihinta, kun lähteessä sellainen on. Sillä ei ole ennustetta, joten valitse myös toinen hintapalvelu, jossa on ennuste.",
+        "data": {
+          "gespot_buy_entity_id": "Hinta-anturi (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "Alueesi GE-Spot-anturi “Current Price” (entiteetti päättyy alueeseen, esimerkiksi _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "Octopus Energy -integraation taksat (Iso-Britannia, esim. Agile): tapahtumat “Current Day Rates” ja “Next Day Rates” sisältävät puolen tunnin hinnat puntina per kWh arvonlisäverolla. Valitse ostomittarisi nämä kaksi. Jos syötät sähköä verkkoon, valitse myös myyntimittarin nämä kaksi; ilman myyntitariffia myynti ei tuota mitään. Se antaa tämän päivän ja huomisen (huomisen, kun Octopus on julkaissut sen), joten valitse myös toinen hintapalvelu, jossa on ennuste.",
+        "data": {
+          "octopus_buy_entity_id": "Ostohinta: tämän päivän hinnat",
+          "octopus_buy_next_day_entity_id": "Ostohinta: huomisen hinnat",
+          "octopus_sell_entity_id": "Myyntihinta: myynnin tämän päivän hinnat (valinnainen)",
+          "octopus_sell_next_day_entity_id": "Myyntihinta: myynnin huomisen hinnat (valinnainen)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "Octopus Energyn ostomittarin tapahtuma “Current Day Rates”.",
+          "octopus_buy_next_day_entity_id": "Ostomittarin tapahtuma “Next Day Rates”. Se on tyhjä, kunnes huomisen taksat on julkaistu.",
+          "octopus_sell_entity_id": "Myyntimittarin tapahtuma “Current Day Rates” (nimessä on export). Jätä tyhjäksi, jos et syötä sähköä verkkoon.",
+          "octopus_sell_next_day_entity_id": "Myyntimittarin tapahtuma “Next Day Rates”."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Nord Pool -integraation anturit HACS:sta (ei Home Assistantin omaa Nord Pool -integraatiota, sillä siinä ei ole hintarivejä). Valitse ostohinnaksi anturi, jossa on hinta per kWh sisältäen siihen asettamasi arvonlisäveron ja kustannukset, ja myyntihinnaksi toinen anturi ilman arvonlisäveroa ja kustannuksia (pörssihinta): lisää integraatio kahdesti, toinen arvonlisävero pois päältä. Hintojen on oltava per kWh valuutassa (ei sentteinä tai øreinä, ei per MWh). Se antaa tämän päivän ja huomisen, joten valitse myös toinen hintapalvelu, jossa on ennuste.",
+        "data": {
+          "nordpool_buy_entity_id": "Ostohinta (sis. alv)",
+          "nordpool_sell_entity_id": "Myyntihinta (ilman alv:tä)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "Nord Pool -anturi, jonka hinta sisältää alv:n ja omat kustannuksesi.",
+          "nordpool_sell_entity_id": "Nord Pool -anturi ilman arvonlisäveroa ja kustannuksia (pörssihinta). Myyntihinta on tämä hinta vähennettynä myyntimaksulla."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Anturit Strømligning-integraatiosta. Ostohinta on pakollinen; myyntianturit tarvitaan tarkan myyntihinnan laskemiseen.\n\nStrømligning kytkee excl. VAT -anturinsa oletuksena pois päältä, eikä pois päältä oleva anturi ole valittavissa täällä: ota ne ensin käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** (*Näytä pois käytöstä olevat entiteetit*). Hintaennusteet vaativat myös *Include price forecasts for the next week?* -asetuksen Strømligningin asetuksissa.\n\n⚠️ Pois päältä olevat Strømligning-anturit, joita ei voi valita täällä: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Ostohinta",
+          "stromligning_buy_tomorrow_available": "Ostohinta huomenna",
+          "stromligning_buy_forecasts": "Ostohinnan ennusteet",
+          "stromligning_sell_current_price": "Myyntihinta (valinnainen)",
+          "stromligning_sell_tomorrow_available": "Myyntihinta huomenna (valinnainen)",
+          "stromligning_sell_forecasts": "Myyntihinnan ennusteet (valinnainen)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligningin nykyinen hinta sis. alv (esimerkiksi sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti ostohinnalle.",
+          "stromligning_buy_forecasts": "Strømligningin ennusteanturi – käytetään tunneille, joille todellista hintaa ei ole vielä julkaistu.",
+          "stromligning_sell_current_price": "Strømligningin nykyinen hinta ilman arvonlisäveroa myyntiin (esim. 15 min ex_vat -anturi). Ottaa tariffisivun käyttöön.",
+          "stromligning_sell_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti myyntihinnalle.",
+          "stromligning_sell_forecasts": "Strømligningin ennusteanturi myyntihinnalle."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Anturit Strømligning-integraatiosta. Ostohinta on pakollinen; myyntianturit tarvitaan tarkan myyntihinnan laskemiseen.\n\nHintaennusteet vaativat myös *Include price forecasts for the next week?* -asetuksen Strømligningin asetuksissa.\n\n✅ Kaikki tällä sivulla valittavissa olevat Strømligning-anturit ovat käytössä.",
+        "data": {
+          "stromligning_buy_current_price": "Ostohinta",
+          "stromligning_buy_tomorrow_available": "Ostohinta huomenna",
+          "stromligning_buy_forecasts": "Ostohinnan ennusteet",
+          "stromligning_sell_current_price": "Myyntihinta (valinnainen)",
+          "stromligning_sell_tomorrow_available": "Myyntihinta huomenna (valinnainen)",
+          "stromligning_sell_forecasts": "Myyntihinnan ennusteet (valinnainen)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligningin nykyinen hinta sis. alv (esimerkiksi sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti ostohinnalle.",
+          "stromligning_buy_forecasts": "Strømligningin ennusteanturi – käytetään tunneille, joille todellista hintaa ei ole vielä julkaistu.",
+          "stromligning_sell_current_price": "Strømligningin nykyinen hinta ilman arvonlisäveroa myyntiin (esim. 15 min ex_vat -anturi). Ottaa tariffisivun käyttöön.",
+          "stromligning_sell_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti myyntihinnalle.",
+          "stromligning_sell_forecasts": "Strømligningin ennusteanturi myyntihinnalle."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Anturit Strømligning-integraatiosta. Ostohinta on pakollinen; myyntianturit tarvitaan tarkan myyntihinnan laskemiseen.\n\n⚠️ Tältä sivulta ei löytynyt Strømligning-antureita. Ota ensin käyttöön Strømligning-integraatio.",
+        "data": {
+          "stromligning_buy_current_price": "Ostohinta",
+          "stromligning_buy_tomorrow_available": "Ostohinta huomenna",
+          "stromligning_buy_forecasts": "Ostohinnan ennusteet",
+          "stromligning_sell_current_price": "Myyntihinta (valinnainen)",
+          "stromligning_sell_tomorrow_available": "Myyntihinta huomenna (valinnainen)",
+          "stromligning_sell_forecasts": "Myyntihinnan ennusteet (valinnainen)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligningin nykyinen hinta sis. alv (esimerkiksi sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti ostohinnalle.",
+          "stromligning_buy_forecasts": "Strømligningin ennusteanturi – käytetään tunneille, joille todellista hintaa ei ole vielä julkaistu.",
+          "stromligning_sell_current_price": "Strømligningin nykyinen hinta ilman arvonlisäveroa myyntiin (esim. 15 min ex_vat -anturi). Ottaa tariffisivun käyttöön.",
+          "stromligning_sell_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti myyntihinnalle.",
+          "stromligning_sell_forecasts": "Strømligningin ennusteanturi myyntihinnalle."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning – tariffit myynnissä",
+        "description": "Myytäessä hinnan tariffit, verot ja toimittajan lisämaksu vähennetään, minkä jälkeen vähennetään myymisen kustannus: myyntimaksu sekä Energinetin nettotariffi ja järjestelmätariffi vielä kerran. Jätä kenttä tyhjäksi, jolloin käytetään 0.\n\nTariffianturit voivat olla pois päältä Strømligningissä, eikä niitä silloin voi valita täällä: ota ne ensin käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** (*Näytä pois käytöstä olevat entiteetit*).\n\n⚠️ Pois päältä olevat Strømligning-anturit, joita ei voi valita täällä: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Siirtotariffi",
+          "stromligning_sell_electricity_tax": "Sähkövero",
+          "stromligning_sell_nettariff": "Verkkotariffi",
+          "stromligning_sell_systemtariff": "Järjestelmätariffi",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Verkkoyhtiön jakelutariffi (siirtotariffi) jaksoittain. Vähennetään, kun myyntihinta lasketaan (päivät ilman tariffia käyttävät saman ajan arvoa viimeisimmästä tunnetusta päivästä).",
+          "stromligning_sell_electricity_tax": "Sähköveron anturi. Vähennetään, kun myyntihinta lasketaan.",
+          "stromligning_sell_nettariff": "Energinetin nettotariffin anturi. Vähennetään myyntihinnasta ja vielä kerran myymisen kustannuksena.",
+          "stromligning_sell_systemtariff": "Järjestelmätariffin anturi. Vähennetään myyntihinnasta ja uudelleen myyntikustannuksena.",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu pörssihintaan. Vähennetään, kun myyntihinta lasketaan."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning – tariffit myynnissä",
+        "description": "Myytäessä hinnan tariffit, verot ja toimittajan lisämaksu vähennetään, minkä jälkeen vähennetään myymisen kustannus: myyntimaksu sekä Energinetin nettotariffi ja järjestelmätariffi vielä kerran. Jätä kenttä tyhjäksi, jolloin käytetään 0.\n\n✅ Kaikki tällä sivulla valittavissa olevat Strømligning-anturit ovat käytössä.",
+        "data": {
+          "stromligning_sell_distribution": "Siirtotariffi",
+          "stromligning_sell_electricity_tax": "Sähkövero",
+          "stromligning_sell_nettariff": "Verkkotariffi",
+          "stromligning_sell_systemtariff": "Järjestelmätariffi",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Verkkoyhtiön jakelutariffi (siirtotariffi) jaksoittain. Vähennetään, kun myyntihinta lasketaan (päivät ilman tariffia käyttävät saman ajan arvoa viimeisimmästä tunnetusta päivästä).",
+          "stromligning_sell_electricity_tax": "Sähköveron anturi. Vähennetään, kun myyntihinta lasketaan.",
+          "stromligning_sell_nettariff": "Energinetin nettotariffin anturi. Vähennetään myyntihinnasta ja vielä kerran myymisen kustannuksena.",
+          "stromligning_sell_systemtariff": "Järjestelmätariffin anturi. Vähennetään myyntihinnasta ja uudelleen myyntikustannuksena.",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu pörssihintaan. Vähennetään, kun myyntihinta lasketaan."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning – tariffit myynnissä",
+        "description": "Myytäessä hinnan tariffit, verot ja toimittajan lisämaksu vähennetään, minkä jälkeen vähennetään myymisen kustannus: myyntimaksu sekä Energinetin nettotariffi ja järjestelmätariffi vielä kerran. Jätä kenttä tyhjäksi, jolloin käytetään 0.\n\n⚠️ Tältä sivulta ei löytynyt Strømligning-antureita. Ota ensin käyttöön Strømligning-integraatio.",
+        "data": {
+          "stromligning_sell_distribution": "Siirtotariffi",
+          "stromligning_sell_electricity_tax": "Sähkövero",
+          "stromligning_sell_nettariff": "Verkkotariffi",
+          "stromligning_sell_systemtariff": "Järjestelmätariffi",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Verkkoyhtiön jakelutariffi (siirtotariffi) jaksoittain. Vähennetään, kun myyntihinta lasketaan (päivät ilman tariffia käyttävät saman ajan arvoa viimeisimmästä tunnetusta päivästä).",
+          "stromligning_sell_electricity_tax": "Sähköveron anturi. Vähennetään, kun myyntihinta lasketaan.",
+          "stromligning_sell_nettariff": "Energinetin nettotariffin anturi. Vähennetään myyntihinnasta ja vielä kerran myymisen kustannuksena.",
+          "stromligning_sell_systemtariff": "Järjestelmätariffin anturi. Vähennetään myyntihinnasta ja uudelleen myyntikustannuksena.",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu pörssihintaan. Vähennetään, kun myyntihinta lasketaan."
+        }
+      },
+      "price_fees": {
+        "title": "Hyvitys ja maksut",
+        "description": "Summat per kWh valuutassa, jotka muuttavat sitä, mitä lataaminen, myyminen ja akun käyttäminen on arvoltaan.",
+        "data": {
+          "refund": "Hyvitys",
+          "sell_fee": "Myyntimaksu",
+          "spot_vat": "Alv (pörssihinnat)",
+          "spot_surcharge": "Lisämaksu (pörssihinnat)",
+          "powerwall_wear_cost_per_kwh": "Kulumiskustannus"
+        },
+        "data_description": {
+          "refund": "Hyvitys per kWh valtiolta/verkkoyhtiöltä/toimittajalta. Se vähennetään jokaisen ostetun kWh:n hinnasta, ei koskaan myydyn kWh:n. 0, jos ei ole.",
+          "sell_fee": "Maksu per kWh, jonka sähkösi ostaja perii ostamisesta. Vähennetään myyntihinnasta; Energi Data Servicen ja Strømligningin kanssa yhdessä Energinetin netto- ja järjestelmätariffin kanssa, jotka myymisestä myös aiheutuvat.",
+          "spot_vat": "Prosentteina arvonlisävero, joka lisätään spot-hintapalveluiden tukkuhintaan. Ei oletusarvoa: se riippuu maastasi ja sopimuksestasi.",
+          "spot_surcharge": "Mitä lisätään kWh:ta kohden tukkuhintaan arvonlisäverolla: verkkomaksu, verot ja toimittajan marginaali (arvonlisäverolla). Ei oletusarvoa: nollalla ostohinta olisi liian alhainen ja suunnitelma liian optimistinen. Ota se laskustasi. Anna se hintaanturin valuutassa.",
+          "powerwall_wear_cost_per_kwh": "Kulumisen kustannus per kWh, joka otetaan akusta (akun hinta / odotettu elinikä kWh:na). Purun on tuotettava enemmän kuin tämä."
+        }
+      },
+      "solar": {
+        "title": "Aurinkopaneelit",
+        "description": "Valinnainen. Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`. Jätä tyhjäksi ilman aurinkoenergiaa.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW). Jätä tyhjäksi, jos sinulla ei ole aurinkopaneeleja.",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Aurinkopaneelit – Solcast PV Forecast",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast kytkee päivän 3 ja sitä seuraavien päivien ennustusanturit oletuksena pois päältä: ota ne käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** (*Näytä pois käytöstä olevat entiteetit*) ja kytke päälle *Hourly detail* kohdassa *Forecast attributes breakdown* Solcastin asetuksissa, muuten niitä päiviä suunnitellaan ilman Solcastia.\n\n⚠️ Solcast-anturit, jotka ovat pois päältä, puuttuvat, saatavilla vailla tai ilman tuntikohtaista tietoa: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Solcast PV Forecast -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Esim. sensor.solcast_pv_forecast_forecast_today; seuraavat päivät löytyvät automaattisesti. Jätä tyhjäksi valitaksesi aurinkoennusteen uudelleen."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Aurinkopaneelit – Solcast PV Forecast",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Kaikki tarvittavat Solcast-anturit ovat käytössä.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Solcast PV Forecast -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Esim. sensor.solcast_pv_forecast_forecast_today; seuraavat päivät löytyvät automaattisesti. Jätä tyhjäksi valitaksesi aurinkoennusteen uudelleen."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Aurinkopaneelit – Forecast.Solar",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar luetaan sen aurinkoennusteesta Energy-koontinäkymää varten; tunnit, joita se ei kata, suunnitellaan säaennusteesta ja tallennetusta aurinkohistoriasta; tunti, jolla ei ole kumpaakaan, lasketaan ilman aurinkoa.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Forecast.Solar -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Mikä tahansa sen antureista; saman aurinkolähteen katot Energy-koontinäkymässä lasketaan yhteen. Jätä tyhjäksi valitaksesi aurinkoennusteen uudelleen."
+        }
+      },
+      "solar_helios": {
+        "title": "Aurinkopaneelit – Helios Forecast",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast luetaan sen aurinkoennusteesta Energy-koontinäkymää varten; tunnit, joita se ei kata, suunnitellaan säaennusteesta ja tallennetusta aurinkohistoriasta; tunti, jolla ei ole kumpaakaan, lasketaan ilman aurinkoa.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Helios Forecast -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Esimerkiksi sensor.helios_forecast_power_now. Jätä kenttä tyhjäksi, jos haluat valita aurinkoennusteen uudelleen."
+        }
+      },
+      "weather": {
+        "title": "Sääennuste",
+        "description": "Käytetään yhdessä tallennetun aurinkohistorian kanssa ennustamaan aurinkoylijäämä. Mikä tahansa sääintegraatio, joka tukee `weather.get_forecasts`-palvelua, käy (Met.no, AccuWeather, OpenWeather, ...).",
+        "data": {
+          "hourly_service_entity_id": "Tuntiennuste",
+          "daily_service_entity_id": "Päiväennuste"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Sääentiteetti, joka tukee tuntiennusteita. Pilvisyyttä, UV:tä ja lämpötilaa käytetään arvioimaan aurinkoylijäämää.",
+          "daily_service_entity_id": "Sääentiteetti, joka tukee päiväennusteita. Käytetään tunneille, joita tuntiennuste ei kata."
+        }
+      },
+      "advanced": {
+        "title": "Suunnittelu",
+        "description": "Suunnittelijaa, sääntöjä ja kynnysarvoja ohjataan BattMind-entiteeteistä (kytkimet ja numerot) – nämä ovat tekniset asetukset.",
+        "data": {
+          "days_to_predict": "Suunniteltavat päivät",
+          "cron_interval": "Suunnitteluväli",
+          "dashboard": "Koontinäkymä sivupalkissa",
+          "enable_diagnostic_file_log": "Diagnostiikan tiedostoloki"
+        },
+        "data_description": {
+          "days_to_predict": "Päivien määrä (mukaan lukien tänään), jonka lataussuunnitelma, kulutusennuste ja aurinkoennuste kattavat. Useammat päivät antavat parempia päätöksiä energian varastoinnista, mutta vievät enemmän laskentatehoa ja riippuvat hintaennusteista.",
+          "cron_interval": "Minuutit kunkin suunnitelman tarkistuksen välillä. Suunnitelma lasketaan uudelleen vain, kun hinnat, akun varaustaso tai asetukset ovat muuttuneet.",
+          "dashboard": "Lisää valmiin BattMind-koontinäkymän sivupalkkiin suunnitelmalla, hinnoilla, historialla ja kaikilla tämän instanssin asetuksilla. Sen kortit tulevat BattMindin mukana: HACS-kortteja ei tarvita.",
+          "enable_diagnostic_file_log": "Kirjoittaa yksityiskohtaisen lokin tiedostoon battmind_{prefix}.log asetuskansioon (2 MB per tiedosto, 3 kiertoa). Vianetsintään."
+        }
+      },
+      "database": {
+        "title": "Tietojen tallennus",
+        "description": "Kuinka paljon historiaa BattMind säilyttää. Enemmän historiaa antaa vakaampia ennusteita, mutta sopeutuu muutoksiin hitaammin.",
+        "data": {
+          "power_values_db_data_to_save": "Kulutushistoria",
+          "solar_available_db_data_to_save": "Aurinkohistoria säätyypeittäin",
+          "kwh_avg_prices_db_data_to_save": "Hintahistoria",
+          "charging_history_db_data_to_save": "Latauksen historia"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Päivien määrä tunnittaista kulutusta, joka säilytetään kulutusennustetta varten. Vähintään 28 päivällä ennuste voi käyttää samaa viikonpäivää (oletus 56 päivää = 8 viikkoa).",
+          "solar_available_db_data_to_save": "Aurinkoylijäämän mittausten määrä, joka säilytetään tunnittain ja sääpisteen mukaan.",
+          "kwh_avg_prices_db_data_to_save": "Hintapäivien määrä, joka säilytetään. Käytetään varahintoina, kun hintaintegraatio on offline-tilassa.",
+          "charging_history_db_data_to_save": "Latushistorian kuukausien määrä, joka säilytetään (näytetään historiassa ja käytetään akun kustannukseen)."
+        }
+      },
+      "restore_backup": {
+        "title": "Palauta varmuuskopiosta",
+        "description": "BattMind-varmuuskopioita löytyi kansiosta **battmind_backups** (kirjoitettu Vienti-toiminnolla (Vie tiedot) ja kun BattMind-laite poistetaan).\n\nValitse yksi palautettavaksi nimellä **{prefix}**: sen asetuksia käytetään oletuksina seuraavilla sivuilla, ja tietokannat ja asetukset palautetaan ensimmäisellä käynnistyksellä.",
+        "data": {
+          "backup": "Palauta"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Anna nimi.",
+      "battery_required": "Valitse yksi BattMindin kotiakuista.",
+      "invalid_hours": "Käytä 0,25–24 tuntia, 0,25 tunnin askelin.",
+      "invalid_window": "Käytä kellonaikaa, kuten 22:00.",
+      "invalid_min_run": "Käytä 0–720 minuuttia.",
+      "invalid_power": "Käytä yli 0 ja enintään 100 kW.",
+      "power_entities_exist": "Tämän etuliitteen suunnitellun kustannuksen ja energian entiteetit ovat jo olemassa jostain muusta. Nimeä tai poista ne ensin.",
+      "invalid_max_starts": "Käytä 0–10 (0 = ei rajaa).",
+      "window_too_short": "Aikaväli on lyhyempi kuin käyttöaika.",
+      "price_sensor_required": "Valitse tämä anturi. Jos sinulla ei ole sitä, lähetä uudelleen ilman sitä palataksesi hintapalveluihin.",
+      "price_sensor_not_chosen": "Pakollista hinta-anturia ei valittu. Poista valinta palvelusta, jolla ei ole anturia, tai pidä se ja valitse anturi sen sivulla.",
+      "solcast_check_again": "Osa valitun Solcastin antureista ei ole valmiita (katso luettelo). Lähetä uudelleen jatkaaksesi silti.",
+      "forecast_wrong_source": "Tämä anturi ei ole valitusta aurinkoennusteesta. Valitse toinen anturi tai tyhjennä kenttä valitaksesi ennusteen uudelleen.",
+      "forecast_sensor_missing": "Anturia ei valittu. Valitse aurinkoennuste uudelleen tai Ei ennustetta.",
+      "detection_recorder": "Ehdotuksia ei voitu tehdä: recorder ei ole käynnissä, joten historiaa ei ole. Nykyiset arvot säilytetään.",
+      "detection_timeout": "Historian lukeminen kesti liian kauan. Nykyiset arvot säilytetään; ruksi *Tunnista uudelleen* yrittääksesi uudelleen.",
+      "detection_error": "Historiaa ei voitu lukea. Nykyiset arvot säilytetään; ruksi *Tunnista uudelleen* yrittääksesi uudelleen.",
+      "detection_data": "Antureilla ei ole käytettävää historiaa (tai se on liian lyhyt). Nykyiset arvot säilytetään.",
+      "detection_unit": "Tehoanturilla on tuntematon yksikkö (ei W, kW …), joten historiaa ei voi verrata. Nykyiset arvot säilytetään.",
+      "detection_entities": "Valitse ensin anturit.",
+      "invalid_prefix": "Käytä 1-50 pientä kirjainta, numeroa tai alaviivaa. Aloita kirjaimella.",
+      "prefix_in_use": "Toinen BattMind-merkintä käyttää jo tätä etuliitettä.",
+      "prefix_entities_exist": "Entiteetit tällä etuliitteellä ovat jo olemassa (esim. PyScript-versiosta). Valitse toinen etuliite, jotta molemmat voivat olla käynnissä samaan aikaan.",
+      "min_above_max": "Vähimmäistason täytyy olla alempi kuin enimmäistaso.",
+      "invalid_icon": "Käytä kuvakkeen nimeä, kuten mdi:home-battery.",
+      "invalid_efficiency_curve": "Käytä objektia, joka yhdistää tehon yli 0 W hyötysuhteeseen yli 0 ja enintään 100 prosenttia.",
+      "price_unit_subunit": "Tämä anturi antaa hinnan sentteinä tai penceinä (tai Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot ja Nord Pool -palveluissa per MWh tai per Wh sekä Energy Price Forecast -palvelussa per Wh). Valitse anturi, jonka hinta on per kWh valuutassa (esim. EUR/kWh). Wattcastin hinta-anturin on annettava ct/kWh; mikä tahansa muu yksikkö on sille väärin.",
+      "price_sensor_not_retail": "Tämä ei ole vähittäishinta-anturi. Valitse Energy Price Forecastin vähittäishinta-anturi ostohinnaksi (tukkuhinta on myyntihinta).",
+      "price_sensor_not_wholesale": "Tämä on vähittäishinta-anturi. Valitse Energy Price Forecastin tukkuhinta-anturi myyntihinnaksi (vähittäishinta on korkeampi kuin myynnistä maksettava).",
+      "price_sensor_forecast_only": "Tällä anturilla ei ole julkaistuja hintoja tänään juuri nyt, vain ennuste. Jos Energy Price Forecast ei julkaise hintoja markkinallesi (esim. Suomi tai Iso-Britannia), aseta Nord Pool- tai ENTSO-e-anturi kohtaan “Own price source” Energy Price Forecastissa (ostohinnalle valitse myös “Own formula” kohdassa “Retail price”, sillä arvio ei käytä omaa hintalähdettä) ja valitse anturi uudelleen. Muuten yritä uudelleen, kun hinnat on julkaistu.",
+      "price_sensor_no_published": "Tällä anturilla on hintarivejä, mutta yksikään niistä ei ole julkaistu, joten se ei todennäköisesti ole integraation hinta-anturi (tai sen attribuutit eroavat odotetusta). Valitse integraation hinta-anturi; Wattcastille hinta-anturi ja ennusteanturi (eivät saa olla vaihdettu). Jos anturi on juuri käynnistynyt, yritä uudelleen, kun hinnat on julkaistu.",
+      "price_sensor_no_rows": "Tällä anturilla ei ole hintarivejä, joten se ei ole integraation hinta-anturi (esim. Home Assistantin oma Nord Pool -integraatio ei sisällä niitä). Valitse integraation hinta-anturi.",
+      "price_sensor_not_exchange": "Tämä EPEX Spot -anturi saa hintansa lähteestä, joka ei anna pörssihintaa (Tibber antaa oman kokonaishintansa, Energyforecast.de ennusteen). Valitse toisen lähteen anturi, esim. Awattar, ENTSO-E tai Energy-Charts.",
+      "price_sensor_same_sensor": "Myyntihinnan on oltava eri anturi kuin ostohinnan. Valitse anturi markkinahinnalla (ilman arvonlisäveroa ja kustannuksia) tai Octopus Energyllä myynnin taksat.",
+      "price_sensor_wrong_role": "Tämä anturi ei kuulu tähän kenttään: EPEX Spotissa ostohinta on anturi “Total Price” ja myyntihinta “Market Price”; Octopus Energyssä ostohinta on sähkön tuonnin tapahtuma ja myyntihinta viennin tapahtuma, ja päivän on täsmättävä (nykyinen tai seuraava päivä).",
+      "price_currency_mismatch": "Tämä anturi on eri valuutassa kuin muut hinta-anturit. Käytä hinta-antureita yhdessä valuutassa (tai poista toisen hintapalvelun valinta).",
+      "no_price_provider": "Valitse vähintään yksi hintapalveluntarjoaja.",
+      "price_provider_country": "Valitulla hintapalvelulla ei ole hintoja tässä maassa. Strømligning toimii vain Tanskassa, ja Energi Data Service Tanskassa, Norjassa, Ruotsissa, Suomessa, Virossa, Latviassa, Liettuassa, Ranskassa, Alankomaissa, Belgiassa, Itävallassa, Saksassa ja Luxemburgissa. Valitse palvelu, jolla on hintoja tässä maassa, esimerkiksi Energy Price Forecast (suurin osa Euroopasta). Spot-ennustusintegraatiot: Spot Forecast Saksassa, Luxemburgissa, Alankomaissa ja Norjassa, Elprisprognos Ruotsissa ja Wattcast Suomessa, Virossa, Latviassa ja Liettuassa. EPEX Spot ja GE-Spot: suurin osa Euroopasta (GE-Spot myös Australia ja USA), Octopus Energy: Iso-Britannia, Nord Pool: Tanska, Norja, Ruotsi, Suomi, Baltia, Ranska, Alankomaat, Belgia, Itävalta ja Saksa.",
+      "price_provider_no_forecast": "Yksikään valituista hintapalveluista ei anna hintaennustetta, joten suunnittelu voisi käyttää vain tämän päivän ja huomisen hintoja. Valitse myös toinen hintapalvelu.",
+      "production_required": "Aurinkoennuste vaatii aurinkosähkön tuotannon anturin.",
+      "phase_sensor_required": "Valitse vaiheanturi jokaiselle vaiheelle, kun pääsulake on suojattu.",
+      "fuse_below_margin": "Sulakkeen täytyy olla suurempi kuin marginaali."
+    },
+    "abort": {
+      "no_battery": "Lisää ensin kotiakku: joustavan kuorman suunnitelma tehdään BattMind-kotiakun sähkön hintojen perusteella.",
+      "already_configured": "On jo määritetty",
+      "site_exists": "Pääsulake on jo lisätty: muuta sitä sen omasta Määritä-kohdasta."
+    }
+  },
+  "options": {
+    "step": {
+      "flexible_load": {
+        "title": "Joustava kuorma",
+        "description": "Muuta joustavaa kuormaa **{prefix}** (entiteetin etuliite pysyy). Merkintä ladataan uudelleen, kun tallennat, ja suunnitelma tehdään uudelleen.",
+        "data": {
+          "name": "Nimi",
+          "battery_entry_id": "Hinnat lähteestä",
+          "hours": "Käyttöaika aikavälillä",
+          "window_start": "Aikavälin alku",
+          "window_end": "Aikavälin loppu",
+          "min_run_minutes": "Vähimmäiskäyttöaika",
+          "contiguous": "Yhdessä jaksossa",
+          "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä",
+          "running_entity_id": "Käyntianturi (valinnainen)",
+          "power_kw": "Teho kW:na (valinnainen)"
+        },
+        "data_description": {
+          "name": "Näkyy laitteen nimenä, esimerkiksi Poolpumppu.",
+          "battery_entry_id": "Kotiakku, jonka sähkön hintoja käytetään (vain julkaistut hinnat, hyvityksineen). Ilman niitä ei ole suunnitelmaa, ja binäärianturi pysyy pois päältä.",
+          "hours": "Kuinka kauan kuorman täytyy käydä kussakin aikavälissä (0,25 ja 24 tunnin välillä, 0,25 tunnin askelin).",
+          "window_start": "Milloin aikaväli alkaa joka päivä. Sama alku ja loppu tarkoittaa koko vuorokautta.",
+          "window_end": "Kun ikkuna päättyy. Lopetusaika ennen alkuaikaa ylittää keskiyön (esim. 22:00–06:00).",
+          "min_run_minutes": "Kun käynnistys on alkanut, käynti kestää vähintään tämän ajan, myös kun sen jälkeisiä hintoja ei vielä tiedetä. 0 = ei vähimmäisaikaa.",
+          "contiguous": "Aja kaikki tunnit yhtenä jaksona.",
+          "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä. 0 = ei rajaa.",
+          "running_entity_id": "Kytkin, binäärianturi, input_boolean tai valo, joka on päällä kuorman käydessä: aika, jolloin se on päällä, lasketaan käyntiajaksi. Ilman sitä lasketaan aika, jolloin binäärianturi Käynnistä nyt on päällä.",
+          "power_kw": "Kuorman teho sen käydessä. Sen avulla BattMind näyttää jäljellä olevien käyntien suunnitellun kustannuksen ja energian. Suunnitelma ei muutu. Jätä tyhjäksi, jos ei ole."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Aurinkoennuste",
+        "description": "Mitä aurinkoennustetta käytät? Ilman aurinkopaneeleita tai ennustetta valitse Ei ennustetta.\n\n🧪 = ei vielä vahvistettu oikeilla tiedoilla. Voit silti valita sen: vertaa ennustetta koontinäkymässä asennuksen jälkeen.",
+        "data": {
+          "solar_forecast_source": "Aurinkoennuste"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Aurinkoennuste",
+        "description": "Mitä aurinkoennustetta käytät? Ilman aurinkopaneeleita tai ennustetta valitse Ei ennustetta.\n\n🧪 = ei vielä vahvistettu oikeilla tiedoilla. Voit silti valita sen: vertaa ennustetta koontinäkymässä asennuksen jälkeen.\n\n**{stored_sensor}** on valittu nyt, mutta sitä ei tunnisteta yhdeksi näistä ennusteista. Valitse käytettävä ennuste.",
+        "data": {
+          "solar_forecast_source": "Aurinkoennuste"
+        }
+      },
+      "init": {
+        "title": "BattMind",
+        "description": "Valitse, mitä muutetaan. Integraatio ladataan uudelleen, kun tallennat.",
+        "menu_options": {
+          "menu_general": "Yleiset",
+          "menu_battery": "Kotiakku",
+          "menu_grid_fuse": "Pääsulake",
+          "menu_consumption": "Talon kulutus",
+          "menu_prices": "Sähkön hinnat",
+          "menu_solar": "Aurinkopaneelit, sää ja myrskyvaroitus",
+          "menu_advanced": "Suunnittelu ja tietojen tallennus",
+          "menu_notifications": "Push-ilmoitukset",
+          "backup": "Varmuuskopio (vienti / tuonti)"
+        }
+      },
+      "price_provider": {
+        "title": "Sähkön hinnat",
+        "description": "Valitse yksi tai useampi.\n\n**Usean valinnan kanssa,** kukin tunti käyttää ensimmäistä tässä järjestyksessä olevaa, jolla on hinta (todellinen hinta menee aina ennusteen edelle):\n{priority}\n\n🧪 Ei vielä vahvistettu oikeilla tiedoilla maassa {country}. Voit silti valita sen: tarkista hinnat asennuksen jälkeen.\n\n**Ei saatavilla maassa {country}:** {unavailable}\nMaa asetetaan kohdassa Yleiset.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Hinnat ja ennuste",
+            "description": "Nämä voivat antaa ennusteen. Osa vaatii, että se on käytössä omassa integraatiossaan.",
+            "data": {
+              "providers": "Palveluntarjoajat"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Vain hinnat (tänään ja huomenna)",
+            "description": "Ei ennustetta: valitse myös vähintään yksi kohdassa Hinnat ja ennuste.",
+            "data": {
+              "providers": "Palveluntarjoajat"
+            }
+          }
+        }
+      },
+      "general": {
+        "title": "Yleiset",
+        "data": {
+          "language": "Kieli",
+          "price_country": "Maa",
+          "dashboard_icon": "Sivupalkin kuvake"
+        },
+        "data_description": {
+          "language": "Kieli, jota käytetään entiteettien nimissä, yleiskatsauksessa, latushistoriassa, lataussäännössä ja ilmoituksissa.",
+          "price_country": "Maa, jolle sähkön hinnat koskevat. Se määrittää, mitä hintapalveluja voi valita. Jos valitulla palvelulla ei ole hintoja tässä maassa, hintasivut seuraavat, jolloin voit valita uudelleen.",
+          "dashboard_icon": "Koontinäkymän kuvake sivupalkissa, esim. mdi:home-battery. Jätä tyhjäksi oletuskuvake."
+        }
+      },
+      "battery_entities": {
+        "title": "Kotiakku – anturit",
+        "description": "Anturit, joista BattMind lukee kotiakun / vaihtosuuntaajan tiedot.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Akun varaustaso",
+          "powerwall_watt_flow_entity_id": "Akun tehovirta",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Anturi, jossa on kotiakun varaustaso prosentteina (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Anturi akkuun tulevalle/siitä lähtevälle teholle (W tai kW). Odotettu: positiivinen purettaessa, negatiivinen ladattaessa. Vinkki: estä akun purku, kun sähköauto latautuu.",
+          "battery_temperature_entity_id": "Valinnainen lämpötila-anturi. Kun se on määritetty, BattMind pysäyttää akun turvallisen alueen ulkopuolella tai kun anturi ei ole saatavilla."
+        }
+      },
+      "battery_specs": {
+        "title": "Kotiakku – tekniset tiedot",
+        "description": "Käytetään muuntamaan %:n ja kWh:n välillä, rajoittamaan suunnitelmaa ja laskemaan, mitä akussa olevan energian hinta on.",
+        "data": {
+          "powerwall_battery_size": "Käytettävissä oleva koko",
+          "powerwall_battery_level_min": "Vähimmäistaso",
+          "powerwall_battery_level_max": "Enimmäistaso",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Suurin latausteho",
+          "powerwall_discharging_power": "Suurin purkuteho",
+          "powerwall_charge_discharge_loss": "Lataus-/purkuhäviö",
+          "use_charge_discharge_loss_from_history": "Käytä mitattua häviötä",
+          "battery_charging_efficiency_curve": "Latauksen hyötysuhdekäyrä (valinnainen)",
+          "battery_discharging_efficiency_curve": "Purun hyötysuhdekäyrä (valinnainen)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Kotiakun käytettävissä oleva kapasiteetti.",
+          "powerwall_battery_level_min": "BattMind ei koskaan suunnittele tämän tason alapuolelle (varaus, jonka pidät akussa).",
+          "powerwall_battery_level_max": "BattMind ei koskaan suunnittele latausta tämän tason yläpuolelle.",
+          "battery_temperature_min": "Lopeta lataus ja purku tämän lämpötilan alapuolella. Käytä akun valmistajan rajaa.",
+          "battery_temperature_max": "Lopeta lataus ja purku tämän lämpötilan yläpuolella. Käytä akun valmistajan rajaa.",
+          "powerwall_charging_power_limit": "Suurin teho, jolla akku latautuu. Käytetään laskemaan, kuinka monta kWh voidaan ladata tunnissa.",
+          "powerwall_discharging_power": "Suurin teho, jolla akku purkautuu. Rajoittaa, kuinka paljon voidaan myydä tunnissa.",
+          "powerwall_charge_discharge_loss": "Kierrätyshäviö murto-osana: 0,1 = 10 % häviö. Lisätään akussa olevan energian hintaan.",
+          "use_charge_discharge_loss_from_history": "Käytä sen sijaan Analyysi-sivulla mitattua kierrätyshäviötä (käytetään, kun siellä mitatut päivät ovat ladanneet 6 täyttä sykliä).",
+          "battery_charging_efficiency_curve": "Kartoita AC-latausteho wateina hyötysuhteeseen prosentteina, esim. 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoloi pisteiden välillä. Jätä tyhjäksi, jolloin BattMind mittaa käyrän itse (kierrätyshäviötä käytetään, kunnes mittauksia on tarpeeksi).",
+          "battery_discharging_efficiency_curve": "Kartoita AC-purkausteho wateina hyötysuhteeseen prosentteina, esim. 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoloi pisteiden välillä. Jätä tyhjäksi, jolloin BattMind mittaa käyrän itse (kierrätyshäviötä käytetään, kunnes mittauksia on tarpeeksi)."
+        }
+      },
+      "battery_actions": {
+        "title": "Kotiakku – ohjattavat tilat",
+        "description": "BattMind suunnittelee näillä akkutiloilla (anturi Powerwall-toiminto). Jos invertterisi ei osaa jotain tilaa, valitse se tässä. BattMind ei silloin suunnittele sitä koskaan, ja sitä tarvitsevat säännöt kytketään pois. Normaali käyttö (discharge_allowed) ja lämpötilan turvapysäytys käytetään aina. Jätä kaikki valitsematta, jos akku osaa jokaisen tilan.",
+        "data": {
+          "unsupported_actions": "Tilat, joita akku ei voi ajaa"
+        },
+        "data_description": {
+          "unsupported_actions": "Verkkolataus: verkkolatauksen säännöt ovat pois päältä (halvimmat jaksot, kalleimmat jaksot, tarvittu ennen enimmäistasoa, negatiiviset hinnat, osto myyntiin). Pakotettu purku: myynti akusta on pois päältä (voiton maksimointi, ylimääräisten kWh:n myynti, ennen aurinkoa, osto myyntiin); vanha energia vain käytetään, ei myydä. Vain aurinkolataus: energian säilyttäminen myöhempään on pois päältä (vain voitto, priorisointi energian kustannuksella, voiton maksimointi). Estä aurinkolataus: aurinkolatauksen optimointi on pois päältä. Kytkimet säilyttävät arvonsa, mutta lasketaan pois päältä olevaksi."
+        }
+      },
+      "grid_fuse": {
+        "title": "Pääsulake",
+        "description": "Miten tämä akku on pääsulakkeen takana. Sulake, marginaali ja vaihe-anturit asetetaan BattMindin **Pääsulake**-kohdassa (Lisää integraatio → BattMind → Pääsulake), jonka kaikki akut jakavat. Anturi *Verkkolatauksen raja* näyttää suurimman tehon, jonka akku saa ottaa verkosta juuri nyt. Automaatiosi lataa sen mukaan (blueprintissä: `grid_charge_power`); kun se on 0, blueprint ajaa *Vain aurinkolataus* verkkolatauksen sijaan. Suunnitelma ei muutu sen takia.\n\nIlman suojattua pääsulaketta anturi näyttää suurimman latausvirran.",
+        "data": {
+          "grid_battery_phases": "Akku lataa vaiheilla",
+          "grid_min_power": "Pienin latausteho"
+        },
+        "data_description": {
+          "grid_battery_phases": "Kolme vaihetta (sama virta kussakin), tai se yksi vaihe, jolla yksivaiheinen vaihtosuuntaaja on.",
+          "grid_min_power": "Tämän tehon alapuolella raja on 0, eikä akku lataudu verkosta (monet invertterit eivät voi ladata hyvin pienellä teholla)."
+        }
+      },
+      "site": {
+        "title": "Pääsulake",
+        "description": "Talon pääsulake, jonka kaikki BattMind-akut jakavat. Kun **Suojaa pääsulake** on päällä, jokaisen akun anturi *Verkkolatauksen raja* näyttää suurimman tehon, jonka se saa ottaa verkosta juuri nyt, jotta akut yhdessä pysyvät sulakkeen sisällä (tila jaetaan niiden latausteholla), ja Cable Juice Plannerin verkkoliitäntä käyttää tätä sulaketta, marginaalia, jännitettä ja näitä vaihe-antureita omien sijaan. Kun se on pois päältä, mitään ei rajoiteta ja Cable Juice Planner käyttää omia asetuksiaan.",
+        "data": {
+          "fuse_protection": "Suojaa pääsulake",
+          "fuse_l1": "Pääsulake L1",
+          "fuse_l2": "Pääsulake L2",
+          "fuse_l3": "Pääsulake L3",
+          "margin": "Marginaali",
+          "voltage": "Vaihejännite",
+          "phase_l1_entity_id": "Vaiheanturi L1",
+          "phase_l2_entity_id": "Vaiheanturi L2",
+          "phase_l3_entity_id": "Vaiheanturi L3",
+          "home_battery_priority": "Kotiakun prioriteetti",
+          "grid_available_entity_id": "Verkko saatavilla (saarikäyttö)",
+          "offgrid_limit": "Saarikäytön raja"
+        },
+        "data_description": {
+          "fuse_protection": "Rajoittaa jokaisen akun verkkolatauksen ja Cable Juice Plannerin autot pääsulakkeen miinus marginaali. Vaatii vaihe-anturin jokaiselle vaiheelle.",
+          "fuse_l1": "Vaiheen pääsulake (A).",
+          "fuse_l2": "Vaiheen pääsulake (A).",
+          "fuse_l3": "Vaiheen pääsulake (A).",
+          "margin": "Virta, joka jätetään vapaaksi sulakkeen alapuolelle kussakin vaiheessa (A).",
+          "voltage": "Käytetään virran ja tehon väliseen muuntamiseen.",
+          "phase_l1_entity_id": "Pääjohdon mittarin vaiheen virta (A, mA), teho (W, kW) tai näennäisteho (VA, kVA, mVA) (esim. HAN/P1-lukija). Energiayksikön (Wh, kWh) tai loistehoyksikön (var, kvar) anturi ei ole lukema. Ilman lukemaa viimeisen 5 minuutin ajalta raja on 0.",
+          "phase_l2_entity_id": "Pääjohdon mittarin vaiheen virta (A, mA), teho (W, kW) tai näennäisteho (VA, kVA, mVA) (esim. HAN/P1-lukija). Energiayksikön (Wh, kWh) tai loistehoyksikön (var, kvar) anturi ei ole lukema. Ilman lukemaa viimeisen 5 minuutin ajalta raja on 0.",
+          "phase_l3_entity_id": "Pääjohdon mittarin vaiheen virta (A, mA), teho (W, kW) tai näennäisteho (VA, kVA, mVA) (esim. HAN/P1-lukija). Energiayksikön (Wh, kWh) tai loistehoyksikön (var, kvar) anturi ei ole lukema. Ilman lukemaa viimeisen 5 minuutin ajalta raja on 0.",
+          "home_battery_priority": "Lataavatko kotiakut verkosta vai Cable Juice Plannerin autot ensin virran. Kotiakku ensin: akku saa virran ladattavilta autoilta, jotka silloin rajoitetaan. Kiireelliset autot ensin: auto, joka on päivittäisen vähimmäismäärän alapuolella tai jolla on pian matka, tulee ennen akkua. Autot ensin: akku saa vain sen, minkä autot jättävät.",
+          "grid_available_entity_id": "Valinnainen: binäärianturi, joka on päällä, kun verkko on paikalla, ja pois, kun se on poissa (mallianturi voi kääntää vian tai verkon ulkopuolisen anturin). Vain nimenomainen pois lasketaan: unavailable tai unknown ei muuta mitään. Cable Juice Planner käyttää sitä, ja se näytetään pääsulakkeen antureissa; BattMind itse ei muuta mitään.",
+          "offgrid_limit": "Suurin virta vaihetta kohden (A), jonka Cable Juice Plannerin autot saavat vetää verkon ollessa poissa: se, mitä invertterin varalähtö voi antaa, vähennettynä talon omalla tarpeella. Kun yllä oleva anturi on pois, autot saavat vetää enintään tämän, kun se on pienempi kuin pääsulake. 0 = ei saarirajaa. Cable Juice Planner käyttää sitä, ja se näytetään pääsulakkeen antureissa; BattMind itse ei muuta mitään."
+        }
+      },
+      "consumption": {
+        "title": "Talon kulutus",
+        "description": "BattMind tallentaa kulutuksen tunneittain ja ennustaa, kuinka paljon akun pitää kattaa seuraavina päivinä.\n\nLöydetyt Cable Juice Planner -laturit: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Talon kulutus",
+          "ignore_consumption_from_entity_ids": "Jätä kulutus huomioimatta lähteistä",
+          "ignore_cjp_chargers": "Jätä Cable Juice Planner -laturit huomioimatta"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Anturi talon kulutukselle (W/kW) – ei verkosta otettu teho. Historiaa käytetään kulutuksen ennustamiseen tunneittain.",
+          "ignore_consumption_from_entity_ids": "Tehoanturit, jotka vähennetään talon kulutuksesta, esim. sähköauton laturit, joita akun ei pidä kattaa.",
+          "ignore_cjp_chargers": "Vähentää Cable Juice Plannerin autojen laturien latausteho talon kulutuksesta, myös myöhemmin lisätyille autoille. Laturi, joka on myös yllä olevassa listassa, vähennetään vain kerran. Kytke pois, jos talon kulutusanturi ei sisällä latureita."
+        }
+      },
+      "detection_review": {
+        "title": "Tarkista akun ja kulutuksen asetukset",
+        "description": "Ehdotettu akun ja talon kulutusanturien tallennetusta historiasta niin pitkältä kuin tarpeen. Tarkista luvut – voit muuttaa kaiken.\n\nSulkeissa: h = tunnit yhtäjaksoista dataa, n = verrattuja akun kytkentöjä ja kuinka kauas historiaan löydettiin.\n\n✅ = päällä, ⬜ = pois, ❔ = ei voitu määrittää (myös kun lataus ja purku eivät viittaa samantyyppiseen anturiin): nykyinen arvo säilytetään. Mitään ei haeta uudelleen, kun anturit eivät muutu; ruksi *Tunnista uudelleen* tehdäksesi sen.\n\n**Akun tehon etumerkki** {invert_mark} ({invert_window})\nAkun varaustaso meni tasosta {soc_start} tasoon {soc_end} %, kun akun keskimääräinen teho oli {power_avg} W. Nouseva taso positiivisella teholla tarkoittaa, että positiivinen = lataus: ruksi *Käännä tehovirta* päälle.\n\n**Kulutus sisältää latauksen** {charging_mark} ({charging_window})\nAkun latauksen alkaessa tai loppuessa talon kulutus oli {c_charging} W, kun se latasi {p_charging} W, verrattuna {c_idle_charging} W juuri ennen tai jälkeen, kun se oli joutilaana. Noin latausvirran suuruinen askel tarkoittaa, että se sisältyy; ei askelta tarkoittaa, ettei sisälly.\n\n**Kulutus sisältää purun** {discharging_mark} ({discharging_window})\nAkun purun alkaessa tai loppuessa talon kulutus oli {c_discharging} W, kun se purki {p_discharging} W, verrattuna {c_idle_discharging} W juuri ennen tai jälkeen, kun se oli joutilaana. Noin purkutehon suuruinen lasku tarkoittaa, ettei se sisälly; ei laskua tarkoittaa, että se sisältyy (jos talo kuluttaa vähintään yhtä paljon kuin akku antaa).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Käännä tehovirta",
+          "power_consumption_entity_id_include_powerwall_charging": "Sisältää akun latauksen",
+          "power_consumption_entity_id_include_powerwall_discharging": "Sisältää akun purun",
+          "redetect": "Tunnista uudelleen"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Ota käyttöön, jos anturisi on positiivinen latauksessa ja negatiivinen purussa.",
+          "power_consumption_entity_id_include_powerwall_charging": "Ota käyttöön, jos kulutusanturi sisältää akun lataamiseen käytetyn tehon.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Ota käyttöön, jos kulutusanturi sisältää jo akun kattaman kulutuksen.",
+          "redetect": "Katsoo recorderia uudelleen kolmen anturin osalta ja asettaa löydetyt arvot yllä oleviin asetuksiin. Mitään ei tallenneta, ennen kuin jatkat ilman sitä."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Anturit [Energi Data Service]({eds_url}) -integraatiosta. Ota Carnot (AI-hintaennuste) käyttöön Energi Data Servicessa, jotta suunnittelu ulottuu julkaistujen hintojen ulkopuolelle.",
+        "data": {
+          "energidataservice_buy_entity_id": "Ostohinta",
+          "energidataservice_sell_entity_id": "Myyntihinta (valinnainen)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "Energi Data Service -anturi kokonaishinnalla tariffit mukaan lukien (attribuutit raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "Erillinen Energi Data Service -anturi myyntihinnalle. Tyhjä = käytetään ostohintaa miinus tariffit."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Energy Price Forecast -integraation anturit (hinnat ja ennusteet suurimmassa osassa Eurooppaa). Valitse sen vähittäishinta-anturi ostohinnaksi: se antaa tämän päivän ja huomisen julkaistut hinnat sekä niiden jälkeisen ennusteen. Valitse sen tukkuhinta-anturi myyntihinnaksi. Hintojen on oltava per kWh valuutassa (ei sentteinä tai penceinä); MWh-hinta muunnetaan kWh:ksi.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Ostohinta (vähittäishinta-anturi)",
+          "energypriceforecast_sell_entity_id": "Myyntihinta"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "Energy Price Forecast -anturi vähittäishinnalla, mukaan lukien toimittajan marginaali, verot ja verkkomaksu. Energy Price Forecastissa se on “Current retail price”, joka on olemassa vain, kun vähittäishinnoittelu (“Estimate” tai “Own formula” kohdassa “Retail price”) on päällä siellä",
+          "energypriceforecast_sell_entity_id": "Energy Price Forecast -anturi tukkuhinnalla. Myyntihinta on tämä hinta vähennettynä myyntimaksulla (vähittäishinta on korkeampi kuin myynnistä maksettava, joten sitä ei käytetä myyntihintana). Energy Price Forecastissa se on “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "Spot Forecast -integraation hinta-anturi (spot-hinnat ja 6 päivän ennuste Saksalle, Luxemburgille, Alankomaille ja Etelä-Norjalle). Se antaa tukkuhinnan ilman arvonlisäveroa, verkkomaksuja ja toimittajan marginaalia: ostohinta muodostetaan siitä arvonlisäverolla ja lisämaksulla, jonka syötät maksusivulla. Valitse vyöhykkeesi anturi “Price”. Hinnan on oltava EUR/kWh.",
+        "data": {
+          "spotforecast_buy_entity_id": "Hinta-anturi"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "Spot Forecast -anturi hinnalla (sen entiteetti päättyy _price). Se sisältää tämän päivän ja huomisen julkaistut hinnat sekä niiden jälkeisen ennusteen."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "Elprisprognos-integraation ennusteanturi (spot-hinnat ja 7 päivän ennuste Ruotsin vyöhykkeille SE1–SE4). Se antaa spot-hinnan ilman arvonlisäveroa: ostohinta muodostetaan siitä arvonlisäverolla ja lisämaksulla, jonka syötät maksusivulla. Elprisprognosin omaa arvonlisäveroa ja lisäkustannuksia ei käytetä.",
+        "data": {
+          "elprognos_buy_entity_id": "Ennusteanturi"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "Elprisprognos-anturi “Elpris prognos SE3”. Sen attribuutti sisältää tämän päivän ja huomisen julkaistut hinnat sekä niiden jälkeisen ennusteen."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "Wattcast-integraation anturit (spot-hinnat ja 7 päivän ennuste Suomelle, Virolle, Latvialle ja Liettualle). Ne antavat hinnan ct/kWh ilman arvonlisäveroa, verkkomaksuja ja toimittajan marginaalia: ostohinta muodostetaan siitä arvonlisäverolla ja lisämaksulla, jonka syötät maksusivulla. Wattcast on ainoa lähde, joka saa antaa ct/kWh; hinnat luetaan euroina.",
+        "data": {
+          "wattcast_buy_entity_id": "Hinta-anturi (tunti)",
+          "wattcast_forecast_entity_id": "Ennusteanturi"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "Wattcast-anturi “Price (hour)” tai “Price”. Siinä ovat tämän päivän ja huomisen hinnat.",
+          "wattcast_forecast_entity_id": "Wattcast-anturi “Forecast”. Se kertoo, mitkä hinnat on julkaistu (known_until), ja sisältää ennusteen ylihuomisen jälkeisille päiville."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "EPEX Spot -integraation anturit (päivänvaihdon hinnat Saksalle, Itävallalle, Alankomaille, Belgialle, Ranskalle ja muille). Valitse ostohinnaksi sen **Total Price** -anturi (siinä on lisämaksu ja vero, jotka asetit EPEX Spotissa) ja myyntihinnaksi **Market Price** -anturi (pörssihinta). Hintojen on oltava valuutassa per kWh (€/kWh). Se antaa vain tämän päivän ja huomisen, joten valitse myös toinen hintapalvelu, jossa on ennuste. Ei lähteitä Tibber tai Energyforecast.de: niiden hinnat eivät ole pörssihinta.",
+        "data": {
+          "epexspot_buy_entity_id": "Ostohinta (Total Price)",
+          "epexspot_sell_entity_id": "Myyntihinta (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "EPEX Spot -anturi “Total Price”: pörssihinta lisämaksulla ja verolla, jotka asetit EPEX Spotissa.",
+          "epexspot_sell_entity_id": "EPEX Spot -anturi “Market Price”: pörssihinta ilman lisämaksua ja veroa. Myyntihinta on tämä hinta vähennettynä myyntimaksulla."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "GE-Spot-integraation hinta-anturi (päivänvaihdon hinnat Nord Poolilta, ENTSO-E:ltä ja muilta, arvonlisäverosi, tariffisi ja verosi mukaan). Valitse alueesi anturi “Current Price”, jonka hinta on per kWh valuutassa (ei sentteinä tai øreinä). Se antaa tämän päivän ja huomisen (huomisen, kun se on valmis): sen hinta on ostohinta, ja sen markkinahinta (raaka-arvo) on myyntihinta, kun lähteessä sellainen on. Sillä ei ole ennustetta, joten valitse myös toinen hintapalvelu, jossa on ennuste.",
+        "data": {
+          "gespot_buy_entity_id": "Hinta-anturi (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "Alueesi GE-Spot-anturi “Current Price” (entiteetti päättyy alueeseen, esimerkiksi _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "Octopus Energy -integraation taksat (Iso-Britannia, esim. Agile): tapahtumat “Current Day Rates” ja “Next Day Rates” sisältävät puolen tunnin hinnat puntina per kWh arvonlisäverolla. Valitse ostomittarisi nämä kaksi. Jos syötät sähköä verkkoon, valitse myös myyntimittarin nämä kaksi; ilman myyntitariffia myynti ei tuota mitään. Se antaa tämän päivän ja huomisen (huomisen, kun Octopus on julkaissut sen), joten valitse myös toinen hintapalvelu, jossa on ennuste.",
+        "data": {
+          "octopus_buy_entity_id": "Ostohinta: tämän päivän hinnat",
+          "octopus_buy_next_day_entity_id": "Ostohinta: huomisen hinnat",
+          "octopus_sell_entity_id": "Myyntihinta: myynnin tämän päivän hinnat (valinnainen)",
+          "octopus_sell_next_day_entity_id": "Myyntihinta: myynnin huomisen hinnat (valinnainen)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "Octopus Energyn ostomittarin tapahtuma “Current Day Rates”.",
+          "octopus_buy_next_day_entity_id": "Ostomittarin tapahtuma “Next Day Rates”. Se on tyhjä, kunnes huomisen taksat on julkaistu.",
+          "octopus_sell_entity_id": "Myyntimittarin tapahtuma “Current Day Rates” (nimessä on export). Jätä tyhjäksi, jos et syötä sähköä verkkoon.",
+          "octopus_sell_next_day_entity_id": "Myyntimittarin tapahtuma “Next Day Rates”."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Nord Pool -integraation anturit HACS:sta (ei Home Assistantin omaa Nord Pool -integraatiota, sillä siinä ei ole hintarivejä). Valitse ostohinnaksi anturi, jossa on hinta per kWh sisältäen siihen asettamasi arvonlisäveron ja kustannukset, ja myyntihinnaksi toinen anturi ilman arvonlisäveroa ja kustannuksia (pörssihinta): lisää integraatio kahdesti, toinen arvonlisävero pois päältä. Hintojen on oltava per kWh valuutassa (ei sentteinä tai øreinä, ei per MWh). Se antaa tämän päivän ja huomisen, joten valitse myös toinen hintapalvelu, jossa on ennuste.",
+        "data": {
+          "nordpool_buy_entity_id": "Ostohinta (sis. alv)",
+          "nordpool_sell_entity_id": "Myyntihinta (ilman alv:tä)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "Nord Pool -anturi, jonka hinta sisältää alv:n ja omat kustannuksesi.",
+          "nordpool_sell_entity_id": "Nord Pool -anturi ilman arvonlisäveroa ja kustannuksia (pörssihinta). Myyntihinta on tämä hinta vähennettynä myyntimaksulla."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Anturit Strømligning-integraatiosta. Ostohinta on pakollinen; myyntianturit tarvitaan tarkan myyntihinnan laskemiseen.\n\nStrømligning kytkee excl. VAT -anturinsa oletuksena pois päältä, eikä pois päältä oleva anturi ole valittavissa täällä: ota ne ensin käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** (*Näytä pois käytöstä olevat entiteetit*). Hintaennusteet vaativat myös *Include price forecasts for the next week?* -asetuksen Strømligningin asetuksissa.\n\n⚠️ Pois päältä olevat Strømligning-anturit, joita ei voi valita täällä: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Ostohinta",
+          "stromligning_buy_tomorrow_available": "Ostohinta huomenna",
+          "stromligning_buy_forecasts": "Ostohinnan ennusteet",
+          "stromligning_sell_current_price": "Myyntihinta (valinnainen)",
+          "stromligning_sell_tomorrow_available": "Myyntihinta huomenna (valinnainen)",
+          "stromligning_sell_forecasts": "Myyntihinnan ennusteet (valinnainen)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligningin nykyinen hinta sis. alv (esimerkiksi sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti ostohinnalle.",
+          "stromligning_buy_forecasts": "Strømligningin ennusteanturi – käytetään tunneille, joille todellista hintaa ei ole vielä julkaistu.",
+          "stromligning_sell_current_price": "Strømligningin nykyinen hinta ilman arvonlisäveroa myyntiin (esim. 15 min ex_vat -anturi). Ottaa tariffisivun käyttöön.",
+          "stromligning_sell_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti myyntihinnalle.",
+          "stromligning_sell_forecasts": "Strømligningin ennusteanturi myyntihinnalle."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Anturit Strømligning-integraatiosta. Ostohinta on pakollinen; myyntianturit tarvitaan tarkan myyntihinnan laskemiseen.\n\nHintaennusteet vaativat myös *Include price forecasts for the next week?* -asetuksen Strømligningin asetuksissa.\n\n✅ Kaikki tällä sivulla valittavissa olevat Strømligning-anturit ovat käytössä.",
+        "data": {
+          "stromligning_buy_current_price": "Ostohinta",
+          "stromligning_buy_tomorrow_available": "Ostohinta huomenna",
+          "stromligning_buy_forecasts": "Ostohinnan ennusteet",
+          "stromligning_sell_current_price": "Myyntihinta (valinnainen)",
+          "stromligning_sell_tomorrow_available": "Myyntihinta huomenna (valinnainen)",
+          "stromligning_sell_forecasts": "Myyntihinnan ennusteet (valinnainen)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligningin nykyinen hinta sis. alv (esimerkiksi sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti ostohinnalle.",
+          "stromligning_buy_forecasts": "Strømligningin ennusteanturi – käytetään tunneille, joille todellista hintaa ei ole vielä julkaistu.",
+          "stromligning_sell_current_price": "Strømligningin nykyinen hinta ilman arvonlisäveroa myyntiin (esim. 15 min ex_vat -anturi). Ottaa tariffisivun käyttöön.",
+          "stromligning_sell_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti myyntihinnalle.",
+          "stromligning_sell_forecasts": "Strømligningin ennusteanturi myyntihinnalle."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Anturit Strømligning-integraatiosta. Ostohinta on pakollinen; myyntianturit tarvitaan tarkan myyntihinnan laskemiseen.\n\n⚠️ Tältä sivulta ei löytynyt Strømligning-antureita. Ota ensin käyttöön Strømligning-integraatio.",
+        "data": {
+          "stromligning_buy_current_price": "Ostohinta",
+          "stromligning_buy_tomorrow_available": "Ostohinta huomenna",
+          "stromligning_buy_forecasts": "Ostohinnan ennusteet",
+          "stromligning_sell_current_price": "Myyntihinta (valinnainen)",
+          "stromligning_sell_tomorrow_available": "Myyntihinta huomenna (valinnainen)",
+          "stromligning_sell_forecasts": "Myyntihinnan ennusteet (valinnainen)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligningin nykyinen hinta sis. alv (esimerkiksi sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti ostohinnalle.",
+          "stromligning_buy_forecasts": "Strømligningin ennusteanturi – käytetään tunneille, joille todellista hintaa ei ole vielä julkaistu.",
+          "stromligning_sell_current_price": "Strømligningin nykyinen hinta ilman arvonlisäveroa myyntiin (esim. 15 min ex_vat -anturi). Ottaa tariffisivun käyttöön.",
+          "stromligning_sell_tomorrow_available": "Strømligningin ’tomorrow available’ -entiteetti myyntihinnalle.",
+          "stromligning_sell_forecasts": "Strømligningin ennusteanturi myyntihinnalle."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning – tariffit myynnissä",
+        "description": "Myytäessä hinnan tariffit, verot ja toimittajan lisämaksu vähennetään, minkä jälkeen vähennetään myymisen kustannus: myyntimaksu sekä Energinetin nettotariffi ja järjestelmätariffi vielä kerran. Jätä kenttä tyhjäksi, jolloin käytetään 0.\n\nTariffianturit voivat olla pois päältä Strømligningissä, eikä niitä silloin voi valita täällä: ota ne ensin käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** (*Näytä pois käytöstä olevat entiteetit*).\n\n⚠️ Pois päältä olevat Strømligning-anturit, joita ei voi valita täällä: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Siirtotariffi",
+          "stromligning_sell_electricity_tax": "Sähkövero",
+          "stromligning_sell_nettariff": "Verkkotariffi",
+          "stromligning_sell_systemtariff": "Järjestelmätariffi",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Verkkoyhtiön jakelutariffi (siirtotariffi) jaksoittain. Vähennetään, kun myyntihinta lasketaan (päivät ilman tariffia käyttävät saman ajan arvoa viimeisimmästä tunnetusta päivästä).",
+          "stromligning_sell_electricity_tax": "Sähköveron anturi. Vähennetään, kun myyntihinta lasketaan.",
+          "stromligning_sell_nettariff": "Energinetin nettotariffin anturi. Vähennetään myyntihinnasta ja vielä kerran myymisen kustannuksena.",
+          "stromligning_sell_systemtariff": "Järjestelmätariffin anturi. Vähennetään myyntihinnasta ja uudelleen myyntikustannuksena.",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu pörssihintaan. Vähennetään, kun myyntihinta lasketaan."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning – tariffit myynnissä",
+        "description": "Myytäessä hinnan tariffit, verot ja toimittajan lisämaksu vähennetään, minkä jälkeen vähennetään myymisen kustannus: myyntimaksu sekä Energinetin nettotariffi ja järjestelmätariffi vielä kerran. Jätä kenttä tyhjäksi, jolloin käytetään 0.\n\n✅ Kaikki tällä sivulla valittavissa olevat Strømligning-anturit ovat käytössä.",
+        "data": {
+          "stromligning_sell_distribution": "Siirtotariffi",
+          "stromligning_sell_electricity_tax": "Sähkövero",
+          "stromligning_sell_nettariff": "Verkkotariffi",
+          "stromligning_sell_systemtariff": "Järjestelmätariffi",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Verkkoyhtiön jakelutariffi (siirtotariffi) jaksoittain. Vähennetään, kun myyntihinta lasketaan (päivät ilman tariffia käyttävät saman ajan arvoa viimeisimmästä tunnetusta päivästä).",
+          "stromligning_sell_electricity_tax": "Sähköveron anturi. Vähennetään, kun myyntihinta lasketaan.",
+          "stromligning_sell_nettariff": "Energinetin nettotariffin anturi. Vähennetään myyntihinnasta ja vielä kerran myymisen kustannuksena.",
+          "stromligning_sell_systemtariff": "Järjestelmätariffin anturi. Vähennetään myyntihinnasta ja uudelleen myyntikustannuksena.",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu pörssihintaan. Vähennetään, kun myyntihinta lasketaan."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning – tariffit myynnissä",
+        "description": "Myytäessä hinnan tariffit, verot ja toimittajan lisämaksu vähennetään, minkä jälkeen vähennetään myymisen kustannus: myyntimaksu sekä Energinetin nettotariffi ja järjestelmätariffi vielä kerran. Jätä kenttä tyhjäksi, jolloin käytetään 0.\n\n⚠️ Tältä sivulta ei löytynyt Strømligning-antureita. Ota ensin käyttöön Strømligning-integraatio.",
+        "data": {
+          "stromligning_sell_distribution": "Siirtotariffi",
+          "stromligning_sell_electricity_tax": "Sähkövero",
+          "stromligning_sell_nettariff": "Verkkotariffi",
+          "stromligning_sell_systemtariff": "Järjestelmätariffi",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Verkkoyhtiön jakelutariffi (siirtotariffi) jaksoittain. Vähennetään, kun myyntihinta lasketaan (päivät ilman tariffia käyttävät saman ajan arvoa viimeisimmästä tunnetusta päivästä).",
+          "stromligning_sell_electricity_tax": "Sähköveron anturi. Vähennetään, kun myyntihinta lasketaan.",
+          "stromligning_sell_nettariff": "Energinetin nettotariffin anturi. Vähennetään myyntihinnasta ja vielä kerran myymisen kustannuksena.",
+          "stromligning_sell_systemtariff": "Järjestelmätariffin anturi. Vähennetään myyntihinnasta ja uudelleen myyntikustannuksena.",
+          "stromligning_sell_surcharge": "Toimittajan lisämaksu pörssihintaan. Vähennetään, kun myyntihinta lasketaan."
+        }
+      },
+      "price_fees": {
+        "title": "Hyvitys ja maksut",
+        "description": "Summat per kWh valuutassa, jotka muuttavat sitä, mitä lataaminen, myyminen ja akun käyttäminen on arvoltaan.",
+        "data": {
+          "refund": "Hyvitys",
+          "sell_fee": "Myyntimaksu",
+          "spot_vat": "Alv (pörssihinnat)",
+          "spot_surcharge": "Lisämaksu (pörssihinnat)",
+          "powerwall_wear_cost_per_kwh": "Kulumiskustannus"
+        },
+        "data_description": {
+          "refund": "Hyvitys per kWh valtiolta/verkkoyhtiöltä/toimittajalta. Se vähennetään jokaisen ostetun kWh:n hinnasta, ei koskaan myydyn kWh:n. 0, jos ei ole.",
+          "sell_fee": "Maksu per kWh, jonka sähkösi ostaja perii ostamisesta. Vähennetään myyntihinnasta; Energi Data Servicen ja Strømligningin kanssa yhdessä Energinetin netto- ja järjestelmätariffin kanssa, jotka myymisestä myös aiheutuvat.",
+          "spot_vat": "Prosentteina arvonlisävero, joka lisätään spot-hintapalveluiden tukkuhintaan. Ei oletusarvoa: se riippuu maastasi ja sopimuksestasi.",
+          "spot_surcharge": "Mitä lisätään kWh:ta kohden tukkuhintaan arvonlisäverolla: verkkomaksu, verot ja toimittajan marginaali (arvonlisäverolla). Ei oletusarvoa: nollalla ostohinta olisi liian alhainen ja suunnitelma liian optimistinen. Ota se laskustasi. Anna se hintaanturin valuutassa.",
+          "powerwall_wear_cost_per_kwh": "Kulumisen kustannus per kWh, joka otetaan akusta (akun hinta / odotettu elinikä kWh:na). Purun on tuotettava enemmän kuin tämä."
+        }
+      },
+      "solar": {
+        "title": "Aurinkopaneelit",
+        "description": "Valinnainen. Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`. Jätä tyhjäksi ilman aurinkoenergiaa.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW). Jätä tyhjäksi, jos sinulla ei ole aurinkopaneeleja.",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Aurinkopaneelit – Solcast PV Forecast",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\nSolcast kytkee päivän 3 ja sitä seuraavien päivien ennustusanturit oletuksena pois päältä: ota ne käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** (*Näytä pois käytöstä olevat entiteetit*) ja kytke päälle *Hourly detail* kohdassa *Forecast attributes breakdown* Solcastin asetuksissa, muuten niitä päiviä suunnitellaan ilman Solcastia.\n\n⚠️ Solcast-anturit, jotka ovat pois päältä, puuttuvat, saatavilla vailla tai ilman tuntikohtaista tietoa: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Solcast PV Forecast -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Esim. sensor.solcast_pv_forecast_forecast_today; seuraavat päivät löytyvät automaattisesti. Jätä tyhjäksi valitaksesi aurinkoennusteen uudelleen."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Aurinkopaneelit – Solcast PV Forecast",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\n✅ Kaikki tarvittavat Solcast-anturit ovat käytössä.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Solcast PV Forecast -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Esim. sensor.solcast_pv_forecast_forecast_today; seuraavat päivät löytyvät automaattisesti. Jätä tyhjäksi valitaksesi aurinkoennusteen uudelleen."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Aurinkopaneelit – Forecast.Solar",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\nForecast.Solar luetaan sen aurinkoennusteesta Energy-koontinäkymää varten; tunnit, joita se ei kata, suunnitellaan säaennusteesta ja tallennetusta aurinkohistoriasta; tunti, jolla ei ole kumpaakaan, lasketaan ilman aurinkoa.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Forecast.Solar -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Mikä tahansa sen antureista; saman aurinkolähteen katot Energy-koontinäkymässä lasketaan yhteen. Jätä tyhjäksi valitaksesi aurinkoennusteen uudelleen."
+        }
+      },
+      "solar_helios": {
+        "title": "Aurinkopaneelit – Helios Forecast",
+        "description": "Aurinkoenergian kanssa BattMind ennustaa ylijäämän, joka lataa akun ilmaiseksi, voi siirtää aurinkolatauksen halvempiin tunteihin ja kerää `sensor.{prefix}_kwh_charged_by_solar`.\n\nHelios Forecast luetaan sen aurinkoennusteesta Energy-koontinäkymää varten; tunnit, joita se ei kata, suunnitellaan säaennusteesta ja tallennetusta aurinkohistoriasta; tunti, jolla ei ole kumpaakaan, lasketaan ilman aurinkoa.",
+        "data": {
+          "production_entity_id": "Aurinkosähkön tuotanto",
+          "inverter_discharging_power_limit": "Vaihtosuuntaajan tehoraja",
+          "production_price": "Kiinteä myyntihinta aurinkoylijäämälle",
+          "solar_export_limited": "Järjestelmä rajoittaa syöttöä verkkoon",
+          "forecast_entity_id": "Helios Forecast -anturi"
+        },
+        "data_description": {
+          "production_entity_id": "Anturi, jossa on nykyinen aurinkosähkön tuotanto (W/kW).",
+          "inverter_discharging_power_limit": "Invertterin enimmäis-AC-teho. Rajoittaa, kuinka paljon aurinko- ja akkutehoa on käytettävissä samaan aikaan.",
+          "production_price": "Hinta kWh:ta kohden (Home Assistantin valuutassa), jolla myytävä aurinkoylijäämä arvotetaan, esim. sähköyhtiösi kiinteä hinta. Aseta -1, jos haluat käyttää tuntikohtaista myyntihintaa.",
+          "solar_export_limited": "Kytke päälle, jos invertterissä on nollaviennti tai viennin raja ja se voi siksi katkaista auringon. Kun se on päällä, kytkin “Korjaa aurinkoennuste mitatulla tuotannolla” jättää pois tunnit, joina aurinko on ehkä katkaistu, ja Cable Juice Planner etsii invertterin pidättämää aurinkotehoa (BattMind on pääohjaaja: Cable Juice Plannerin oma asetusvaihtoehto on piilotettu).",
+          "forecast_entity_id": "Esimerkiksi sensor.helios_forecast_power_now. Jätä kenttä tyhjäksi, jos haluat valita aurinkoennusteen uudelleen."
+        }
+      },
+      "weather": {
+        "title": "Sääennuste",
+        "description": "Käytetään yhdessä tallennetun aurinkohistorian kanssa ennustamaan aurinkoylijäämä. Mikä tahansa sääintegraatio, joka tukee `weather.get_forecasts`-palvelua, käy (Met.no, AccuWeather, OpenWeather, ...).",
+        "data": {
+          "hourly_service_entity_id": "Tuntiennuste",
+          "daily_service_entity_id": "Päiväennuste"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Sääentiteetti, joka tukee tuntiennusteita. Pilvisyyttä, UV:tä ja lämpötilaa käytetään arvioimaan aurinkoylijäämää.",
+          "daily_service_entity_id": "Sääentiteetti, joka tukee päiväennusteita. Käytetään tunneille, joita tuntiennuste ei kata."
+        }
+      },
+      "storm": {
+        "title": "Myrskyvaroitus",
+        "description": "Pidä akku ladattuna myrskyvaroituksen varalta. Valitse MeteoAlarmin binäärianturi; jätä tyhjäksi, jos haluat kytkeä toiminnon pois. Vain tuulen, lumen/jään tai ukkosen varoitukset valitulla tasolla tai sitä korkeammat lasketaan, ja vain varoitukset, joilla on alkuaika. Tarve on odotettu talon käyttö varoituksen aikana ilman aurinkoa, ja lisäksi puskuri ennusteelle, joka on pois päältä (vähintään 20 %). Ilman varavirtalähdettä täysi akku ei pyöritä taloa sähkökatkon aikana.",
+        "data": {
+          "storm_warning_entity_id": "Myrskyvaroitus (MeteoAlarm)",
+          "storm_min_level": "Pienin taso, joka lasketaan"
+        },
+        "data_description": {
+          "storm_warning_entity_id": "MeteoAlarmin binäärianturi alueellesi. Tyhjä = pois: toimintoa, sen anturia ja sen numeroa ei luoda.",
+          "storm_min_level": "2 = keltainen, 3 = oranssi, 4 = punainen."
+        }
+      },
+      "notifications": {
+        "title": "Push-ilmoitukset",
+        "description": "Lähetä push-ilmoituksia valitsemiesi notify-palvelujen tai entiteettien kautta (esim. mobiilisovellus). Jätä lista tyhjäksi, jos et halua lähettää mitään. Viesti lähtee, kun jokin muuttuu: ongelma alkaa (ja toinen, kun se on ohi), myrskyvaroitus, jotain BattMindin oppimaa tai kerran päivässä yhteenveto huomisen suunnitelmasta. Puuttuva tai epäselvä data ei koskaan ilmoita, että ongelma on ohi. Viestit ovat kielellä, jonka valitsit BattMindille.",
+        "data": {
+          "notify_list": "Lähetä kautta",
+          "notify_problems": "Ongelmat",
+          "notify_storm": "Myrskyvaroitus",
+          "notify_learning": "Oppiminen valmis",
+          "notify_summary": "Päivittäinen yhteenveto",
+          "notify_summary_hour": "Lähetä yhteenveto alkaen (tunti)",
+          "notify_live_status": "Reaaliaikainen tila"
+        },
+        "data_description": {
+          "notify_list": "Notify-palvelut (notify.mobile_app_...) ja notify-entiteetit. Tyhjä = ei push-ilmoituksia.",
+          "notify_problems": "Akun varaustaso katoaa, suunnitelmaa ei noudateta, anturit puuttuvat, ovat jumissa tai saatavilla olemattomia, akku pysäytetään lämpötilan vuoksi tai BattMind ei käynnisty, laske tai tallenna latushistoriaa. Ilmoitus lähtee myös, kun se on ohi.",
+          "notify_storm": "Myrskyvaroitus on tulossa tai käynnissä, ja kun se on ohi.",
+          "notify_learning": "Kerran kukin: kulutusennuste, hyötysuhdekäyrät ja mitattu kapasiteetti ovat valmiit.",
+          "notify_summary": "Kerran päivässä: mitä huomiselle on suunniteltu (verkkolataus ja myynti). Lähetetään, kun huomisen hinnat tunnetaan.",
+          "notify_summary_hour": "Yhteenveto lähtee tämän tunnin jälkeen ensimmäisen tunnin lopussa, jona huomisen hinnat tunnetaan (0–23).",
+          "notify_live_status": "Yksi live-ilmoitus (iPhone Live Activity tai Android Live Update), kun verkkolataus tai myynti on käynnissä: kuinka kauan, ja taso nyt ja arviolta lopussa. Se alkaa ikkunan kanssa, päivittyy, kun loppu tai taso (5 pistettä) muuttuu, ja poistuu, kun ikkuna on ohi tai suunnitelma ei enää tee sitä. Lähetetään vain Companion App -palveluihin (notify.mobile_app_...) niistä, jotka valitsit yllä."
+        }
+      },
+      "advanced": {
+        "title": "Suunnittelu",
+        "description": "Suunnittelijaa, sääntöjä ja kynnysarvoja ohjataan BattMind-entiteeteistä (kytkimet ja numerot) – nämä ovat tekniset asetukset.",
+        "data": {
+          "days_to_predict": "Suunniteltavat päivät",
+          "cron_interval": "Suunnitteluväli",
+          "dashboard": "Koontinäkymä sivupalkissa",
+          "enable_diagnostic_file_log": "Diagnostiikan tiedostoloki"
+        },
+        "data_description": {
+          "days_to_predict": "Päivien määrä (mukaan lukien tänään), jonka lataussuunnitelma, kulutusennuste ja aurinkoennuste kattavat. Useammat päivät antavat parempia päätöksiä energian varastoinnista, mutta vievät enemmän laskentatehoa ja riippuvat hintaennusteista.",
+          "cron_interval": "Minuutit kunkin suunnitelman tarkistuksen välillä. Suunnitelma lasketaan uudelleen vain, kun hinnat, akun varaustaso tai asetukset ovat muuttuneet.",
+          "dashboard": "Lisää valmiin BattMind-koontinäkymän sivupalkkiin suunnitelmalla, hinnoilla, historialla ja kaikilla tämän instanssin asetuksilla. Sen kortit tulevat BattMindin mukana: HACS-kortteja ei tarvita.",
+          "enable_diagnostic_file_log": "Kirjoittaa yksityiskohtaisen lokin tiedostoon battmind_{prefix}.log asetuskansioon (2 MB per tiedosto, 3 kiertoa). Vianetsintään."
+        }
+      },
+      "database": {
+        "title": "Tietojen tallennus",
+        "description": "Kuinka paljon historiaa BattMind säilyttää. Enemmän historiaa antaa vakaampia ennusteita, mutta sopeutuu muutoksiin hitaammin.",
+        "data": {
+          "power_values_db_data_to_save": "Kulutushistoria",
+          "solar_available_db_data_to_save": "Aurinkohistoria säätyypeittäin",
+          "kwh_avg_prices_db_data_to_save": "Hintahistoria",
+          "charging_history_db_data_to_save": "Latauksen historia"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Päivien määrä tunnittaista kulutusta, joka säilytetään kulutusennustetta varten. Vähintään 28 päivällä ennuste voi käyttää samaa viikonpäivää (oletus 56 päivää = 8 viikkoa).",
+          "solar_available_db_data_to_save": "Aurinkoylijäämän mittausten määrä, joka säilytetään tunnittain ja sääpisteen mukaan.",
+          "kwh_avg_prices_db_data_to_save": "Hintapäivien määrä, joka säilytetään. Käytetään varahintoina, kun hintaintegraatio on offline-tilassa.",
+          "charging_history_db_data_to_save": "Latushistorian kuukausien määrä, joka säilytetään (näytetään historiassa ja käytetään akun kustannukseen)."
+        }
+      },
+      "backup": {
+        "title": "Varmuuskopio",
+        "description": "Vienti kirjoittaa tietokannat, asetukset ja määritykset tiedostoon kansioon **battmind_backups**.\n\nTiedoston tuonti korvaa kohteen **{prefix}** tietokannat ja asetukset varmuuskopiolla (nykyiset tiedot viedään ensin tiedostoon *_before_import*) ja lataa integraation uudelleen.",
+        "data": {
+          "backup": "Toiminto",
+          "restore_configuration": "Palauta myös asetukset"
+        },
+        "data_description": {
+          "restore_configuration": "Käytä myös varmuuskopion entiteettejä ja asetuksia. Jätä pois, kun varmuuskopio on toisesta Home Assistantista."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Anna nimi.",
+      "battery_required": "Valitse yksi BattMindin kotiakuista.",
+      "invalid_hours": "Käytä 0,25–24 tuntia, 0,25 tunnin askelin.",
+      "invalid_window": "Käytä kellonaikaa, kuten 22:00.",
+      "invalid_min_run": "Käytä 0–720 minuuttia.",
+      "invalid_power": "Käytä yli 0 ja enintään 100 kW.",
+      "power_entities_exist": "Tämän etuliitteen suunnitellun kustannuksen ja energian entiteetit ovat jo olemassa jostain muusta. Nimeä tai poista ne ensin.",
+      "invalid_max_starts": "Käytä 0–10 (0 = ei rajaa).",
+      "window_too_short": "Aikaväli on lyhyempi kuin käyttöaika.",
+      "price_sensor_required": "Valitse tämä anturi. Jos sinulla ei ole sitä, lähetä uudelleen ilman sitä palataksesi hintapalveluihin.",
+      "price_sensor_not_chosen": "Pakollista hinta-anturia ei valittu. Poista valinta palvelusta, jolla ei ole anturia, tai pidä se ja valitse anturi sen sivulla.",
+      "solcast_check_again": "Osa valitun Solcastin antureista ei ole valmiita (katso luettelo). Lähetä uudelleen jatkaaksesi silti.",
+      "forecast_wrong_source": "Tämä anturi ei ole valitusta aurinkoennusteesta. Valitse toinen anturi tai tyhjennä kenttä valitaksesi ennusteen uudelleen.",
+      "forecast_sensor_missing": "Anturia ei valittu. Valitse aurinkoennuste uudelleen tai Ei ennustetta.",
+      "detection_recorder": "Ehdotuksia ei voitu tehdä: recorder ei ole käynnissä, joten historiaa ei ole. Nykyiset arvot säilytetään.",
+      "detection_timeout": "Historian lukeminen kesti liian kauan. Nykyiset arvot säilytetään; ruksi *Tunnista uudelleen* yrittääksesi uudelleen.",
+      "detection_error": "Historiaa ei voitu lukea. Nykyiset arvot säilytetään; ruksi *Tunnista uudelleen* yrittääksesi uudelleen.",
+      "detection_data": "Antureilla ei ole käytettävää historiaa (tai se on liian lyhyt). Nykyiset arvot säilytetään.",
+      "detection_unit": "Tehoanturilla on tuntematon yksikkö (ei W, kW …), joten historiaa ei voi verrata. Nykyiset arvot säilytetään.",
+      "detection_entities": "Valitse ensin anturit.",
+      "invalid_prefix": "Käytä 1-50 pientä kirjainta, numeroa tai alaviivaa. Aloita kirjaimella.",
+      "prefix_in_use": "Toinen BattMind-merkintä käyttää jo tätä etuliitettä.",
+      "prefix_entities_exist": "Entiteetit tällä etuliitteellä ovat jo olemassa (esim. PyScript-versiosta). Valitse toinen etuliite, jotta molemmat voivat olla käynnissä samaan aikaan.",
+      "min_above_max": "Vähimmäistason täytyy olla alempi kuin enimmäistaso.",
+      "invalid_icon": "Käytä kuvakkeen nimeä, kuten mdi:home-battery.",
+      "invalid_efficiency_curve": "Käytä objektia, joka yhdistää tehon yli 0 W hyötysuhteeseen yli 0 ja enintään 100 prosenttia.",
+      "price_unit_subunit": "Tämä anturi antaa hinnan sentteinä tai penceinä (tai Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot ja Nord Pool -palveluissa per MWh tai per Wh sekä Energy Price Forecast -palvelussa per Wh). Valitse anturi, jonka hinta on per kWh valuutassa (esim. EUR/kWh). Wattcastin hinta-anturin on annettava ct/kWh; mikä tahansa muu yksikkö on sille väärin.",
+      "price_sensor_not_retail": "Tämä ei ole vähittäishinta-anturi. Valitse Energy Price Forecastin vähittäishinta-anturi ostohinnaksi (tukkuhinta on myyntihinta).",
+      "price_sensor_not_wholesale": "Tämä on vähittäishinta-anturi. Valitse Energy Price Forecastin tukkuhinta-anturi myyntihinnaksi (vähittäishinta on korkeampi kuin myynnistä maksettava).",
+      "price_sensor_forecast_only": "Tällä anturilla ei ole julkaistuja hintoja tänään juuri nyt, vain ennuste. Jos Energy Price Forecast ei julkaise hintoja markkinallesi (esim. Suomi tai Iso-Britannia), aseta Nord Pool- tai ENTSO-e-anturi kohtaan “Own price source” Energy Price Forecastissa (ostohinnalle valitse myös “Own formula” kohdassa “Retail price”, sillä arvio ei käytä omaa hintalähdettä) ja valitse anturi uudelleen. Muuten yritä uudelleen, kun hinnat on julkaistu.",
+      "price_sensor_no_published": "Tällä anturilla on hintarivejä, mutta yksikään niistä ei ole julkaistu, joten se ei todennäköisesti ole integraation hinta-anturi (tai sen attribuutit eroavat odotetusta). Valitse integraation hinta-anturi; Wattcastille hinta-anturi ja ennusteanturi (eivät saa olla vaihdettu). Jos anturi on juuri käynnistynyt, yritä uudelleen, kun hinnat on julkaistu.",
+      "price_sensor_no_rows": "Tällä anturilla ei ole hintarivejä, joten se ei ole integraation hinta-anturi (esim. Home Assistantin oma Nord Pool -integraatio ei sisällä niitä). Valitse integraation hinta-anturi.",
+      "price_sensor_not_exchange": "Tämä EPEX Spot -anturi saa hintansa lähteestä, joka ei anna pörssihintaa (Tibber antaa oman kokonaishintansa, Energyforecast.de ennusteen). Valitse toisen lähteen anturi, esim. Awattar, ENTSO-E tai Energy-Charts.",
+      "price_sensor_same_sensor": "Myyntihinnan on oltava eri anturi kuin ostohinnan. Valitse anturi markkinahinnalla (ilman arvonlisäveroa ja kustannuksia) tai Octopus Energyllä myynnin taksat.",
+      "price_sensor_wrong_role": "Tämä anturi ei kuulu tähän kenttään: EPEX Spotissa ostohinta on anturi “Total Price” ja myyntihinta “Market Price”; Octopus Energyssä ostohinta on sähkön tuonnin tapahtuma ja myyntihinta viennin tapahtuma, ja päivän on täsmättävä (nykyinen tai seuraava päivä).",
+      "price_currency_mismatch": "Tämä anturi on eri valuutassa kuin muut hinta-anturit. Käytä hinta-antureita yhdessä valuutassa (tai poista toisen hintapalvelun valinta).",
+      "no_price_provider": "Valitse vähintään yksi hintapalveluntarjoaja.",
+      "price_provider_country": "Valitulla hintapalvelulla ei ole hintoja tässä maassa. Strømligning toimii vain Tanskassa, ja Energi Data Service Tanskassa, Norjassa, Ruotsissa, Suomessa, Virossa, Latviassa, Liettuassa, Ranskassa, Alankomaissa, Belgiassa, Itävallassa, Saksassa ja Luxemburgissa. Valitse palvelu, jolla on hintoja tässä maassa, esimerkiksi Energy Price Forecast (suurin osa Euroopasta). Spot-ennustusintegraatiot: Spot Forecast Saksassa, Luxemburgissa, Alankomaissa ja Norjassa, Elprisprognos Ruotsissa ja Wattcast Suomessa, Virossa, Latviassa ja Liettuassa. EPEX Spot ja GE-Spot: suurin osa Euroopasta (GE-Spot myös Australia ja USA), Octopus Energy: Iso-Britannia, Nord Pool: Tanska, Norja, Ruotsi, Suomi, Baltia, Ranska, Alankomaat, Belgia, Itävalta ja Saksa.",
+      "price_provider_no_forecast": "Yksikään valituista hintapalveluista ei anna hintaennustetta, joten suunnittelu voisi käyttää vain tämän päivän ja huomisen hintoja. Valitse myös toinen hintapalvelu.",
+      "production_required": "Aurinkoennuste vaatii aurinkosähkön tuotannon anturin.",
+      "phase_sensor_required": "Valitse vaiheanturi jokaiselle vaiheelle, kun pääsulake on suojattu.",
+      "fuse_below_margin": "Sulakkeen täytyy olla suurempi kuin marginaali."
+    },
+    "abort": {
+      "backup_exported": "Varmuuskopio tallennettiin nimellä **{file}**.",
+      "backup_imported": "**{file}** tuotiin, ja integraatio on ladattu uudelleen.",
+      "backup_failed": "Tuonti epäonnistui: {error}"
+    }
+  },
+  "selector": {
+    "solar_forecast_sources": {
+      "options": {
+        "none": "Ei ennustetta",
+        "solcast_solar": "Solcast PV Forecast",
+        "solcast_solar_unconfirmed": "🧪 Solcast PV Forecast",
+        "forecast_solar": "Forecast.Solar",
+        "forecast_solar_unconfirmed": "🧪 Forecast.Solar",
+        "helios_forecast": "Helios Forecast",
+        "helios_forecast_unconfirmed": "🧪 Helios Forecast"
+      }
+    },
+    "unsupported_actions": {
+      "options": {
+        "grid_charging": "Lataus verkosta (grid_charging)",
+        "force_discharge": "Pakotettu purku verkkoon (force_discharge)",
+        "force_solar_only_charging": "Vain aurinkolataus, ei purkua (force_solar_only_charging)",
+        "blocked_solar_charge": "Estä aurinkolataus (blocked_solar_charge)"
+      }
+    },
+    "grid_battery_phases": {
+      "options": {
+        "three": "Kolme vaihetta",
+        "l1": "Yksi vaihe: L1",
+        "l2": "Yksi vaihe: L2",
+        "l3": "Yksi vaihe: L3"
+      }
+    },
+    "home_battery_priority": {
+      "options": {
+        "battery_first": "Kotiakku ensin",
+        "urgent_cars_first": "Kiireelliset autot ensin, sitten kotiakku",
+        "cars_first": "Autot ensin"
+      }
+    },
+    "import_source": {
+      "options": {
+        "none": "Älä tuo"
+      }
+    },
+    "price_providers": {
+      "options": {
+        "energidataservice": "Energi Data Service",
+        "energidataservice_unconfirmed": "🧪 Energi Data Service",
+        "energypriceforecast": "Energy Price Forecast (Eurooppa)",
+        "energypriceforecast_unconfirmed": "🧪 Energy Price Forecast (Eurooppa)",
+        "spotforecast": "Spot Forecast (DE, LU, NL, NO)",
+        "spotforecast_unconfirmed": "🧪 Spot Forecast (DE, LU, NL, NO)",
+        "elprognos": "Elprisprognos (Ruotsi)",
+        "elprognos_unconfirmed": "🧪 Elprisprognos (Ruotsi)",
+        "wattcast": "Wattcast (Suomi, Baltia)",
+        "wattcast_unconfirmed": "🧪 Wattcast (Suomi, Baltia)",
+        "epexspot": "EPEX Spot (Eurooppa, ei ennustetta)",
+        "epexspot_unconfirmed": "🧪 EPEX Spot (Eurooppa, ei ennustetta)",
+        "gespot": "GE-Spot (Eurooppa ja muut, ei ennustetta)",
+        "gespot_unconfirmed": "🧪 GE-Spot (Eurooppa ja muut, ei ennustetta)",
+        "octopus": "Octopus Energy (Iso-Britannia, ei ennustetta)",
+        "octopus_unconfirmed": "🧪 Octopus Energy (Iso-Britannia, ei ennustetta)",
+        "nordpool": "Nord Pool (HACS, ei ennustetta)",
+        "nordpool_unconfirmed": "🧪 Nord Pool (HACS, ei ennustetta)",
+        "stromligning": "Strømligning",
+        "stromligning_unconfirmed": "🧪 Strømligning"
+      }
+    },
+    "restore_backup": {
+      "options": {
+        "none": "Älä palauta (aloita tyhjästä)"
+      }
+    },
+    "backup_action": {
+      "options": {
+        "export": "Vie nyt"
+      }
+    }
+  },
+  "services": {
+    "debug_info": {
+      "name": "Näytä vianetsintätiedot",
+      "description": "Näyttää BattMindin tilan pysyvänä ilmoituksena (palautetaan myös vastauksena).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Suorita vain tälle BattMind-merkinnälle (oletus: kaikki)."
+        }
+      }
+    },
+    "export_debug": {
+      "name": "Vie vianetsintätiedot",
+      "description": "Tallentaa anonymisoidun vianetsintätiedoston (battmind_debug) GitHub-ongelmaa varten ja näyttää ilmoituksen, jossa on latauslinkki ja ohjeet ongelman ilmoittamiseen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Vie vain tämä merkintä (oletus: kaikki)."
+        }
+      }
+    },
+    "recalc_charging_history_today": {
+      "name": "Laske tämän päivän latauksen historia uudelleen",
+      "description": "Laskee tämän päivän latauksen historian uudelleen tunti kerrallaan.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Suorita vain tälle BattMind-merkinnälle (oletus: kaikki)."
+        }
+      }
+    },
+    "enforce_planning": {
+      "name": "Pakota suunnittelu",
+      "description": "Laskee lataussuunnitelman uudelleen nyt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Suorita vain tälle BattMind-merkinnälle (oletus: kaikki)."
+        }
+      }
+    },
+    "what_if": {
+      "name": "Mitä jos -simulaattori",
+      "description": "Toistaa BattMind-suunnittelijan jopa vuoden tuntitasoisen historian yli. Nykyinen on arvio, joka olettaa nykyisen asetuksen koko jakson ajan, ei todellinen historiallinen tulos. Keskity nykyisen ja skenaarion väliseen eroon; sekin on arvio. Viimeisin tulos tallennetaan; aktiivista suunnitelmaa ja asetuksia ei muuteta.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Simuloi vain tämä BattMind-merkintä (oletus: kaikki)."
+        },
+        "history_days": {
+          "name": "Historia",
+          "description": "Tuntihistorian päivien määrä vertailuun (oletus: 365)."
+        },
+        "battery_size": {
+          "name": "Akun käytettävissä oleva kapasiteetti",
+          "description": "Väliaikainen käytettävissä oleva kapasiteetti kWh:na. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "range_start": {
+          "name": "Kapasiteettivälin alku",
+          "description": "Ensimmäinen akun kapasiteetti valinnaisella välillä, kWh. Anna tämä yhdessä range_end- ja range_step-arvojen kanssa."
+        },
+        "range_end": {
+          "name": "Kapasiteettivälin loppu",
+          "description": "Viimeinen sallittu akun kapasiteetti valinnaisella välillä, kWh. Anna tämä yhdessä range_start- ja range_step-arvojen kanssa."
+        },
+        "range_step": {
+          "name": "Kapasiteettivälin askel",
+          "description": "Positiivinen kapasiteetin lisäys kWh:na. Anna tämä yhdessä range_start- ja range_end-arvojen kanssa; enintään 12 arvoa simuloidaan."
+        },
+        "module_capacity": {
+          "name": "Akkumoduulin kapasiteetti",
+          "description": "Valinnainen moduulivertailu. Anna tämä yhdessä module_price-arvon kanssa; ehdokkaat lisäävät kokonaisia moduuleja nykyiseen kapasiteettiin."
+        },
+        "module_price": {
+          "name": "Akkumoduulin hinta",
+          "description": "Yhden moduulin hinta määritetyssä valuutassa; ei sisällä asennusta eikä muita kustannuksia. Nolla sallitaan."
+        },
+        "current_battery_cost": {
+          "name": "Nykyisen akun hinta",
+          "description": "Valinnainen: mitä nykyinen akku maksoi yhteensä invertterin ja asennuksen kanssa. Ilman moduulivertailua se antaa nykyisen akun takaisinmaksun; sen kanssa se korvaa moduulin hinnasta lasketun hinnan (vaatii moduulin hinnan yli 0). 0 tarkoittaa, ettei sitä ole syötetty."
+        },
+        "standby_power": {
+          "name": "Akun valmiustilan teho",
+          "description": "Valinnainen. Vakioteho wateina, jonka akkujärjestelmä käyttää ympäri vuorokauden. Lisätään jokaisen akulla varustetun järjestelmän laskuun; suunnitelma ei ota sitä huomioon. 0 tarkoittaa, ettei sitä ole mukana."
+        },
+        "practice_share": {
+          "name": "Käytännössä odotettu osuus",
+          "description": "Valinnainen. Prosenttiosuus simuloidusta hyödystä, jonka odotat käytännössä. Käytetään vain Mitä jos -välilehdellä, joka näyttää sen tuloksen vieressä; vastaus ei muutu. 0 tarkoittaa, ettei sitä ole syötetty."
+        },
+        "module_count": {
+          "name": "Lisäakkumoduulit",
+          "description": "Kokonaisten moduulien määrä nykyisen kapasiteetin lähtötilanteen jälkeen; oletus 5, enintään 12."
+        },
+        "minimum_level": {
+          "name": "Akun vähimmäistaso",
+          "description": "Tilapäinen akun vähimmäisvarausaste prosentteina. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "maximum_level": {
+          "name": "Akun enimmäistaso",
+          "description": "Tilapäinen akun enimmäisvarausaste prosentteina. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "starting_level": {
+          "name": "Akun aloitustaso",
+          "description": "Varaustaso molempien vertailujen alussa. Jätä pois käyttääksesi asetettua vähimmäistasoa."
+        },
+        "max_charging_power": {
+          "name": "Suurin latausteho",
+          "description": "Väliaikainen AC-latauksen enimmäisteho W:na. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "max_discharging_power": {
+          "name": "Suurin purkuteho",
+          "description": "Väliaikainen AC-purun enimmäisteho W:na. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "round_trip_loss": {
+          "name": "Kokonaishäviö",
+          "description": "Tilapäinen kierrätyshäviö prosentteina. Kun se on asetettu, se korvaa määritetyt hyötysuhdekäyrät tässä simuloinnissa. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "wear_cost_per_kwh": {
+          "name": "Kulumiskustannus",
+          "description": "Väliaikainen kulumiskustannus purettua kWh:ta kohden. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "usage_reserve": {
+          "name": "Varaus talon käyttöön",
+          "description": "Tilapäinen prosenttiosuus, joka varataan talolle eikä viedä verkkoon. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "min_profit_per_kwh": {
+          "name": "Vähimmäisvoitto kWh:ta kohden",
+          "description": "Jokaisen akusta (talossa käytetyn tai myydyn) kWh:n on saavutettava tämä voitto kWh:ta kohden. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "min_total_profit": {
+          "name": "Vähimmäiskokonaisvoitto",
+          "description": "Myynnin verkkoon täytyy saavuttaa tämä kokonaisvoitto. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "min_sell_kwh": {
+          "name": "Vähimmäismäärä myyntiin",
+          "description": "Pienin kerrallaan myytävä määrä. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "cheap_price_periods": {
+          "name": "Halvat hinta-ajanjaksot",
+          "description": "Väliaikainen arvo skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "cheapest_price_rise_threshold": {
+          "name": "Korotus halvimmalle hinnalle",
+          "description": "Väliaikainen arvo skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "cheap_price_period_rise_threshold": {
+          "name": "Korotus halvoille ajanjaksoille",
+          "description": "Väliaikainen arvo skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "powerwall_max_hours_old": {
+          "name": "Kotiakun kWh:n enimmäisikä tunneissa",
+          "description": "Väliaikainen arvo skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "exclude_sell_hours": {
+          "name": "Jätä myyntitunnit pois",
+          "description": "Tunnit (esim. 17,18,19), joina ei myydä skenaariossa. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "optimizer_control": {
+          "name": "Ohjaa akkua koko jakson optimoinnilla",
+          "description": "Päällä: koko jakson optimointi ohjaa akkua. Pois: säännöt ohjaavat sitä. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "use_midnight_battery_level": {
+          "name": "Käytä keskiyön akun varaustasoa",
+          "description": "Suunnittele vain keskiyöhön asti eikä tiedettyjen hintojen loppuun asti. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "solar_charging": {
+          "name": "Aurinkoylijäämän lataus",
+          "description": "Sisällytä aurinkoylijäämä suunnitelmaan. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "enhance_battery_efficiency": {
+          "name": "Paranna akun hyötysuhdetta",
+          "description": "Käytä tehosta riippuvia hyötysuhdekäyriä (määritettyjä tai mitattuja). Ohitetaan, kun kierrätyshäviö on asetettu. Jätä pois, jos haluat käyttää nykyistä asetusta."
+        },
+        "cheapest_hour_fill_planner": {
+          "name": "Lataus: Halvimpien jaksojen suunnittelija",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "cheapest_hour_fill_up": {
+          "name": "Lataus: Täytä halvimman jakson aikana",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "most_expensive_planner": {
+          "name": "Lataus: Kalleimpien jaksojen suunnittelija",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "needed_before_max_level_planner": {
+          "name": "Lataus: ennen enimmäistasoa tarvittavan suunnittelija",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "negative_price_planner": {
+          "name": "Lataus: Negatiiviset hinnat",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "grid_charge_to_sell": {
+          "name": "Lataus: Osta myydäkseen",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "most_profit": {
+          "name": "Purku: Maksimoi voitto",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "sell_excess_kwh_available": {
+          "name": "Purku: Myy ylijäämä-kWh",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "force_powerwall_max_hours_old_discharge": {
+          "name": "Pakotettu purku: Enimmäisikä kWh:lle tunteina",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "discharge_before_solar": {
+          "name": "Purku: Ennen aurinkoa",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "only_discharge_on_profit": {
+          "name": "Purku: Vain voitto",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "prioritize_discharge_hours_by_energy_cost": {
+          "name": "Purku: Priorisoi energiakustannuksen mukaan",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        },
+        "optimize_solar_charging": {
+          "name": "Optimoi aurinkolataus",
+          "description": "Tämän asetuksen väliaikainen tila skenaariossa. Jätä pois käyttääksesi nykyistä asetusta."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Vie tiedot",
+      "description": "Tallentaa tietokannat, asetukset ja määritykset varmuuskopiotiedostona asetuskansioon (battmind_backups).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Vie vain tämä merkintä (oletus: kaikki)."
+        }
+      }
+    },
+    "import_data": {
+      "name": "Tuo tiedot",
+      "description": "Korvaa merkinnän tietokannat ja asetukset varmuuskopiotiedostolla kansiosta battmind_backups. Nykyiset tiedot viedään ensin.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Merkintä, johon palautetaan."
+        },
+        "file": {
+          "name": "Varmuuskopiotiedosto",
+          "description": "Tiedostonimi kansiossa battmind_backups (kuten Vie tiedot palautti)."
+        },
+        "restore_configuration": {
+          "name": "Palauta asetukset",
+          "description": "Korvaa myös asetukset (entiteetit ja valinnat) varmuuskopiolla."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "flexible_planning": {
+        "name": "Suunnittelu"
+      },
+      "export_stop_enabled": {
+        "name": "Pysäytä vienti negatiivisilla myyntihinnoilla"
+      },
+      "surplus_battery_first": {
+        "name": "Kotiakku ensin aurinkoylijäämässä"
+      },
+      "automation_test_run": {
+        "name": "Testaa automaatio"
+      },
+      "what_if_run": {
+        "name": "Suorita simulointi"
+      },
+      "solar_charging": {
+        "name": "Aurinkoylijäämän lataus"
+      },
+      "cheapest_hour_fill_planner": {
+        "name": "Lataus: Halvimpien jaksojen suunnittelija"
+      },
+      "cheapest_hour_fill_up": {
+        "name": "Lataus: Täytä halvimman jakson aikana"
+      },
+      "most_expensive_planner": {
+        "name": "Lataus: Kalleimpien jaksojen suunnittelija"
+      },
+      "needed_before_max_level_planner": {
+        "name": "Lataus: ennen enimmäistasoa tarvittavan suunnittelija"
+      },
+      "only_discharge_on_profit": {
+        "name": "Purku: Vain voitto"
+      },
+      "prioritize_discharge_hours_by_energy_cost": {
+        "name": "Purku: Priorisoi energiakustannuksen mukaan"
+      },
+      "sell_excess_kwh_available": {
+        "name": "Purku: Myy ylijäämä-kWh"
+      },
+      "use_midnight_battery_level": {
+        "name": "Käytä keskiyön akun varaustasoa"
+      },
+      "most_profit": {
+        "name": "Purku: Maksimoi voitto"
+      },
+      "force_powerwall_max_hours_old_discharge": {
+        "name": "Pakotettu purku: Enimmäisikä kWh:lle tunteina"
+      },
+      "optimize_solar_charging": {
+        "name": "Optimoi aurinkolataus"
+      },
+      "negative_price_planner": {
+        "name": "Lataus: Negatiiviset hinnat"
+      },
+      "grid_charge_to_sell": {
+        "name": "Lataus: Osta myydäkseen"
+      },
+      "discharge_before_solar": {
+        "name": "Purku: Ennen aurinkoa"
+      },
+      "optimizer_control": {
+        "name": "Ohjaa akkua koko jakson optimoinnilla"
+      },
+      "enhance_battery_efficiency": {
+        "name": "Paranna akun hyötysuhdetta"
+      },
+      "learn_charge_taper": {
+        "name": "Opi latausteho akun varaustason mukaan"
+      },
+      "learn_discharge_taper": {
+        "name": "Opi purkuteho matalalla akun varaustasolla"
+      },
+      "learn_battery_capacity": {
+        "name": "Käytä mitattua akkukapasiteettia"
+      },
+      "standby_drain_in_plan": {
+        "name": "Laske valmiustilan kulutus suunnitelmaan"
+      },
+      "forecast_error_reserve": {
+        "name": "Suurempi varaus, kun ennuste usein osuu väärin"
+      },
+      "price_forecast_correction": {
+        "name": "Korjaa hintaennustetta"
+      },
+      "solar_forecast_correction": {
+        "name": "Korjaa aurinkoennuste mitatulla tuotannolla"
+      },
+      "auto_forecast_type": {
+        "name": "Valitse ennustetyyppi automaattisesti"
+      },
+      "what_if_range": {
+        "name": "Mitä jos – Vertaa akkukokojen vaihteluväliä"
+      },
+      "what_if_modules": {
+        "name": "Mitä jos – Vertaa akkumoduuleja"
+      }
+    },
+    "number": {
+      "export_stop_threshold": {
+        "name": "Pysäytä vienti, kun myyntihinta on alle"
+      },
+      "price_hours_per_day": {
+        "name": "Halvat ja kalliit tunnit päivässä"
+      },
+      "cheap_price_periods": {
+        "name": "Halvat hinta-ajanjaksot"
+      },
+      "cheapest_price_rise_threshold": {
+        "name": "Korotus halvimmalle hinnalle"
+      },
+      "cheap_price_period_rise_threshold": {
+        "name": "Korotus halvoille ajanjaksoille"
+      },
+      "min_profit_per_kwh": {
+        "name": "Vähimmäisvoitto kWh:ta kohden (purku)"
+      },
+      "min_total_profit": {
+        "name": "Vähimmäiskokonaisvoitto (myynti verkkoon)"
+      },
+      "min_sell_kwh": {
+        "name": "Vähimmäisylijäämä-kWh viennille"
+      },
+      "usage_reserve": {
+        "name": "Varaus talon käyttöön (ei myydä)"
+      },
+      "powerwall_max_hours_old": {
+        "name": "Kotiakun kWh:n enimmäisikä tunneissa"
+      },
+      "full_charge_recommended": {
+        "name": "Suositeltu täysi lataus joka"
+      },
+      "storm_cover_hours": {
+        "name": "Tunnit, jotka myrskyvaroitus ilman loppuaikaa kattaa"
+      },
+      "extra_consumption_kw": {
+        "name": "Lisäkulutus (kW)"
+      },
+      "extra_consumption_percent": {
+        "name": "Lisäkulutus (%)"
+      },
+      "what_if_history_days": {
+        "name": "Mitä jos – Historia (päivät)"
+      },
+      "what_if_battery_size": {
+        "name": "Mitä jos – Akun koko (kWh)"
+      },
+      "what_if_range_start": {
+        "name": "Mitä jos – Alkaen (kWh)"
+      },
+      "what_if_range_end": {
+        "name": "Mitä jos – Asti (kWh)"
+      },
+      "what_if_range_step": {
+        "name": "Mitä jos – Askel (kWh)"
+      },
+      "what_if_module_capacity": {
+        "name": "Mitä jos – Moduulin kapasiteetti (kWh)"
+      },
+      "what_if_module_price": {
+        "name": "Mitä jos – Hinta moduulia kohden"
+      },
+      "what_if_practice_share": {
+        "name": "Mitä jos – Käytännössä odotettu osuus"
+      },
+      "what_if_standby_power": {
+        "name": "Mitä jos – Akun valmiustilan teho"
+      },
+      "what_if_current_battery_cost": {
+        "name": "Mitä jos – Nykyisen akun hinta"
+      },
+      "what_if_module_count": {
+        "name": "Mitä jos – Lisämoduulit"
+      },
+      "what_if_usage_reserve": {
+        "name": "Mitä jos – Varaus talon käyttöön (ei myydä)"
+      },
+      "what_if_min_profit_per_kwh": {
+        "name": "Mitä jos – Vähimmäisvoitto kWh:ta kohden (purku)"
+      },
+      "what_if_min_total_profit": {
+        "name": "Mitä jos – Vähimmäiskokonaisvoitto (myynti verkkoon)"
+      },
+      "what_if_min_sell_kwh": {
+        "name": "Mitä jos – Vähimmäisylijäämä-kWh viennille"
+      },
+      "what_if_cheap_price_periods": {
+        "name": "Mitä jos – Halvat hinta-ajanjaksot"
+      },
+      "what_if_cheapest_price_rise_threshold": {
+        "name": "Mitä jos – Korotus halvimmalle hinnalle"
+      },
+      "what_if_cheap_price_period_rise_threshold": {
+        "name": "Mitä jos – Korotus halvoille ajanjaksoille"
+      },
+      "what_if_powerwall_max_hours_old": {
+        "name": "Mitä jos – Kotiakun kWh:n enimmäisikä"
+      }
+    },
+    "select": {
+      "forecast_type": {
+        "name": "Valitse ennustetyyppi"
+      },
+      "what_if_optimizer_control": {
+        "name": "Mitä jos – Ohjaa akkua koko jakson optimoinnilla",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_use_midnight_battery_level": {
+        "name": "Mitä jos – Käytä keskiyön akun varaustasoa",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_solar_charging": {
+        "name": "Mitä jos – Aurinkoylijäämän lataus",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_enhance_battery_efficiency": {
+        "name": "Mitä jos – Paranna akun hyötysuhdetta",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_cheapest_hour_fill_planner": {
+        "name": "Mitä jos – Lataus: Halvimpien jaksojen suunnittelija",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_cheapest_hour_fill_up": {
+        "name": "Mitä jos – Lataus: Täytä halvimman jakson aikana",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_most_expensive_planner": {
+        "name": "Mitä jos – Lataus: Kalleimpien jaksojen suunnittelija",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_needed_before_max_level_planner": {
+        "name": "Mitä jos – Lataus: ennen enimmäistasoa tarvittavan suunnittelija",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_negative_price_planner": {
+        "name": "Mitä jos – Lataus: Negatiiviset hinnat",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_grid_charge_to_sell": {
+        "name": "Mitä jos – Lataus: Osta myydäkseen",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_most_profit": {
+        "name": "Mitä jos – Purku: Maksimoi voitto",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_sell_excess_kwh_available": {
+        "name": "Mitä jos – Purku: Myy ylijäämä-kWh",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_force_powerwall_max_hours_old_discharge": {
+        "name": "Mitä jos – Pakotettu purku: Enimmäisikä kWh:lle tunteina",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_discharge_before_solar": {
+        "name": "Mitä jos – Purku: Ennen aurinkoa",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_only_discharge_on_profit": {
+        "name": "Mitä jos – Purku: Vain voitto",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_prioritize_discharge_hours_by_energy_cost": {
+        "name": "Mitä jos – Purku: Priorisoi energiakustannuksen mukaan",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      },
+      "what_if_optimize_solar_charging": {
+        "name": "Mitä jos – Optimoi aurinkolataus",
+        "state": {
+          "current": "Nykyinen",
+          "on": "Päällä",
+          "off": "Pois"
+        }
+      }
+    },
+    "datetime": {
+      "extra_consumption_start": {
+        "name": "Lisäkulutus alkaen"
+      },
+      "extra_consumption_end": {
+        "name": "Lisäkulutus asti"
+      }
+    },
+    "text": {
+      "exclude_sell_hours": {
+        "name": "Jätä myyntitunnit pois"
+      },
+      "what_if_exclude_sell_hours": {
+        "name": "Mitä jos – Jätä myyntitunnit pois"
+      }
+    },
+    "button": {
+      "enforce_planning": {
+        "name": "Pakota suunnittelu"
+      },
+      "reset_dashboard": {
+        "name": "Nollaa koontinäkymä"
+      },
+      "export_data": {
+        "name": "Vie tiedot"
+      },
+      "export_debug": {
+        "name": "Vie vianetsintätiedot"
+      },
+      "reset_what_if_settings": {
+        "name": "Mitä jos – Palauta nykyiseen"
+      },
+      "extra_consumption_reset": {
+        "name": "Nollaa lisäkulutus"
+      }
+    },
+    "sensor": {
+      "flexible_next_start": {
+        "name": "Seuraava käynnistys"
+      },
+      "flexible_remaining": {
+        "name": "Jäljellä oleva käyttöaika"
+      },
+      "flexible_planned_cost": {
+        "name": "Jäljellä olevien käyttöjaksojen suunniteltu kustannus"
+      },
+      "flexible_planned_energy": {
+        "name": "Jäljellä olevien käyttöjaksojen suunniteltu energia"
+      },
+      "price_now": {
+        "name": "Sähkön hinta nyt"
+      },
+      "flexible_surplus": {
+        "name": "Aurinkoylijäämä muille kuluttajille"
+      },
+      "grid_charge_limit": {
+        "name": "Verkkolatauksen raja"
+      },
+      "site_available_l1": {
+        "name": "Vapaa virta L1"
+      },
+      "site_available_l2": {
+        "name": "Vapaa virta L2"
+      },
+      "site_available_l3": {
+        "name": "Vapaa virta L3"
+      },
+      "site_grid_l1": {
+        "name": "Verkkovirta L1"
+      },
+      "site_grid_l2": {
+        "name": "Verkkovirta L2"
+      },
+      "site_grid_l3": {
+        "name": "Verkkovirta L3"
+      },
+      "site_house_l1": {
+        "name": "Talon virta L1"
+      },
+      "site_house_l2": {
+        "name": "Talon virta L2"
+      },
+      "site_house_l3": {
+        "name": "Talon virta L3"
+      },
+      "site_status": {
+        "name": "Tila",
+        "state": {
+          "active": "Suojaa sulaketta",
+          "off": "Suojaus pois päältä",
+          "no_sensors": "Ei vaiheantureita",
+          "no_measurement": "Ei mittausta",
+          "overloaded": "Yli sulakkeen",
+          "islanded": "Saarikäyttö"
+        }
+      },
+      "site_load": {
+        "name": "Sulakkeen kuormitus"
+      },
+      "site_members": {
+        "name": "Akut sulakkeen takana"
+      },
+      "site_allocated": {
+        "name": "Verkkolataukseen sallittu teho"
+      },
+      "site_cars_allocated": {
+        "name": "Autoille annettu teho"
+      },
+      "current_charging_rule": {
+        "name": "Nykyinen lataussääntö"
+      },
+      "powerwall_action": {
+        "name": "Powerwall-toiminto"
+      },
+      "overview": {
+        "name": "Yleiskatsaus"
+      },
+      "charging_history": {
+        "name": "Latauksen historia"
+      },
+      "emoji_description": {
+        "name": "Emojien selitys"
+      },
+      "battery_level_needed": {
+        "name": "Vaadittu akun varaustaso seuraavaan lataukseen asti"
+      },
+      "kwh_charged_by_solar": {
+        "name": "kWh ladattu aurinkosähköllä"
+      },
+      "storm_warning": {
+        "name": "Myrskyvaroitus",
+        "state": {
+          "no_warning": "Ei varoitusta",
+          "entity_unavailable": "Varoitusentiteetti ei käytettävissä",
+          "below_level": "Valitun tason alapuolella",
+          "other_type": "Ei myrskyvaroitus",
+          "no_start": "Ei alkuaikaa (ohitettu)",
+          "unreadable": "Taso tai tyyppi ei luettavissa (ohitettu)",
+          "expired": "Päättynyt",
+          "invalid": "Loppu ennen alkua (ohitettu)",
+          "later": "Alkaa suunnitelman jälkeen",
+          "coming": "Tulossa",
+          "active": "Aktiivinen"
+        }
+      },
+      "extra_consumption": {
+        "name": "Lisäkulutus",
+        "state": {
+          "none": "Ei jaksoa",
+          "planned": "Suunniteltu",
+          "active": "Aktiivinen"
+        }
+      },
+      "last_full_charge": {
+        "name": "Viimeisin täysi lataus"
+      },
+      "analysis": {
+        "name": "Säästöt tässä kuussa"
+      },
+      "what_if": {
+        "name": "Mitä jos -tulos"
+      },
+      "automation_test": {
+        "name": "Automaatiotesti",
+        "state": {
+          "idle": "Ei käynnissä",
+          "running": "Käynnissä",
+          "done": "Valmis",
+          "stopped": "Pysäytetty",
+          "failed": "Epäonnistui"
+        }
+      },
+      "what_if_status": {
+        "name": "Mitä jos -tila",
+        "state": {
+          "idle": "Ei käynnissä",
+          "running": "Käynnissä",
+          "stopping": "Pysähtymässä",
+          "stopped": "Pysäytetty",
+          "failed": "Epäonnistui"
+        }
+      },
+      "what_if_progress": {
+        "name": "Mitä jos -edistyminen"
+      }
+    },
+    "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Käynnistä nyt"
+      },
+      "site_islanded": {
+        "name": "Saarikäyttö"
+      },
+      "export_stop": {
+        "name": "Pysäytä vienti nyt"
+      },
+      "cheap_now": {
+        "name": "Halpa tunti nyt"
+      },
+      "expensive_now": {
+        "name": "Kallis tunti nyt"
+      },
+      "what_if_has_months": {
+        "name": "Mitä jos -tuloksessa on kuukausidata"
+      },
+      "what_if_has_range": {
+        "name": "Mitä jos -tuloksessa on kapasiteettiväli"
+      },
+      "what_if_has_modules": {
+        "name": "Mitä jos -tuloksessa on moduulivertailu"
+      }
+    }
+  },
+  "exceptions": {
+    "action_failed": {
+      "message": "Toiminto epäonnistui: {error}"
+    },
+    "backup_invalid_name": {
+      "message": "Virheellinen varmuuskopiotiedoston nimi: {name}"
+    },
+    "backup_not_found": {
+      "message": "Varmuuskopiota {path} ei löytynyt"
+    },
+    "backup_unreadable": {
+      "message": "Varmuuskopiota {name} ei voitu lukea: {error}"
+    },
+    "backup_wrong_integration": {
+      "message": "{name} ei ole BattMind-varmuuskopio"
+    },
+    "backup_unsupported_format": {
+      "message": "Tämä BattMind-versio ei osaa lukea varmuuskopion {name} ({format}) muotoa. Päivitä BattMind ennen kuin tuot sen"
+    },
+    "entry_not_loaded": {
+      "message": "BattMindin konfiguraatiomerkintää {entry_id} ei ole ladattu"
+    },
+    "number_not_finite": {
+      "message": "Arvon on oltava äärellinen luku (ei NaN eikä ääretön)."
+    },
+    "not_an_entry": {
+      "message": "{entry_id} ei ole BattMind-konfiguraatiomerkintä"
+    },
+    "what_if_history_failed": {
+      "message": "Recorder-historiaa ja pitkän aikavälin tilastoja ei voitu lukea: {error}"
+    },
+    "what_if_no_buy_price": {
+      "message": "Historiallinen mitä jos -vertailu vaatii ostohinta-entiteetin"
+    },
+    "what_if_no_recorder": {
+      "message": "Mitä jos -vertailu tarvitsee Home Assistantin historian (Recorder)"
+    },
+    "what_if_range_incomplete": {
+      "message": "Anna range_start, range_end ja range_step yhdessä"
+    },
+    "what_if_range_invalid": {
+      "message": "Kapasiteettivälin on käytettävä äärellisiä arvoja 0–1000 kWh, positiivista askelta, loppu ei saa olla alkua pienempi ja arvoja enintään 12"
+    },
+    "what_if_module_incomplete": {
+      "message": "Anna module_capacity ja module_price yhdessä; module_count on valinnainen"
+    },
+    "what_if_module_invalid": {
+      "message": "Moduulin kapasiteetin on oltava yli 0 ja enintään 1000 kWh, hinnan ei-negatiivinen ja module_count 1–12"
+    }
+  },
+  "issues": {
+    "dashboard_old_cards": {
+      "title": "Tallennettu BattMind-koontinäkymä ({prefix}) käyttää vanhoja kortteja",
+      "description": "Tallentamasi koontinäkymä käyttää yhä ApexChartsia, Config Templatea tai Timer Baria. BattMind piirtää nyt koontinäkymänsä omilla korteillaan, eikä tallennettu kopio saa niitä. Paina BattMindissä **Nollaa koontinäkymä** käyttääksesi luotua koontinäkymää tai korvaa nuo kortit kopiossasi itse. Korjaus poistuu, kun kopio ei käytä niitä enää."
+    },
+    "blueprint_update": {
+      "title": "Blueprintin {name} uusi versio",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Päivitä blueprint {name}",
+            "description": "BattMind tulee blueprintin **{name}** versiolla, joka eroaa tiedostosta `{path}`.\n\nValitse **Lähetä** korvataksesi tiedoston mukana tulevalla versiolla ja ladataksesi sitä käyttävät automaatiot uudelleen. Itse tekemäsi muutokset tiedostoon ylikirjoitetaan – kopioi se ensin toiselle tiedostonimelle, jos haluat säilyttää ne.\n\nOhita tämä korjaus säilyttääksesi oman tiedostosi."
+          }
+        }
+      }
+    },
+    "energypriceforecast_forecast_only": {
+      "title": "BattMindin käyttämissä Energy Price Forecast -antureissa ei ole julkaistuja hintoja ({prefix})",
+      "description": "BattMind ({prefix}) käyttää Energy Price Forecast -antureita, joissa ei ole julkaistuja hintoja tältä päivältä tai huomiselta vähintään tunnin ajan, vain ennuste:\n{entities}\n\nIlman tämän päivän hintaa menneiltä tunneilta puuttuu hinta, joten ne puuttuvat lataushistoriasta, akussa olevan energian hinnasta ja hintahistoriasta.\n\nJos Energy Price Forecast ei julkaise hintoja markkinallesi (esim. Suomi tai Iso-Britannia), aseta Nord Pool- tai ENTSO-e-anturi kohtaan “Own price source” Energy Price Forecastissa (ostohinnalle valitse myös “Own formula” kohdassa “Retail price”, sillä arvio ei käytä omaa hintalähdettä). Muuten hinnat ovat vain myöhässä.\n\nTämä korjaus poistuu itsestään, kun anturit julkaisevat hinnat taas."
+    },
+    "stromligning_entities": {
+      "title": "BattMindin tarvitsemat Strømligning-anturit eivät ole saatavilla ({prefix})",
+      "description": "BattMind ({prefix}) käyttää Strømligning-antureita, jotka ovat pois käytöstä tai joita Strømligning ei tarjoa. Kun valitsemasi myyntitariffianturi ei anna lukua, laskettu myyntihinta jätetään pois sen sijaan, että se olisi liian korkea (toisen lähteen hinta tai tallennetut hinnat voivat täyttää sen), ja ilman hinta-antureita käytetään tallennettuja hintoja.\n\nPois käytöstä Home Assistantissa (Strømligning kytkee excl. VAT -anturinsa oletuksena pois päältä – ota ne käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** valinnalla *Näytä pois käytöstä olevat entiteetit*):\n{disabled}\n\nStrømligning ei tarjoa (esim. hintaennusteet ovat pois sen asetuksissa):\n{not_provided}\n\nTämä korjaus poistuu itsestään, kun anturit toimivat taas."
+    },
+    "solcast_entities": {
+      "title": "BattMindin tarvitsemat Solcast-ennusteanturit eivät ole saatavilla ({prefix})",
+      "description": "BattMind ({prefix}) ei voi käyttää kaikkia tarvitsemiaan Solcast-ennustusantureita, joten päivät ilman anturia suunnitellaan säaennusteen ja tallennetun aurinkohistorian perusteella. Solcast kytkee päivän 3 ja sitä seuraavien päivien ennustusanturit oletuksena pois päältä.\n\nPois käytöstä Home Assistantissa (ota ne käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** valinnalla *Näytä pois käytöstä olevat entiteetit*):\n{disabled}\n\nEi nimetty niin kuin BattMind odottaa (entiteetti-id:n on päätyttävä _today, _tomorrow tai _day_3 …):\n{renamed}\n\nIlman tuntikohtaista tietoa (kytke päälle *Hourly detail* kohdassa *Forecast attributes breakdown* Solcastin asetuksissa):\n{no_detail}\n\nTämä korjaus poistuu itsestään, kun anturit on korjattu."
+    },
+    "entities_missing": {
+      "title": "BattMindin käyttämät anturit ovat pois käytöstä tai puuttuvat ({prefix})",
+      "description": "BattMind ({prefix}) käyttää antureita, jotka ovat pois käytöstä Home Assistantissa, tai jotka eivät enää ole olemassa, koska ne on poistettu tai nimetty uudelleen. Suunnitelma toimii silloin puuttuvilla arvoilla, ja akku ei ehkä seuraa sitä.\n\nPois käytöstä (ota ne käyttöön kohdassa **Asetukset → Laitteet ja palvelut → Entiteetit** valinnalla *Näytä pois käytöstä olevat entiteetit*):\n{disabled}\n\nPuuttuu (valitse anturi uudelleen kohdassa **Määritä** BattMind-integraatiossa tai anna sille vanha nimi takaisin):\n{missing}\n\nVarmista, että akku yhä seuraa suunnitelmaa, aja BattMindin koontinäkymässä *Testaa automaatio*.\n\nTämä korjaus poistuu itsestään, kun kaikki anturit on otettu käyttöön ja löydetty uudelleen."
+    },
+    "entity_units": {
+      "title": "Anturiyksiköt, joita BattMind ei voi lukea ({prefix})",
+      "description": "BattMind ({prefix}) lukee tehoantureita yksikössä mW, W, kW, MW tai GW (yksikkö, jossa on h, kuten Wh tai kWh, luetaan ilman sitä), ja akun varaustason %:na. Nämä anturit raportoivat muuta yksikköä, joten niiden arvot luetaan väärällä koolla ja suunnitelma on väärä:\n{entities}\n\nVaihda yksikkö integraatiossa, joka anturin luo, tai valitse anturi, joka raportoi tehon tai akun varaustason näissä yksiköissä kohdassa **Määritä** BattMind-integraatiossa. Aja sitten BattMindin koontinäkymässä *Testaa automaatio* varmistaaksesi, että akku yhä seuraa suunnitelmaa.\n\nTämä korjaus poistuu itsestään, kun jokainen anturi raportoi yksikön, jonka BattMind osaa lukea."
+    },
+    "blueprint_automation_lost": {
+      "title": "BattMind-blueprintista tehty automaatio on pois päältä ({prefix})",
+      "description": "BattMind ({prefix}) on nähnyt akkublueprintistään tehdyn automaation päällä. Se on nyt pois päältä tai poistettu, joten akku ei enää saa suunnitelman toimintoja.\n\nPois päältä (viiva tarkoittaa, että automaatio on poistettu automations.yaml-tiedostosta):\n{automations}\n\nKytke automaatio uudelleen päälle kohdassa **Asetukset → Automaatiot ja skenaariot**, tai tee uusi BattMind-blueprintistä ja aja BattMindin koontinäkymässä *Testaa automaatio*.\n\nTämä korjaus poistuu itsestään, kun automaatio on taas päällä. Jos lopetit blueprintin käytön tarkoituksella, ohita tämä korjaus."
+    },
+    "power_without_unit": {
+      "title": "Tehoanturit ilman yksikköä ({prefix})",
+      "description": "BattMind ({prefix}) lukee nämä tehoanturit wateina (W), koska niillä ei ole yksikköä. Luku ≤ jälkeen on suurin nähty arvo (ilman etumerkkiä):\n{entities}\n\nViimeisten {days} päivän aikana niiden arvot eivät koskaan ylittäneet arvoa {max}, ja osa niistä on desimaalilukuja. Se näyttää kilowatteilta (kW): W:nä luettuna arvot ovat 1000 kertaa liian pieniä, ja suunnitelma käyttää aivan liian vähän tehoa.\n\nKorjaa lähteessä: anna anturille sen yksikkö, esim. `unit_of_measurement: kW` template-anturissa, tai anturin luova integraatio antaa yksikön. Aja sitten BattMindin koontinäkymässä *Testaa automaatio* varmistaaksesi, että akku yhä seuraa suunnitelmaa.\n\nJos arvot ovat todella W:ssä, ohita tämä korjaus. Se poistuu itsestään, kun antureilla on yksikkö tai niiden arvot osoittavat W:n."
+    },
+    "battery_level_fraction": {
+      "title": "Akun varaustaso näyttää osuudelta, ei prosentilta ({prefix})",
+      "description": "BattMind ({prefix}) lukee akun varaustason anturin prosentteina (%). Luku ≤ jälkeen on suurin nähty arvo (ilman etumerkkiä):\n{entities}\n\nViimeisten {days} päivän aikana jokainen arvo oli 0 ja 1 välillä, joten se näyttää osuudelta (0,85 = 85 %). Prosenttina luettuna 0,85 on 0,85 % 85 %:n sijaan.\n\nKorjaa lähteessä: anna anturin raportoida 0–100, esim. kertomalla 100:lla template-anturissa, ja valitse se kohdassa **Määritä** BattMind-integraatiossa. Aja sitten BattMindin koontinäkymässä *Testaa automaatio* varmistaaksesi, että akku yhä seuraa suunnitelmaa.\n\nJos akun varaustaso todella pysyy alle 1 %:ssa, ohita tämä korjaus. Se poistuu itsestään, kun anturi raportoi arvoja yli 1."
+    },
+    "price_unit_scale": {
+      "title": "Hinta-anturit alayksikössä, per MWh tai per Wh ({prefix})",
+      "description": "BattMind ({prefix}) lukee hintoja näiltä antureilta, mutta ne ovat yksikössä, jota BattMind ei muunna:\n{entities}\n\nHinnat ovat valuutan alayksikössä (öre tai sentti), per MWh tai per Wh (Energy Price Forecast muuntaa hinnan per MWh itse), joten ne ovat 100 kertaa liian suuria (alayksikkö), 1000 kertaa liian suuria (per MWh) tai 1000 kertaa liian pieniä (per Wh). BattMind ei käytä tällaisen anturin hintoja palveluista Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot tai Nord Pool: käytetään seuraavan palvelun hintoja tai tallennettuja hintoja. Strømligning-anturi, Octopus Energy -anturi tai tariffianturi luetaan sellaisenaan, joten niiden kohdalla suunnitelma ja säästölaskenta ovat väärin.\n\nKorjaa lähteessä: Energi Data Servicessa kytke pois **Show prices in cent** ja aseta **Price calculated in** arvoon kWh integraation asetuksissa. Tai valitse anturi, jonka yksikkö on valuutta per kWh (esim. kr/kWh), kohdassa **Määritä** BattMind-integraatiossa. Aja sitten BattMindin koontinäkymässä *Testaa automaatio* varmistaaksesi, että akku yhä seuraa suunnitelmaa.\n\nJos hinnat todella ovat valuutassa per kWh, ohita tämä korjaus. Se poistuu itsestään, kun yksikään hinta-anturi ei ole alayksikössä, per MWh tai per Wh.\n\nWattcastin hinta-anturin on annettava ct/kWh; mikä tahansa muu yksikkö on sille väärin."
+    },
+    "consumption_frozen": {
+      "title": "Talon kulutusanturi näyttää saman arvon ({prefix})",
+      "description": "BattMind ({prefix}) käyttää talon kulutusanturia {entity} suunnitelmassa. Se on näyttänyt samaa arvoa, {value}, lähtien {since}. Kun kulutusanturi lakkaa muuttumasta, sen toimittava integraatio tai laite on yleensä jumissa, joten suunnitelma käyttää vanhaa arvoa talon kulutukselle.\n\nTarkista anturin toimittava integraatio tai laite ja käynnistä se tarvittaessa uudelleen. Aja sitten BattMindin koontinäkymässä *Testaa automaatio* varmistaaksesi, että akku yhä seuraa suunnitelmaa.\n\nTämä korjaus poistuu itsestään, kun anturi näyttää toisen arvon. Se ei muuta BattMindissä tai automaatioissasi mitään: ohita se, jos arvo todella on tasainen."
+    },
+    "plan_not_followed": {
+      "title": "Akku ei noudata suunnitelmaa ({prefix})",
+      "description": "Viimeisten {days} päivän aikana BattMind arvioi {checked} tuntia, joina akun pitäisi tehdä se, mitä `sensor.{prefix}_powerwall_action`-toiminto sanoo. Niistä {mismatches} tunnissa akku ei tehnyt sitä, ja {percent} % osui. Tämä korjaus nostetaan, kun arvioituja tunteja on vähintään {min_checked}, joista vähintään {min_mismatches} ei täsmää ja osuvuus on alle {max_percent} %.\n\nViimeisimmät poikkeamat (tunti, toiminto, ladattu / purettu kWh):\n{latest}\n\nYleisiä syitä:\n- automaatio ei aja vaihetta kyseiselle toiminnolle: aja BattMindin koontinäkymässä *Testaa automaatio* ja lue tulos jokaiselle toiminnolle\n- toinen sovellus, toinen automaatio tai invertterin oma aikataulu ohjaa myös akkua\n- väärä etumerkki: lataus mitataan purkuna tai päinvastoin (tarkista akun tehoanturi)\n- invertterin asetus, kuten sen vähimmäisvaraustaso tai enimmäisteho, pysäyttää akun\n\nTunteja, joina akku ei voinut seurata, ei lasketa: akku oli rajassa, testi ajoi, data puuttui tai toiminto muuttui tunnin aikana.\n\nTämä korjaus poistuu itsestään, kun akku seuraa suunnitelmaa taas: alle {min_mismatches} tuntia ei täsmää tai vähintään {max_percent} % osuu. Tunnit lasketaan viimeisten {days} päivän ajalta, joten tähän voi mennä useita päiviä."
+    }
+  }
+}

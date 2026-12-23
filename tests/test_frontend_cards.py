@@ -242,7 +242,7 @@ FORBIDDEN_IN_GENERAL = re.compile(
     r"|distance_forecast|powerwall_action|charger_action",
     re.I,
 )
-LANGUAGES = ("da", "en", "de", "pl", "uk")
+LANGUAGES = ("da", "en", "de", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
 # the in-card text tables: top-level constants in the general region, and the SPEC.txt tables that extend three of them
 TEXT_TABLES = ("TXT", "LTXT", "STATUS_TXT", "INSIGHT_TXT", "ZOOM_W", "SOLAR_TXT", "AVG_TXT", "SPOT_TXT", "DEBUG_OFF_TXT")
 SPEC_TEXT_TABLES = ("LTXT", "STATUS_TXT", "INSIGHT_TXT")
@@ -280,7 +280,7 @@ def _value_end(text: str, start: int) -> int:
 
 def _language_values(body: str) -> dict[str, str]:
     """The source of the value of each language key (da, en, de, pl, uk, en-GB) in a table body."""
-    lang_key = re.compile(r"(?<![\w-])(en-GB|da|en|de|pl|uk)\s*:\s*(?=[{\['\"`])")
+    lang_key = re.compile(r"(?<![\w-])(en-GB|da|en|de|pl|uk|nl|sv|nb|fr|fi|es|it)\s*:\s*(?=[{\['\"`])")
     values: dict[str, str] = {}
     pos = 0
     while match := lang_key.search(body, pos):

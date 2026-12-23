@@ -96,7 +96,7 @@ The full list is in [Features](docs/features.md).
   - **With all of them:** the sell fee and the *Refund*, forecast prices corrected with their measured bias, and a [price database](docs/how-it-works.md#prices) as fail-safe.
     What each one needs for a sell price is under [Prices](docs/getting-started.md#prices)
 - **[Analysis](docs/dashboard-analysis.md#analysis)** and a **[what-if simulator](docs/what-if-simulator.md)**
-- **[Ready-made dashboard](docs/dashboard-analysis.md)**, several instances, five languages (Danish, English, German, Polish and Ukrainian)
+- **[Ready-made dashboard](docs/dashboard-analysis.md)**, several instances, twelve languages (Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian)
 - **[Roadmap](docs/roadmap.md):** what may come, e.g. an electric car as a battery (V2H and V2G), and what has to be in place first
 
 | Battery level costs and plan | Bill with and without battery | Charging history |

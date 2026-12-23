@@ -87,7 +87,7 @@ def test_an_axis_named_by_a_unit_shows_the_unit_of_its_series() -> None:
 
 def test_every_language_has_short_axis_names() -> None:
     files = sorted(TEXTS.glob("*.json"))
-    assert len(files) == 5
+    assert len(files) == 12
     for path in files:
         texts = json.loads(path.read_text(encoding="utf-8"))["dashboard"]
         for key in KEYS:

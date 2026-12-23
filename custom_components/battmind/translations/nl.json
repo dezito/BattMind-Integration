@@ -1,0 +1,2346 @@
+{
+  "config": {
+    "step": {
+      "flexible_load": {
+        "title": "Flexibele belasting",
+        "description": "Een belasting die kan draaien wanneer het het goedkoopst is binnen een dagelijks tijdvenster: een zwembadpomp, een boiler, een wasmachine. BattMind plant de looptijd op de gepubliceerde stroomprijzen van de gekozen thuisbatterij en zet de binaire sensor `binary_sensor.PREFIX_run_now` aan zolang de belasting moet draaien. BattMind schakelt de belasting nooit zelf: jouw eigen automatisering volgt de binaire sensor.\n\n**Entiteit-voorvoegsel** wordt gebruikt in de entiteits-id’s van de belasting. Het kan later niet worden gewijzigd.",
+        "data": {
+          "entity_prefix": "Entiteit-voorvoegsel",
+          "name": "Naam",
+          "battery_entry_id": "Prijzen van",
+          "hours": "Looptijd per venster",
+          "window_start": "Begin van het venster",
+          "window_end": "Einde van het venster",
+          "min_run_minutes": "Minimale looptijd",
+          "contiguous": "In één keer",
+          "max_starts": "Meeste starts per venster",
+          "running_entity_id": "Draaiende sensor (optioneel)",
+          "power_kw": "Vermogen in kW (optioneel)"
+        },
+        "data_description": {
+          "entity_prefix": "Bijvoorbeeld pool_pump of water_heater. Wordt niet door een ander BattMind-item gebruikt.",
+          "name": "Wordt getoond als apparaatnaam, bijvoorbeeld Zwembadpomp.",
+          "battery_entry_id": "De thuisbatterij waarvan de stroomprijzen worden gebruikt (alleen gepubliceerde prijzen, met hun teruggave). Zonder die prijzen is er geen plan en blijft de binaire sensor uit.",
+          "hours": "Hoe lang de belasting in elk venster moet draaien (0,25 tot 24 uur, in stappen van 0,25).",
+          "window_start": "Wanneer het venster elke dag begint. Hetzelfde begin en einde betekent de hele dag.",
+          "window_end": "Wanneer het venster eindigt. Een eindtijd vóór de starttijd loopt over middernacht (bijvoorbeeld 22:00 tot 06:00).",
+          "min_run_minutes": "Eenmaal gestart duurt een run minstens zo lang, ook wanneer de prijzen erna nog niet bekend zijn. 0 = geen minimum.",
+          "contiguous": "Draai alle uren in één blok.",
+          "max_starts": "Het maximale aantal keren per venster. 0 = geen limiet.",
+          "running_entity_id": "Een schakelaar, binaire sensor, input boolean of lamp die aan is terwijl de belasting draait: de tijd dat hij aan staat telt als looptijd. Zonder die telt de tijd dat de binaire sensor Nu laten draaien aan staat.",
+          "power_kw": "Het vermogen van de belasting terwijl die draait. Daarmee toont BattMind de geplande kosten en energie van de resterende runs. Het plan verandert er niet door. Laat leeg voor geen."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Zonneprognose",
+        "description": "Welke zonneprognose gebruik je? Zonder zonnepanelen of prognose kies je Geen prognose.\n\n🧪 = nog niet bevestigd met echte gegevens. Je kunt hem toch kiezen: vergelijk de prognose na de installatie op het dashboard.",
+        "data": {
+          "solar_forecast_source": "Zonneprognose"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Zonneprognose",
+        "description": "Welke zonneprognose gebruik je? Zonder zonnepanelen of prognose kies je Geen prognose.\n\n🧪 = nog niet bevestigd met echte gegevens. Je kunt hem toch kiezen: vergelijk de prognose na de installatie op het dashboard.\n\n**{stored_sensor}** is nu gekozen, maar wordt niet herkend als een van deze prognoses. Kies de prognose die je wilt gebruiken.",
+        "data": {
+          "solar_forecast_source": "Zonneprognose"
+        }
+      },
+      "user": {
+        "title": "BattMind toevoegen",
+        "description": "Voeg een thuisbatterij toe, de hoofdzekering die elke batterij (en de auto’s van Cable Juice Planner) delen, of een flexibele belasting (een zwembadpomp, een boiler …) die draait in het goedkoopste deel van een dagelijks venster. De hoofdzekering wordt één keer toegevoegd; een flexibele belasting heeft een thuisbatterij nodig, wier prijzen hij gebruikt.",
+        "menu_options": {
+          "battery": "Thuisbatterij",
+          "site": "Hoofdzekering",
+          "flexible_load": "Flexibele belasting (zwembadpomp, boiler …)"
+        }
+      },
+      "battery": {
+        "title": "BattMind toevoegen",
+        "description": "BattMind plant wanneer de thuisbatterij van het net moet laden, ontladen of verkopen, op basis van prijzen, verbruik en de zonneprognose. Het plan wordt gepubliceerd als sensoren die je in je eigen automatiseringen gebruikt.\n\n**Entiteit-voorvoegsel** wordt gebruikt in elke entiteits-id, bijvoorbeeld `sensor.PREFIX_powerwall_action`. Gebruik een ander voorvoegsel voor elke installatie (en een ander dan de PyScript-versie als beide draaien). Het kan later niet worden gewijzigd.",
+        "data": {
+          "entity_prefix": "Entiteit-voorvoegsel",
+          "language": "Taal",
+          "dashboard_icon": "Icoon in de zijbalk"
+        },
+        "data_description": {
+          "entity_prefix": "bijvoorbeeld battmind, battmind_ha of garage_battery",
+          "language": "Taal die wordt gebruikt voor entiteitsnamen, het overzicht, de laadgeschiedenis, de laadregel en meldingen.",
+          "dashboard_icon": "Pictogram van het dashboard in de zijbalk, bijvoorbeeld mdi:home-battery. Laat leeg voor het standaardpictogram."
+        }
+      },
+      "site": {
+        "title": "Hoofdzekering",
+        "description": "De hoofdzekering van het huis, gedeeld door elke BattMind-batterij. Met **De hoofdzekering beschermen** aan, toont de sensor *Laadlimiet van het net* van elke batterij hoeveel vermogen hij nu het meest uit het net mag halen, zodat de batterijen samen binnen de zekering blijven (de ruimte wordt verdeeld naar hun laadvermogen), en gebruikt de netaansluiting van Cable Juice Planner deze zekering, marge, spanning en deze fasesensoren in plaats van de eigen instellingen. Uit: er wordt niets begrensd en Cable Juice Planner gebruikt zijn eigen instellingen.",
+        "data": {
+          "fuse_protection": "De hoofdzekering beschermen",
+          "fuse_l1": "Hoofdzekering L1",
+          "fuse_l2": "Hoofdzekering L2",
+          "fuse_l3": "Hoofdzekering L3",
+          "margin": "Marge",
+          "voltage": "Fasespanning",
+          "phase_l1_entity_id": "Fase-sensor L1",
+          "phase_l2_entity_id": "Fase-sensor L2",
+          "phase_l3_entity_id": "Fase-sensor L3",
+          "home_battery_priority": "Prioriteit thuisbatterij",
+          "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
+          "offgrid_limit": "Eilandlimiet"
+        },
+        "data_description": {
+          "fuse_protection": "Begrenst het netladen van elke batterij, en de auto’s van Cable Juice Planner, tot de hoofdzekering minus de marge. Heeft op elke fase een fasesensor nodig.",
+          "fuse_l1": "De hoofdzekering van de fase (A).",
+          "fuse_l2": "De hoofdzekering van de fase (A).",
+          "fuse_l3": "De hoofdzekering van de fase (A).",
+          "margin": "Stroom die op elke fase onder de zekering vrij wordt gehouden (A).",
+          "voltage": "Gebruikt om tussen stroom en vermogen om te rekenen.",
+          "phase_l1_entity_id": "Stroom (A, mA), vermogen (W, kW) of schijnbaar vermogen (VA, kVA, mVA) van de fase bij de hoofdmeter (bijvoorbeeld een HAN/P1-lezer). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) is geen meting. Zonder meting in de laatste 5 minuten is de limiet 0.",
+          "phase_l2_entity_id": "Stroom (A, mA), vermogen (W, kW) of schijnbaar vermogen (VA, kVA, mVA) van de fase bij de hoofdmeter (bijvoorbeeld een HAN/P1-lezer). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) is geen meting. Zonder meting in de laatste 5 minuten is de limiet 0.",
+          "phase_l3_entity_id": "Stroom (A, mA), vermogen (W, kW) of schijnbaar vermogen (VA, kVA, mVA) van de fase bij de hoofdmeter (bijvoorbeeld een HAN/P1-lezer). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) is geen meting. Zonder meting in de laatste 5 minuten is de limiet 0.",
+          "home_battery_priority": "Of het netladen van de thuisbatterijen of de auto’s van Cable Juice Planner eerst de stroom krijgt. Thuisbatterij eerst: de batterij mag de stroom van laadende auto’s innemen, die dan worden begrensd. Dringende auto’s eerst: een auto onder het dagelijkse minimum of met een rit binnenkort gaat voor de batterij. Auto’s eerst: de batterij krijgt alleen wat de auto’s overlaten.",
+          "grid_available_entity_id": "Optioneel: een binaire sensor die aan is zolang het net er is en uit wanneer het weg is (een template-sensor kan een storings- of netuitval-sensor omdraaien). Alleen een expliciete uit telt: onbeschikbaar of onbekend verandert niets. Gebruikt door Cable Juice Planner en getoond op de sensoren van de hoofdzekering; BattMind zelf verandert niets.",
+          "offgrid_limit": "De maximale stroom per fase (A) die de auto’s van Cable Juice Planner mogen trekken terwijl het net weg is: wat de noodstroomuitgang van de omvormer kan leveren, minus wat het huis zelf nodig heeft. Zolang de sensor hierboven uit is, mogen de auto’s hoogstens dit trekken wanneer het lager is dan de hoofdzekering. 0 = geen eilandlimiet. Gebruikt door Cable Juice Planner en getoond op de sensoren van de hoofdzekering; BattMind zelf verandert niets."
+        }
+      },
+      "import_legacy": {
+        "title": "Importeren uit de PyScript-versie",
+        "description": "BattMind PyScript-installaties gevonden in de configuratiemap:\n{files}\n\nKies er een om van te importeren (die kan een ander voorvoegsel hebben dan **{prefix}**). De instellingen worden op de volgende pagina’s als standaard gebruikt, en de databases (laadgeschiedenis, verbruik, prijzen, zon) worden bij de eerste start gekopieerd. De PyScript-bestanden worden alleen gelezen, nooit gewijzigd – beide versies kunnen tegelijk draaien.",
+        "data": {
+          "import_source": "Importeren uit"
+        }
+      },
+      "country": {
+        "title": "Land",
+        "description": "Kies het land waarvoor de elektriciteitsprijzen gelden. De volgende pagina biedt de prijsaanbieders aan die prijzen in dit land hebben. Het land van Home Assistant wordt voorgesteld; een hersteld back-up of een import toont zijn eigen land.",
+        "data": {
+          "price_country": "Land"
+        },
+        "data_description": {
+          "price_country": "Dit bepaalt welke prijsaanbieders je kunt kiezen. Je kunt dit later wijzigen onder Algemeen."
+        }
+      },
+      "price_provider": {
+        "title": "Elektriciteitsprijzen",
+        "description": "Kies één of meer.\n\n**Bij meerdere** gebruikt elk uur de eerste in deze volgorde die een prijs heeft (een echte prijs gaat altijd vóór een prognose):\n{priority}\n\n🧪 Nog niet bevestigd met echte gegevens in {country}. Je kunt hem toch kiezen: controleer de prijzen na de installatie.\n\n**Niet beschikbaar in {country}:** {unavailable}\nHet land kan na de installatie onder Algemeen worden gewijzigd.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Prijzen en prognose",
+            "description": "Deze kunnen een prognose geven. Sommige moeten eerst in hun eigen integratie worden ingeschakeld.",
+            "data": {
+              "providers": "Aanbieders"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Alleen prijzen (vandaag en morgen)",
+            "description": "Geen prognose: kies ook minstens één aanbieder onder Prijzen en prognose.",
+            "data": {
+              "providers": "Aanbieders"
+            }
+          }
+        }
+      },
+      "battery_entities": {
+        "title": "Thuisbatterij - sensoren",
+        "description": "De sensoren waarmee BattMind de thuisbatterij en de omvormer uitleest.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Accustand",
+          "powerwall_watt_flow_entity_id": "Energiestroom van de thuisbatterij",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Sensor met de laadstand van de thuisbatterij in procent (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Sensor met het vermogen in of uit de accu (W of kW). Verwacht: positief bij ontladen, negatief bij laden. Tip: blokkeer het ontladen van de accu terwijl de EV laadt.",
+          "battery_temperature_entity_id": "Optionele temperatuursensor. Wanneer ingesteld, stopt BattMind de accu buiten het veilige bereik of wanneer de sensor onbeschikbaar is."
+        }
+      },
+      "battery_specs": {
+        "title": "Thuisbatterij - specificaties",
+        "description": "Wordt gebruikt om tussen % en kWh om te rekenen, om het plan te begrenzen en om te berekenen wat de energie in de accu kost.",
+        "data": {
+          "powerwall_battery_size": "Bruikbare capaciteit",
+          "powerwall_battery_level_min": "Minimaal niveau",
+          "powerwall_battery_level_max": "Maximaal niveau",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Maximaal laadvermogen",
+          "powerwall_discharging_power": "Maximaal ontlaadvermogen",
+          "powerwall_charge_discharge_loss": "Laad- en ontlaadverlies",
+          "use_charge_discharge_loss_from_history": "Gemeten verlies gebruiken",
+          "battery_charging_efficiency_curve": "Laadrendementscurve (optioneel)",
+          "battery_discharging_efficiency_curve": "Ontlaadrendementscurve (optioneel)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Bruikbare capaciteit van de thuisbatterij.",
+          "powerwall_battery_level_min": "BattMind plant nooit onder dit niveau (de reserve die je in de accu houdt).",
+          "powerwall_battery_level_max": "BattMind plant nooit laden boven dit niveau.",
+          "battery_temperature_min": "Stop laden en ontladen onder deze temperatuur. Gebruik de limiet van de accufabrikant.",
+          "battery_temperature_max": "Stop laden en ontladen boven deze temperatuur. Gebruik de limiet van de accufabrikant.",
+          "powerwall_charging_power_limit": "Het hoogste vermogen waarmee de accu laadt. Gebruikt om te berekenen hoeveel kWh per uur kan worden geladen.",
+          "powerwall_discharging_power": "Het hoogste vermogen waarmee de accu ontlaadt. Beperkt hoeveel er per uur kan worden verkocht.",
+          "powerwall_charge_discharge_loss": "Verlies over een volledige cyclus als breuk: 0,1 = 10 % verlies. Wordt opgeteld bij de prijs van de energie in de accu.",
+          "use_charge_discharge_loss_from_history": "Gebruik in plaats daarvan het cyclusverlies dat op de pagina Analyse is gemeten (wordt gebruikt zodra de dagen die daar zijn gemeten 6 volle cycli hebben geladen).",
+          "battery_charging_efficiency_curve": "Koppelt het AC-laadvermogen in W aan het rendement in procent, bijvoorbeeld 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoleert tussen de punten. Laat leeg om BattMind de curve zelf te laten meten (het cyclusverlies wordt gebruikt tot er genoeg metingen zijn).",
+          "battery_discharging_efficiency_curve": "Koppelt het AC-ontlaadvermogen in W aan het rendement in procent, bijvoorbeeld 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoleert tussen de punten. Laat leeg om BattMind de curve zelf te laten meten (het cyclusverlies wordt gebruikt tot er genoeg metingen zijn)."
+        }
+      },
+      "battery_actions": {
+        "title": "Thuisbatterij - bestuurbare modi",
+        "description": "BattMind plant met deze accumodi (de sensor Powerwall-actie). Kan je omvormer een modus niet draaien, selecteer die hier dan. BattMind plant hem dan nooit, en de regels die hem nodig hebben, worden uitgeschakeld. Normaal bedrijf (discharge_allowed) en de temperatuurveiligheidsstop worden altijd gebruikt. Laat alles ongeselecteerd als de accu elke modus kan draaien.",
+        "data": {
+          "unsupported_actions": "Modi die de accu niet kan draaien"
+        },
+        "data_description": {
+          "unsupported_actions": "Netladen: de regels voor netladen staan uit (goedkoopste periodes, duurste periodes, nodig vóór het maximumniveau, negatieve prijzen, kopen om te verkopen). Geforceerd ontladen: verkopen uit de accu staat uit (winst maximaliseren, overtollige kWh verkopen, vóór de zon, kopen om te verkopen); oude energie wordt alleen gebruikt, niet verkocht. Alleen zonneladen: energie bewaren voor later staat uit (alleen winst, prioriteren op energiekosten, winst maximaliseren). Zonneladen blokkeren: zonneladen optimaliseren staat uit. De schakelaars behouden hun waarde, maar tellen als uit."
+        }
+      },
+      "grid_fuse": {
+        "title": "Hoofdzekering",
+        "description": "Hoe deze batterij achter de hoofdzekering zit. De zekering, de marge en de fasesensoren worden ingesteld op de **Hoofdzekering** van BattMind (Integratie toevoegen → BattMind → Hoofdzekering), die elke batterij deelt. De sensor *Laadlimiet van het net* toont het meeste vermogen dat de batterij nu uit het net mag halen. Jouw automatisering laadt ermee (in de blueprint: `grid_charge_power`); wanneer die 0 is, voert de blueprint *Alleen zonneladen* uit in plaats van netladen. Het plan verandert er niet door.\n\nZonder een beschermde hoofdzekering toont de sensor het maximale laadvermogen.",
+        "data": {
+          "grid_battery_phases": "De accu laadt op",
+          "grid_min_power": "Laagste laadvermogen"
+        },
+        "data_description": {
+          "grid_battery_phases": "Drie fasen (dezelfde stroom op elke fase), of de ene fase waarop een enkelfasige omvormer zit.",
+          "grid_min_power": "Onder dit vermogen is de limiet 0 en laadt de accu niet van het net (veel omvormers kunnen met heel weinig vermogen niet laden)."
+        }
+      },
+      "consumption": {
+        "title": "Huisverbruik",
+        "description": "BattMind slaat het verbruik per uur op en voorspelt hoeveel de accu de komende dagen moet dekken.\n\nGevonden Cable Juice Planner-laders: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Huisverbruik",
+          "ignore_consumption_from_entity_ids": "Verbruik negeren van",
+          "ignore_cjp_chargers": "Cable Juice Planner-laders negeren"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Sensor met het huisverbruik (W/kW) – niet de netinvoer. De geschiedenis wordt gebruikt om het verbruik per uur te voorspellen.",
+          "ignore_consumption_from_entity_ids": "Vermogenssensoren die van het huisverbruik worden afgetrokken, bijvoorbeeld EV-laders die niet door de accu gedekt moeten worden.",
+          "ignore_cjp_chargers": "Trekt het laadvermogen van de laders van je Cable Juice Planner-auto’s van het huisverbruik af, ook voor auto’s die later worden toegevoegd. Een lader die ook in de lijst hierboven staat, wordt maar één keer afgetrokken. Zet uit als je huisverbruiksensor de laders niet bevat."
+        }
+      },
+      "detection_review": {
+        "title": "Controleer de instellingen voor accu en verbruik",
+        "description": "Voorgesteld op basis van de vastgelegde geschiedenis van de accu- en huisverbruiksensoren, zo ver terug als nodig. Controleer de getallen – je kunt alles wijzigen.\n\nTussen haakjes: h = uren ononderbroken data, n = vergeleken omschakelingen van de accu, en hoe ver terug het is gevonden.\n\n✅ = aan, ⬜ = uit, ❔ = kon niet worden bepaald (ook wanneer laden en ontladen niet naar hetzelfde soort sensor wijzen): de huidige waarde blijft staan. Er wordt niets opnieuw opgezocht zolang de sensoren niet veranderen; vink *Opnieuw detecteren* aan om het te doen.\n\n**Teken van het vermogen van de accu** {invert_mark} ({invert_window})\nDe accustand ging van {soc_start} naar {soc_end} % terwijl het gemiddelde accuvermogen {power_avg} W was. Een stijgend niveau bij positief vermogen betekent positief = laden: zet *Energiestroom omkeren* aan.\n\n**Verbruik omvat laden** {charging_mark} ({charging_window})\nRond de momenten dat de accu begon of stopte met laden, was het huisverbruik {c_charging} W terwijl hij {p_charging} W laadde, tegenover {c_idle_charging} W er direct voor of na, toen hij inactief was. Een sprong van ongeveer het laadvermogen betekent dat het erin zit; geen sprong betekent dat het er niet in zit.\n\n**Verbruik omvat ontladen** {discharging_mark} ({discharging_window})\nRond de momenten dat de accu begon of stopte met ontladen, was het huisverbruik {c_discharging} W terwijl hij {p_discharging} W ontlaadde, tegenover {c_idle_discharging} W er direct voor of na, toen hij inactief was. Een daling van ongeveer het ontlaadvermogen betekent dat het er niet in zit; geen daling betekent dat het erin zit (als het huis minstens zoveel gebruikt als de accu levert).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Energiestroom omkeren",
+          "power_consumption_entity_id_include_powerwall_charging": "Inclusief laden van de accu",
+          "power_consumption_entity_id_include_powerwall_discharging": "Inclusief ontladen van de accu",
+          "redetect": "Opnieuw detecteren"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Schakel dit in als je sensor positief is bij laden en negatief bij ontladen.",
+          "power_consumption_entity_id_include_powerwall_charging": "Schakel dit in als de verbruikssensor het vermogen meeneemt dat de accu laadt.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Schakel dit in als de verbruikssensor het verbruik al bevat dat door de accu wordt gedekt.",
+          "redetect": "Zoekt opnieuw in de recorder naar de drie sensoren en zet wat het vindt in de instellingen hierboven. Er wordt niets opgeslagen tot je verdergaat zonder dit."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Sensoren uit de integratie [Energi Data Service]({eds_url}). Schakel Carnot (AI-prijsvoorspelling) in bij Energi Data Service om meer dan de gepubliceerde prijzen te plannen.",
+        "data": {
+          "energidataservice_buy_entity_id": "Inkoopprijs",
+          "energidataservice_sell_entity_id": "Verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "De sensor van Energi Data Service met de totale prijs inclusief tarieven (attributen raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "Een aparte sensor van Energi Data Service voor de verkoopprijs. Leeg = de inkoopprijs minus tarieven wordt gebruikt."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Sensoren van de integratie Energy Price Forecast (prijzen en prognoses voor het grootste deel van Europa). Kies de detailhandelsprijssensor als inkoopprijs: die geeft de gepubliceerde prijzen van vandaag en morgen en daarna de prognose. Kies de groothandelsprijssensor als verkoopprijs. De prijzen moeten per kWh in de valuta zijn (niet in cent of pence); een prijs per MWh wordt omgerekend naar kWh.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Inkoopprijs (sensor voor de detailhandelsprijs)",
+          "energypriceforecast_sell_entity_id": "Verkoopprijs"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "De Energy Price Forecast-sensor met de detailhandelsprijs, inclusief de marge van de leverancier, belastingen en netkosten. In Energy Price Forecast heet hij “Current retail price”; die bestaat alleen als de detailhandelsprijzen daar zijn ingeschakeld (“Estimate” of “Own formula” onder “Retail price”)",
+          "energypriceforecast_sell_entity_id": "De Energy Price Forecast-sensor met de groothandelsprijs. De verkoopprijs is deze prijs min de verkoopkosten (de detailhandelsprijs is hoger dan wat een verkoop oplevert, dus die wordt niet als verkoopprijs gebruikt). In Energy Price Forecast heet hij “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "De prijssensor van de integratie Spot Forecast (spotprijzen en een prognose van 6 dagen voor Duitsland, Luxemburg, Nederland en Zuid-Noorwegen). Hij geeft de groothandelsprijs zonder btw, netkosten en de marge van de leverancier: de inkoopprijs wordt hieruit gemaakt met de btw en de toeslag die je op de kostenpagina invult. Kies de sensor “Price” van je zone. De prijs moet in EUR/kWh zijn.",
+        "data": {
+          "spotforecast_buy_entity_id": "Prijssensor"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "De Spot Forecast-sensor met de prijs (de entiteit eindigt op _price). Die bevat de gepubliceerde prijzen van vandaag en morgen en daarna de prognose."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "De prognosesensor van de integratie Elprisprognos (spotprijzen en een prognose van 7 dagen voor de Zweedse zones SE1–SE4). Hij geeft de spotprijs zonder btw: de inkoopprijs wordt hieruit gemaakt met de btw en de toeslag die je op de kostenpagina invult. De eigen btw en de extra kosten van Elprisprognos worden niet gebruikt.",
+        "data": {
+          "elprognos_buy_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "De Elprisprognos-sensor “Elpris prognos SE3”. Zijn attribuut bevat de gepubliceerde prijzen van vandaag en morgen en daarna de prognose."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "De sensoren van de integratie Wattcast (spotprijzen en een prognose van 7 dagen voor Finland, Estland, Letland en Litouwen). Ze geven de prijs in ct/kWh zonder btw, netkosten en de marge van de leverancier: de inkoopprijs wordt hieruit gemaakt met de btw en de toeslag die je op de kostenpagina invult. Wattcast is de enige bron die ct/kWh mag geven; de prijzen worden als euro gelezen.",
+        "data": {
+          "wattcast_buy_entity_id": "Prijssensor (uur)",
+          "wattcast_forecast_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "De Wattcast-sensor “Price (hour)” of “Price”. Hij bevat de prijzen van vandaag en morgen.",
+          "wattcast_forecast_entity_id": "De Wattcast-sensor “Forecast”. Hij geeft aan welke prijzen zijn gepubliceerd (known_until) en bevat de prognose van de dagen na morgen."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "Sensoren van de integratie EPEX Spot (day-ahead-prijzen voor Duitsland, Oostenrijk, Nederland, België, Frankrijk en meer). Kies de sensor **Total Price** als inkoopprijs (die bevat de toeslag en belasting die je in EPEX Spot instelt) en de sensor **Market Price** als verkoopprijs (de beursprijs). De prijzen moeten in de valuta per kWh zijn (€/kWh). Die geeft alleen vandaag en morgen, dus kies daarnaast ook een andere prijsaanbieder met een prognose. Niet de bronnen Tibber en Energyforecast.de: hun prijzen zijn niet de beursprijs.",
+        "data": {
+          "epexspot_buy_entity_id": "Inkoopprijs (Total Price)",
+          "epexspot_sell_entity_id": "Verkoopprijs (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "De EPEX Spot-sensor “Total Price”: de beursprijs met de toeslag en de belasting die je in EPEX Spot instelt.",
+          "epexspot_sell_entity_id": "De EPEX Spot-sensor “Market Price”: de beursprijs zonder toeslag en belasting. De verkoopprijs is deze prijs min de verkoopkosten."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "De prijssensor van de integratie GE-Spot (day-ahead-prijzen van Nord Pool, ENTSO-E en andere, met je btw, tarief en belasting). Kies de sensor “Current Price” van je gebied, met de prijs per kWh in de valuta (niet in cent of øre). Hij geeft vandaag en morgen (morgen zodra die compleet is): zijn prijs is de inkoopprijs, en zijn marktprijs (ruwe waarde) is de verkoopprijs als de bron die heeft. Er is geen prognose, dus kies daarnaast ook een andere prijsaanbieder met een prognose.",
+        "data": {
+          "gespot_buy_entity_id": "Prijssensor (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "De GE-Spot-sensor “Current Price” van je gebied (de entiteit eindigt op het gebied, bijvoorbeeld _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "De tarieven van de integratie Octopus Energy (het Verenigd Koninkrijk, bijvoorbeeld Agile): de gebeurtenissen “Current Day Rates” en “Next Day Rates” bevatten de prijzen per half uur in pond per kWh met btw. Kies de twee van je importmeter. Als je naar het net exporteert, kies dan ook dezelfde twee van de exportmeter; zonder exporttarief is een verkoop niets waard. Er zijn prijzen voor vandaag en morgen (morgen zodra Octopus die heeft gepubliceerd), dus kies daarnaast ook een andere prijsaanbieder met een prognose.",
+        "data": {
+          "octopus_buy_entity_id": "Inkoopprijs: tarieven van vandaag",
+          "octopus_buy_next_day_entity_id": "Inkoopprijs: tarieven van morgen",
+          "octopus_sell_entity_id": "Verkoopprijs: exporttarieven van vandaag (optioneel)",
+          "octopus_sell_next_day_entity_id": "Verkoopprijs: exporttarieven van morgen (optioneel)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "De gebeurtenis “Current Day Rates” van de importmeter van Octopus Energy.",
+          "octopus_buy_next_day_entity_id": "De gebeurtenis “Next Day Rates” van de importmeter. Die is leeg tot de tarieven van morgen zijn gepubliceerd.",
+          "octopus_sell_entity_id": "De gebeurtenis “Current Day Rates” van de exportmeter (de naam bevat export). Laat leeg als je niet exporteert.",
+          "octopus_sell_next_day_entity_id": "De gebeurtenis “Next Day Rates” van de exportmeter."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Sensoren van de integratie Nord Pool uit HACS (niet de ingebouwde Nord Pool van Home Assistant, die heeft geen prijsrijen). Kies als inkoopprijs een sensor met de prijs per kWh inclusief de btw en kosten die je erin instelt, en als verkoopprijs een tweede sensor zonder btw en kosten (de beursprijs): voeg de integratie twee keer toe, de tweede met btw uit. De prijzen moeten per kWh in de valuta zijn (niet in cent of øre, niet per MWh). Er zijn prijzen voor vandaag en morgen, dus kies daarnaast ook een andere prijsaanbieder met een prognose.",
+        "data": {
+          "nordpool_buy_entity_id": "Inkoopprijs (inclusief btw)",
+          "nordpool_sell_entity_id": "Verkoopprijs (exclusief btw)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "De Nord Pool-sensor met de prijs inclusief btw en jouw kosten.",
+          "nordpool_sell_entity_id": "De Nord Pool-sensor zonder btw en kosten (de beursprijs). De verkoopprijs is deze prijs min de verkoopkosten."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Sensoren uit de integratie Strømligning. De inkoopprijs is verplicht; de verkoopsensoren zijn nodig om een nauwkeurige verkoopprijs te berekenen.\n\nStrømligning zet zijn sensoren excl. btw standaard uit, en een uitgeschakelde sensor kan hier niet worden gekozen: schakel ze eerst in onder **Instellingen → Apparaten en diensten → Entiteiten** (*Uitgeschakelde entiteiten tonen*). De prijsvoorspellingen hebben ook *Include price forecasts for the next week?* in de opties van Strømligning nodig.\n\n⚠️ Uitgeschakelde Strømligning-sensoren, die hier niet kunnen worden gekozen: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Inkoopprijs",
+          "stromligning_buy_tomorrow_available": "Inkoopprijs morgen",
+          "stromligning_buy_forecasts": "Prognoses inkoopprijs",
+          "stromligning_sell_current_price": "Verkoopprijs (optioneel)",
+          "stromligning_sell_tomorrow_available": "Verkoopprijs morgen (optioneel)",
+          "stromligning_sell_forecasts": "Prognoses verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning actuele prijs inclusief btw (bijvoorbeeld sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de inkoopprijs.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor – gebruikt voor de uren waarvoor nog geen echte prijs is gepubliceerd.",
+          "stromligning_sell_current_price": "Huidige Strømligning-prijs excl. btw voor verkoop (bijvoorbeeld de ex_vat-sensor van 15 min). Schakelt de tarievenpagina in.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de verkoopprijs.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor voor de verkoopprijs."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Sensoren uit de integratie Strømligning. De inkoopprijs is verplicht; de verkoopsensoren zijn nodig om een nauwkeurige verkoopprijs te berekenen.\n\nDe prijsvoorspellingen hebben ook *Include price forecasts for the next week?* in de opties van Strømligning nodig.\n\n✅ Alle Strømligning-sensoren die op deze pagina kunnen worden gekozen, zijn ingeschakeld.",
+        "data": {
+          "stromligning_buy_current_price": "Inkoopprijs",
+          "stromligning_buy_tomorrow_available": "Inkoopprijs morgen",
+          "stromligning_buy_forecasts": "Prognoses inkoopprijs",
+          "stromligning_sell_current_price": "Verkoopprijs (optioneel)",
+          "stromligning_sell_tomorrow_available": "Verkoopprijs morgen (optioneel)",
+          "stromligning_sell_forecasts": "Prognoses verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning actuele prijs inclusief btw (bijvoorbeeld sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de inkoopprijs.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor – gebruikt voor de uren waarvoor nog geen echte prijs is gepubliceerd.",
+          "stromligning_sell_current_price": "Huidige Strømligning-prijs excl. btw voor verkoop (bijvoorbeeld de ex_vat-sensor van 15 min). Schakelt de tarievenpagina in.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de verkoopprijs.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor voor de verkoopprijs."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Sensoren uit de integratie Strømligning. De inkoopprijs is verplicht; de verkoopsensoren zijn nodig om een nauwkeurige verkoopprijs te berekenen.\n\n⚠️ Er zijn geen Strømligning-sensoren voor deze pagina gevonden. Stel eerst de integratie Strømligning in.",
+        "data": {
+          "stromligning_buy_current_price": "Inkoopprijs",
+          "stromligning_buy_tomorrow_available": "Inkoopprijs morgen",
+          "stromligning_buy_forecasts": "Prognoses inkoopprijs",
+          "stromligning_sell_current_price": "Verkoopprijs (optioneel)",
+          "stromligning_sell_tomorrow_available": "Verkoopprijs morgen (optioneel)",
+          "stromligning_sell_forecasts": "Prognoses verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning actuele prijs inclusief btw (bijvoorbeeld sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de inkoopprijs.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor – gebruikt voor de uren waarvoor nog geen echte prijs is gepubliceerd.",
+          "stromligning_sell_current_price": "Huidige Strømligning-prijs excl. btw voor verkoop (bijvoorbeeld de ex_vat-sensor van 15 min). Schakelt de tarievenpagina in.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de verkoopprijs.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor voor de verkoopprijs."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning - tarieven bij verkoop",
+        "description": "Bij verkoop worden de tarieven, belastingen en leveranciersopslag in de prijs afgetrokken, en daarna wat verkopen kost: de verkoopvergoeding plus Energinets netto-tarief en het systeemtarief nog een keer. Laat een veld leeg om 0 te gebruiken.\n\nDe tariefsensoren kunnen in Strømligning zijn uitgeschakeld, en dan kunnen ze hier niet worden gekozen: schakel ze eerst in onder **Instellingen → Apparaten en diensten → Entiteiten** (*Uitgeschakelde entiteiten tonen*).\n\n⚠️ Uitgeschakelde Strømligning-sensoren, die hier niet kunnen worden gekozen: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Transmissietarief",
+          "stromligning_sell_electricity_tax": "Elektriciteitsbelasting",
+          "stromligning_sell_nettariff": "Nettarief",
+          "stromligning_sell_systemtariff": "Systeemtarief",
+          "stromligning_sell_surcharge": "Toeslag leverancier"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Het distributie- (transport)tarief van de netbeheerder per periode. Wordt afgetrokken bij het berekenen van de verkoopprijs (dagen zonder tarief gebruiken dezelfde tijd van de laatst bekende dag).",
+          "stromligning_sell_electricity_tax": "Sensor voor de elektriciteitsbelasting. Wordt afgetrokken bij het berekenen van de verkoopprijs.",
+          "stromligning_sell_nettariff": "De sensor voor Energinets netto-tarief. Wordt van de verkoopprijs afgetrokken, en nog een keer als verkoopkosten.",
+          "stromligning_sell_systemtariff": "Sensor voor het systeemtarief. Wordt van de verkoopprijs afgetrokken, en nogmaals als verkoopkosten.",
+          "stromligning_sell_surcharge": "De toeslag van de leverancier op de spotprijs. Wordt afgetrokken bij het berekenen van de verkoopprijs."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning - tarieven bij verkoop",
+        "description": "Bij verkoop worden de tarieven, belastingen en leveranciersopslag in de prijs afgetrokken, en daarna wat verkopen kost: de verkoopvergoeding plus Energinets netto-tarief en het systeemtarief nog een keer. Laat een veld leeg om 0 te gebruiken.\n\n✅ Alle Strømligning-sensoren die op deze pagina kunnen worden gekozen, zijn ingeschakeld.",
+        "data": {
+          "stromligning_sell_distribution": "Transmissietarief",
+          "stromligning_sell_electricity_tax": "Elektriciteitsbelasting",
+          "stromligning_sell_nettariff": "Nettarief",
+          "stromligning_sell_systemtariff": "Systeemtarief",
+          "stromligning_sell_surcharge": "Toeslag leverancier"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Het distributie- (transport)tarief van de netbeheerder per periode. Wordt afgetrokken bij het berekenen van de verkoopprijs (dagen zonder tarief gebruiken dezelfde tijd van de laatst bekende dag).",
+          "stromligning_sell_electricity_tax": "Sensor voor de elektriciteitsbelasting. Wordt afgetrokken bij het berekenen van de verkoopprijs.",
+          "stromligning_sell_nettariff": "De sensor voor Energinets netto-tarief. Wordt van de verkoopprijs afgetrokken, en nog een keer als verkoopkosten.",
+          "stromligning_sell_systemtariff": "Sensor voor het systeemtarief. Wordt van de verkoopprijs afgetrokken, en nogmaals als verkoopkosten.",
+          "stromligning_sell_surcharge": "De toeslag van de leverancier op de spotprijs. Wordt afgetrokken bij het berekenen van de verkoopprijs."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning - tarieven bij verkoop",
+        "description": "Bij verkoop worden de tarieven, belastingen en leveranciersopslag in de prijs afgetrokken, en daarna wat verkopen kost: de verkoopvergoeding plus Energinets netto-tarief en het systeemtarief nog een keer. Laat een veld leeg om 0 te gebruiken.\n\n⚠️ Er zijn geen Strømligning-sensoren voor deze pagina gevonden. Stel eerst de integratie Strømligning in.",
+        "data": {
+          "stromligning_sell_distribution": "Transmissietarief",
+          "stromligning_sell_electricity_tax": "Elektriciteitsbelasting",
+          "stromligning_sell_nettariff": "Nettarief",
+          "stromligning_sell_systemtariff": "Systeemtarief",
+          "stromligning_sell_surcharge": "Toeslag leverancier"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Het distributie- (transport)tarief van de netbeheerder per periode. Wordt afgetrokken bij het berekenen van de verkoopprijs (dagen zonder tarief gebruiken dezelfde tijd van de laatst bekende dag).",
+          "stromligning_sell_electricity_tax": "Sensor voor de elektriciteitsbelasting. Wordt afgetrokken bij het berekenen van de verkoopprijs.",
+          "stromligning_sell_nettariff": "De sensor voor Energinets netto-tarief. Wordt van de verkoopprijs afgetrokken, en nog een keer als verkoopkosten.",
+          "stromligning_sell_systemtariff": "Sensor voor het systeemtarief. Wordt van de verkoopprijs afgetrokken, en nogmaals als verkoopkosten.",
+          "stromligning_sell_surcharge": "De toeslag van de leverancier op de spotprijs. Wordt afgetrokken bij het berekenen van de verkoopprijs."
+        }
+      },
+      "price_fees": {
+        "title": "Vergoeding en kosten",
+        "description": "Bedragen per kWh in de valuta van de prijzen die bepalen wat laden, verkopen en het gebruik van de accu waard zijn.",
+        "data": {
+          "refund": "Vergoeding",
+          "sell_fee": "Verkoopkosten",
+          "spot_vat": "Btw (spotprijzen)",
+          "spot_surcharge": "Toeslag (spotprijzen)",
+          "powerwall_wear_cost_per_kwh": "Slijtagekosten"
+        },
+        "data_description": {
+          "refund": "Vergoeding per kWh van staat/netbeheerder/leverancier. Die gaat af van de prijs van elke gekochte kWh, nooit van een verkochte kWh. 0 als er geen is.",
+          "sell_fee": "De vergoeding per kWh die de koper van je elektriciteit betaalt om die te kopen. Wordt van de verkoopprijs afgetrokken, samen met Energi Data Service en Strømligning plus Energinets netto- en systeemtarief, wat verkopen ook kost.",
+          "spot_vat": "De btw in procent die wordt opgeteld bij de groothandelsprijs van de spotprijsaanbieders. Geen standaardwaarde: die hangt af van je land en je contract.",
+          "spot_surcharge": "Wat per kWh wordt opgeteld bij de groothandelsprijs met btw: netkosten, belastingen en de marge van je leverancier (met btw). Geen standaardwaarde: bij 0 zou de inkoopprijs te laag zijn en het plan te optimistisch. Neem het van je rekening. Geef het in de valuta van de prijssensor.",
+          "powerwall_wear_cost_per_kwh": "Slijtagekosten per kWh die uit de accu wordt gehaald (accuprijs / verwachte levensduur in kWh). Ontladen moet meer opleveren dan dit."
+        }
+      },
+      "solar": {
+        "title": "Zonnepanelen",
+        "description": "Optioneel. Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op. Laat leeg zonder zon.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW). Laat leeg als je geen zonnepanelen hebt.",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Zonnepanelen – Solcast PV Forecast",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\nSolcast zet de prognosesensoren van dag 3 en verder standaard uit: schakel ze in onder **Instellingen → Apparaten en diensten → Entiteiten** (*Uitgeschakelde entiteiten tonen*) en zet *Uurdetails* aan onder *Opsplitsing van prognose-attributen* in de opties van Solcast, anders wordt die dag zonder Solcast gepland.\n\n⚠️ Solcast-sensoren die uitgeschakeld, ontbrekend, onbeschikbaar zijn of geen uurdetails hebben: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Bijvoorbeeld sensor.solcast_pv_forecast_forecast_today; de dagen erna worden automatisch gevonden. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Zonnepanelen – Solcast PV Forecast",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\n✅ Alle Solcast-sensoren die nodig zijn, zijn ingeschakeld.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Bijvoorbeeld sensor.solcast_pv_forecast_forecast_today; de dagen erna worden automatisch gevonden. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Zonnepanelen – Forecast.Solar",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\nForecast.Solar wordt gelezen uit de zonneprognose voor het Energiedashboard; de uren die het niet dekt, worden gepland op basis van de weersvoorspelling en de opgeslagen zonnegeschiedenis; een uur met geen van beide telt als geen zon.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Forecast.Solar-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Een van de sensoren; de dakvlakken van dezelfde zonnebron in het Energie-dashboard worden opgeteld. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "solar_helios": {
+        "title": "Zonnepanelen – Helios Forecast",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\nHelios Forecast wordt gelezen uit de zonneprognose voor het Energiedashboard; de uren die het niet dekt, worden gepland op basis van de weersvoorspelling en de opgeslagen zonnegeschiedenis; een uur met geen van beide telt als geen zon.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Helios Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Bijv. sensor.helios_forecast_power_now. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "weather": {
+        "title": "Weersvoorspelling",
+        "description": "Wordt samen met de opgeslagen zonnegeschiedenis gebruikt om het zonne-overschot te voorspellen. Elke weerintegratie die `weather.get_forecasts` ondersteunt, werkt (Met.no, AccuWeather, OpenWeather, ...).",
+        "data": {
+          "hourly_service_entity_id": "Uurlijkse prognose",
+          "daily_service_entity_id": "Dagelijkse prognose"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Weerentiteit die uurlijkse prognoses ondersteunt. Bewolking, UV en temperatuur worden gebruikt om het zonne-overschot te schatten.",
+          "daily_service_entity_id": "Weerentiteit die dagelijkse prognoses ondersteunt. Wordt gebruikt voor de uren die de uurlijkse prognose niet dekt."
+        }
+      },
+      "advanced": {
+        "title": "Planning",
+        "description": "De planner, regels en drempels worden bestuurd vanuit de BattMind-entiteiten (schakelaars en getallen) – dit zijn de technische instellingen.",
+        "data": {
+          "days_to_predict": "Dagen om te plannen",
+          "cron_interval": "Planningsinterval",
+          "dashboard": "Dashboard in de zijbalk",
+          "enable_diagnostic_file_log": "Diagnostisch bestandslogboek"
+        },
+        "data_description": {
+          "days_to_predict": "Aantal dagen (inclusief vandaag) dat het laadplan, de verbruiksvoorspelling en de zonnevoorspelling beslaan. Meer dagen geven betere beslissingen over het opslaan van energie, maar kosten meer rekenkracht en hangen af van de prijsvoorspellingen.",
+          "cron_interval": "Minuten tussen elke controle van het plan. Het plan wordt alleen opnieuw berekend wanneer prijzen, accustand of instellingen zijn veranderd.",
+          "dashboard": "Voegt een kant-en-klaar BattMind-dashboard toe aan de zijbalk met het plan, de prijzen, de geschiedenis en alle instellingen van deze installatie. De kaarten komen mee met BattMind: er zijn geen HACS-kaarten nodig.",
+          "enable_diagnostic_file_log": "Schrijft een gedetailleerd logboek naar battmind_{prefix}.log in de configuratiemap (2 MB per bestand, 3 rotaties). Voor het oplossen van problemen."
+        }
+      },
+      "database": {
+        "title": "Gegevensopslag",
+        "description": "Hoeveel geschiedenis BattMind bewaart. Meer geschiedenis geeft stabielere voorspellingen, maar past zich trager aan veranderingen aan.",
+        "data": {
+          "power_values_db_data_to_save": "Verbruiksgeschiedenis",
+          "solar_available_db_data_to_save": "Zonnegeschiedenis per weertype",
+          "kwh_avg_prices_db_data_to_save": "Prijsgeschiedenis",
+          "charging_history_db_data_to_save": "Laadgeschiedenis"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Aantal dagen verbruik per uur dat wordt bewaard voor de verbruiksvoorspelling. Met minstens 28 dagen kan de prognose dezelfde weekdag gebruiken (standaard 56 dagen = 8 weken).",
+          "solar_available_db_data_to_save": "Aantal metingen van het zonne-overschot dat per uur en per weerscore wordt bewaard.",
+          "kwh_avg_prices_db_data_to_save": "Aantal dagen prijzen dat wordt bewaard. Gebruikt als terugvalprijzen wanneer de prijsintegratie offline is.",
+          "charging_history_db_data_to_save": "Aantal maanden laadgeschiedenis dat wordt bewaard (getoond in de geschiedenis en gebruikt voor de kosten van de accu)."
+        }
+      },
+      "restore_backup": {
+        "title": "Herstellen uit een back-up",
+        "description": "BattMind-back-ups gevonden in **battmind_backups** (geschreven door Gegevens exporteren en wanneer een BattMind-apparaat wordt verwijderd).\n\nKies er een om te herstellen als **{prefix}**: de configuratie wordt op de volgende pagina’s als standaard gebruikt, en de databases en instellingen worden bij de eerste start hersteld.",
+        "data": {
+          "backup": "Herstellen"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Vul een naam in.",
+      "battery_required": "Kies een van de thuisbatterijen van BattMind.",
+      "invalid_hours": "Gebruik 0,25 tot 24 uur, in stappen van 0,25.",
+      "invalid_window": "Gebruik een tijdstip zoals 22:00.",
+      "invalid_min_run": "Gebruik 0 tot 720 minuten.",
+      "invalid_power": "Gebruik meer dan 0 en maximaal 100 kW.",
+      "power_entities_exist": "De geplande kosten- en energie-entiteiten van dit voorvoegsel bestaan al door iets anders. Hernoem of verwijder ze eerst.",
+      "invalid_max_starts": "Gebruik 0 tot 10 (0 = geen limiet).",
+      "window_too_short": "Het venster is korter dan de looptijd.",
+      "price_sensor_required": "Kies deze sensor. Als je hem niet hebt, verstuur dan opnieuw zonder hem om terug te gaan naar de prijsaanbieders.",
+      "price_sensor_not_chosen": "Er is geen verplichte prijssensor gekozen. Vink de aanbieder zonder sensor uit, of houd hem en kies de sensor op zijn pagina.",
+      "solcast_check_again": "Sommige Solcast-sensoren van de gekozen zijn niet klaar (zie de lijst). Verstuur opnieuw om toch door te gaan.",
+      "forecast_wrong_source": "Deze sensor komt niet van de gekozen zonneprognose. Kies een andere sensor, of maak het veld leeg om de zonneprognose opnieuw te kiezen.",
+      "forecast_sensor_missing": "Er is geen sensor gekozen. Kies de zonneprognose opnieuw, of kies Geen prognose.",
+      "detection_recorder": "De suggesties konden niet worden gemaakt: de recorder draait niet, dus er is geen geschiedenis. De huidige waarden blijven behouden.",
+      "detection_timeout": "Het lezen van de geschiedenis duurde te lang. De huidige waarden blijven behouden; vink *Opnieuw detecteren* aan om het opnieuw te proberen.",
+      "detection_error": "De geschiedenis kon niet worden gelezen. De huidige waarden blijven behouden; vink *Opnieuw detecteren* aan om het opnieuw te proberen.",
+      "detection_data": "De sensoren hebben geen bruikbare geschiedenis (of die is te kort). De huidige waarden blijven behouden.",
+      "detection_unit": "Een vermogenssensor heeft een onbekende eenheid (niet W, kW …), dus de geschiedenis kan niet worden vergeleken. De huidige waarden blijven behouden.",
+      "detection_entities": "Kies eerst de sensoren.",
+      "invalid_prefix": "Gebruik 1-50 kleine letters, cijfers of underscores, beginnend met een letter.",
+      "prefix_in_use": "Dit voorvoegsel wordt al gebruikt door een ander BattMind-item.",
+      "prefix_entities_exist": "Entiteiten met dit voorvoegsel bestaan al (bijvoorbeeld van de PyScript-versie). Kies een ander voorvoegsel om beide tegelijk te draaien.",
+      "min_above_max": "Het minimale niveau moet lager zijn dan het maximale niveau.",
+      "invalid_icon": "Gebruik een iconnaam zoals mdi:home-battery.",
+      "invalid_efficiency_curve": "Gebruik een object dat een vermogen boven 0 W koppelt aan een rendement boven 0 en maximaal 100 procent.",
+      "price_unit_subunit": "Deze sensor geeft de prijs in cent of pence (of, voor Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot en Nord Pool, per MWh of Wh, en voor Energy Price Forecast per Wh). Kies een sensor met de prijs per kWh in de valuta (bijvoorbeeld EUR/kWh). De prijssensor van Wattcast moet ct/kWh geven; elke andere eenheid is voor hem fout.",
+      "price_sensor_not_retail": "Dit is niet de detailhandelsprijssensor. Kies de detailhandelsprijssensor van Energy Price Forecast als inkoopprijs (de groothandelsprijs is de verkoopprijs).",
+      "price_sensor_not_wholesale": "Dit is de detailhandelsprijssensor. Kies de groothandelsprijssensor van Energy Price Forecast als verkoopprijs (de detailhandelsprijs is hoger dan wat een verkoop oplevert).",
+      "price_sensor_forecast_only": "Deze sensor heeft op dit moment geen gepubliceerde prijzen voor vandaag, alleen een prognose. Als Energy Price Forecast geen prijzen publiceert voor jouw markt (bijvoorbeeld Finland of Groot-Brittannië), stel dan een Nord Pool- of ENTSO-e-sensor in als “Own price source” in Energy Price Forecast (kies voor de inkoopprijs ook “Own formula” onder “Retail price” daar: de schatting gebruikt de eigen prijsbron niet) en kies de sensor opnieuw. Probeer anders opnieuw zodra de prijzen zijn gepubliceerd.",
+      "price_sensor_no_published": "Deze sensor heeft prijsrijen, maar geen daarvan is gepubliceerd, dus het is waarschijnlijk niet de prijssensor van de integratie (of de attributen wijken af van wat verwacht wordt). Kies de prijssensor van de integratie; voor Wattcast de prijssensor en als prognosesensor zijn prognosesensor (ze mogen niet worden omgewisseld). Als de sensor net is gestart, probeer het opnieuw zodra de prijzen zijn gepubliceerd.",
+      "price_sensor_no_rows": "Deze sensor heeft geen prijsrijen, dus het is niet de prijssensor van de integratie (de ingebouwde Nord Pool van Home Assistant heeft er bijvoorbeeld geen). Kies de prijssensor van de integratie.",
+      "price_sensor_not_exchange": "Deze EPEX Spot-sensor haalt zijn prijzen uit een bron die niet de beursprijs geeft (Tibber geeft zijn eigen totaalprijs, Energyforecast.de een prognose). Kies een sensor van een andere bron, bijvoorbeeld Awattar, ENTSO-E of Energy-Charts.",
+      "price_sensor_same_sensor": "De verkoopprijs heeft een andere sensor nodig dan de inkoopprijs. Kies de sensor met de marktprijs (zonder btw en kosten), of voor Octopus Energy de exporttarieven.",
+      "price_sensor_wrong_role": "Deze sensor hoort niet in dit veld: voor EPEX Spot is de inkoopprijs de sensor “Total Price” en de verkoopprijs “Market Price”; voor Octopus Energy is de inkoopprijs een importgebeurtenis van elektriciteit en de verkoopprijs een exportgebeurtenis, en de dag moet kloppen (huidige of volgende dag).",
+      "price_currency_mismatch": "Deze sensor heeft een andere valuta dan de andere prijssensoren. Gebruik prijssensoren in één valuta (of schakel de andere prijsaanbieder uit).",
+      "no_price_provider": "Kies minstens één prijsaanbieder.",
+      "price_provider_country": "Een gekozen prijsaanbieder heeft geen prijzen in dit land. Strømligning werkt alleen in Denemarken, en Energi Data Service in Denemarken, Noorwegen, Zweden, Finland, Estland, Letland, Litouwen, Frankrijk, Nederland, België, Oostenrijk, Duitsland en Luxemburg. Kies een aanbieder die prijzen in dit land heeft, bijvoorbeeld Energy Price Forecast (grootste deel van Europa). De spotprognose-integraties: Spot Forecast in Duitsland, Luxemburg, Nederland en Noorwegen, Elprisprognos in Zweden en Wattcast in Finland, Estland, Letland en Litouwen. EPEX Spot en GE-Spot: grootste deel van Europa (GE-Spot ook Australië en de Verenigde Staten), Octopus Energy: Groot-Brittannië, Nord Pool: Denemarken, Noorwegen, Zweden, Finland, de Baltische landen, Frankrijk, Nederland, België, Oostenrijk en Duitsland.",
+      "price_provider_no_forecast": "Geen van de gekozen prijsaanbieders geeft een prijsprognose, dus de planning kan alleen de prijzen van vandaag en morgen gebruiken. Kies ook een andere prijsaanbieder.",
+      "production_required": "Een zonneprognose heeft een sensor voor zonneproductie nodig.",
+      "phase_sensor_required": "Kies voor elke fase een fase-sensor zolang de hoofdzekering beschermd wordt.",
+      "fuse_below_margin": "De zekering moet groter zijn dan de marge."
+    },
+    "abort": {
+      "no_battery": "Voeg eerst een thuisbatterij toe: een flexibele belasting wordt gepland op de stroomprijzen van een BattMind-thuisbatterij.",
+      "already_configured": "Al ingesteld",
+      "site_exists": "De hoofdzekering is al toegevoegd: wijzig die onder de eigen Instellen."
+    }
+  },
+  "options": {
+    "step": {
+      "flexible_load": {
+        "title": "Flexibele belasting",
+        "description": "Wijzig de flexibele belasting **{prefix}** (het entiteitsvoorvoegsel blijft). De configuratie wordt opnieuw geladen wanneer je opslaat, en het plan wordt opnieuw gemaakt.",
+        "data": {
+          "name": "Naam",
+          "battery_entry_id": "Prijzen van",
+          "hours": "Looptijd per venster",
+          "window_start": "Begin van het venster",
+          "window_end": "Einde van het venster",
+          "min_run_minutes": "Minimale looptijd",
+          "contiguous": "In één keer",
+          "max_starts": "Meeste starts per venster",
+          "running_entity_id": "Draaiende sensor (optioneel)",
+          "power_kw": "Vermogen in kW (optioneel)"
+        },
+        "data_description": {
+          "name": "Wordt getoond als apparaatnaam, bijvoorbeeld Zwembadpomp.",
+          "battery_entry_id": "De thuisbatterij waarvan de stroomprijzen worden gebruikt (alleen gepubliceerde prijzen, met hun teruggave). Zonder die prijzen is er geen plan en blijft de binaire sensor uit.",
+          "hours": "Hoe lang de belasting in elk venster moet draaien (0,25 tot 24 uur, in stappen van 0,25).",
+          "window_start": "Wanneer het venster elke dag begint. Hetzelfde begin en einde betekent de hele dag.",
+          "window_end": "Wanneer het venster eindigt. Een eindtijd vóór de starttijd loopt over middernacht (bijvoorbeeld 22:00 tot 06:00).",
+          "min_run_minutes": "Eenmaal gestart duurt een run minstens zo lang, ook wanneer de prijzen erna nog niet bekend zijn. 0 = geen minimum.",
+          "contiguous": "Draai alle uren in één blok.",
+          "max_starts": "Het maximale aantal keren per venster. 0 = geen limiet.",
+          "running_entity_id": "Een schakelaar, binaire sensor, input boolean of lamp die aan is terwijl de belasting draait: de tijd dat hij aan staat telt als looptijd. Zonder die telt de tijd dat de binaire sensor Nu laten draaien aan staat.",
+          "power_kw": "Het vermogen van de belasting terwijl die draait. Daarmee toont BattMind de geplande kosten en energie van de resterende runs. Het plan verandert er niet door. Laat leeg voor geen."
+        }
+      },
+      "solar_forecast_source": {
+        "title": "Zonneprognose",
+        "description": "Welke zonneprognose gebruik je? Zonder zonnepanelen of prognose kies je Geen prognose.\n\n🧪 = nog niet bevestigd met echte gegevens. Je kunt hem toch kiezen: vergelijk de prognose na de installatie op het dashboard.",
+        "data": {
+          "solar_forecast_source": "Zonneprognose"
+        }
+      },
+      "solar_forecast_source_unknown": {
+        "title": "Zonneprognose",
+        "description": "Welke zonneprognose gebruik je? Zonder zonnepanelen of prognose kies je Geen prognose.\n\n🧪 = nog niet bevestigd met echte gegevens. Je kunt hem toch kiezen: vergelijk de prognose na de installatie op het dashboard.\n\n**{stored_sensor}** is nu gekozen, maar wordt niet herkend als een van deze prognoses. Kies de prognose die je wilt gebruiken.",
+        "data": {
+          "solar_forecast_source": "Zonneprognose"
+        }
+      },
+      "init": {
+        "title": "BattMind",
+        "description": "Kies wat je wilt wijzigen. De integratie wordt opnieuw geladen als je opslaat.",
+        "menu_options": {
+          "menu_general": "Algemeen",
+          "menu_battery": "Thuisbatterij",
+          "menu_grid_fuse": "Hoofdzekering",
+          "menu_consumption": "Huisverbruik",
+          "menu_prices": "Elektriciteitsprijzen",
+          "menu_solar": "Zonnepanelen, weer en stormwaarschuwing",
+          "menu_advanced": "Planning en gegevensopslag",
+          "menu_notifications": "Pushmeldingen",
+          "backup": "Back-up (exporteren / importeren)"
+        }
+      },
+      "price_provider": {
+        "title": "Elektriciteitsprijzen",
+        "description": "Kies één of meer.\n\n**Bij meerdere** gebruikt elk uur de eerste in deze volgorde die een prijs heeft (een echte prijs gaat altijd vóór een prognose):\n{priority}\n\n🧪 Nog niet bevestigd met echte gegevens in {country}. Je kunt hem toch kiezen: controleer de prijzen na de installatie.\n\n**Niet beschikbaar in {country}:** {unavailable}\nHet land wordt ingesteld onder Algemeen.",
+        "sections": {
+          "with_forecast": {
+            "name": "📈 Prijzen en prognose",
+            "description": "Deze kunnen een prognose geven. Sommige moeten eerst in hun eigen integratie worden ingeschakeld.",
+            "data": {
+              "providers": "Aanbieders"
+            }
+          },
+          "prices_only": {
+            "name": "🕐 Alleen prijzen (vandaag en morgen)",
+            "description": "Geen prognose: kies ook minstens één aanbieder onder Prijzen en prognose.",
+            "data": {
+              "providers": "Aanbieders"
+            }
+          }
+        }
+      },
+      "general": {
+        "title": "Algemeen",
+        "data": {
+          "language": "Taal",
+          "price_country": "Land",
+          "dashboard_icon": "Icoon in de zijbalk"
+        },
+        "data_description": {
+          "language": "Taal die wordt gebruikt voor entiteitsnamen, het overzicht, de laadgeschiedenis, de laadregel en meldingen.",
+          "price_country": "Het land waarvoor de elektriciteitsprijzen gelden. Dit bepaalt welke prijsaanbieders je kunt kiezen. Als een gekozen aanbieder geen prijzen in dit land heeft, volgen de prijspagina’s, zodat je opnieuw kunt kiezen.",
+          "dashboard_icon": "Pictogram van het dashboard in de zijbalk, bijvoorbeeld mdi:home-battery. Laat leeg voor het standaardpictogram."
+        }
+      },
+      "battery_entities": {
+        "title": "Thuisbatterij - sensoren",
+        "description": "De sensoren waarmee BattMind de thuisbatterij en de omvormer uitleest.",
+        "data": {
+          "powerwall_battery_level_entity_id": "Accustand",
+          "powerwall_watt_flow_entity_id": "Energiestroom van de thuisbatterij",
+          "battery_temperature_entity_id": "Battery temperature (optional)"
+        },
+        "data_description": {
+          "powerwall_battery_level_entity_id": "Sensor met de laadstand van de thuisbatterij in procent (0-100 %).",
+          "powerwall_watt_flow_entity_id": "Sensor met het vermogen in of uit de accu (W of kW). Verwacht: positief bij ontladen, negatief bij laden. Tip: blokkeer het ontladen van de accu terwijl de EV laadt.",
+          "battery_temperature_entity_id": "Optionele temperatuursensor. Wanneer ingesteld, stopt BattMind de accu buiten het veilige bereik of wanneer de sensor onbeschikbaar is."
+        }
+      },
+      "battery_specs": {
+        "title": "Thuisbatterij - specificaties",
+        "description": "Wordt gebruikt om tussen % en kWh om te rekenen, om het plan te begrenzen en om te berekenen wat de energie in de accu kost.",
+        "data": {
+          "powerwall_battery_size": "Bruikbare capaciteit",
+          "powerwall_battery_level_min": "Minimaal niveau",
+          "powerwall_battery_level_max": "Maximaal niveau",
+          "battery_temperature_min": "Minimum safe temperature",
+          "battery_temperature_max": "Maximum safe temperature",
+          "powerwall_charging_power_limit": "Maximaal laadvermogen",
+          "powerwall_discharging_power": "Maximaal ontlaadvermogen",
+          "powerwall_charge_discharge_loss": "Laad- en ontlaadverlies",
+          "use_charge_discharge_loss_from_history": "Gemeten verlies gebruiken",
+          "battery_charging_efficiency_curve": "Laadrendementscurve (optioneel)",
+          "battery_discharging_efficiency_curve": "Ontlaadrendementscurve (optioneel)"
+        },
+        "data_description": {
+          "powerwall_battery_size": "Bruikbare capaciteit van de thuisbatterij.",
+          "powerwall_battery_level_min": "BattMind plant nooit onder dit niveau (de reserve die je in de accu houdt).",
+          "powerwall_battery_level_max": "BattMind plant nooit laden boven dit niveau.",
+          "battery_temperature_min": "Stop laden en ontladen onder deze temperatuur. Gebruik de limiet van de accufabrikant.",
+          "battery_temperature_max": "Stop laden en ontladen boven deze temperatuur. Gebruik de limiet van de accufabrikant.",
+          "powerwall_charging_power_limit": "Het hoogste vermogen waarmee de accu laadt. Gebruikt om te berekenen hoeveel kWh per uur kan worden geladen.",
+          "powerwall_discharging_power": "Het hoogste vermogen waarmee de accu ontlaadt. Beperkt hoeveel er per uur kan worden verkocht.",
+          "powerwall_charge_discharge_loss": "Verlies over een volledige cyclus als breuk: 0,1 = 10 % verlies. Wordt opgeteld bij de prijs van de energie in de accu.",
+          "use_charge_discharge_loss_from_history": "Gebruik in plaats daarvan het cyclusverlies dat op de pagina Analyse is gemeten (wordt gebruikt zodra de dagen die daar zijn gemeten 6 volle cycli hebben geladen).",
+          "battery_charging_efficiency_curve": "Koppelt het AC-laadvermogen in W aan het rendement in procent, bijvoorbeeld 1000 W = 88 %, 3000 W = 94 %, 5000 W = 96 %. BattMind interpoleert tussen de punten. Laat leeg om BattMind de curve zelf te laten meten (het cyclusverlies wordt gebruikt tot er genoeg metingen zijn).",
+          "battery_discharging_efficiency_curve": "Koppelt het AC-ontlaadvermogen in W aan het rendement in procent, bijvoorbeeld 500 W = 82 %, 2000 W = 93 %, 5000 W = 96 %. BattMind interpoleert tussen de punten. Laat leeg om BattMind de curve zelf te laten meten (het cyclusverlies wordt gebruikt tot er genoeg metingen zijn)."
+        }
+      },
+      "battery_actions": {
+        "title": "Thuisbatterij - bestuurbare modi",
+        "description": "BattMind plant met deze accumodi (de sensor Powerwall-actie). Kan je omvormer een modus niet draaien, selecteer die hier dan. BattMind plant hem dan nooit, en de regels die hem nodig hebben, worden uitgeschakeld. Normaal bedrijf (discharge_allowed) en de temperatuurveiligheidsstop worden altijd gebruikt. Laat alles ongeselecteerd als de accu elke modus kan draaien.",
+        "data": {
+          "unsupported_actions": "Modi die de accu niet kan draaien"
+        },
+        "data_description": {
+          "unsupported_actions": "Netladen: de regels voor netladen staan uit (goedkoopste periodes, duurste periodes, nodig vóór het maximumniveau, negatieve prijzen, kopen om te verkopen). Geforceerd ontladen: verkopen uit de accu staat uit (winst maximaliseren, overtollige kWh verkopen, vóór de zon, kopen om te verkopen); oude energie wordt alleen gebruikt, niet verkocht. Alleen zonneladen: energie bewaren voor later staat uit (alleen winst, prioriteren op energiekosten, winst maximaliseren). Zonneladen blokkeren: zonneladen optimaliseren staat uit. De schakelaars behouden hun waarde, maar tellen als uit."
+        }
+      },
+      "grid_fuse": {
+        "title": "Hoofdzekering",
+        "description": "Hoe deze batterij achter de hoofdzekering zit. De zekering, de marge en de fasesensoren worden ingesteld op de **Hoofdzekering** van BattMind (Integratie toevoegen → BattMind → Hoofdzekering), die elke batterij deelt. De sensor *Laadlimiet van het net* toont het meeste vermogen dat de batterij nu uit het net mag halen. Jouw automatisering laadt ermee (in de blueprint: `grid_charge_power`); wanneer die 0 is, voert de blueprint *Alleen zonneladen* uit in plaats van netladen. Het plan verandert er niet door.\n\nZonder een beschermde hoofdzekering toont de sensor het maximale laadvermogen.",
+        "data": {
+          "grid_battery_phases": "De accu laadt op",
+          "grid_min_power": "Laagste laadvermogen"
+        },
+        "data_description": {
+          "grid_battery_phases": "Drie fasen (dezelfde stroom op elke fase), of de ene fase waarop een enkelfasige omvormer zit.",
+          "grid_min_power": "Onder dit vermogen is de limiet 0 en laadt de accu niet van het net (veel omvormers kunnen met heel weinig vermogen niet laden)."
+        }
+      },
+      "site": {
+        "title": "Hoofdzekering",
+        "description": "De hoofdzekering van het huis, gedeeld door elke BattMind-batterij. Met **De hoofdzekering beschermen** aan, toont de sensor *Laadlimiet van het net* van elke batterij hoeveel vermogen hij nu het meest uit het net mag halen, zodat de batterijen samen binnen de zekering blijven (de ruimte wordt verdeeld naar hun laadvermogen), en gebruikt de netaansluiting van Cable Juice Planner deze zekering, marge, spanning en deze fasesensoren in plaats van de eigen instellingen. Uit: er wordt niets begrensd en Cable Juice Planner gebruikt zijn eigen instellingen.",
+        "data": {
+          "fuse_protection": "De hoofdzekering beschermen",
+          "fuse_l1": "Hoofdzekering L1",
+          "fuse_l2": "Hoofdzekering L2",
+          "fuse_l3": "Hoofdzekering L3",
+          "margin": "Marge",
+          "voltage": "Fasespanning",
+          "phase_l1_entity_id": "Fase-sensor L1",
+          "phase_l2_entity_id": "Fase-sensor L2",
+          "phase_l3_entity_id": "Fase-sensor L3",
+          "home_battery_priority": "Prioriteit thuisbatterij",
+          "grid_available_entity_id": "Net beschikbaar (eilandbedrijf)",
+          "offgrid_limit": "Eilandlimiet"
+        },
+        "data_description": {
+          "fuse_protection": "Begrenst het netladen van elke batterij, en de auto’s van Cable Juice Planner, tot de hoofdzekering minus de marge. Heeft op elke fase een fasesensor nodig.",
+          "fuse_l1": "De hoofdzekering van de fase (A).",
+          "fuse_l2": "De hoofdzekering van de fase (A).",
+          "fuse_l3": "De hoofdzekering van de fase (A).",
+          "margin": "Stroom die op elke fase onder de zekering vrij wordt gehouden (A).",
+          "voltage": "Gebruikt om tussen stroom en vermogen om te rekenen.",
+          "phase_l1_entity_id": "Stroom (A, mA), vermogen (W, kW) of schijnbaar vermogen (VA, kVA, mVA) van de fase bij de hoofdmeter (bijvoorbeeld een HAN/P1-lezer). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) is geen meting. Zonder meting in de laatste 5 minuten is de limiet 0.",
+          "phase_l2_entity_id": "Stroom (A, mA), vermogen (W, kW) of schijnbaar vermogen (VA, kVA, mVA) van de fase bij de hoofdmeter (bijvoorbeeld een HAN/P1-lezer). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) is geen meting. Zonder meting in de laatste 5 minuten is de limiet 0.",
+          "phase_l3_entity_id": "Stroom (A, mA), vermogen (W, kW) of schijnbaar vermogen (VA, kVA, mVA) van de fase bij de hoofdmeter (bijvoorbeeld een HAN/P1-lezer). Een sensor in een energie-eenheid (Wh, kWh) of een blindvermogen-eenheid (var, kvar) is geen meting. Zonder meting in de laatste 5 minuten is de limiet 0.",
+          "home_battery_priority": "Of het netladen van de thuisbatterijen of de auto’s van Cable Juice Planner eerst de stroom krijgt. Thuisbatterij eerst: de batterij mag de stroom van laadende auto’s innemen, die dan worden begrensd. Dringende auto’s eerst: een auto onder het dagelijkse minimum of met een rit binnenkort gaat voor de batterij. Auto’s eerst: de batterij krijgt alleen wat de auto’s overlaten.",
+          "grid_available_entity_id": "Optioneel: een binaire sensor die aan is zolang het net er is en uit wanneer het weg is (een template-sensor kan een storings- of netuitval-sensor omdraaien). Alleen een expliciete uit telt: onbeschikbaar of onbekend verandert niets. Gebruikt door Cable Juice Planner en getoond op de sensoren van de hoofdzekering; BattMind zelf verandert niets.",
+          "offgrid_limit": "De maximale stroom per fase (A) die de auto’s van Cable Juice Planner mogen trekken terwijl het net weg is: wat de noodstroomuitgang van de omvormer kan leveren, minus wat het huis zelf nodig heeft. Zolang de sensor hierboven uit is, mogen de auto’s hoogstens dit trekken wanneer het lager is dan de hoofdzekering. 0 = geen eilandlimiet. Gebruikt door Cable Juice Planner en getoond op de sensoren van de hoofdzekering; BattMind zelf verandert niets."
+        }
+      },
+      "consumption": {
+        "title": "Huisverbruik",
+        "description": "BattMind slaat het verbruik per uur op en voorspelt hoeveel de accu de komende dagen moet dekken.\n\nGevonden Cable Juice Planner-laders: {cjp_chargers}",
+        "data": {
+          "power_consumption_entity_id": "Huisverbruik",
+          "ignore_consumption_from_entity_ids": "Verbruik negeren van",
+          "ignore_cjp_chargers": "Cable Juice Planner-laders negeren"
+        },
+        "data_description": {
+          "power_consumption_entity_id": "Sensor met het huisverbruik (W/kW) – niet de netinvoer. De geschiedenis wordt gebruikt om het verbruik per uur te voorspellen.",
+          "ignore_consumption_from_entity_ids": "Vermogenssensoren die van het huisverbruik worden afgetrokken, bijvoorbeeld EV-laders die niet door de accu gedekt moeten worden.",
+          "ignore_cjp_chargers": "Trekt het laadvermogen van de laders van je Cable Juice Planner-auto’s van het huisverbruik af, ook voor auto’s die later worden toegevoegd. Een lader die ook in de lijst hierboven staat, wordt maar één keer afgetrokken. Zet uit als je huisverbruiksensor de laders niet bevat."
+        }
+      },
+      "detection_review": {
+        "title": "Controleer de instellingen voor accu en verbruik",
+        "description": "Voorgesteld op basis van de vastgelegde geschiedenis van de accu- en huisverbruiksensoren, zo ver terug als nodig. Controleer de getallen – je kunt alles wijzigen.\n\nTussen haakjes: h = uren ononderbroken data, n = vergeleken omschakelingen van de accu, en hoe ver terug het is gevonden.\n\n✅ = aan, ⬜ = uit, ❔ = kon niet worden bepaald (ook wanneer laden en ontladen niet naar hetzelfde soort sensor wijzen): de huidige waarde blijft staan. Er wordt niets opnieuw opgezocht zolang de sensoren niet veranderen; vink *Opnieuw detecteren* aan om het te doen.\n\n**Teken van het vermogen van de accu** {invert_mark} ({invert_window})\nDe accustand ging van {soc_start} naar {soc_end} % terwijl het gemiddelde accuvermogen {power_avg} W was. Een stijgend niveau bij positief vermogen betekent positief = laden: zet *Energiestroom omkeren* aan.\n\n**Verbruik omvat laden** {charging_mark} ({charging_window})\nRond de momenten dat de accu begon of stopte met laden, was het huisverbruik {c_charging} W terwijl hij {p_charging} W laadde, tegenover {c_idle_charging} W er direct voor of na, toen hij inactief was. Een sprong van ongeveer het laadvermogen betekent dat het erin zit; geen sprong betekent dat het er niet in zit.\n\n**Verbruik omvat ontladen** {discharging_mark} ({discharging_window})\nRond de momenten dat de accu begon of stopte met ontladen, was het huisverbruik {c_discharging} W terwijl hij {p_discharging} W ontlaadde, tegenover {c_idle_discharging} W er direct voor of na, toen hij inactief was. Een daling van ongeveer het ontlaadvermogen betekent dat het er niet in zit; geen daling betekent dat het erin zit (als het huis minstens zoveel gebruikt als de accu levert).",
+        "data": {
+          "invert_powerwall_watt_flow_entity_id": "Energiestroom omkeren",
+          "power_consumption_entity_id_include_powerwall_charging": "Inclusief laden van de accu",
+          "power_consumption_entity_id_include_powerwall_discharging": "Inclusief ontladen van de accu",
+          "redetect": "Opnieuw detecteren"
+        },
+        "data_description": {
+          "invert_powerwall_watt_flow_entity_id": "Schakel dit in als je sensor positief is bij laden en negatief bij ontladen.",
+          "power_consumption_entity_id_include_powerwall_charging": "Schakel dit in als de verbruikssensor het vermogen meeneemt dat de accu laadt.",
+          "power_consumption_entity_id_include_powerwall_discharging": "Schakel dit in als de verbruikssensor het verbruik al bevat dat door de accu wordt gedekt.",
+          "redetect": "Zoekt opnieuw in de recorder naar de drie sensoren en zet wat het vindt in de instellingen hierboven. Er wordt niets opgeslagen tot je verdergaat zonder dit."
+        }
+      },
+      "prices_energidataservice": {
+        "title": "Energi Data Service",
+        "description": "Sensoren uit de integratie [Energi Data Service]({eds_url}). Schakel Carnot (AI-prijsvoorspelling) in bij Energi Data Service om meer dan de gepubliceerde prijzen te plannen.",
+        "data": {
+          "energidataservice_buy_entity_id": "Inkoopprijs",
+          "energidataservice_sell_entity_id": "Verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "energidataservice_buy_entity_id": "De sensor van Energi Data Service met de totale prijs inclusief tarieven (attributen raw_today/raw_tomorrow/forecast).",
+          "energidataservice_sell_entity_id": "Een aparte sensor van Energi Data Service voor de verkoopprijs. Leeg = de inkoopprijs minus tarieven wordt gebruikt."
+        }
+      },
+      "prices_energypriceforecast": {
+        "title": "Energy Price Forecast",
+        "description": "Sensoren van de integratie Energy Price Forecast (prijzen en prognoses voor het grootste deel van Europa). Kies de detailhandelsprijssensor als inkoopprijs: die geeft de gepubliceerde prijzen van vandaag en morgen en daarna de prognose. Kies de groothandelsprijssensor als verkoopprijs. De prijzen moeten per kWh in de valuta zijn (niet in cent of pence); een prijs per MWh wordt omgerekend naar kWh.",
+        "data": {
+          "energypriceforecast_buy_entity_id": "Inkoopprijs (sensor voor de detailhandelsprijs)",
+          "energypriceforecast_sell_entity_id": "Verkoopprijs"
+        },
+        "data_description": {
+          "energypriceforecast_buy_entity_id": "De Energy Price Forecast-sensor met de detailhandelsprijs, inclusief de marge van de leverancier, belastingen en netkosten. In Energy Price Forecast heet hij “Current retail price”; die bestaat alleen als de detailhandelsprijzen daar zijn ingeschakeld (“Estimate” of “Own formula” onder “Retail price”)",
+          "energypriceforecast_sell_entity_id": "De Energy Price Forecast-sensor met de groothandelsprijs. De verkoopprijs is deze prijs min de verkoopkosten (de detailhandelsprijs is hoger dan wat een verkoop oplevert, dus die wordt niet als verkoopprijs gebruikt). In Energy Price Forecast heet hij “Price forecast series”"
+        }
+      },
+      "prices_spotforecast": {
+        "title": "Spot Forecast",
+        "description": "De prijssensor van de integratie Spot Forecast (spotprijzen en een prognose van 6 dagen voor Duitsland, Luxemburg, Nederland en Zuid-Noorwegen). Hij geeft de groothandelsprijs zonder btw, netkosten en de marge van de leverancier: de inkoopprijs wordt hieruit gemaakt met de btw en de toeslag die je op de kostenpagina invult. Kies de sensor “Price” van je zone. De prijs moet in EUR/kWh zijn.",
+        "data": {
+          "spotforecast_buy_entity_id": "Prijssensor"
+        },
+        "data_description": {
+          "spotforecast_buy_entity_id": "De Spot Forecast-sensor met de prijs (de entiteit eindigt op _price). Die bevat de gepubliceerde prijzen van vandaag en morgen en daarna de prognose."
+        }
+      },
+      "prices_elprognos": {
+        "title": "Elprisprognos",
+        "description": "De prognosesensor van de integratie Elprisprognos (spotprijzen en een prognose van 7 dagen voor de Zweedse zones SE1–SE4). Hij geeft de spotprijs zonder btw: de inkoopprijs wordt hieruit gemaakt met de btw en de toeslag die je op de kostenpagina invult. De eigen btw en de extra kosten van Elprisprognos worden niet gebruikt.",
+        "data": {
+          "elprognos_buy_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "elprognos_buy_entity_id": "De Elprisprognos-sensor “Elpris prognos SE3”. Zijn attribuut bevat de gepubliceerde prijzen van vandaag en morgen en daarna de prognose."
+        }
+      },
+      "prices_wattcast": {
+        "title": "Wattcast",
+        "description": "De sensoren van de integratie Wattcast (spotprijzen en een prognose van 7 dagen voor Finland, Estland, Letland en Litouwen). Ze geven de prijs in ct/kWh zonder btw, netkosten en de marge van de leverancier: de inkoopprijs wordt hieruit gemaakt met de btw en de toeslag die je op de kostenpagina invult. Wattcast is de enige bron die ct/kWh mag geven; de prijzen worden als euro gelezen.",
+        "data": {
+          "wattcast_buy_entity_id": "Prijssensor (uur)",
+          "wattcast_forecast_entity_id": "Prognosesensor"
+        },
+        "data_description": {
+          "wattcast_buy_entity_id": "De Wattcast-sensor “Price (hour)” of “Price”. Hij bevat de prijzen van vandaag en morgen.",
+          "wattcast_forecast_entity_id": "De Wattcast-sensor “Forecast”. Hij geeft aan welke prijzen zijn gepubliceerd (known_until) en bevat de prognose van de dagen na morgen."
+        }
+      },
+      "prices_epexspot": {
+        "title": "EPEX Spot",
+        "description": "Sensoren van de integratie EPEX Spot (day-ahead-prijzen voor Duitsland, Oostenrijk, Nederland, België, Frankrijk en meer). Kies de sensor **Total Price** als inkoopprijs (die bevat de toeslag en belasting die je in EPEX Spot instelt) en de sensor **Market Price** als verkoopprijs (de beursprijs). De prijzen moeten in de valuta per kWh zijn (€/kWh). Die geeft alleen vandaag en morgen, dus kies daarnaast ook een andere prijsaanbieder met een prognose. Niet de bronnen Tibber en Energyforecast.de: hun prijzen zijn niet de beursprijs.",
+        "data": {
+          "epexspot_buy_entity_id": "Inkoopprijs (Total Price)",
+          "epexspot_sell_entity_id": "Verkoopprijs (Market Price)"
+        },
+        "data_description": {
+          "epexspot_buy_entity_id": "De EPEX Spot-sensor “Total Price”: de beursprijs met de toeslag en de belasting die je in EPEX Spot instelt.",
+          "epexspot_sell_entity_id": "De EPEX Spot-sensor “Market Price”: de beursprijs zonder toeslag en belasting. De verkoopprijs is deze prijs min de verkoopkosten."
+        }
+      },
+      "prices_gespot": {
+        "title": "GE-Spot",
+        "description": "De prijssensor van de integratie GE-Spot (day-ahead-prijzen van Nord Pool, ENTSO-E en andere, met je btw, tarief en belasting). Kies de sensor “Current Price” van je gebied, met de prijs per kWh in de valuta (niet in cent of øre). Hij geeft vandaag en morgen (morgen zodra die compleet is): zijn prijs is de inkoopprijs, en zijn marktprijs (ruwe waarde) is de verkoopprijs als de bron die heeft. Er is geen prognose, dus kies daarnaast ook een andere prijsaanbieder met een prognose.",
+        "data": {
+          "gespot_buy_entity_id": "Prijssensor (Current Price)"
+        },
+        "data_description": {
+          "gespot_buy_entity_id": "De GE-Spot-sensor “Current Price” van je gebied (de entiteit eindigt op het gebied, bijvoorbeeld _se3)."
+        }
+      },
+      "prices_octopus": {
+        "title": "Octopus Energy",
+        "description": "De tarieven van de integratie Octopus Energy (het Verenigd Koninkrijk, bijvoorbeeld Agile): de gebeurtenissen “Current Day Rates” en “Next Day Rates” bevatten de prijzen per half uur in pond per kWh met btw. Kies de twee van je importmeter. Als je naar het net exporteert, kies dan ook dezelfde twee van de exportmeter; zonder exporttarief is een verkoop niets waard. Er zijn prijzen voor vandaag en morgen (morgen zodra Octopus die heeft gepubliceerd), dus kies daarnaast ook een andere prijsaanbieder met een prognose.",
+        "data": {
+          "octopus_buy_entity_id": "Inkoopprijs: tarieven van vandaag",
+          "octopus_buy_next_day_entity_id": "Inkoopprijs: tarieven van morgen",
+          "octopus_sell_entity_id": "Verkoopprijs: exporttarieven van vandaag (optioneel)",
+          "octopus_sell_next_day_entity_id": "Verkoopprijs: exporttarieven van morgen (optioneel)"
+        },
+        "data_description": {
+          "octopus_buy_entity_id": "De gebeurtenis “Current Day Rates” van de importmeter van Octopus Energy.",
+          "octopus_buy_next_day_entity_id": "De gebeurtenis “Next Day Rates” van de importmeter. Die is leeg tot de tarieven van morgen zijn gepubliceerd.",
+          "octopus_sell_entity_id": "De gebeurtenis “Current Day Rates” van de exportmeter (de naam bevat export). Laat leeg als je niet exporteert.",
+          "octopus_sell_next_day_entity_id": "De gebeurtenis “Next Day Rates” van de exportmeter."
+        }
+      },
+      "prices_nordpool": {
+        "title": "Nord Pool",
+        "description": "Sensoren van de integratie Nord Pool uit HACS (niet de ingebouwde Nord Pool van Home Assistant, die heeft geen prijsrijen). Kies als inkoopprijs een sensor met de prijs per kWh inclusief de btw en kosten die je erin instelt, en als verkoopprijs een tweede sensor zonder btw en kosten (de beursprijs): voeg de integratie twee keer toe, de tweede met btw uit. De prijzen moeten per kWh in de valuta zijn (niet in cent of øre, niet per MWh). Er zijn prijzen voor vandaag en morgen, dus kies daarnaast ook een andere prijsaanbieder met een prognose.",
+        "data": {
+          "nordpool_buy_entity_id": "Inkoopprijs (inclusief btw)",
+          "nordpool_sell_entity_id": "Verkoopprijs (exclusief btw)"
+        },
+        "data_description": {
+          "nordpool_buy_entity_id": "De Nord Pool-sensor met de prijs inclusief btw en jouw kosten.",
+          "nordpool_sell_entity_id": "De Nord Pool-sensor zonder btw en kosten (de beursprijs). De verkoopprijs is deze prijs min de verkoopkosten."
+        }
+      },
+      "prices_stromligning": {
+        "title": "Strømligning",
+        "description": "Sensoren uit de integratie Strømligning. De inkoopprijs is verplicht; de verkoopsensoren zijn nodig om een nauwkeurige verkoopprijs te berekenen.\n\nStrømligning zet zijn sensoren excl. btw standaard uit, en een uitgeschakelde sensor kan hier niet worden gekozen: schakel ze eerst in onder **Instellingen → Apparaten en diensten → Entiteiten** (*Uitgeschakelde entiteiten tonen*). De prijsvoorspellingen hebben ook *Include price forecasts for the next week?* in de opties van Strømligning nodig.\n\n⚠️ Uitgeschakelde Strømligning-sensoren, die hier niet kunnen worden gekozen: {stromligning_disabled}",
+        "data": {
+          "stromligning_buy_current_price": "Inkoopprijs",
+          "stromligning_buy_tomorrow_available": "Inkoopprijs morgen",
+          "stromligning_buy_forecasts": "Prognoses inkoopprijs",
+          "stromligning_sell_current_price": "Verkoopprijs (optioneel)",
+          "stromligning_sell_tomorrow_available": "Verkoopprijs morgen (optioneel)",
+          "stromligning_sell_forecasts": "Prognoses verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning actuele prijs inclusief btw (bijvoorbeeld sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de inkoopprijs.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor – gebruikt voor de uren waarvoor nog geen echte prijs is gepubliceerd.",
+          "stromligning_sell_current_price": "Huidige Strømligning-prijs excl. btw voor verkoop (bijvoorbeeld de ex_vat-sensor van 15 min). Schakelt de tarievenpagina in.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de verkoopprijs.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor voor de verkoopprijs."
+        }
+      },
+      "prices_stromligning_ready": {
+        "title": "Strømligning",
+        "description": "Sensoren uit de integratie Strømligning. De inkoopprijs is verplicht; de verkoopsensoren zijn nodig om een nauwkeurige verkoopprijs te berekenen.\n\nDe prijsvoorspellingen hebben ook *Include price forecasts for the next week?* in de opties van Strømligning nodig.\n\n✅ Alle Strømligning-sensoren die op deze pagina kunnen worden gekozen, zijn ingeschakeld.",
+        "data": {
+          "stromligning_buy_current_price": "Inkoopprijs",
+          "stromligning_buy_tomorrow_available": "Inkoopprijs morgen",
+          "stromligning_buy_forecasts": "Prognoses inkoopprijs",
+          "stromligning_sell_current_price": "Verkoopprijs (optioneel)",
+          "stromligning_sell_tomorrow_available": "Verkoopprijs morgen (optioneel)",
+          "stromligning_sell_forecasts": "Prognoses verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning actuele prijs inclusief btw (bijvoorbeeld sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de inkoopprijs.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor – gebruikt voor de uren waarvoor nog geen echte prijs is gepubliceerd.",
+          "stromligning_sell_current_price": "Huidige Strømligning-prijs excl. btw voor verkoop (bijvoorbeeld de ex_vat-sensor van 15 min). Schakelt de tarievenpagina in.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de verkoopprijs.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor voor de verkoopprijs."
+        }
+      },
+      "prices_stromligning_missing": {
+        "title": "Strømligning",
+        "description": "Sensoren uit de integratie Strømligning. De inkoopprijs is verplicht; de verkoopsensoren zijn nodig om een nauwkeurige verkoopprijs te berekenen.\n\n⚠️ Er zijn geen Strømligning-sensoren voor deze pagina gevonden. Stel eerst de integratie Strømligning in.",
+        "data": {
+          "stromligning_buy_current_price": "Inkoopprijs",
+          "stromligning_buy_tomorrow_available": "Inkoopprijs morgen",
+          "stromligning_buy_forecasts": "Prognoses inkoopprijs",
+          "stromligning_sell_current_price": "Verkoopprijs (optioneel)",
+          "stromligning_sell_tomorrow_available": "Verkoopprijs morgen (optioneel)",
+          "stromligning_sell_forecasts": "Prognoses verkoopprijs (optioneel)"
+        },
+        "data_description": {
+          "stromligning_buy_current_price": "Strømligning actuele prijs inclusief btw (bijvoorbeeld sensor.stromligning_current_price_vat).",
+          "stromligning_buy_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de inkoopprijs.",
+          "stromligning_buy_forecasts": "Strømligning-prognosesensor – gebruikt voor de uren waarvoor nog geen echte prijs is gepubliceerd.",
+          "stromligning_sell_current_price": "Huidige Strømligning-prijs excl. btw voor verkoop (bijvoorbeeld de ex_vat-sensor van 15 min). Schakelt de tarievenpagina in.",
+          "stromligning_sell_tomorrow_available": "Strømligning-entiteit ‘tomorrow available’ voor de verkoopprijs.",
+          "stromligning_sell_forecasts": "Strømligning-prognosesensor voor de verkoopprijs."
+        }
+      },
+      "prices_stromligning_tariffs": {
+        "title": "Strømligning - tarieven bij verkoop",
+        "description": "Bij verkoop worden de tarieven, belastingen en leveranciersopslag in de prijs afgetrokken, en daarna wat verkopen kost: de verkoopvergoeding plus Energinets netto-tarief en het systeemtarief nog een keer. Laat een veld leeg om 0 te gebruiken.\n\nDe tariefsensoren kunnen in Strømligning zijn uitgeschakeld, en dan kunnen ze hier niet worden gekozen: schakel ze eerst in onder **Instellingen → Apparaten en diensten → Entiteiten** (*Uitgeschakelde entiteiten tonen*).\n\n⚠️ Uitgeschakelde Strømligning-sensoren, die hier niet kunnen worden gekozen: {stromligning_disabled}",
+        "data": {
+          "stromligning_sell_distribution": "Transmissietarief",
+          "stromligning_sell_electricity_tax": "Elektriciteitsbelasting",
+          "stromligning_sell_nettariff": "Nettarief",
+          "stromligning_sell_systemtariff": "Systeemtarief",
+          "stromligning_sell_surcharge": "Toeslag leverancier"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Het distributie- (transport)tarief van de netbeheerder per periode. Wordt afgetrokken bij het berekenen van de verkoopprijs (dagen zonder tarief gebruiken dezelfde tijd van de laatst bekende dag).",
+          "stromligning_sell_electricity_tax": "Sensor voor de elektriciteitsbelasting. Wordt afgetrokken bij het berekenen van de verkoopprijs.",
+          "stromligning_sell_nettariff": "De sensor voor Energinets netto-tarief. Wordt van de verkoopprijs afgetrokken, en nog een keer als verkoopkosten.",
+          "stromligning_sell_systemtariff": "Sensor voor het systeemtarief. Wordt van de verkoopprijs afgetrokken, en nogmaals als verkoopkosten.",
+          "stromligning_sell_surcharge": "De toeslag van de leverancier op de spotprijs. Wordt afgetrokken bij het berekenen van de verkoopprijs."
+        }
+      },
+      "prices_stromligning_tariffs_ready": {
+        "title": "Strømligning - tarieven bij verkoop",
+        "description": "Bij verkoop worden de tarieven, belastingen en leveranciersopslag in de prijs afgetrokken, en daarna wat verkopen kost: de verkoopvergoeding plus Energinets netto-tarief en het systeemtarief nog een keer. Laat een veld leeg om 0 te gebruiken.\n\n✅ Alle Strømligning-sensoren die op deze pagina kunnen worden gekozen, zijn ingeschakeld.",
+        "data": {
+          "stromligning_sell_distribution": "Transmissietarief",
+          "stromligning_sell_electricity_tax": "Elektriciteitsbelasting",
+          "stromligning_sell_nettariff": "Nettarief",
+          "stromligning_sell_systemtariff": "Systeemtarief",
+          "stromligning_sell_surcharge": "Toeslag leverancier"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Het distributie- (transport)tarief van de netbeheerder per periode. Wordt afgetrokken bij het berekenen van de verkoopprijs (dagen zonder tarief gebruiken dezelfde tijd van de laatst bekende dag).",
+          "stromligning_sell_electricity_tax": "Sensor voor de elektriciteitsbelasting. Wordt afgetrokken bij het berekenen van de verkoopprijs.",
+          "stromligning_sell_nettariff": "De sensor voor Energinets netto-tarief. Wordt van de verkoopprijs afgetrokken, en nog een keer als verkoopkosten.",
+          "stromligning_sell_systemtariff": "Sensor voor het systeemtarief. Wordt van de verkoopprijs afgetrokken, en nogmaals als verkoopkosten.",
+          "stromligning_sell_surcharge": "De toeslag van de leverancier op de spotprijs. Wordt afgetrokken bij het berekenen van de verkoopprijs."
+        }
+      },
+      "prices_stromligning_tariffs_missing": {
+        "title": "Strømligning - tarieven bij verkoop",
+        "description": "Bij verkoop worden de tarieven, belastingen en leveranciersopslag in de prijs afgetrokken, en daarna wat verkopen kost: de verkoopvergoeding plus Energinets netto-tarief en het systeemtarief nog een keer. Laat een veld leeg om 0 te gebruiken.\n\n⚠️ Er zijn geen Strømligning-sensoren voor deze pagina gevonden. Stel eerst de integratie Strømligning in.",
+        "data": {
+          "stromligning_sell_distribution": "Transmissietarief",
+          "stromligning_sell_electricity_tax": "Elektriciteitsbelasting",
+          "stromligning_sell_nettariff": "Nettarief",
+          "stromligning_sell_systemtariff": "Systeemtarief",
+          "stromligning_sell_surcharge": "Toeslag leverancier"
+        },
+        "data_description": {
+          "stromligning_sell_distribution": "Het distributie- (transport)tarief van de netbeheerder per periode. Wordt afgetrokken bij het berekenen van de verkoopprijs (dagen zonder tarief gebruiken dezelfde tijd van de laatst bekende dag).",
+          "stromligning_sell_electricity_tax": "Sensor voor de elektriciteitsbelasting. Wordt afgetrokken bij het berekenen van de verkoopprijs.",
+          "stromligning_sell_nettariff": "De sensor voor Energinets netto-tarief. Wordt van de verkoopprijs afgetrokken, en nog een keer als verkoopkosten.",
+          "stromligning_sell_systemtariff": "Sensor voor het systeemtarief. Wordt van de verkoopprijs afgetrokken, en nogmaals als verkoopkosten.",
+          "stromligning_sell_surcharge": "De toeslag van de leverancier op de spotprijs. Wordt afgetrokken bij het berekenen van de verkoopprijs."
+        }
+      },
+      "price_fees": {
+        "title": "Vergoeding en kosten",
+        "description": "Bedragen per kWh in de valuta van de prijzen die bepalen wat laden, verkopen en het gebruik van de accu waard zijn.",
+        "data": {
+          "refund": "Vergoeding",
+          "sell_fee": "Verkoopkosten",
+          "spot_vat": "Btw (spotprijzen)",
+          "spot_surcharge": "Toeslag (spotprijzen)",
+          "powerwall_wear_cost_per_kwh": "Slijtagekosten"
+        },
+        "data_description": {
+          "refund": "Vergoeding per kWh van staat/netbeheerder/leverancier. Die gaat af van de prijs van elke gekochte kWh, nooit van een verkochte kWh. 0 als er geen is.",
+          "sell_fee": "De vergoeding per kWh die de koper van je elektriciteit betaalt om die te kopen. Wordt van de verkoopprijs afgetrokken, samen met Energi Data Service en Strømligning plus Energinets netto- en systeemtarief, wat verkopen ook kost.",
+          "spot_vat": "De btw in procent die wordt opgeteld bij de groothandelsprijs van de spotprijsaanbieders. Geen standaardwaarde: die hangt af van je land en je contract.",
+          "spot_surcharge": "Wat per kWh wordt opgeteld bij de groothandelsprijs met btw: netkosten, belastingen en de marge van je leverancier (met btw). Geen standaardwaarde: bij 0 zou de inkoopprijs te laag zijn en het plan te optimistisch. Neem het van je rekening. Geef het in de valuta van de prijssensor.",
+          "powerwall_wear_cost_per_kwh": "Slijtagekosten per kWh die uit de accu wordt gehaald (accuprijs / verwachte levensduur in kWh). Ontladen moet meer opleveren dan dit."
+        }
+      },
+      "solar": {
+        "title": "Zonnepanelen",
+        "description": "Optioneel. Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op. Laat leeg zonder zon.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW). Laat leeg als je geen zonnepanelen hebt.",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen)."
+        }
+      },
+      "solar_solcast": {
+        "title": "Zonnepanelen – Solcast PV Forecast",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\nSolcast zet de prognosesensoren van dag 3 en verder standaard uit: schakel ze in onder **Instellingen → Apparaten en diensten → Entiteiten** (*Uitgeschakelde entiteiten tonen*) en zet *Uurdetails* aan onder *Opsplitsing van prognose-attributen* in de opties van Solcast, anders wordt die dag zonder Solcast gepland.\n\n⚠️ Solcast-sensoren die uitgeschakeld, ontbrekend, onbeschikbaar zijn of geen uurdetails hebben: {solcast_problems}",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Bijvoorbeeld sensor.solcast_pv_forecast_forecast_today; de dagen erna worden automatisch gevonden. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "solar_solcast_ready": {
+        "title": "Zonnepanelen – Solcast PV Forecast",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\n✅ Alle Solcast-sensoren die nodig zijn, zijn ingeschakeld.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Solcast PV Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Bijvoorbeeld sensor.solcast_pv_forecast_forecast_today; de dagen erna worden automatisch gevonden. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "solar_forecast_solar": {
+        "title": "Zonnepanelen – Forecast.Solar",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\nForecast.Solar wordt gelezen uit de zonneprognose voor het Energiedashboard; de uren die het niet dekt, worden gepland op basis van de weersvoorspelling en de opgeslagen zonnegeschiedenis; een uur met geen van beide telt als geen zon.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Forecast.Solar-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Een van de sensoren; de dakvlakken van dezelfde zonnebron in het Energie-dashboard worden opgeteld. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "solar_helios": {
+        "title": "Zonnepanelen – Helios Forecast",
+        "description": "Met zon voorspelt BattMind het overschot dat de accu gratis laadt, kan zonneladen naar goedkopere uren verschuiven en telt `sensor.{prefix}_kwh_charged_by_solar` op.\n\nHelios Forecast wordt gelezen uit de zonneprognose voor het Energiedashboard; de uren die het niet dekt, worden gepland op basis van de weersvoorspelling en de opgeslagen zonnegeschiedenis; een uur met geen van beide telt als geen zon.",
+        "data": {
+          "production_entity_id": "Zonneproductie",
+          "inverter_discharging_power_limit": "Limiet vermogen omvormer",
+          "production_price": "Vaste verkoopprijs voor zonne-overschot",
+          "solar_export_limited": "Het systeem beperkt de teruglevering",
+          "forecast_entity_id": "Helios Forecast-sensor"
+        },
+        "data_description": {
+          "production_entity_id": "Sensor met de actuele zonneproductie (W/kW).",
+          "inverter_discharging_power_limit": "Maximaal AC-vermogen van de omvormer. Begrenst hoeveel zon- + accuvermogen tegelijk beschikbaar is.",
+          "production_price": "Prijs per kWh (in de valuta van Home Assistant) om het verkochte zonne-overschot te waarderen, bijvoorbeeld een vaste prijs van je energieleverancier. Zet op -1 om de uurlijkse verkoopprijs te gebruiken.",
+          "solar_export_limited": "Zet aan als de omvormer nulexport of een exportlimiet heeft en daardoor de zon kan afknijpen. Met deze aan, laat de schakelaar “De zonneprognose corrigeren met gemeten productie” de uren weg waarin de zon mogelijk is afgeknepen, en zoekt Cable Juice Planner naar het zonnevermogen dat de omvormer tegenhoudt (BattMind is de baas: de eigen instelling van Cable Juice Planner is verborgen).",
+          "forecast_entity_id": "Bijv. sensor.helios_forecast_power_now. Laat leeg om de zonneprognose opnieuw te kiezen."
+        }
+      },
+      "weather": {
+        "title": "Weersvoorspelling",
+        "description": "Wordt samen met de opgeslagen zonnegeschiedenis gebruikt om het zonne-overschot te voorspellen. Elke weerintegratie die `weather.get_forecasts` ondersteunt, werkt (Met.no, AccuWeather, OpenWeather, ...).",
+        "data": {
+          "hourly_service_entity_id": "Uurlijkse prognose",
+          "daily_service_entity_id": "Dagelijkse prognose"
+        },
+        "data_description": {
+          "hourly_service_entity_id": "Weerentiteit die uurlijkse prognoses ondersteunt. Bewolking, UV en temperatuur worden gebruikt om het zonne-overschot te schatten.",
+          "daily_service_entity_id": "Weerentiteit die dagelijkse prognoses ondersteunt. Wordt gebruikt voor de uren die de uurlijkse prognose niet dekt."
+        }
+      },
+      "storm": {
+        "title": "Stormwaarschuwing",
+        "description": "Houd de accu geladen voor een stormwaarschuwing. Kies de binaire sensor van MeteoAlarm; laat die leeg om de functie uit te zetten. Alleen waarschuwingen voor wind, sneeuw/ijs of onweer op of boven het gekozen niveau tellen mee, en alleen waarschuwingen met een starttijd. De behoefte is het verwachte huisgebruik tijdens de waarschuwing zonder zon, plus een buffer voor een prognose die naast zit (minstens 20 %). Zonder noodstroomvoorziening draait een volle accu het huis bij een stroomuitval niet.",
+        "data": {
+          "storm_warning_entity_id": "Stormwaarschuwing (MeteoAlarm)",
+          "storm_min_level": "Laagste niveau dat telt"
+        },
+        "data_description": {
+          "storm_warning_entity_id": "De binaire sensor van MeteoAlarm voor jouw regio. Leeg = uit: de functie, zijn sensor en zijn getal worden niet aangemaakt.",
+          "storm_min_level": "2 = geel, 3 = oranje, 4 = rood."
+        }
+      },
+      "notifications": {
+        "title": "Pushmeldingen",
+        "description": "Stuur pushmeldingen via de notify-diensten of entiteiten die je kiest (bijvoorbeeld de mobiele app). Laat de lijst leeg om er geen te sturen. Een bericht gaat wanneer er iets verandert: een probleem begint (en nog een wanneer het voorbij is), een stormwaarschuwing, iets wat BattMind heeft geleerd, of eens per dag een samenvatting van het plan voor morgen. Ontbrekende of onduidelijke gegevens melden nooit dat een probleem voorbij is. De berichten zijn in de taal die je voor BattMind hebt gekozen.",
+        "data": {
+          "notify_list": "Versturen via",
+          "notify_problems": "Problemen",
+          "notify_storm": "Stormwaarschuwing",
+          "notify_learning": "Leren voltooid",
+          "notify_summary": "Dagelijks overzicht",
+          "notify_summary_hour": "Het overzicht versturen vanaf (uur)",
+          "notify_live_status": "Live status"
+        },
+        "data_description": {
+          "notify_list": "Notify-diensten (notify.mobile_app_...) en notify-entiteiten. Leeg = geen pushmeldingen.",
+          "notify_problems": "De accustand gaat verloren, het plan wordt niet gevolgd, sensoren ontbreken, staan vast of zijn onbeschikbaar, de accu wordt gestopt door zijn temperatuur, of BattMind kan niet starten, berekenen of de laadgeschiedenis opslaan. Ook een bericht wanneer het voorbij is.",
+          "notify_storm": "Er komt een stormwaarschuwing of er loopt er een, en wanneer die voorbij is.",
+          "notify_learning": "Eén keer per stuk: de verbruiksvoorspelling, de rendementscurves en de gemeten capaciteit zijn klaar.",
+          "notify_summary": "Eens per dag: wat voor morgen is gepland (netladen en verkoop). Wordt verstuurd wanneer de prijzen van morgen bekend zijn.",
+          "notify_summary_hour": "De samenvatting gaat aan het eind van het eerste uur vanaf dit uur waarop de prijzen van morgen bekend zijn (0-23).",
+          "notify_live_status": "Eén live-melding (iPhone Live Activity of Android Live Update) terwijl netladen of verkoop bezig is: tot wanneer, en het niveau nu en ongeveer aan het eind. Ze begint met het venster, wordt bijgewerkt wanneer het eind of het niveau (5 punten) verandert, en wordt verwijderd wanneer het venster voorbij is of het plan dat niet meer doet. Alleen verstuurd naar de Companion App-diensten (notify.mobile_app_...) onder de hierboven gekozen."
+        }
+      },
+      "advanced": {
+        "title": "Planning",
+        "description": "De planner, regels en drempels worden bestuurd vanuit de BattMind-entiteiten (schakelaars en getallen) – dit zijn de technische instellingen.",
+        "data": {
+          "days_to_predict": "Dagen om te plannen",
+          "cron_interval": "Planningsinterval",
+          "dashboard": "Dashboard in de zijbalk",
+          "enable_diagnostic_file_log": "Diagnostisch bestandslogboek"
+        },
+        "data_description": {
+          "days_to_predict": "Aantal dagen (inclusief vandaag) dat het laadplan, de verbruiksvoorspelling en de zonnevoorspelling beslaan. Meer dagen geven betere beslissingen over het opslaan van energie, maar kosten meer rekenkracht en hangen af van de prijsvoorspellingen.",
+          "cron_interval": "Minuten tussen elke controle van het plan. Het plan wordt alleen opnieuw berekend wanneer prijzen, accustand of instellingen zijn veranderd.",
+          "dashboard": "Voegt een kant-en-klaar BattMind-dashboard toe aan de zijbalk met het plan, de prijzen, de geschiedenis en alle instellingen van deze installatie. De kaarten komen mee met BattMind: er zijn geen HACS-kaarten nodig.",
+          "enable_diagnostic_file_log": "Schrijft een gedetailleerd logboek naar battmind_{prefix}.log in de configuratiemap (2 MB per bestand, 3 rotaties). Voor het oplossen van problemen."
+        }
+      },
+      "database": {
+        "title": "Gegevensopslag",
+        "description": "Hoeveel geschiedenis BattMind bewaart. Meer geschiedenis geeft stabielere voorspellingen, maar past zich trager aan veranderingen aan.",
+        "data": {
+          "power_values_db_data_to_save": "Verbruiksgeschiedenis",
+          "solar_available_db_data_to_save": "Zonnegeschiedenis per weertype",
+          "kwh_avg_prices_db_data_to_save": "Prijsgeschiedenis",
+          "charging_history_db_data_to_save": "Laadgeschiedenis"
+        },
+        "data_description": {
+          "power_values_db_data_to_save": "Aantal dagen verbruik per uur dat wordt bewaard voor de verbruiksvoorspelling. Met minstens 28 dagen kan de prognose dezelfde weekdag gebruiken (standaard 56 dagen = 8 weken).",
+          "solar_available_db_data_to_save": "Aantal metingen van het zonne-overschot dat per uur en per weerscore wordt bewaard.",
+          "kwh_avg_prices_db_data_to_save": "Aantal dagen prijzen dat wordt bewaard. Gebruikt als terugvalprijzen wanneer de prijsintegratie offline is.",
+          "charging_history_db_data_to_save": "Aantal maanden laadgeschiedenis dat wordt bewaard (getoond in de geschiedenis en gebruikt voor de kosten van de accu)."
+        }
+      },
+      "backup": {
+        "title": "Back-up",
+        "description": "Exporteren schrijft de databases, instellingen en configuratie naar een bestand in **battmind_backups**.\n\nHet importeren van een bestand vervangt de databases en instellingen van **{prefix}** door de back-up (de huidige gegevens worden eerst geëxporteerd, als een *_before_import*-bestand) en laadt de integratie opnieuw.",
+        "data": {
+          "backup": "Actie",
+          "restore_configuration": "Ook de configuratie herstellen"
+        },
+        "data_description": {
+          "restore_configuration": "Gebruik ook de entiteiten en opties van de back-up. Zet dit uit als de back-up van een andere Home Assistant komt."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Vul een naam in.",
+      "battery_required": "Kies een van de thuisbatterijen van BattMind.",
+      "invalid_hours": "Gebruik 0,25 tot 24 uur, in stappen van 0,25.",
+      "invalid_window": "Gebruik een tijdstip zoals 22:00.",
+      "invalid_min_run": "Gebruik 0 tot 720 minuten.",
+      "invalid_power": "Gebruik meer dan 0 en maximaal 100 kW.",
+      "power_entities_exist": "De geplande kosten- en energie-entiteiten van dit voorvoegsel bestaan al door iets anders. Hernoem of verwijder ze eerst.",
+      "invalid_max_starts": "Gebruik 0 tot 10 (0 = geen limiet).",
+      "window_too_short": "Het venster is korter dan de looptijd.",
+      "price_sensor_required": "Kies deze sensor. Als je hem niet hebt, verstuur dan opnieuw zonder hem om terug te gaan naar de prijsaanbieders.",
+      "price_sensor_not_chosen": "Er is geen verplichte prijssensor gekozen. Vink de aanbieder zonder sensor uit, of houd hem en kies de sensor op zijn pagina.",
+      "solcast_check_again": "Sommige Solcast-sensoren van de gekozen zijn niet klaar (zie de lijst). Verstuur opnieuw om toch door te gaan.",
+      "forecast_wrong_source": "Deze sensor komt niet van de gekozen zonneprognose. Kies een andere sensor, of maak het veld leeg om de zonneprognose opnieuw te kiezen.",
+      "forecast_sensor_missing": "Er is geen sensor gekozen. Kies de zonneprognose opnieuw, of kies Geen prognose.",
+      "detection_recorder": "De suggesties konden niet worden gemaakt: de recorder draait niet, dus er is geen geschiedenis. De huidige waarden blijven behouden.",
+      "detection_timeout": "Het lezen van de geschiedenis duurde te lang. De huidige waarden blijven behouden; vink *Opnieuw detecteren* aan om het opnieuw te proberen.",
+      "detection_error": "De geschiedenis kon niet worden gelezen. De huidige waarden blijven behouden; vink *Opnieuw detecteren* aan om het opnieuw te proberen.",
+      "detection_data": "De sensoren hebben geen bruikbare geschiedenis (of die is te kort). De huidige waarden blijven behouden.",
+      "detection_unit": "Een vermogenssensor heeft een onbekende eenheid (niet W, kW …), dus de geschiedenis kan niet worden vergeleken. De huidige waarden blijven behouden.",
+      "detection_entities": "Kies eerst de sensoren.",
+      "invalid_prefix": "Gebruik 1-50 kleine letters, cijfers of underscores, beginnend met een letter.",
+      "prefix_in_use": "Dit voorvoegsel wordt al gebruikt door een ander BattMind-item.",
+      "prefix_entities_exist": "Entiteiten met dit voorvoegsel bestaan al (bijvoorbeeld van de PyScript-versie). Kies een ander voorvoegsel om beide tegelijk te draaien.",
+      "min_above_max": "Het minimale niveau moet lager zijn dan het maximale niveau.",
+      "invalid_icon": "Gebruik een iconnaam zoals mdi:home-battery.",
+      "invalid_efficiency_curve": "Gebruik een object dat een vermogen boven 0 W koppelt aan een rendement boven 0 en maximaal 100 procent.",
+      "price_unit_subunit": "Deze sensor geeft de prijs in cent of pence (of, voor Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot en Nord Pool, per MWh of Wh, en voor Energy Price Forecast per Wh). Kies een sensor met de prijs per kWh in de valuta (bijvoorbeeld EUR/kWh). De prijssensor van Wattcast moet ct/kWh geven; elke andere eenheid is voor hem fout.",
+      "price_sensor_not_retail": "Dit is niet de detailhandelsprijssensor. Kies de detailhandelsprijssensor van Energy Price Forecast als inkoopprijs (de groothandelsprijs is de verkoopprijs).",
+      "price_sensor_not_wholesale": "Dit is de detailhandelsprijssensor. Kies de groothandelsprijssensor van Energy Price Forecast als verkoopprijs (de detailhandelsprijs is hoger dan wat een verkoop oplevert).",
+      "price_sensor_forecast_only": "Deze sensor heeft op dit moment geen gepubliceerde prijzen voor vandaag, alleen een prognose. Als Energy Price Forecast geen prijzen publiceert voor jouw markt (bijvoorbeeld Finland of Groot-Brittannië), stel dan een Nord Pool- of ENTSO-e-sensor in als “Own price source” in Energy Price Forecast (kies voor de inkoopprijs ook “Own formula” onder “Retail price” daar: de schatting gebruikt de eigen prijsbron niet) en kies de sensor opnieuw. Probeer anders opnieuw zodra de prijzen zijn gepubliceerd.",
+      "price_sensor_no_published": "Deze sensor heeft prijsrijen, maar geen daarvan is gepubliceerd, dus het is waarschijnlijk niet de prijssensor van de integratie (of de attributen wijken af van wat verwacht wordt). Kies de prijssensor van de integratie; voor Wattcast de prijssensor en als prognosesensor zijn prognosesensor (ze mogen niet worden omgewisseld). Als de sensor net is gestart, probeer het opnieuw zodra de prijzen zijn gepubliceerd.",
+      "price_sensor_no_rows": "Deze sensor heeft geen prijsrijen, dus het is niet de prijssensor van de integratie (de ingebouwde Nord Pool van Home Assistant heeft er bijvoorbeeld geen). Kies de prijssensor van de integratie.",
+      "price_sensor_not_exchange": "Deze EPEX Spot-sensor haalt zijn prijzen uit een bron die niet de beursprijs geeft (Tibber geeft zijn eigen totaalprijs, Energyforecast.de een prognose). Kies een sensor van een andere bron, bijvoorbeeld Awattar, ENTSO-E of Energy-Charts.",
+      "price_sensor_same_sensor": "De verkoopprijs heeft een andere sensor nodig dan de inkoopprijs. Kies de sensor met de marktprijs (zonder btw en kosten), of voor Octopus Energy de exporttarieven.",
+      "price_sensor_wrong_role": "Deze sensor hoort niet in dit veld: voor EPEX Spot is de inkoopprijs de sensor “Total Price” en de verkoopprijs “Market Price”; voor Octopus Energy is de inkoopprijs een importgebeurtenis van elektriciteit en de verkoopprijs een exportgebeurtenis, en de dag moet kloppen (huidige of volgende dag).",
+      "price_currency_mismatch": "Deze sensor heeft een andere valuta dan de andere prijssensoren. Gebruik prijssensoren in één valuta (of schakel de andere prijsaanbieder uit).",
+      "no_price_provider": "Kies minstens één prijsaanbieder.",
+      "price_provider_country": "Een gekozen prijsaanbieder heeft geen prijzen in dit land. Strømligning werkt alleen in Denemarken, en Energi Data Service in Denemarken, Noorwegen, Zweden, Finland, Estland, Letland, Litouwen, Frankrijk, Nederland, België, Oostenrijk, Duitsland en Luxemburg. Kies een aanbieder die prijzen in dit land heeft, bijvoorbeeld Energy Price Forecast (grootste deel van Europa). De spotprognose-integraties: Spot Forecast in Duitsland, Luxemburg, Nederland en Noorwegen, Elprisprognos in Zweden en Wattcast in Finland, Estland, Letland en Litouwen. EPEX Spot en GE-Spot: grootste deel van Europa (GE-Spot ook Australië en de Verenigde Staten), Octopus Energy: Groot-Brittannië, Nord Pool: Denemarken, Noorwegen, Zweden, Finland, de Baltische landen, Frankrijk, Nederland, België, Oostenrijk en Duitsland.",
+      "price_provider_no_forecast": "Geen van de gekozen prijsaanbieders geeft een prijsprognose, dus de planning kan alleen de prijzen van vandaag en morgen gebruiken. Kies ook een andere prijsaanbieder.",
+      "production_required": "Een zonneprognose heeft een sensor voor zonneproductie nodig.",
+      "phase_sensor_required": "Kies voor elke fase een fase-sensor zolang de hoofdzekering beschermd wordt.",
+      "fuse_below_margin": "De zekering moet groter zijn dan de marge."
+    },
+    "abort": {
+      "backup_exported": "De back-up is opgeslagen als **{file}**.",
+      "backup_imported": "**{file}** is geïmporteerd, de integratie is opnieuw geladen.",
+      "backup_failed": "Het importeren is mislukt: {error}"
+    }
+  },
+  "selector": {
+    "solar_forecast_sources": {
+      "options": {
+        "none": "Geen prognose",
+        "solcast_solar": "Solcast PV Forecast",
+        "solcast_solar_unconfirmed": "🧪 Solcast PV Forecast",
+        "forecast_solar": "Forecast.Solar",
+        "forecast_solar_unconfirmed": "🧪 Forecast.Solar",
+        "helios_forecast": "Helios Forecast",
+        "helios_forecast_unconfirmed": "🧪 Helios Forecast"
+      }
+    },
+    "unsupported_actions": {
+      "options": {
+        "grid_charging": "Laden van het net (grid_charging)",
+        "force_discharge": "Geforceerd ontladen naar het net (force_discharge)",
+        "force_solar_only_charging": "Alleen zonneladen, niet ontladen (force_solar_only_charging)",
+        "blocked_solar_charge": "Zonneladen blokkeren (blocked_solar_charge)"
+      }
+    },
+    "grid_battery_phases": {
+      "options": {
+        "three": "Drie fasen",
+        "l1": "Eén fase: L1",
+        "l2": "Eén fase: L2",
+        "l3": "Eén fase: L3"
+      }
+    },
+    "home_battery_priority": {
+      "options": {
+        "battery_first": "Thuisbatterij eerst",
+        "urgent_cars_first": "Dringende auto’s eerst, daarna de thuisbatterij",
+        "cars_first": "Auto’s eerst"
+      }
+    },
+    "import_source": {
+      "options": {
+        "none": "Niet importeren"
+      }
+    },
+    "price_providers": {
+      "options": {
+        "energidataservice": "Energi Data Service",
+        "energidataservice_unconfirmed": "🧪 Energi Data Service",
+        "energypriceforecast": "Energy Price Forecast (Europa)",
+        "energypriceforecast_unconfirmed": "🧪 Energy Price Forecast (Europa)",
+        "spotforecast": "Spot Forecast (DE, LU, NL, NO)",
+        "spotforecast_unconfirmed": "🧪 Spot Forecast (DE, LU, NL, NO)",
+        "elprognos": "Elprisprognos (Zweden)",
+        "elprognos_unconfirmed": "🧪 Elprisprognos (Zweden)",
+        "wattcast": "Wattcast (Finland, Baltische landen)",
+        "wattcast_unconfirmed": "🧪 Wattcast (Finland, Baltische landen)",
+        "epexspot": "EPEX Spot (Europa, geen prognose)",
+        "epexspot_unconfirmed": "🧪 EPEX Spot (Europa, geen prognose)",
+        "gespot": "GE-Spot (Europa en meer, geen prognose)",
+        "gespot_unconfirmed": "🧪 GE-Spot (Europa en meer, geen prognose)",
+        "octopus": "Octopus Energy (Groot-Brittannië, geen prognose)",
+        "octopus_unconfirmed": "🧪 Octopus Energy (Groot-Brittannië, geen prognose)",
+        "nordpool": "Nord Pool (HACS, geen prognose)",
+        "nordpool_unconfirmed": "🧪 Nord Pool (HACS, geen prognose)",
+        "stromligning": "Strømligning",
+        "stromligning_unconfirmed": "🧪 Strømligning"
+      }
+    },
+    "restore_backup": {
+      "options": {
+        "none": "Niet herstellen (leeg beginnen)"
+      }
+    },
+    "backup_action": {
+      "options": {
+        "export": "Nu exporteren"
+      }
+    }
+  },
+  "services": {
+    "debug_info": {
+      "name": "Debug-info tonen",
+      "description": "Toont de status van BattMind als blijvende melding (wordt ook als antwoord teruggegeven).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Alleen uitvoeren voor dit BattMind-item (standaard: alle)."
+        }
+      }
+    },
+    "export_debug": {
+      "name": "Debug-info exporteren",
+      "description": "Slaat een geanonimiseerd debugbestand (battmind_debug) op voor een GitHub-melding en toont een melding met een downloadlink en uitleg hoe je het probleem meldt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Exporteer alleen dit item (standaard: alle)."
+        }
+      }
+    },
+    "recalc_charging_history_today": {
+      "name": "Laadgeschiedenis van vandaag herberekenen",
+      "description": "Herberekent de laadgeschiedenis van vandaag uur voor uur.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Alleen uitvoeren voor dit BattMind-item (standaard: alle)."
+        }
+      }
+    },
+    "enforce_planning": {
+      "name": "Planning afdwingen",
+      "description": "Berekent het laadplan nu opnieuw.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Alleen uitvoeren voor dit BattMind-item (standaard: alle)."
+        }
+      }
+    },
+    "what_if": {
+      "name": "Wat-als-simulator",
+      "description": "Speelt de BattMind-planner af op maximaal een jaar aan uurlijkse geschiedenis. Huidig is een schatting die de huidige configuratie de hele periode aanhoudt, niet het werkelijke historische resultaat. Let vooral op het verschil tussen huidig en scenario; ook dat is een schatting. Het laatste resultaat wordt opgeslagen; het actieve plan en de instellingen veranderen niet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Alleen dit BattMind-item simuleren (standaard: alle)."
+        },
+        "history_days": {
+          "name": "Geschiedenis",
+          "description": "Aantal dagen uurlijkse geschiedenis om te vergelijken (standaard: 365)."
+        },
+        "battery_size": {
+          "name": "Bruikbare accucapaciteit",
+          "description": "Tijdelijke bruikbare capaciteit in kWh. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "range_start": {
+          "name": "Begin capaciteitsbereik",
+          "description": "Eerste accucapaciteit in het optionele interval, in kWh. Geef dit op samen met range_end en range_step."
+        },
+        "range_end": {
+          "name": "Einde capaciteitsbereik",
+          "description": "Laatste toegestane accucapaciteit in het optionele interval, in kWh. Geef dit op samen met range_start en range_step."
+        },
+        "range_step": {
+          "name": "Stap capaciteitsbereik",
+          "description": "Positieve stap van de capaciteit in kWh. Geef dit op samen met range_start en range_end; hoogstens 12 waarden worden gesimuleerd."
+        },
+        "module_capacity": {
+          "name": "Capaciteit batterijmodule",
+          "description": "Optionele vergelijking van modules. Geef dit op samen met module_price; kandidaten voegen hele modules toe aan de huidige capaciteit."
+        },
+        "module_price": {
+          "name": "Prijs batterijmodule",
+          "description": "Prijs van één module in de ingestelde valuta; exclusief installatie en andere kosten. Nul is toegestaan."
+        },
+        "current_battery_cost": {
+          "name": "Huidige kosten accu",
+          "description": "Optioneel: wat de huidige accu in totaal kostte, met omvormer en installatie. Zonder de modulevergelijking geeft het de terugverdientijd van de huidige accu; mét die vervangt het de prijs die uit de moduleprijs wordt berekend (vereist een moduleprijs boven 0). 0 betekent niet ingevuld."
+        },
+        "standby_power": {
+          "name": "Stand-byvermogen accu",
+          "description": "Optioneel. Constant vermogen in W dat het accusysteem de klok rond gebruikt. Wordt opgeteld bij de rekening van elke opstelling met een accu; het plan houdt er geen rekening mee. 0 betekent niet inbegrepen."
+        },
+        "practice_share": {
+          "name": "In de praktijk verwacht aandeel",
+          "description": "Optioneel. Procent van de gesimuleerde winst die je in de praktijk verwacht. Wordt alleen gebruikt op het tabblad Wat-als, dat het naast het resultaat toont; het antwoord blijft ongewijzigd. 0 betekent niet ingevuld."
+        },
+        "module_count": {
+          "name": "Extra batterijmodules",
+          "description": "Aantal hele modules bovenop de basislijn van de huidige capaciteit; standaard 5 en beperkt tot 12."
+        },
+        "minimum_level": {
+          "name": "Minimale accustand",
+          "description": "Tijdelijk minimaal laadniveau van de accu in procent. Laat weg om de huidige instelling te gebruiken."
+        },
+        "maximum_level": {
+          "name": "Maximale accustand",
+          "description": "Tijdelijk maximaal laadniveau van de accu in procent. Laat weg om de huidige instelling te gebruiken."
+        },
+        "starting_level": {
+          "name": "Startaccustand",
+          "description": "Laadstand aan het begin van beide vergelijkingen. Laat leeg om het ingestelde minimum te gebruiken."
+        },
+        "max_charging_power": {
+          "name": "Maximaal laadvermogen",
+          "description": "Tijdelijk maximaal AC-laadvermogen in W. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "max_discharging_power": {
+          "name": "Maximaal ontlaadvermogen",
+          "description": "Tijdelijk maximaal AC-ontlaadvermogen in W. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "round_trip_loss": {
+          "name": "Heen-en-terugverlies",
+          "description": "Tijdelijk cyclusverlies in procent. Wanneer ingesteld, vervangt het de ingestelde rendementscurves voor deze simulatie. Laat weg om de huidige instelling te gebruiken."
+        },
+        "wear_cost_per_kwh": {
+          "name": "Slijtagekosten",
+          "description": "Tijdelijke slijtagekosten per ontladen kWh. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "usage_reserve": {
+          "name": "Reserve voor eigen gebruik",
+          "description": "Tijdelijk percentage gereserveerd voor het huis en niet geëxporteerd. Laat weg om de huidige instelling te gebruiken."
+        },
+        "min_profit_per_kwh": {
+          "name": "Minimale winst per kWh",
+          "description": "Elke kWh uit de accu (gebruikt in het huis of verkocht) moet deze winst per kWh halen. Laat weg om de huidige instelling te gebruiken."
+        },
+        "min_total_profit": {
+          "name": "Minimale totale winst",
+          "description": "Een verkoop aan het net moet deze totale winst halen. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "min_sell_kwh": {
+          "name": "Minimale hoeveelheid om te verkopen",
+          "description": "Kleinste hoeveelheid die tegelijk wordt verkocht. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "cheap_price_periods": {
+          "name": "Goedkope prijsperiodes",
+          "description": "Tijdelijke waarde in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "cheapest_price_rise_threshold": {
+          "name": "Verhoging voor de goedkoopste prijs",
+          "description": "Tijdelijke waarde in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "cheap_price_period_rise_threshold": {
+          "name": "Verhoging voor goedkope periodes",
+          "description": "Tijdelijke waarde in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "powerwall_max_hours_old": {
+          "name": "Max. leeftijd van kWh in de thuisbatterij",
+          "description": "Tijdelijke waarde in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "exclude_sell_hours": {
+          "name": "Verkoopuren uitsluiten",
+          "description": "Uren (bijvoorbeeld 17,18,19) zonder verkoop in het scenario. Laat weg om de huidige instelling te gebruiken."
+        },
+        "optimizer_control": {
+          "name": "De accu besturen met de optimalisatie over de hele periode",
+          "description": "Aan: de optimalisatie over de hele periode bestuurt de accu. Uit: de regels besturen hem. Laat weg om de huidige instelling te gebruiken."
+        },
+        "use_midnight_battery_level": {
+          "name": "Accustand van middernacht gebruiken",
+          "description": "Plan alleen tot middernacht in plaats van tot het eind van de bekende prijzen. Laat weg om de huidige instelling te gebruiken."
+        },
+        "solar_charging": {
+          "name": "Laden met zonne-overschot",
+          "description": "Het zonne-overschot in het plan opnemen. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "enhance_battery_efficiency": {
+          "name": "Accurendement verbeteren",
+          "description": "Gebruik de vermogensafhankelijke rendementscurves (ingesteld of gemeten). Genegeerd wanneer een cyclusverlies is ingesteld. Laat weg om de huidige instelling te gebruiken."
+        },
+        "cheapest_hour_fill_planner": {
+          "name": "Laden: planner voor de goedkoopste periodes",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "cheapest_hour_fill_up": {
+          "name": "Laden: bijvullen tijdens de goedkoopste periode",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "most_expensive_planner": {
+          "name": "Laden: planner voor de duurste periodes",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "needed_before_max_level_planner": {
+          "name": "Laden: planner voor wat nodig is vóór het maximumniveau",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "negative_price_planner": {
+          "name": "Laden: negatieve prijzen",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "grid_charge_to_sell": {
+          "name": "Laden: kopen om te verkopen",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "most_profit": {
+          "name": "Ontladen: winst maximaliseren",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "sell_excess_kwh_available": {
+          "name": "Ontladen: overtollige kWh verkopen",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "force_powerwall_max_hours_old_discharge": {
+          "name": "Geforceerd ontladen: max. leeftijd kWh in uren",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "discharge_before_solar": {
+          "name": "Ontladen: vóór de zon",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "only_discharge_on_profit": {
+          "name": "Ontladen: alleen winst",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "prioritize_discharge_hours_by_energy_cost": {
+          "name": "Ontladen: prioriteit op energiekosten",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        },
+        "optimize_solar_charging": {
+          "name": "Zonneladen optimaliseren",
+          "description": "Tijdelijke status van deze instelling in het scenario. Laat leeg om de huidige instelling te gebruiken."
+        }
+      }
+    },
+    "export_data": {
+      "name": "Gegevens exporteren",
+      "description": "Slaat de databases, instellingen en configuratie op als back-upbestand in de configuratiemap (battmind_backups).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Exporteer alleen dit item (standaard: alle)."
+        }
+      }
+    },
+    "import_data": {
+      "name": "Gegevens importeren",
+      "description": "Vervangt de databases en instellingen van een item door een back-upbestand uit battmind_backups. De huidige gegevens worden eerst geëxporteerd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Het item waarin wordt hersteld."
+        },
+        "file": {
+          "name": "Back-upbestand",
+          "description": "Bestandsnaam in battmind_backups (zoals teruggegeven door Gegevens exporteren)."
+        },
+        "restore_configuration": {
+          "name": "Configuratie herstellen",
+          "description": "Vervang ook de configuratie (entiteiten en opties) door de back-up."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "flexible_planning": {
+        "name": "Planning"
+      },
+      "export_stop_enabled": {
+        "name": "Export stoppen bij negatieve verkoopprijzen"
+      },
+      "surplus_battery_first": {
+        "name": "Thuisbatterij eerst bij het zonne-overschot"
+      },
+      "automation_test_run": {
+        "name": "Mijn automatisering testen"
+      },
+      "what_if_run": {
+        "name": "Simulatie uitvoeren"
+      },
+      "solar_charging": {
+        "name": "Laden met zonne-overschot"
+      },
+      "cheapest_hour_fill_planner": {
+        "name": "Laden: planner voor de goedkoopste periodes"
+      },
+      "cheapest_hour_fill_up": {
+        "name": "Laden: bijvullen tijdens de goedkoopste periode"
+      },
+      "most_expensive_planner": {
+        "name": "Laden: planner voor de duurste periodes"
+      },
+      "needed_before_max_level_planner": {
+        "name": "Laden: planner voor wat nodig is vóór het maximumniveau"
+      },
+      "only_discharge_on_profit": {
+        "name": "Ontladen: alleen winst"
+      },
+      "prioritize_discharge_hours_by_energy_cost": {
+        "name": "Ontladen: prioriteit op energiekosten"
+      },
+      "sell_excess_kwh_available": {
+        "name": "Ontladen: overtollige kWh verkopen"
+      },
+      "use_midnight_battery_level": {
+        "name": "Accustand van middernacht gebruiken"
+      },
+      "most_profit": {
+        "name": "Ontladen: winst maximaliseren"
+      },
+      "force_powerwall_max_hours_old_discharge": {
+        "name": "Geforceerd ontladen: max. leeftijd kWh in uren"
+      },
+      "optimize_solar_charging": {
+        "name": "Zonneladen optimaliseren"
+      },
+      "negative_price_planner": {
+        "name": "Laden: negatieve prijzen"
+      },
+      "grid_charge_to_sell": {
+        "name": "Laden: kopen om te verkopen"
+      },
+      "discharge_before_solar": {
+        "name": "Ontladen: vóór de zon"
+      },
+      "optimizer_control": {
+        "name": "De accu besturen met de optimalisatie over de hele periode"
+      },
+      "enhance_battery_efficiency": {
+        "name": "Accurendement verbeteren"
+      },
+      "learn_charge_taper": {
+        "name": "Laadvermogen leren per accustand"
+      },
+      "learn_discharge_taper": {
+        "name": "Ontlaadvermogen leren bij lage accustand"
+      },
+      "learn_battery_capacity": {
+        "name": "Gemeten accucapaciteit gebruiken"
+      },
+      "standby_drain_in_plan": {
+        "name": "Stand-byverbruik meerekenen in het plan"
+      },
+      "forecast_error_reserve": {
+        "name": "Grotere reserve als de prognose vaak naast zit"
+      },
+      "price_forecast_correction": {
+        "name": "De prijsprognose corrigeren"
+      },
+      "solar_forecast_correction": {
+        "name": "De zonneprognose corrigeren met gemeten productie"
+      },
+      "auto_forecast_type": {
+        "name": "Het prognosetype automatisch kiezen"
+      },
+      "what_if_range": {
+        "name": "Wat-als – Vergelijk een reeks accugroottes"
+      },
+      "what_if_modules": {
+        "name": "Wat-als – Vergelijk accumodules"
+      }
+    },
+    "number": {
+      "export_stop_threshold": {
+        "name": "Export stoppen als de verkoopprijs lager is dan"
+      },
+      "price_hours_per_day": {
+        "name": "Goedkope en dure uren per dag"
+      },
+      "cheap_price_periods": {
+        "name": "Goedkope prijsperiodes"
+      },
+      "cheapest_price_rise_threshold": {
+        "name": "Verhoging voor de goedkoopste prijs"
+      },
+      "cheap_price_period_rise_threshold": {
+        "name": "Verhoging voor goedkope periodes"
+      },
+      "min_profit_per_kwh": {
+        "name": "Min. winst per kWh (ontladen)"
+      },
+      "min_total_profit": {
+        "name": "Min. totale winst (verkoop aan het net)"
+      },
+      "min_sell_kwh": {
+        "name": "Minimaal overschot kWh voor export"
+      },
+      "usage_reserve": {
+        "name": "Reserve voor eigen gebruik (niet verkocht)"
+      },
+      "powerwall_max_hours_old": {
+        "name": "Max. leeftijd van kWh in de thuisbatterij"
+      },
+      "full_charge_recommended": {
+        "name": "Aanbevolen volledig laden elke"
+      },
+      "storm_cover_hours": {
+        "name": "Uren die een stormwaarschuwing zonder eindtijd beslaat"
+      },
+      "extra_consumption_kw": {
+        "name": "Extra verbruik (kW)"
+      },
+      "extra_consumption_percent": {
+        "name": "Extra verbruik (%)"
+      },
+      "what_if_history_days": {
+        "name": "Wat-als – Geschiedenis (dagen)"
+      },
+      "what_if_battery_size": {
+        "name": "Wat-als – Accugrootte (kWh)"
+      },
+      "what_if_range_start": {
+        "name": "Wat-als – Van (kWh)"
+      },
+      "what_if_range_end": {
+        "name": "Wat-als – Tot (kWh)"
+      },
+      "what_if_range_step": {
+        "name": "Wat-als – Stap (kWh)"
+      },
+      "what_if_module_capacity": {
+        "name": "Wat-als – Capaciteit module (kWh)"
+      },
+      "what_if_module_price": {
+        "name": "Wat-als – Prijs per module"
+      },
+      "what_if_practice_share": {
+        "name": "Wat-als – In de praktijk verwacht aandeel"
+      },
+      "what_if_standby_power": {
+        "name": "Wat-als – Stand-byvermogen accu"
+      },
+      "what_if_current_battery_cost": {
+        "name": "Wat-als – Prijs van de huidige accu"
+      },
+      "what_if_module_count": {
+        "name": "Wat-als – Extra modules"
+      },
+      "what_if_usage_reserve": {
+        "name": "Wat-als – Reserve voor eigen gebruik (niet verkocht)"
+      },
+      "what_if_min_profit_per_kwh": {
+        "name": "Wat-als – Min. winst per kWh (ontladen)"
+      },
+      "what_if_min_total_profit": {
+        "name": "Wat-als – Min. totale winst (verkoop aan het net)"
+      },
+      "what_if_min_sell_kwh": {
+        "name": "Wat-als – Minimaal overschot kWh voor export"
+      },
+      "what_if_cheap_price_periods": {
+        "name": "Wat-als – Goedkope prijsperiodes"
+      },
+      "what_if_cheapest_price_rise_threshold": {
+        "name": "Wat-als – Verhoging voor de goedkoopste prijs"
+      },
+      "what_if_cheap_price_period_rise_threshold": {
+        "name": "Wat-als – Verhoging voor goedkope periodes"
+      },
+      "what_if_powerwall_max_hours_old": {
+        "name": "Wat-als – Max. leeftijd van kWh in de thuisbatterij"
+      }
+    },
+    "select": {
+      "forecast_type": {
+        "name": "Kies het prognosetype"
+      },
+      "what_if_optimizer_control": {
+        "name": "Wat-als – De accu besturen met de optimalisatie over de hele periode",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_use_midnight_battery_level": {
+        "name": "Wat-als – Accustand van middernacht gebruiken",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_solar_charging": {
+        "name": "Wat-als – Laden met zonne-overschot",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_enhance_battery_efficiency": {
+        "name": "Wat-als – Accurendement verbeteren",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_cheapest_hour_fill_planner": {
+        "name": "Wat-als – Laden: planner voor de goedkoopste periodes",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_cheapest_hour_fill_up": {
+        "name": "Wat-als – Laden: bijvullen tijdens de goedkoopste periode",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_most_expensive_planner": {
+        "name": "Wat-als – Laden: planner voor de duurste periodes",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_needed_before_max_level_planner": {
+        "name": "Wat-als – Laden: planner voor wat nodig is vóór het maximumniveau",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_negative_price_planner": {
+        "name": "Wat-als – Laden: negatieve prijzen",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_grid_charge_to_sell": {
+        "name": "Wat-als – Laden: kopen om te verkopen",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_most_profit": {
+        "name": "Wat-als – Ontladen: winst maximaliseren",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_sell_excess_kwh_available": {
+        "name": "Wat-als – Ontladen: overtollige kWh verkopen",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_force_powerwall_max_hours_old_discharge": {
+        "name": "Wat-als – Geforceerd ontladen: max. leeftijd kWh in uren",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_discharge_before_solar": {
+        "name": "Wat-als – Ontladen: vóór de zon",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_only_discharge_on_profit": {
+        "name": "Wat-als – Ontladen: alleen winst",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_prioritize_discharge_hours_by_energy_cost": {
+        "name": "Wat-als – Ontladen: prioriteit op energiekosten",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      },
+      "what_if_optimize_solar_charging": {
+        "name": "Wat-als – Zonneladen optimaliseren",
+        "state": {
+          "current": "Huidig",
+          "on": "Aan",
+          "off": "Uit"
+        }
+      }
+    },
+    "datetime": {
+      "extra_consumption_start": {
+        "name": "Extra verbruik vanaf"
+      },
+      "extra_consumption_end": {
+        "name": "Extra verbruik tot"
+      }
+    },
+    "text": {
+      "exclude_sell_hours": {
+        "name": "Verkoopuren uitsluiten"
+      },
+      "what_if_exclude_sell_hours": {
+        "name": "Wat-als – Verkoopuren uitsluiten"
+      }
+    },
+    "button": {
+      "enforce_planning": {
+        "name": "Planning forceren"
+      },
+      "reset_dashboard": {
+        "name": "Dashboard resetten"
+      },
+      "export_data": {
+        "name": "Gegevens exporteren"
+      },
+      "export_debug": {
+        "name": "Debug-info exporteren"
+      },
+      "reset_what_if_settings": {
+        "name": "Wat-als – Terugzetten naar huidig"
+      },
+      "extra_consumption_reset": {
+        "name": "Extra verbruik terugzetten"
+      }
+    },
+    "sensor": {
+      "flexible_next_start": {
+        "name": "Volgende start"
+      },
+      "flexible_remaining": {
+        "name": "Resterende looptijd"
+      },
+      "flexible_planned_cost": {
+        "name": "Geplande kosten van de resterende runs"
+      },
+      "flexible_planned_energy": {
+        "name": "Geplande energie van de resterende runs"
+      },
+      "price_now": {
+        "name": "Prijs van stroom nu"
+      },
+      "flexible_surplus": {
+        "name": "Zonne-overschot voor andere verbruikers"
+      },
+      "grid_charge_limit": {
+        "name": "Laadlimiet van het net"
+      },
+      "site_available_l1": {
+        "name": "Beschikbare stroom L1"
+      },
+      "site_available_l2": {
+        "name": "Beschikbare stroom L2"
+      },
+      "site_available_l3": {
+        "name": "Beschikbare stroom L3"
+      },
+      "site_grid_l1": {
+        "name": "Netstroom L1"
+      },
+      "site_grid_l2": {
+        "name": "Netstroom L2"
+      },
+      "site_grid_l3": {
+        "name": "Netstroom L3"
+      },
+      "site_house_l1": {
+        "name": "Huisstroom L1"
+      },
+      "site_house_l2": {
+        "name": "Huisstroom L2"
+      },
+      "site_house_l3": {
+        "name": "Huisstroom L3"
+      },
+      "site_status": {
+        "name": "Status",
+        "state": {
+          "active": "De zekering beschermen",
+          "off": "Beveiliging uit",
+          "no_sensors": "Geen fase-sensoren",
+          "no_measurement": "Geen meting",
+          "overloaded": "Boven de zekering",
+          "islanded": "Eilandbedrijf"
+        }
+      },
+      "site_load": {
+        "name": "Zekeringbelasting"
+      },
+      "site_members": {
+        "name": "Accu’s achter de zekering"
+      },
+      "site_allocated": {
+        "name": "Vermogen toegestaan voor laden van het net"
+      },
+      "site_cars_allocated": {
+        "name": "Vermogen dat aan de auto’s is gegeven"
+      },
+      "current_charging_rule": {
+        "name": "Huidige laadregel"
+      },
+      "powerwall_action": {
+        "name": "Powerwall-actie"
+      },
+      "overview": {
+        "name": "Overzicht"
+      },
+      "charging_history": {
+        "name": "Laadgeschiedenis"
+      },
+      "emoji_description": {
+        "name": "Uitleg emoji"
+      },
+      "battery_level_needed": {
+        "name": "Vereiste accustand tot het volgende laden"
+      },
+      "kwh_charged_by_solar": {
+        "name": "kWh geladen met zon"
+      },
+      "storm_warning": {
+        "name": "Stormwaarschuwing",
+        "state": {
+          "no_warning": "Geen waarschuwing",
+          "entity_unavailable": "Waarschuwingsentiteit onbeschikbaar",
+          "below_level": "Onder het gekozen niveau",
+          "other_type": "Geen stormwaarschuwing",
+          "no_start": "Geen starttijd (genegeerd)",
+          "unreadable": "Niveau of type niet leesbaar (genegeerd)",
+          "expired": "Beëindigd",
+          "invalid": "Einde vóór begin (genegeerd)",
+          "later": "Begint na het plan",
+          "coming": "Komend",
+          "active": "Actief"
+        }
+      },
+      "extra_consumption": {
+        "name": "Extra verbruik",
+        "state": {
+          "none": "Geen periode",
+          "planned": "Gepland",
+          "active": "Actief"
+        }
+      },
+      "last_full_charge": {
+        "name": "Laatste volledige lading"
+      },
+      "analysis": {
+        "name": "Besparing deze maand"
+      },
+      "what_if": {
+        "name": "Wat-als-resultaat"
+      },
+      "automation_test": {
+        "name": "Automatiseringstest",
+        "state": {
+          "idle": "Inactief",
+          "running": "Bezig",
+          "done": "Klaar",
+          "stopped": "Gestopt",
+          "failed": "Mislukt"
+        }
+      },
+      "what_if_status": {
+        "name": "Status wat-als",
+        "state": {
+          "idle": "Inactief",
+          "running": "Bezig",
+          "stopping": "Stoppen",
+          "stopped": "Gestopt",
+          "failed": "Mislukt"
+        }
+      },
+      "what_if_progress": {
+        "name": "Voortgang wat-als"
+      }
+    },
+    "binary_sensor": {
+      "flexible_run_now": {
+        "name": "Nu laten draaien"
+      },
+      "site_islanded": {
+        "name": "Eilandbedrijf"
+      },
+      "export_stop": {
+        "name": "Export nu stoppen"
+      },
+      "cheap_now": {
+        "name": "Goedkoop uur nu"
+      },
+      "expensive_now": {
+        "name": "Duur uur nu"
+      },
+      "what_if_has_months": {
+        "name": "Wat-als-resultaat heeft maandgegevens"
+      },
+      "what_if_has_range": {
+        "name": "Wat-als-resultaat heeft een capaciteitsinterval"
+      },
+      "what_if_has_modules": {
+        "name": "Wat-als-resultaat heeft een modulevergelijking"
+      }
+    }
+  },
+  "exceptions": {
+    "action_failed": {
+      "message": "De actie is mislukt: {error}"
+    },
+    "backup_invalid_name": {
+      "message": "Ongeldige bestandsnaam van de back-up: {name}"
+    },
+    "backup_not_found": {
+      "message": "Back-up {path} niet gevonden"
+    },
+    "backup_unreadable": {
+      "message": "Kon back-up {name} niet lezen: {error}"
+    },
+    "backup_wrong_integration": {
+      "message": "{name} is geen back-up van BattMind"
+    },
+    "backup_unsupported_format": {
+      "message": "Deze versie van BattMind kan het formaat van back-up {name} ({format}) niet lezen. Werk BattMind bij voordat je deze importeert"
+    },
+    "entry_not_loaded": {
+      "message": "Configuratie-item {entry_id} van BattMind is niet geladen"
+    },
+    "number_not_finite": {
+      "message": "De waarde moet een eindig getal zijn (geen NaN of oneindig)."
+    },
+    "not_an_entry": {
+      "message": "{entry_id} is geen configuratie-item van BattMind"
+    },
+    "what_if_history_failed": {
+      "message": "Kon de Recorder-geschiedenis en de langetermijnstatistieken niet lezen: {error}"
+    },
+    "what_if_no_buy_price": {
+      "message": "Voor de historische wat-als-vergelijking is een entiteit voor de inkoopprijs nodig"
+    },
+    "what_if_no_recorder": {
+      "message": "De wat-als-vergelijking heeft de geschiedenis van Home Assistant (Recorder) nodig"
+    },
+    "what_if_range_incomplete": {
+      "message": "Geef range_start, range_end en range_step samen op"
+    },
+    "what_if_range_invalid": {
+      "message": "Het capaciteitsbereik moet eindige waarden van 0 tot 1000 kWh gebruiken, een positieve stap, een eind dat niet lager is dan het begin, en hoogstens 12 waarden"
+    },
+    "what_if_module_incomplete": {
+      "message": "Geef module_capacity en module_price samen op; module_count is optioneel"
+    },
+    "what_if_module_invalid": {
+      "message": "De capaciteit van een module moet groter zijn dan 0 en hoogstens 1000 kWh, de prijs moet niet-negatief zijn, en module_count moet van 1 tot 12 zijn"
+    }
+  },
+  "issues": {
+    "dashboard_old_cards": {
+      "title": "Het opgeslagen BattMind-dashboard ({prefix}) gebruikt oude kaarten",
+      "description": "Het dashboard dat je in de interface hebt opgeslagen gebruikt nog ApexCharts, Config Template of Timer Bar. BattMind tekent zijn dashboard nu met eigen kaarten, en een opgeslagen kopie krijgt die niet. Druk op **Dashboard resetten** bij BattMind om het gegenereerde dashboard te gebruiken, of vervang die kaarten zelf in je kopie. De melding verdwijnt wanneer de kopie ze niet meer gebruikt."
+    },
+    "blueprint_update": {
+      "title": "Nieuwe versie van de blueprint {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Werk de blueprint {name} bij",
+            "description": "BattMind bevat een versie van de blueprint **{name}** die afwijkt van `{path}`.\n\nSelecteer **Verzenden** om het bestand te vervangen door de meegeleverde versie en de automatiseringen die het gebruiken opnieuw te laden. Wijzigingen die je zelf in het bestand hebt gemaakt, worden overschreven – kopieer het eerst naar een andere bestandsnaam als je ze wilt behouden.\n\nNegeer deze melding om je eigen bestand te houden."
+          }
+        }
+      }
+    },
+    "energypriceforecast_forecast_only": {
+      "title": "Energy Price Forecast-sensoren die BattMind gebruikt, hebben geen gepubliceerde prijzen ({prefix})",
+      "description": "BattMind ({prefix}) gebruikt sensoren van Energy Price Forecast die al minstens een uur geen gepubliceerde prijzen voor vandaag of morgen hebben, alleen een prognose:\n{entities}\n\nZonder prijs voor vandaag hebben de uren die voorbij zijn geen prijs, dus ze ontbreken in de laadgeschiedenis, de prijs van de energie in de accu en de prijsgeschiedenis.\n\nPubliceert Energy Price Forecast geen prijzen voor jouw markt (bijvoorbeeld Finland of Groot-Brittannië), stel dan een Nord Pool- of ENTSO-e-sensor in als “Own price source” in Energy Price Forecast (kies voor de inkoopprijs ook “Own formula” onder “Retail price” daar: de schatting gebruikt de eigen prijsbron niet). Anders komen de prijzen alleen te laat.\n\nDeze melding verdwijnt vanzelf wanneer de sensoren weer prijzen publiceren."
+    },
+    "stromligning_entities": {
+      "title": "Strømligning-sensoren die BattMind nodig heeft, zijn niet beschikbaar ({prefix})",
+      "description": "BattMind ({prefix}) gebruikt Strømligning-sensoren die uitgeschakeld zijn of die Strømligning niet levert. Zolang een gekozen verkooptarief-sensor geen getal geeft, wordt de berekende verkoopprijs weggelaten in plaats van te hoog te zijn (een prijs uit een andere bron of de opgeslagen prijzen kan invullen), en zonder de prijssensoren worden de opgeslagen prijzen gebruikt.\n\nUitgeschakeld in Home Assistant (Strømligning schakelt zijn sensoren excl. btw standaard uit – schakel ze in onder **Instellingen → Apparaten en diensten → Entiteiten**, met *Uitgeschakelde entiteiten tonen*):\n{disabled}\n\nNiet geleverd door Strømligning (bijvoorbeeld de prijsvoorspellingen staan uit in de opties):\n{not_provided}\n\nDeze melding verdwijnt vanzelf wanneer de sensoren weer werken."
+    },
+    "solcast_entities": {
+      "title": "Solcast-prognosesensoren die BattMind nodig heeft, zijn niet beschikbaar ({prefix})",
+      "description": "BattMind ({prefix}) kan niet alle Solcast-prognosesensoren gebruiken die het nodig heeft, dus de dagen zonder sensor worden in plaats daarvan gepland op basis van de weersvoorspelling en de opgeslagen zonnegeschiedenis. Solcast zet de prognosesensoren van dag 3 en verder standaard uit.\n\nUitgeschakeld in Home Assistant (schakel ze in onder **Instellingen → Apparaten en diensten → Entiteiten**, met *Uitgeschakelde entiteiten tonen*):\n{disabled}\n\nNiet genoemd zoals BattMind verwacht (de entiteits-id moet eindigen op _today, _tomorrow of _day_3 …):\n{renamed}\n\nZonder uurdetails (zet *Uurdetails* aan onder *Opsplitsing van prognose-attributen* in de opties van Solcast):\n{no_detail}\n\nDeze melding verdwijnt vanzelf wanneer de sensoren zijn gerepareerd."
+    },
+    "entities_missing": {
+      "title": "Sensoren die BattMind gebruikt, zijn uitgeschakeld of ontbreken ({prefix})",
+      "description": "BattMind ({prefix}) gebruikt sensoren die uitgeschakeld zijn in Home Assistant, of die niet meer bestaan omdat ze zijn verwijderd of hernoemd. Het plan werkt dan met ontbrekende waarden, en de accu volgt het misschien niet.\n\nUitgeschakeld (schakel ze in onder **Instellingen → Apparaten en diensten → Entiteiten**, met *Uitgeschakelde entiteiten tonen*):\n{disabled}\n\nOntbrekend (kies de sensor opnieuw onder **Configureren** in de BattMind-integratie, of geef hem zijn oude naam terug):\n{missing}\n\nOm te controleren of de accu het plan nog volgt, voer je *Mijn automatisering testen* uit op het BattMind-dashboard.\n\nDeze melding verdwijnt vanzelf wanneer alle sensoren zijn ingeschakeld en weer gevonden."
+    },
+    "entity_units": {
+      "title": "Sensoreenheden die BattMind niet kan lezen ({prefix})",
+      "description": "BattMind ({prefix}) leest vermogenssensoren in mW, W, kW, MW of GW (een eenheid met een h, zoals Wh of kWh, wordt gelezen als de eenheid zonder h), en het accuniveau in %. Deze sensoren geven een andere eenheid, dus hun waarden worden op de verkeerde schaal gelezen en het plan klopt niet:\n{entities}\n\nWijzig de eenheid in de integratie die de sensor maakt, of kies een sensor die vermogen of het accuniveau in deze eenheden geeft, onder **Configureren** in de BattMind-integratie. Voer daarna *Mijn automatisering testen* uit op het BattMind-dashboard om te controleren dat de accu het plan nog volgt.\n\nDeze melding verdwijnt vanzelf wanneer elke sensor een eenheid geeft die BattMind kan lezen."
+    },
+    "blueprint_automation_lost": {
+      "title": "De automatisering die is gemaakt van de BattMind-blueprint staat uit ({prefix})",
+      "description": "BattMind ({prefix}) heeft gezien dat een automatisering gemaakt van zijn accu-blueprint aan stond. Die is nu uitgezet of verwijderd, dus de accu krijgt de acties van het plan niet meer.\n\nUitgezet (een streepje betekent dat de automatisering uit automations.yaml is verwijderd):\n{automations}\n\nZet de automatisering weer aan onder **Instellingen → Automatiseringen en scènes**, of maak een nieuwe van de BattMind-blueprint en voer *Mijn automatisering testen* uit op het BattMind-dashboard.\n\nDeze melding verdwijnt vanzelf wanneer de automatisering weer aan staat. Heb je de blueprint bewust niet meer gebruikt, negeer dan deze melding."
+    },
+    "power_without_unit": {
+      "title": "Vermogenssensoren zonder eenheid ({prefix})",
+      "description": "BattMind ({prefix}) leest deze vermogenssensoren in watt (W), omdat ze geen eenheid hebben. Het getal na ≤ is de hoogste waarde die is gezien (zonder teken):\n{entities}\n\nIn de afgelopen {days} dagen gingen hun waarden nooit boven {max}, en sommige zijn decimale getallen. Dat lijkt op kilowatt (kW): gelezen als W zijn de waarden 1000 keer te klein, en het plan gebruikt veel te weinig vermogen.\n\nRepareer het bij de bron: geef de sensor zijn eenheid, bijvoorbeeld `unit_of_measurement: kW` bij een template-sensor, of de eenheid die de integratie die de sensor maakt geeft. Voer daarna *Mijn automatisering testen* uit op het BattMind-dashboard om te controleren dat de accu het plan nog volgt.\n\nZijn de waarden echt in W, negeer dan deze melding. Ze verdwijnt vanzelf wanneer de sensoren een eenheid hebben, of wanneer hun waarden laten zien dat ze in W zijn."
+    },
+    "battery_level_fraction": {
+      "title": "De accustand lijkt een aandeel, geen percentage ({prefix})",
+      "description": "BattMind ({prefix}) leest de accustandsensor als percentage (%). Het getal na ≤ is de hoogste waarde die is gezien (zonder teken):\n{entities}\n\nIn de afgelopen {days} dagen lag elke waarde tussen 0 en 1, dus het lijkt op een aandeel (0,85 = 85 %). Gelezen als percentage is 0,85 slechts 0,85 % in plaats van 85 %.\n\nRepareer het bij de bron: laat de sensor 0 tot 100 geven, bijvoorbeeld door in een template-sensor met 100 te vermenigvuldigen, en kies die sensor onder **Configureren** in de BattMind-integratie. Voer daarna *Mijn automatisering testen* uit op het BattMind-dashboard om te controleren dat de accu het plan nog volgt.\n\nBlijft het accuniveau echt onder 1 %, negeer dan deze melding. Ze verdwijnt vanzelf wanneer de sensor waarden boven 1 geeft."
+    },
+    "price_unit_scale": {
+      "title": "Prijssensoren in een subeenheid, per MWh of per Wh ({prefix})",
+      "description": "BattMind ({prefix}) leest prijzen uit deze sensoren, maar ze staan in een eenheid die BattMind niet omrekent:\n{entities}\n\nDe prijzen staan in een subeenheid van de valuta (øre of cent), per MWh of per Wh (Energy Price Forecast rekent een prijs per MWh zelf om), dus ze zijn 100 keer te groot (subeenheid), 1000 keer te groot (per MWh) of 1000 keer te klein (per Wh). BattMind gebruikt de prijzen van zo’n sensor niet van Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot of Nord Pool: de prijzen van de volgende aanbieder of de opgeslagen prijzen worden in plaats daarvan gebruikt. Een Strømligning-sensor, een Octopus Energy-sensor of een tariefsensor wordt zoals die is gelezen, dus voor die zijn het plan en de besparingsberekening fout.\n\nRepareer het bij de bron: zet in Energi Data Service in de opties van de integratie **Show prices in cent** uit en stel **Price calculated in** in op kWh. Of kies een sensor met de valuta per kWh (bijvoorbeeld kr/kWh) onder **Configureren** in de BattMind-integratie. Voer daarna *Mijn automatisering testen* uit op het BattMind-dashboard om te controleren dat de accu het plan nog volgt.\n\nZijn de prijzen echt in de valuta per kWh, negeer dan deze melding. Ze verdwijnt vanzelf wanneer geen prijssensor in een subeenheid, per MWh of per Wh staat.\n\nDe prijssensor van Wattcast moet ct/kWh geven; elke andere eenheid is daarvoor fout."
+    },
+    "consumption_frozen": {
+      "title": "De sensor van het huisverbruik toont dezelfde waarde ({prefix})",
+      "description": "BattMind ({prefix}) gebruikt de huisverbruiksensor {entity} voor het plan. Die toont sinds {since} steeds dezelfde waarde, {value}. Wanneer een verbruikssensor niet meer verandert, staat meestal de integratie of het apparaat dat hem levert vast, dus het plan gebruikt een oude waarde voor het huisverbruik.\n\nControleer de integratie of het apparaat dat deze sensor levert, en start het opnieuw indien nodig. Voer daarna *Mijn automatisering testen* uit op het BattMind-dashboard om te controleren dat de accu het plan nog volgt.\n\nDeze melding verdwijnt vanzelf wanneer de sensor een andere waarde toont. Ze verandert niets aan BattMind of je automatiseringen: negeer haar als de waarde echt stabiel is."
+    },
+    "plan_not_followed": {
+      "title": "De accu volgt het plan niet ({prefix})",
+      "description": "In de afgelopen {days} dagen beoordeelde BattMind {checked} uren waarin de accu moet doen wat de actie van `sensor.{prefix}_powerwall_action` zegt. In {mismatches} daarvan deed de accu dat niet, en {percent} % kwam overeen. Deze melding komt bij {min_checked} of meer beoordeelde uren met minstens {min_mismatches} afwijkingen en een overeenkomst onder {max_percent} %.\n\nLaatste afwijkingen (uur, actie, geladen / ontladen kWh):\n{latest}\n\nVeelvoorkomende oorzaken:\n- de automatisering voert de stap voor die actie niet uit: voer *Mijn automatisering testen* uit op het BattMind-dashboard en lees het resultaat per actie\n- een andere app, een andere automatisering of het eigen schema van de omvormer bestuurt de accu ook\n- een verkeerd teken: laden wordt als ontladen gemeten, of andersom (controleer de sensor voor het vermogen van de accu)\n- een instelling van de omvormer, zoals zijn minimale laadniveau of maximumvermogen, stopt de accu\n\nUren waarin de accu niet kon volgen, tellen niet mee: de accu zat op een grens, de test liep, gegevens ontbraken, of de actie veranderde tijdens het uur.\n\nDeze melding verdwijnt vanzelf wanneer de accu het plan weer volgt: minder dan {min_mismatches} uren wijken af, of minstens {max_percent} % komt overeen. De uren worden over de afgelopen {days} dagen geteld, dus dit kan meerdere dagen duren."
+    }
+  }
+}
