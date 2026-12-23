@@ -10,7 +10,7 @@
       "description": "Charging during the cheapest periods"
     },
     "most_expensive_planner": {
-      "description": "Prioritise charging for the most expensive periods"
+      "description": "Charging in cheaper hours for the most expensive periods"
     },
     "needed_before_max_level_planner": {
       "description": "Charging during required periods before the maximum battery level is reached"
@@ -23,6 +23,9 @@
     },
     "balance": {
       "description": "Charge and discharge balance"
+    },
+    "without_battery": {
+      "description": "What the discharged energy would have cost from the grid without the battery (sold energy: the sell price)"
     },
     "without_solar_battery": {
       "description": "What the house's use (without the ignored consumers) would have cost without solar panels and battery"
@@ -1056,7 +1059,8 @@
     "forecast_actual": "Actual consumption",
     "forecast_avg": "Avg. kWh/hour",
     "forecast_title": "Average error per hour and day",
-    "forecast_explain": "The average error per hour between the consumption the plan expected and the measured consumption (without battery charging and ignored consumption). ✅ is the forecast type the plan uses, ⭐ the most accurate one the last 30 days. **Bias** > 0: the plan expected too much. **Avg. kWh/hour** is the consumption each type expected on average, against the actual consumption at the top. With *Choose the forecast type automatically* on, the plan itself uses the most accurate type and only switches when another is clearly better. Otherwise the forecast type you selected is used. Each hour is predicted from the same weekday once the history has at least 4 measurements of that hour on that weekday; until then from every day.\n\nThe table and chart **by weekday** show the same error for each weekday over the last 8 weeks, so you can see whether e.g. Saturdays are hit worse than weekdays. The dashed average line in the chart is the average of the first type shown (EMA unless it is hidden).\n\nThe main curve gets an area towards the zero line when it goes both above and below zero.\n\n**MAE (pure)**, **RMSE (pure)** and **Skill** measure the pure forecast: the same forecast without the correction by the last 48 hours, on the days with enough history. The naive rows are the same hour yesterday and the same weekday last week, measured on the same hours; a skill above 0 % means the forecast beats them. The live columns above differ by that correction, their 7 and 30 day windows and the depth of history. The note under the table, shown when there is enough data, gives the number of days and hours.",
+    "forecast_correction": "Correction factor now (last 48 hours)",
+    "forecast_explain": "The average error per hour between the consumption the plan expected and the measured consumption (without battery charging and ignored consumption). ✅ is the forecast type the plan uses, ⭐ the most accurate one the last 30 days. **Bias** > 0: the plan expected too much. **Avg. kWh/hour** is the consumption each type expected on average, against the actual consumption at the top. With *Choose the forecast type automatically* on, the plan itself uses the most accurate type and only switches when another is clearly better. Otherwise the forecast type you selected is used. Each hour is predicted from the same weekday once the history has at least 4 measurements of that hour on that weekday; until then from every day.\n\n**Correction factor now** is the number the plan multiplies the consumption forecast by. It is the measured consumption of the last 48 hours divided by the forecast for the same hours, and is recalculated with the plan. 1.00 is no correction, and 1.10 means the house used 10 % more than expected. It is kept between 0.5 and 3.\n\nThe table and chart **by weekday** show the same error for each weekday over the last 8 weeks, so you can see whether e.g. Saturdays are hit worse than weekdays. The dashed average line in the chart is the average of the first type shown (EMA unless it is hidden).\n\nThe main curve gets an area towards the zero line when it goes both above and below zero.\n\n**MAE (pure)**, **RMSE (pure)** and **Skill** measure the pure forecast: the same forecast without the correction by the last 48 hours, on the days with enough history. The naive rows are the same hour yesterday and the same weekday last week, measured on the same hours; a skill above 0 % means the forecast beats them. The live columns above differ by that correction, their 7 and 30 day windows and the depth of history. The note under the table, shown when there is enough data, gives the number of days and hours.",
     "forecast_mae_pure": "MAE (pure)",
     "forecast_rmse": "RMSE (pure)",
     "forecast_skill": "Skill (yesterday / last week)",

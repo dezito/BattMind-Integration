@@ -1,8 +1,12 @@
-# Always the newest released Home Assistant Core (see AGENTS.md, Tests); this pin: 2026.12.0, Python >= 3.14.2
-pytest-homeassistant==2026.12.0
+# Always the newest released Home Assistant Core (see AGENTS.md, Tests); this pin: 2026.12.3, Python >= 3.14.2
+pytest-homeassistant==2026.12.3
+# the plugin's autouse fixture patches habluetooth.util.recover_adapter, and home-assistant-bluetooth only asks for habluetooth>=4.0:
+# without this pin pip takes the newest release, which no longer has it. The plugin's own pin (its extra 'bluetooth'); keep in step
+# with the pytest-homeassistant pin above
+habluetooth==7.2.1
 # the integration depends on frontend + lovelace (sidebar dashboard)
-home-assistant-frontend==20261125.4
+home-assistant-frontend==20261125.7
 # same version as the ruff job in .github/workflows/tests.yml
-ruff==0.17.6
+ruff==0.17.8
 # the coverage gate of the pytest job in .github/workflows/tests.yml
 pytest-cov==7.1.0

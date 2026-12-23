@@ -10,7 +10,7 @@
       "description": "Ladning i de billigste perioder"
     },
     "most_expensive_planner": {
-      "description": "Prioriter ladning til de dyreste perioder"
+      "description": "Ladning i billigere timer til de dyreste perioder"
     },
     "needed_before_max_level_planner": {
       "description": "Ladning i nødvendige perioder inden max batteriniveau nås"
@@ -23,6 +23,9 @@
     },
     "balance": {
       "description": "Ladning og afladning balance"
+    },
+    "without_battery": {
+      "description": "Hvad den afladede strøm ville have kostet fra nettet uden batteri (solgt strøm: salgsprisen)"
     },
     "without_solar_battery": {
       "description": "Hvad husets forbrug (uden ignorerede forbrugere) ville have kostet uden solceller og batteri"
@@ -1056,7 +1059,8 @@
     "forecast_actual": "Faktisk forbrug",
     "forecast_avg": "Gns. kWh/time",
     "forecast_title": "Gennemsnitlig fejl pr. time og dag",
-    "forecast_explain": "Den gennemsnitlige fejl pr. time mellem det forbrug, planen forventede, og det målte forbrug (uden batteriladning og ignoreret forbrug). ✅ er den prognosetype, planen bruger; ⭐ er den mest præcise de sidste 30 dage. **Afvigelse** > 0: planen forventede for meget. **Gns. kWh/time** er det forbrug, hver type forventede i gennemsnit, mod det faktiske forbrug øverst. Med *Vælg prognosetype automatisk* slået til bruger planen selv den mest præcise type og skifter kun, når en anden er klart bedre. Ellers bruges den prognosetype, du har valgt. Hver time forudsiges ud fra samme ugedag, når historikken har mindst 4 målinger af timen på den ugedag; indtil da ud fra alle dage.\n\nTabellen og grafen **pr. ugedag** viser den samme fejl for hver ugedag de sidste 8 uger, så du kan se, om fx lørdage rammes dårligere end hverdage. Den stiplede gennemsnitslinje i grafen er gennemsnittet af den første viste type (EMA, medmindre den er skjult).\n\nHovedkurven får et areal ned mod nul-linjen, når den går både over og under nul.\n\n**MAE (ren)**, **RMSE (ren)** og **Skill** måler den rene prognose: samme prognose uden korrektionen fra de sidste 48 timer, på de dage, der har nok historik. De naive rækker er samme time i går og samme ugedag sidste uge, målt på de samme timer; en skill over 0 % betyder, at prognosen slår dem. De live-kolonner ovenfor adskiller sig ved korrektionen, ved deres 7 og 30 dages vinduer og ved historikkens dybde. Noten under tabellen, som vises når der er nok data, angiver antal dage og timer.",
+    "forecast_correction": "Korrektionsfaktor lige nu (sidste 48 timer)",
+    "forecast_explain": "Den gennemsnitlige fejl pr. time mellem det forbrug, planen forventede, og det målte forbrug (uden batteriladning og ignoreret forbrug). ✅ er den prognosetype, planen bruger; ⭐ er den mest præcise de sidste 30 dage. **Afvigelse** > 0: planen forventede for meget. **Gns. kWh/time** er det forbrug, hver type forventede i gennemsnit, mod det faktiske forbrug øverst. Med *Vælg prognosetype automatisk* slået til bruger planen selv den mest præcise type og skifter kun, når en anden er klart bedre. Ellers bruges den prognosetype, du har valgt. Hver time forudsiges ud fra samme ugedag, når historikken har mindst 4 målinger af timen på den ugedag; indtil da ud fra alle dage.\n\n**Korrektionsfaktor lige nu** er det tal, planen ganger forbrugsprognosen med. Den er det målte forbrug de sidste 48 timer divideret med prognosen for de samme timer og regnes om med planen. 1,00 er ingen korrektion, og 1,10 betyder, at huset har brugt 10 % mere end forventet. Den holdes mellem 0,5 og 3.\n\nTabellen og grafen **pr. ugedag** viser den samme fejl for hver ugedag de sidste 8 uger, så du kan se, om fx lørdage rammes dårligere end hverdage. Den stiplede gennemsnitslinje i grafen er gennemsnittet af den første viste type (EMA, medmindre den er skjult).\n\nHovedkurven får et areal ned mod nul-linjen, når den går både over og under nul.\n\n**MAE (ren)**, **RMSE (ren)** og **Skill** måler den rene prognose: samme prognose uden korrektionen fra de sidste 48 timer, på de dage, der har nok historik. De naive rækker er samme time i går og samme ugedag sidste uge, målt på de samme timer; en skill over 0 % betyder, at prognosen slår dem. De live-kolonner ovenfor adskiller sig ved korrektionen, ved deres 7 og 30 dages vinduer og ved historikkens dybde. Noten under tabellen, som vises når der er nok data, angiver antal dage og timer.",
     "forecast_mae_pure": "MAE (ren)",
     "forecast_rmse": "RMSE (ren)",
     "forecast_skill": "Skill (i går / sidste uge)",

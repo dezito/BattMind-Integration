@@ -442,6 +442,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                     prediction_dicts[f"sum_{key}"][timestamp] = round(sums[key], 2)
         for key, value in prediction_dicts.items():
             self.set_attr("powerwall_action", f"hour_cost_prediction_{key}", value)
+        # the 48 hour correction of the plan's forecast (not of all_days, which has its own), shown on the analysis page
+        self.set_attr("powerwall_action", "hour_cost_prediction_correction_factor", round(correction_factor, 3))
 
         old_charge_hours = self.charge_hours
         self.plan = charging_plan

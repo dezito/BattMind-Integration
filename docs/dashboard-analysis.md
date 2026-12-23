@@ -379,6 +379,11 @@ forecast type. ✅ marks the type the plan uses, ⭐ the most accurate the last 
 same weekday once the history has at least 4 measurements of that hour on that weekday, until then from every day (see
 [Consumption forecast](how-it-works.md#consumption-forecast)), so the live columns judge the forecast the plan really used; the pure columns (below) replay the same rule on the stored history.
 
+The line 🎚️ **Correction factor now** above the table is the number the plan multiplies the consumption forecast by: the
+measured consumption of the last 48 hours divided by the forecast for the same hours. 1.00 is no correction, 1.10 means the
+house used 10 % more than expected. It is kept between 0.5 and 3.0 and is recalculated with the plan, so it can change
+during the day. The attribute is `hour_cost_prediction_correction_factor` of `sensor.<prefix>_powerwall_action`.
+
 | Column | Meaning |
 |---|---|
 | Avg. kWh/hour | what each type expected per hour on average over 30 days. The 📏 **Actual** row at the top is the measured consumption |
