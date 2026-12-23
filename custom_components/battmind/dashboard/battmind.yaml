@@ -1550,6 +1550,11 @@ views:
               {% set f = states.sensor.battmind_analysis.attributes.forecast or {} %}
               {% set labels = {'ema': 'EMA', 'trend': 'Trend', 'average': '@@average@@'} %}
               {% set weekday_data = (f.weekdays or []) | selectattr('days') | list | count > 0 %}
+              {% set factor = state_attr('sensor.battmind_powerwall_action', 'hour_cost_prediction_correction_factor') %}
+              {% if factor is number %}
+              🎚️ @@forecast_correction@@: **{{ '%.2f' | format(factor) }}** ({{ '%+d' | format(((factor | round(2) - 1) * 100) | round(0) | int) }} %)
+              {% endif %}
+
               {% if f.last_30 or weekday_data -%}
               {% if f.last_30 -%}
               @@forecast_intro@@ ({{ f.last_30.hours }} @@hours@@)

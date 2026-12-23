@@ -851,6 +851,26 @@ async def test_forecast_accuracy_by_weekday_renders_in_every_language(hass: Home
         assert texts["no_data_yet"] in out and texts["weekday"] not in out, language
 
 
+async def test_the_forecast_accuracy_shows_the_correction_factor_of_the_plan(hass: HomeAssistant) -> None:
+    """The factor the plan multiplies the forecast by, in every language, also before any forecast error is recorded; no line without it."""
+    from homeassistant.helpers.template import Template  # noqa: PLC0415
+
+    for language in LANGUAGES:
+        content = next(node["content"] for node in walk(yaml.safe_load(rendered(language))) if "f.weekdays" in str(node.get("content", "")))
+        texts = load_texts(language)
+        label = texts["dashboard.forecast_correction"]
+        assert f"**{label.split(' (')[0]}**" in texts["dashboard.forecast_explain"], language
+        for forecast in (_weekday_forecast(), {}):
+            hass.states.async_set("sensor.battmind_analysis", "0", {"forecast": forecast})
+            for factor, shown in ((1.084, "**1.08** (+8 %)"), (0.5, "**0.50** (-50 %)"), (1.0, "**1.00** (+0 %)")):
+                hass.states.async_set("sensor.battmind_powerwall_action", "x", {"hour_cost_prediction_correction_factor": factor})
+                lines = Template(content, hass).async_render(parse_result=False).splitlines()
+                line = lines.index(f"🎚️ {label}: {shown}")
+                assert not lines[line + 1].strip(), language  # its own paragraph, the table or notice below still renders
+            hass.states.async_set("sensor.battmind_powerwall_action", "x", {})
+            assert label not in Template(content, hass).async_render(parse_result=False), language
+
+
 async def test_sidebar_dashboard_can_be_edited_and_reset(
     hass: HomeAssistant, hass_ws_client, mock_entry: MockConfigEntry, tmp_path
 ) -> None:

@@ -80,6 +80,7 @@ def test_the_plan_is_made_with_the_limited_factor(watt: float, factor: float) ->
     assert result.error is None, result.error
     prediction = engine.plan[0]["hour_cost_prediction"]
     assert prediction["correction_factor"] == pytest.approx(factor)
+    assert result.attributes["powerwall_action"]["hour_cost_prediction_correction_factor"] == pytest.approx(factor)  # the dashboard's
     assert engine.plan[1]["hour_cost_prediction"]["ema"][18]["kwh"] == pytest.approx(0.6 * factor)
 
 
