@@ -10,7 +10,7 @@
       "description": "Ladning i de billigste perioder"
     },
     "most_expensive_planner": {
-      "description": "Prioriter ladning til de dyreste perioder"
+      "description": "Ladning i billigere timer til de dyreste perioder"
     },
     "needed_before_max_level_planner": {
       "description": "Ladning i nødvendige perioder inden max batteriniveau nås"
@@ -23,6 +23,9 @@
     },
     "balance": {
       "description": "Ladning og afladning balance"
+    },
+    "without_battery": {
+      "description": "Hvad den afladede strøm ville have kostet fra nettet uden batteri (solgt strøm: salgsprisen)"
     },
     "without_solar_battery": {
       "description": "Hvad husets forbrug (uden ignorerede forbrugere) ville have kostet uden solceller og batteri"

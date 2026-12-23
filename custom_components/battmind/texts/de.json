@@ -10,7 +10,7 @@
       "description": "Laden in den günstigsten Zeiträumen"
     },
     "most_expensive_planner": {
-      "description": "Laden in den teuersten Zeiträumen priorisieren"
+      "description": "Laden in günstigeren Stunden für die teuersten Zeiträume"
     },
     "needed_before_max_level_planner": {
       "description": "Laden in erforderlichen Zeiträumen, bevor der maximale Batteriestand erreicht wird"
@@ -23,6 +23,9 @@
     },
     "balance": {
       "description": "Lade- und Entladebalance"
+    },
+    "without_battery": {
+      "description": "Was der entladene Strom ohne Batterie aus dem Netz gekostet hätte (verkaufter Strom: der Verkaufspreis)"
     },
     "without_solar_battery": {
       "description": "Was der Verbrauch des Hauses (ohne ignorierte Verbraucher) ohne Solaranlage und Batterie gekostet hätte"

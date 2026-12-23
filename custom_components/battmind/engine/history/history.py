@@ -338,7 +338,7 @@ class History(HistoryStorage, HistoryQueries):
                     # interval at its own price (not the hour's average price)
                     without_battery = savings_num + d_cost
                     charge_price_lines.append(
-                        _buy_color(f"🔌{_fmt(without_battery, 2, '0.00')}<br>({_fmt(without_battery / d_kwh_exact, 2, '')})")
+                        _buy_color(f"{emoji_parse({'without_battery': True})}{_fmt(without_battery, 2, '0.00')}<br>({_fmt(without_battery / d_kwh_exact, 2, '')})")
                     )
                 if c_kwh > 0.0:
                     charge_price_lines.append(f"{_fmt(c_cost, 2, '0.00')}<br>({_fmt(charge_price_unit, 2, '')})")

@@ -351,6 +351,12 @@ CHARGING_TYPES = {
         "emoji": "💰",
         "group": "info"
     },
+    # the first line of the charging history's charge price: what the kWh out of the battery replaced or were sold for
+    "without_battery": {
+        "priority": 100.5,
+        "emoji": "🔌",
+        "group": "info"
+    },
     "without_solar_battery": {
         "priority": 101,
         "emoji": "🧾",

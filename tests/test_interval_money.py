@@ -267,6 +267,9 @@ def test_the_history_table_shows_the_grid_cost_the_savings_were_booked_with(monk
     assert result.error is None, result.error
     table = str(result.attributes["charging_history"])
     assert "🔌1.00<br>(4.00)" in table and "🔌0.63" not in table, (session["prices"], [line for line in table.split("\\n") if "0.25" in line])
+    # and the emoji explanation below the history says what it is
+    explanation = engine.run_job(snap, engine.emoji_description).attributes["emoji_description"]["description"]
+    assert f"* **🔌 {TEXTS['charging_type.without_battery.description']}**" in explanation.split("\n")
 
 
 @pytest.mark.parametrize("minutes", [5, 30])

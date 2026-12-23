@@ -10,7 +10,7 @@
       "description": "Ładowanie w najtańszych okresach"
     },
     "most_expensive_planner": {
-      "description": "Priorytet ładowania w najdroższych okresach"
+      "description": "Ładowanie w tańszych godzinach na najdroższe okresy"
     },
     "needed_before_max_level_planner": {
       "description": "Ładowanie w wymaganych okresach przed osiągnięciem maksymalnego poziomu baterii"
@@ -23,6 +23,9 @@
     },
     "balance": {
       "description": "Równowaga ładowania i rozładowania"
+    },
+    "without_battery": {
+      "description": "Ile bez baterii kosztowałaby z sieci energia rozładowana z baterii (energia sprzedana: cena sprzedaży)"
     },
     "without_solar_battery": {
       "description": "Ile kosztowałoby zużycie domu (bez ignorowanych odbiorników) bez paneli PV i baterii"

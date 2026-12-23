@@ -12,7 +12,7 @@ emoji always means the same rule.
 | The hours of a day (overview) | one square per hour, in two rows (00:00-11:59 and 12:00-23:59): 🟩 charging from the grid, 🟧 selling, 🟨 solar charging blocked, 🟦 discharge held back, ⬜ normal use (the battery covers the house, or solar fills it), ⬛ already passed |
 | The key figures and the bill of the period (overview) | 💰 the gain compared with no battery, then 📈 charged into the battery from the grid, 📤 sold from the battery and ☀️ charged into the battery from solar; click them to open the full bill; 🚗 the Cable Juice Planner cars' planned charging |
 | The solar forecast (overview) | ☀️ the surplus per day, 🌅/🌇 sunrise and sunset, 🌤️ when the sun would fill the battery |
-| The charging history | the rules that were active in each hour, and the column headers (📈 charged, 📉 discharged, ⚖️ balance, 💰 savings, 🧾 cost without solar panels and battery, ≈ estimate, ☀️ solar share) |
+| The charging history | the rules that were active in each hour, and the column headers (📈 charged, 📉 discharged, ⚖️ balance, 💰 savings, 🧾 cost without solar panels and battery, ≈ estimate, ☀️ solar share) and, in the 📈 price column, 🔌 what the discharged energy would have cost without the battery |
 | The analysis → *Per rule* | charged and discharged kWh per rule |
 | The analysis → *Hindsight score* | what happened in the dearest hours ([The Reason column](dashboard-analysis.md#the-reason-column)): ✅ ⏸ 🔌 ⚠️ ▶️ 💰. These mark what happened, not a rule |
 | The emoji explanation (dashboard overview, below the charging history) | `sensor.<prefix>_emoji_description` – the list below in your language |
@@ -29,7 +29,7 @@ emoji always means the same rule.
 | Emoji | Meaning | Rule |
 |---|---|---|
 | 💸 | Charging during the cheapest periods | [Cheapest periods](rules/charging.md#-cheapest-periods) |
-| 🔥 | Charging for the most expensive periods | [Most expensive periods](rules/charging.md#-most-expensive-periods) |
+| 🔥 | Charging in cheaper hours for the most expensive periods | [Most expensive periods](rules/charging.md#-most-expensive-periods) |
 | 🩹 | Charging what is needed before the maximum battery level is reached | [Required before max level](rules/charging.md#-required-before-max-level) |
 | 🎁 | Charging at negative prices | [Negative prices](rules/charging.md#-negative-prices) |
 | 🔁 | Bought to sell later | [Buy to sell](rules/charging.md#-buy-to-sell) |
@@ -67,6 +67,7 @@ emoji always means the same rule.
 | ⚖️ | Balance: charged minus discharged kWh (charging history) |
 | 🌅 / 🌇 | Sunrise / sunset |
 | 💰 | Savings and revenue from discharging |
+| 🔌 | What the discharged energy would have cost from the grid without the battery; the part that was sold counts at the sell price (charging history, in the 📈 price column; the price per kWh is in the brackets) |
 | 🧾 | What the house's use (without the ignored consumers) would have cost without solar panels and battery (charging history and the plan's totals) |
 | ≈ | An estimate: the figure after it is worked out from the data there is, not measured (charging history: from the use and the buy price of the hours; plan: hours without an expected use at the average of the others) |
 | ⌛ | Average (e.g. the battery's power over the last interval) |

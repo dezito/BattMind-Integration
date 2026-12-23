@@ -10,7 +10,7 @@
       "description": "Charging during the cheapest periods"
     },
     "most_expensive_planner": {
-      "description": "Prioritise charging for the most expensive periods"
+      "description": "Charging in cheaper hours for the most expensive periods"
     },
     "needed_before_max_level_planner": {
       "description": "Charging during required periods before the maximum battery level is reached"
@@ -23,6 +23,9 @@
     },
     "balance": {
       "description": "Charge and discharge balance"
+    },
+    "without_battery": {
+      "description": "What the discharged energy would have cost from the grid without the battery (sold energy: the sell price)"
     },
     "without_solar_battery": {
       "description": "What the house's use (without the ignored consumers) would have cost without solar panels and battery"
