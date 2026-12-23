@@ -148,7 +148,7 @@ def test_the_savings_of_solar_and_battery_are_only_shown_with_a_solar_production
     without_solar = render_dashboard(build_config({**OPTIONS, "language": "en", "production_entity_id": ""}), "battmind")
     assert heading in with_solar and texts["dashboard.savings_total_title"] in with_solar
     assert heading not in without_solar and texts["dashboard.savings_total_title"] not in without_solar
-    assert "saved_total" not in without_solar and "mdi:cash-multiple" in without_solar  # the rest of the analysis stays
+    assert "a.total.saved_total" in with_solar and "a.total.saved_total" not in without_solar and "mdi:cash-multiple" in without_solar  # the rest of the analysis stays
 
 
 @pytest.mark.parametrize(("partial", "estimated"), [(False, False), (True, False), (False, True)])
@@ -210,7 +210,7 @@ def _what_if_entities(view: dict) -> set[str]:
 @pytest.mark.parametrize("language", list(LANGUAGES))
 def test_what_if_view_is_made_of_standard_cards_and_entities(language: str) -> None:
     """The view has no custom card of BattMind: entities for the inputs, markdown and charts for the result."""
-    view = _what_if_view(language, "house")
+    view = _what_if_view(language, "house", production_entity_id="sensor.solar")
     text = yaml.safe_dump(view)
     assert "custom:battmind-what-if" not in text and "config_entry_id" not in text
     assert "/config/tools/action?service=battmind.what_if" in text

@@ -519,12 +519,14 @@ class WhatIf:
     def what_if(
         self, data: dict, overrides: dict, progress=None, capacity_range: list[float] | None = None,
         cancel_check=None, module_comparison: dict | None = None, live: dict | None = None, standby_power: float = 0.0,
-        current_battery_cost: float = 0.0,
+        current_battery_cost: float = 0.0, without_solar: bool = False,
     ) -> dict:
         """Compare battery assumptions against historical hourly statistics.
 
         progress (optional) is called from the thread the simulation runs on after the first plan and then at most
         every PROGRESS_INTERVAL seconds with {"percent", "step", "steps", "hours", "total_hours"}.
+        overrides may have solar_production: the scenario's production in % of the measured one (100 = as measured).
+        without_solar: also replay every battery size of the range and the modules without solar panels.
         live: what_if_live_inputs() of the live engine. Without it the values come from this engine's own databases,
         which is only right on the live engine; an engine that runs the what-if on its own thread must be given it.
         """
@@ -684,7 +686,7 @@ class WhatIf:
             "recorder_history_fallback_samples": sample_count - statistical_sample_count,
         }
         positive_is_charging = home["invert_powerwall_watt_flow_entity_id"]
-        hours = []
+        measured = []  # the hours before the solar production of a case is taken off
         planner_sell = {}  # the sell price per hour the planner sees
         # hours from a price source without sell history: a sale there is valued at the fixed price, but the spot price is unknown
         sell_history_missing_hours = 0
@@ -735,16 +737,34 @@ class WhatIf:
             timestamp = datetime.datetime.fromtimestamp(ts, tz).replace(tzinfo=None)
             if can_sell:
                 planner_sell[timestamp] = sell_price if hour_sell_history else 0.0
-            hours.append(OptimizerHour(
-                timestamp,
-                buy_price,
-                sell_value,
-                max(net_use - produced, 0.0),
-                max(produced - net_use - row["ignored"], 0.0),  # the house always takes first, also what the forecast ignores
-                can_sell=can_sell,
-            ))
-        if not hours:
+            measured.append((timestamp, buy_price, sell_value, net_use, produced, row["ignored"], can_sell))
+        if not measured:
             raise ValueError("No matching hourly consumption and price statistics were found")
+
+        def solar_hours(share: float) -> list[OptimizerHour]:
+            """The hours with this share of the measured solar production (1 = as measured, 0 = no solar panels)."""
+            return [
+                OptimizerHour(
+                    timestamp,
+                    buy_price,
+                    sell_value,
+                    max(net_use - produced * share, 0.0),
+                    max(produced * share - net_use - ignored_use, 0.0),  # the house always takes first, also what the forecast ignores
+                    can_sell=can_sell,
+                )
+                for timestamp, buy_price, sell_value, net_use, produced, ignored_use, can_sell in measured
+            ]
+
+        scenario_solar = float(overrides.get("solar_production", 100.0)) / 100.0
+        if not math.isfinite(scenario_solar) or scenario_solar < 0:
+            raise ValueError("Invalid solar production")
+        if scenario_solar != 1.0 and not solar_id:
+            raise ValueError("The solar production can only be changed with a solar production sensor")
+        hours = solar_hours(1.0)
+        hours_by_solar = {1.0: hours}
+        for share in (scenario_solar, *((0.0,) if solar_id else ())):
+            if share not in hours_by_solar:
+                hours_by_solar[share] = solar_hours(share)
 
         standby_power = float(standby_power or 0.0)
         if not math.isfinite(standby_power) or standby_power < 0:
@@ -752,7 +772,9 @@ class WhatIf:
         current_battery_cost = float(current_battery_cost or 0.0)
         if not math.isfinite(current_battery_cost) or current_battery_cost < 0:
             raise ValueError("Invalid current battery cost")
-        standby_kwh, standby_cost, standby_months = _standby_use(hours, standby_power)
+        # the part the solar surplus covers depends on the solar production of the case
+        standby_by_solar = {share: _standby_use(case_hours, standby_power) for share, case_hours in hours_by_solar.items()}
+        standby_kwh, standby_cost, _ = standby_by_solar[1.0]
 
         current_config, current_settings = self._what_if_setup({}, live)
         scenario_config, scenario_settings = self._what_if_setup(overrides, live)
@@ -773,26 +795,33 @@ class WhatIf:
         if scenario_config["solar"]["powerwall_battery_size"] == 0:
             start_level = 0.0
 
-        cases: list[tuple[dict, dict, float]] = []
+        cases: list[tuple[dict, dict, float, float]] = []
 
-        def add_case(config: dict, settings: dict, initial: float) -> int:
-            for index, (existing_config, existing_settings, existing_initial) in enumerate(cases):
-                if (config, settings, initial) == (existing_config, existing_settings, existing_initial):
-                    return index
-            cases.append((config, settings, initial))
+        def add_case(config: dict, settings: dict, initial: float, solar_share: float) -> int:
+            case = (config, settings, initial, solar_share)
+            if case in cases:
+                return cases.index(case)
+            cases.append((deepcopy(config), settings, initial, solar_share))  # (a replay changes its configuration)
             return len(cases) - 1
 
-        current_case = add_case(current_config, current_settings, current_start_level)
-        scenario_case = add_case(scenario_config, scenario_settings, start_level)
+        current_case = add_case(current_config, current_settings, current_start_level, 1.0)
+        scenario_case = add_case(scenario_config, scenario_settings, start_level, scenario_solar)
+        # the same battery and settings without solar panels: with and without the battery they give the other two of the
+        # four cases (neither, solar only, battery only, both)
+        current_alone = add_case(current_config, current_settings, current_start_level, 0.0) if solar_id else None
+        scenario_alone = add_case(scenario_config, scenario_settings, start_level, 0.0) if solar_id else None
+        sizes_alone = bool(without_solar and solar_id)
         range_cases = []
         for capacity in capacity_range or []:
             range_config, range_settings = self._what_if_setup({**overrides, "battery_size": capacity}, live)
             range_start_level = initial_level(range_config)
             if range_config["solar"]["powerwall_battery_size"] == 0:
                 range_start_level = 0.0
-            range_cases.append(
-                (capacity, add_case(range_config, range_settings, range_start_level))
-            )
+            range_cases.append((
+                capacity,
+                add_case(range_config, range_settings, range_start_level, scenario_solar),
+                add_case(range_config, range_settings, range_start_level, 0.0) if sizes_alone else None,
+            ))
         module_cases = []
         if module_comparison is not None:
             module_capacity = float(module_comparison["module_capacity"])
@@ -817,9 +846,12 @@ class WhatIf:
                 module_start_level = initial_level(module_config)
                 if module_config["solar"]["powerwall_battery_size"] == 0:
                     module_start_level = 0.0
-                module_cases.append(
-                    (added_modules, capacity, add_case(module_config, module_settings, module_start_level))
-                )
+                module_cases.append((
+                    added_modules,
+                    capacity,
+                    add_case(module_config, module_settings, module_start_level, scenario_solar),
+                    add_case(module_config, module_settings, module_start_level, 0.0) if sizes_alone else None,
+                ))
         steps = len(cases)
         # the first plan is reported at once: the history is loaded and the simulation runs
         last_report = [-PROGRESS_INTERVAL]
@@ -839,11 +871,12 @@ class WhatIf:
                 })
             return report
 
-        def calculate(config: dict, settings: dict, initial_level: float, step: int) -> dict:
+        def calculate(config: dict, settings: dict, initial_level: float, solar_share: float, step: int) -> dict:
             if cancel_check is not None:
                 cancel_check()
+            standby_kwh, standby_cost, standby_months = standby_by_solar[solar_share]
             replay = replay_history(
-                type(self), config, f"{self.name}_what_if", self.texts, settings, tz, hours, planner_sell, initial_level,
+                type(self), config, f"{self.name}_what_if", self.texts, settings, tz, hours_by_solar[solar_share], planner_sell, initial_level,
                 reporter(step), cancel_check,
             )
             summaries = replay["summaries"]
@@ -887,9 +920,30 @@ class WhatIf:
             }
 
         calculated = [
-            calculate(config, settings, initial, index + 1)
-            for index, (config, settings, initial) in enumerate(cases)
+            calculate(config, settings, initial, solar_share, index + 1)
+            for index, (config, settings, initial, solar_share) in enumerate(cases)
         ]
+
+        def four_cases(case: int, alone: int) -> dict[str, float]:
+            """The net bill of the period without solar panels and battery, with one of them and with both."""
+            return {
+                "neither": calculated[alone]["without"]["bill"],
+                "solar_only": calculated[case]["without"]["bill"],
+                "battery_only": calculated[alone]["with"]["bill"],
+                "both": calculated[case]["with"]["bill"],
+            }
+
+        def saved_against_neither(case: int, alone: int | None) -> dict[str, float]:
+            """What a battery size saves against no solar panels and no battery: with the sun, and (when replayed) without it."""
+            if scenario_alone is None:
+                return {}
+            neither = calculated[scenario_alone]["without"]["bill"]
+            result = {"saved_total": round(neither - calculated[case]["with"]["bill"], 2)}
+            if alone is not None:
+                bill = calculated[alone]["with"]["bill"]
+                result.update(battery_only_bill=bill, battery_only_saved=round(neither - bill, 2))
+            return result
+
         current = deepcopy(calculated[current_case])
         summary = deepcopy(calculated[scenario_case])
         range_results = [
@@ -902,8 +956,9 @@ class WhatIf:
                     calculated[index]["with"]["bill"] - current["with"]["bill"], 2
                 ),
                 "months": {key: month["profit"] for key, month in calculated[index]["months"].items()},
+                **saved_against_neither(index, alone),
             }
-            for capacity, index in range_cases
+            for capacity, index, alone in range_cases
         ]
         # A raw Energi Data Service sell price has no tariffs: selling costs the net and system tariff of the buy
         # sensor (provider "sell_costs", today's values). Unknown costs leave the sell value too high in every one of
@@ -940,7 +995,7 @@ class WhatIf:
                     calculated[index]["months"],
                     calculated[index]["profit"],
                 )
-                for added_modules, capacity, index in module_cases
+                for added_modules, capacity, index, _ in module_cases
             ]
             annual_estimate = _module_annual_estimate(
                 data.get("requested_period"),
@@ -955,7 +1010,7 @@ class WhatIf:
             baseline_profit = calculated[module_cases[0][2]]["profit"]
             rows = []
             previous_profit = None
-            for added_modules, capacity, index in module_cases:
+            for added_modules, capacity, index, alone in module_cases:
                 profit = calculated[index]["profit"]
                 incremental_gain = (
                     None if previous_profit is None else round(profit - previous_profit, 2)
@@ -979,6 +1034,7 @@ class WhatIf:
                     "cumulative_module_cost": round(module_price * added_modules, 2),
                     "payback_years": payback_years,
                     "months": {key: month["profit"] for key, month in calculated[index]["months"].items()},
+                    **saved_against_neither(index, alone),
                 })
                 previous_profit = profit
             module_result = {
@@ -1040,13 +1096,16 @@ class WhatIf:
             "estimate": estimate,
             "assumptions": {
                 **self._what_if_assumptions(cfg, scenario_settings, start_level),
+                "solar_production": round(scenario_solar * 100.0, 2),  # % of the measured production
                 "sell_price_history_available": sell_price_history_available,
                 "sell_price_from_buy_sensor": sell_from_buy_sensor,
                 # the scenario cannot change the fixed solar sell price (_CONFIG_OVERRIDES), so it is the same on both sides
                 "sell_history_missing_hours": sell_history_missing_hours,
                 "fixed_sell_price": self.config["solar"]["production_price"] != -1.0,
             },
-            "current_assumptions": self._what_if_assumptions(current_cfg, current_settings, current_start_level),
+            "current_assumptions": {
+                **self._what_if_assumptions(current_cfg, current_settings, current_start_level), "solar_production": 100.0,
+            },
             "data_sources": data_sources,
             "current": current,
             "scenario": summary,
@@ -1059,6 +1118,13 @@ class WhatIf:
         result["standby"] = (
             {"power": standby_power, "kwh": round(standby_kwh, 2), "cost": round(standby_cost, 2)}
             if standby_power > 0 else None
+        )
+        if standby_power > 0 and scenario_solar != 1.0:
+            result["standby"]["scenario_cost"] = round(standby_by_solar[scenario_solar][1], 2)
+        # None without a solar production sensor: nothing of the sun is known
+        result["solar_battery"] = (
+            {"current": four_cases(current_case, current_alone), "scenario": four_cases(scenario_case, scenario_alone)}
+            if current_alone is not None and scenario_alone is not None else None
         )
         if capacity_range is not None:
             result["range"] = range_results

@@ -49,6 +49,21 @@ what_if:
           step: 0.1
           unit_of_measurement: kWh
           mode: box
+    solar_production:
+      name: Solar production
+      description: Optional. The scenario's solar production in percent of the measured production. 100 is the current solar panels, 150 half as much again, 0 none. Needs a solar production sensor.
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
+    without_solar:
+      name: Also simulate the sizes without solar
+      description: Optional. Also simulates every battery size of the range and the module comparison without solar panels. Takes about twice as long.
+      selector:
+        boolean:
     range_start:
       name: Capacity range start
       description: First battery capacity in the optional interval, in kWh. Provide this with range_end and range_step.

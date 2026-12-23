@@ -1507,6 +1507,14 @@
           "name": "Puissance en veille de la batterie",
           "description": "Facultatif. Puissance constante en W que le système de batterie consomme en permanence. Ajoutée à la facture de chaque installation avec batterie; le plan n’en tient pas compte. 0 signifie non inclus."
         },
+        "solar_production": {
+          "name": "Production solaire",
+          "description": "Facultatif. Production solaire du scénario en pourcentage de la production mesurée. 100 correspond aux panneaux actuels, 150 à une fois et demie, 0 à aucun. Nécessite un capteur de production solaire."
+        },
+        "without_solar": {
+          "name": "Simuler aussi les tailles sans solaire",
+          "description": "Facultatif. Simule aussi sans panneaux solaires chaque taille de batterie de la plage et de la comparaison de modules. Prend environ deux fois plus de temps."
+        },
         "practice_share": {
           "name": "Part attendue en pratique",
           "description": "Facultatif. Pourcentage du gain simulé que vous attendez en pratique. Utilisé seulement par l’onglet Simulation, qui l’affiche à côté du résultat; la réponse ne change pas. 0 signifie non saisi."
@@ -1773,6 +1781,9 @@
       "what_if_range": {
         "name": "What-if – Comparer une plage de tailles de batterie"
       },
+      "what_if_without_solar": {
+        "name": "What-if – Simuler aussi les tailles sans solaire"
+      },
       "what_if_modules": {
         "name": "What-if – Comparer les modules de batterie"
       }
@@ -1840,6 +1851,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Prix par module"
+      },
+      "what_if_solar_production": {
+        "name": "What-if – Production solaire"
       },
       "what_if_practice_share": {
         "name": "What-if – Part attendue en pratique"

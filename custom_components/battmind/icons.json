@@ -201,6 +201,9 @@
       "what_if_modules": {
         "default": "mdi:battery-plus-variant"
       },
+      "what_if_without_solar": {
+        "default": "mdi:solar-power-variant-outline"
+      },
       "learn_charge_taper": {
         "default": "mdi:battery-charging-high"
       },
@@ -274,6 +277,9 @@
       },
       "what_if_module_price": {
         "default": "mdi:cash"
+      },
+      "what_if_solar_production": {
+        "default": "mdi:solar-power-variant"
       },
       "what_if_practice_share": {
         "default": "mdi:percent-outline"

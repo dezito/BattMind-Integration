@@ -1442,6 +1442,9 @@
       "what_if_range": {
         "name": "What-if – Porównaj zakres pojemności baterii"
       },
+      "what_if_without_solar": {
+        "name": "What-if – Symuluj pojemności także bez PV"
+      },
       "what_if_modules": {
         "name": "What-if – Porównaj moduły baterii"
       }
@@ -1509,6 +1512,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Cena modułu"
+      },
+      "what_if_solar_production": {
+        "name": "What-if – Produkcja PV"
       },
       "what_if_practice_share": {
         "name": "What-if – Udział oczekiwany w praktyce"
@@ -2102,6 +2108,8 @@
         "module_price": {"name": "Cena modułu baterii", "description": "Cena jednego modułu w skonfigurowanej walucie; nie obejmuje montażu ani innych kosztów. Dopuszczalna jest wartość zero."},
         "current_battery_cost": {"name": "Cena obecnej baterii", "description": "Opcjonalnie: ile łącznie kosztowała obecna bateria, z falownikiem i montażem. Bez porównania modułów daje okres zwrotu obecnej baterii; z porównaniem zastępuje cenę wyliczoną z ceny modułu (wymaga ceny modułu powyżej 0). 0 oznacza, że nie podano."},
         "standby_power": {"name": "Pobór w gotowości baterii", "description": "Opcjonalnie. Stała moc w W pobierana przez system baterii przez całą dobę. Dodawana do rachunku każdej konfiguracji z baterią; plan ładowania jej nie uwzględnia. 0 oznacza, że nie jest liczona."},
+        "solar_production": {"name": "Produkcja PV", "description": "Opcjonalnie. Produkcja PV scenariusza w procentach zmierzonej. 100 to obecne panele, 150 półtora raza tyle, 0 brak paneli. Wymaga czujnika produkcji PV."},
+        "without_solar": {"name": "Symuluj pojemności także bez PV", "description": "Opcjonalnie. Symuluje każdą pojemność baterii z zakresu i porównania modułów także bez paneli PV. Trwa około dwa razy dłużej."},
         "practice_share": {"name": "Udział oczekiwany w praktyce", "description": "Opcjonalnie. Procent symulowanego zysku, którego oczekujesz w praktyce. Używany tylko przez kartę What-if, która pokazuje go obok wyniku; odpowiedź się nie zmienia. 0 oznacza, że nie podano."},
         "module_count": {"name": "Dodatkowe moduły baterii", "description": "Liczba całych modułów po wariancie bazowym z obecną pojemnością; domyślnie 5, maksymalnie 12."},
         "minimum_level": {"name": "Minimalny poziom baterii", "description": "Tymczasowy minimalny poziom naładowania baterii w procentach. Pomiń, aby użyć bieżącego ustawienia."},

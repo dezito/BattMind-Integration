@@ -1507,6 +1507,14 @@
           "name": "Potencia en espera de la batería",
           "description": "Opcional. Potencia constante en W que consume el sistema de batería las 24 horas. Se suma a la factura de cualquier instalación con batería; el plan no la tiene en cuenta. 0 significa que no está incluida."
         },
+        "solar_production": {
+          "name": "Producción solar",
+          "description": "Opcional. Producción solar del escenario en porcentaje de la medida. 100 son los paneles actuales, 150 una vez y media, 0 ninguno. Requiere un sensor de producción solar."
+        },
+        "without_solar": {
+          "name": "Simular también los tamaños sin solar",
+          "description": "Opcional. Simula también sin paneles solares cada tamaño de batería del intervalo y de la comparación de módulos. Tarda aproximadamente el doble."
+        },
         "practice_share": {
           "name": "Parte esperada en la práctica",
           "description": "Opcional. Porcentaje de la ganancia simulada que esperas en la práctica. Solo lo usa la pestaña Simulación «qué pasaría si», que lo muestra junto al resultado; la respuesta no cambia. 0 significa que no se ha introducido."
@@ -1773,6 +1781,9 @@
       "what_if_range": {
         "name": "Simulación – Comparar un rango de tamaños de batería"
       },
+      "what_if_without_solar": {
+        "name": "Simulación – Simular también los tamaños sin solar"
+      },
       "what_if_modules": {
         "name": "Simulación – Comparar módulos de batería"
       }
@@ -1840,6 +1851,9 @@
       },
       "what_if_module_price": {
         "name": "Simulación – Precio por módulo"
+      },
+      "what_if_solar_production": {
+        "name": "Simulación – Producción solar"
       },
       "what_if_practice_share": {
         "name": "Simulación – Parte esperada en la práctica"

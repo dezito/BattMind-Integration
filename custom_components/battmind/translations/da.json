@@ -1477,6 +1477,8 @@
         "module_price": {"name": "Batterimodulpris", "description": "Pris for ét modul i den konfigurerede valuta; installation og andre omkostninger er ikke medregnet. Nul er tilladt."},
         "current_battery_cost": {"name": "Pris på nuværende batteri", "description": "Valgfri: hvad det nuværende batteri har kostet i alt, med inverter og montering. Uden modulsammenligningen giver den tilbagebetalingen for det nuværende batteri; med den erstatter den prisen beregnet ud fra modulprisen (kræver en modulpris over 0). 0 betyder ikke angivet."},
         "standby_power": {"name": "Batteriets standbyforbrug", "description": "Valgfri. Den konstante effekt i W, batterianlægget bruger døgnet rundt. Lægges til regningen for hver opsætning med batteri; ladeplanen tager ikke højde for den. 0 betyder ikke regnet med."},
+        "solar_production": {"name": "Solproduktion", "description": "Valgfri. Scenariets solproduktion i procent af den målte. 100 er de nuværende solceller, 150 halvanden gang så meget, 0 ingen. Kræver en solproduktionssensor."},
+        "without_solar": {"name": "Regn også størrelserne uden solceller", "description": "Valgfri. Simulerer også hver batteristørrelse i intervallet og modulsammenligningen uden solceller. Tager omtrent dobbelt så lang tid."},
         "practice_share": {"name": "Andel forventet i praksis", "description": "Valgfri. Den procentdel af den simulerede gevinst, du forventer i praksis. Bruges kun af What-if-fanen, som viser den ved siden af resultatet; svaret er uændret. 0 betyder ikke angivet."},
         "module_count": {"name": "Ekstra batterimoduler", "description": "Antal hele moduler efter grundlinjen med nuværende kapacitet; standard er 5, højst 12."},
         "minimum_level": {"name": "Minimum batteriniveau", "description": "Midlertidigt minimum for batteriets ladeniveau i procent. Udelad feltet for at bruge den nuværende indstilling."},
@@ -1638,6 +1640,9 @@
       "what_if_range": {
         "name": "What-if – Sammenlign et interval af batteristørrelser"
       },
+      "what_if_without_solar": {
+        "name": "What-if – Regn også størrelserne uden solceller"
+      },
       "what_if_modules": {
         "name": "What-if – Sammenlign batterimoduler"
       }
@@ -1705,6 +1710,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Pris pr. modul"
+      },
+      "what_if_solar_production": {
+        "name": "What-if – Solproduktion"
       },
       "what_if_practice_share": {
         "name": "What-if – Andel forventet i praksis"

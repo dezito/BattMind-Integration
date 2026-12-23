@@ -38,7 +38,7 @@ _LOGGER = logging.getLogger(__name__)
 _REQUEST_FIELDS = (
     "config_entry_id", "history_days", "range_start", "range_end", "range_step",
     "module_capacity", "module_price", "module_count", "current_battery_cost", "standby_power",
-    "practice_share",
+    "practice_share", "without_solar",
 )
 # a failed attempt is shown with one of these reasons (texts: dashboard.what_if_reason_<reason>)
 INTERNAL_ERROR = "internal_error"
@@ -110,6 +110,14 @@ class CoordinatorWhatIf:
                     if value is None:
                         raise vol.Invalid(f"what_if_{key} has no value")
                     data[key] = float(value)
+        if self.config["solar"]["entity_ids"]["production_entity_id"]:  # else the inputs are not shown and there is no sun to change
+            production = inputs.get("what_if_solar_production")
+            if production is None:
+                raise vol.Invalid("what_if_solar_production has no value")
+            if float(production) != 100:
+                data["solar_production"] = float(production)
+            if inputs.get("what_if_without_solar") and (inputs.get("what_if_range") or inputs.get("what_if_modules")):
+                data["without_solar"] = True
         cost = inputs.get("what_if_current_battery_cost")
         if cost is not None and float(cost) > 0:
             data["current_battery_cost"] = float(cost)
@@ -261,6 +269,8 @@ class CoordinatorWhatIf:
                 kwargs["module_comparison"] = module_comparison
             if data.get("standby_power"):
                 kwargs["standby_power"] = data["standby_power"]
+            if data.get("without_solar"):
+                kwargs["without_solar"] = True
             if module_comparison is None and data.get("current_battery_cost"):
                 kwargs["current_battery_cost"] = float(data["current_battery_cost"])
             job.check()

@@ -1442,6 +1442,9 @@
       "what_if_range": {
         "name": "What-if – Bereich von Batteriekapazitäten vergleichen"
       },
+      "what_if_without_solar": {
+        "name": "What-if – Größen auch ohne Solar simulieren"
+      },
       "what_if_modules": {
         "name": "What-if – Batteriemodule vergleichen"
       }
@@ -1509,6 +1512,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Preis je Modul"
+      },
+      "what_if_solar_production": {
+        "name": "What-if – Solarproduktion"
       },
       "what_if_practice_share": {
         "name": "What-if – In der Praxis erwarteter Anteil"
@@ -2102,6 +2108,8 @@
         "module_price": {"name": "Preis des Batteriemoduls", "description": "Preis für ein Modul in der konfigurierten Währung; Installation und weitere Kosten sind nicht enthalten. Null ist zulässig."},
         "current_battery_cost": {"name": "Preis der aktuellen Batterie", "description": "Optional: was die aktuelle Batterie insgesamt gekostet hat, mit Wechselrichter und Installation. Ohne den Modulvergleich ergibt er die Amortisation der aktuellen Batterie; mit ihm ersetzt er den aus dem Modulpreis berechneten Preis (Modulpreis über 0 nötig). 0 bedeutet nicht angegeben."},
         "standby_power": {"name": "Standby-Verbrauch der Batterie", "description": "Optional. Konstante Leistung in W, die das Batteriesystem rund um die Uhr verbraucht. Wird bei jeder Konfiguration mit Batterie zur Rechnung addiert; der Ladeplan berücksichtigt sie nicht. 0 bedeutet nicht berücksichtigt."},
+        "solar_production": {"name": "Solarproduktion", "description": "Optional. Solarproduktion des Szenarios in Prozent der gemessenen. 100 ist die aktuelle Solaranlage, 150 anderthalbmal so viel, 0 keine. Benötigt einen Sensor für die Solarproduktion."},
+        "without_solar": {"name": "Größen auch ohne Solar simulieren", "description": "Optional. Simuliert jede Batteriegröße des Bereichs und des Modulvergleichs auch ohne Solaranlage. Dauert etwa doppelt so lange."},
         "practice_share": {"name": "In der Praxis erwarteter Anteil", "description": "Optional. Prozentsatz des simulierten Gewinns, den du in der Praxis erwartest. Wird nur vom What-if-Tab verwendet, der ihn neben dem Ergebnis zeigt; die Antwort bleibt unverändert. 0 bedeutet nicht angegeben."},
         "module_count": {"name": "Zusätzliche Batteriemodule", "description": "Anzahl ganzer Module nach der Vergleichsbasis mit aktueller Kapazität; Standardwert 5, höchstens 12."},
         "minimum_level": {"name": "Minimaler Batteriestand", "description": "Vorübergehender minimaler Ladestand der Batterie in Prozent. Weglassen, um die aktuelle Einstellung zu verwenden."},

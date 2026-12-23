@@ -138,6 +138,38 @@ def _monthly_series(simulation: dict) -> dict | None:
     }
 
 
+def _solar_battery_view(simulation: dict) -> list[dict] | None:
+    """The net bill without solar panels and battery, with one of them and with both, and what each saves against neither.
+
+    One row per case with both sides; None without a solar production sensor or in a result saved before it existed."""
+    data = simulation.get("solar_battery")
+    if not data:
+        return None
+    rows = []
+    for case in ("neither", "solar_only", "battery_only", "both"):
+        row: dict[str, Any] = {"case": case}
+        for name in ("current", "scenario"):
+            side = data.get(name) or {}
+            bill, neither = side.get(case), side.get("neither")
+            row[name] = {
+                "bill": _round(bill),
+                "saved": _round(neither - bill) if case != "neither" and _finite(bill) and _finite(neither) else None,
+            }
+        rows.append(row)
+    return rows
+
+
+def _solar_production(simulation: dict) -> float | None:
+    """The scenario's solar production in % of the measured one, None when it is not changed."""
+    share = (simulation.get("assumptions") or {}).get("solar_production")
+    return share if _finite(share) and share != 100 else None
+
+
+def _saved_against_neither(item: dict) -> dict[str, float | None]:
+    """What a battery size saves against no solar panels and no battery, with the sun and without it (None when unknown)."""
+    return {key: _round(item.get(key)) for key in ("saved_total", "battery_only_saved")}
+
+
 def _range_view(simulation: dict, months: dict | None, t: Translate) -> dict | None:
     items = simulation.get("range")
     if not items:
@@ -170,6 +202,7 @@ def _range_view(simulation: dict, months: dict | None, t: Translate) -> dict | N
             "interval_profit": _round(item["profit"] - previous["profit"]) if rate is not None else None,
             "rate": _round(rate, 4),
             "best_rate": rate is not None and rate == highest_rate,
+            **_saved_against_neither(item),
         }
         rows.append(row)
         if rate is not None:
@@ -212,6 +245,8 @@ def _range_view(simulation: dict, months: dict | None, t: Translate) -> dict | N
     )
     return {
         "rows": rows,
+        "has_saved_total": any(row["saved_total"] is not None for row in rows),
+        "has_battery_only": any(row["battery_only_saved"] is not None for row in rows),
         "intervals": intervals,
         "monthly": monthly,
         "profit_chart": profit_chart,
@@ -469,9 +504,12 @@ def _practice_view(simulation: dict, share: float | None) -> dict | None:
     return result
 
 
-def _annual_standby(simulation: dict) -> float:
-    """The standby cost of a battery per year, scaled from the simulated hours; 0 when it is not included."""
-    cost = (simulation.get("standby") or {}).get("cost")
+def _annual_standby(simulation: dict, scenario: bool = False) -> float:
+    """The standby cost of a battery per year, scaled from the simulated hours; 0 when it is not included.
+
+    scenario: with the scenario's solar production (the modules), which covers another part of it than the measured one."""
+    standby = simulation.get("standby") or {}
+    cost = standby.get("scenario_cost", standby.get("cost")) if scenario else standby.get("cost")
     hours = (simulation.get("period") or {}).get("hours")
     return cost * 8760 / hours if _finite(cost) and _finite(hours) and hours > 0 else 0.0
 
@@ -582,14 +620,15 @@ def _module_view(
             "whole_no_payback": whole_no_payback,
             "payback_over_lifetime": excluded and row["added_modules"] > 0 and _over_lifetime(years, after_wear),
             "whole_payback_over_lifetime": bool(excluded and line and _over_lifetime(whole_years, line.get("gain_after_wear"))),
+            **_saved_against_neither(row),
         })
         if share is not None and line:
-            gain = _expected_gain(lines[0]["rate"] - line["rate"], _annual_standby(simulation), share)
+            gain = _expected_gain(lines[0]["rate"] - line["rate"], _annual_standby(simulation, scenario=True), share)
             rows[-1]["expected_whole_payback_years"] = _round(line["start"] / gain) if gain > 0 else None
             # the share applies to the wear too, so the lifetime is passed when the gain expected after wear is below 0
             rows[-1]["expected_payback_over_lifetime"] = bool(excluded and _over_lifetime(
                 rows[-1]["expected_whole_payback_years"],
-                _expected_gain(line["gain_after_wear"], _annual_standby(simulation), share),
+                _expected_gain(line["gain_after_wear"], _annual_standby(simulation, scenario=True), share),
             ))
 
     monthly = None
@@ -623,6 +662,8 @@ def _module_view(
         )},
         "summary": module_summary(annual, comparison, lines, t, language) if has_annual else [],
         "rows": rows,
+        "has_saved_total": any(row["saved_total"] is not None for row in rows),
+        "has_battery_only": any(row["battery_only_saved"] is not None for row in rows),
         "has_no_payback": has_no_payback,
         "payback_basis": ("before_wear" if excluded else "after_wear") if annualization_available else None,
         "has_payback_over_lifetime": any(
@@ -721,6 +762,8 @@ def _parameter_text(side, key, unit, known, active, enabled, selling, currency) 
 _INPUT_LABELS = {
     "history_days": "dashboard.what_if_history",
     "battery_size": "dashboard.what_if_battery",
+    "solar_production": "dashboard.what_if_solar_production",
+    "without_solar": "dashboard.what_if_without_solar",
     "range_start": "dashboard.what_if_range_start",
     "range_end": "dashboard.what_if_range_end",
     "range_step": "dashboard.what_if_range_step",
@@ -831,6 +874,8 @@ def build_view(
             "cycles": _cycles_view(simulation),
             "practice": _practice_view(simulation, share),
             "current_payback": _current_payback_view(simulation, share, t),
+            "solar_battery": _solar_battery_view(simulation),
+            "solar_production": _solar_production(simulation),
         },
         "months": months,
         "range": _range_view(simulation, months, t),
