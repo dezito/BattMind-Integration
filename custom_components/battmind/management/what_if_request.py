@@ -9,7 +9,7 @@ import voluptuous as vol
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from ..const import DOMAIN, NUMBER_SETTINGS, TEXT_SETTINGS, WHAT_IF_SWITCHES
+from ..const import DOMAIN, MAX_PRICE_PER_KWH, NUMBER_SETTINGS, TEXT_SETTINGS, WHAT_IF_SWITCHES
 
 
 def whole_module_count(value: float) -> int:
@@ -38,10 +38,10 @@ WHAT_IF_SCHEMA = vol.Schema(
         vol.Optional("max_charging_power"): vol.All(vol.Coerce(float), vol.Range(min=100, max=100000)),
         vol.Optional("max_discharging_power"): vol.All(vol.Coerce(float), vol.Range(min=100, max=100000)),
         vol.Optional("round_trip_loss"): vol.All(vol.Coerce(float), vol.Range(min=0, max=90)),
-        vol.Optional("wear_cost_per_kwh"): vol.All(vol.Coerce(float), vol.Range(min=0, max=10)),
+        vol.Optional("wear_cost_per_kwh"): vol.All(vol.Coerce(float), vol.Range(min=0, max=MAX_PRICE_PER_KWH)),
         vol.Optional("usage_reserve"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional("min_profit_per_kwh"): vol.All(vol.Coerce(float), vol.Range(min=0, max=10)),
-        vol.Optional("min_total_profit"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("min_profit_per_kwh"): vol.All(vol.Coerce(float), vol.Range(min=NUMBER_SETTINGS["min_profit_per_kwh"]["min"], max=NUMBER_SETTINGS["min_profit_per_kwh"]["max"])),
+        vol.Optional("min_total_profit"): vol.All(vol.Coerce(float), vol.Range(min=NUMBER_SETTINGS["min_total_profit"]["min"], max=NUMBER_SETTINGS["min_total_profit"]["max"])),
         vol.Optional("min_sell_kwh"): vol.All(vol.Coerce(float), vol.Range(min=0.2, max=1.0)),
         **{
             vol.Optional(key): vol.All(

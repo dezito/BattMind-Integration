@@ -17,8 +17,7 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: delete-beta-releases
@@ -27,6 +26,8 @@ concurrency:
 jobs:
   delete:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # deletes releases and their tags
     env:
       GH_TOKEN: ${{ github.token }}
       DRY_RUN: ${{ inputs.dry_run }}

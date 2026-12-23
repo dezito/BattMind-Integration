@@ -1923,6 +1923,9 @@
     "entry_not_loaded": {
       "message": "Der BattMind-Konfigurationseintrag {entry_id} ist nicht geladen"
     },
+    "number_not_finite": {
+      "message": "Der Wert muss eine endliche Zahl sein (weder NaN noch unendlich)."
+    },
     "not_an_entry": {
       "message": "{entry_id} ist kein BattMind-Konfigurationseintrag"
     },

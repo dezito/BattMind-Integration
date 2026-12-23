@@ -1923,6 +1923,9 @@
     "entry_not_loaded": {
       "message": "Wpis konfiguracji BattMind {entry_id} nie jest wczytany"
     },
+    "number_not_finite": {
+      "message": "Wartość musi być liczbą skończoną (nie NaN ani nieskończonością)."
+    },
     "not_an_entry": {
       "message": "{entry_id} nie jest wpisem konfiguracji BattMind"
     },

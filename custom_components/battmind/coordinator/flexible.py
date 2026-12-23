@@ -387,7 +387,7 @@ class BattMindFlexibleLoad:
                 return
             await self._store.async_save(self._data())
         except Exception:  # noqa: BLE001
-            _LOGGER.exception("Could not store the run time of %s", self.entry.title)
+            _LOGGER.exception("Could not store the run time of %s", self.entry.entry_id)
 
     async def _restore(self, now: datetime.datetime) -> None:
         """The counters of the window instance going on now; a running block only after a short gap (see the module)."""
@@ -395,7 +395,7 @@ class BattMindFlexibleLoad:
         try:
             data = await self._store.async_load()
         except Exception:  # noqa: BLE001
-            _LOGGER.exception("Could not read the stored run time of %s", self.entry.title)
+            _LOGGER.exception("Could not read the stored run time of %s", self.entry.entry_id)
             data = None
         if not isinstance(data, dict):
             return
@@ -749,7 +749,7 @@ class BattMindFlexibleLoad:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
-                _LOGGER.exception("Could not plan %s", self.entry.title)
+                _LOGGER.exception("Could not plan %s", self.entry.entry_id)
                 self._show(None, "error")
 
     def _battery(self) -> tuple[Any, str | None]:
@@ -835,7 +835,7 @@ class BattMindFlexibleLoad:
             window = (self.window_start, self.window_end) if self.window_start is not None else None
             return plan_flexible(now.astimezone(self.tz), [], self.settings, self.run_state(), tz=self.tz, window=window)
         except Exception:  # noqa: BLE001
-            _LOGGER.exception("Could not hold the running block of %s", self.entry.title)
+            _LOGGER.exception("Could not hold the running block of %s", self.entry.entry_id)
             return None
 
     @callback

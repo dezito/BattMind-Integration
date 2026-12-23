@@ -1,16 +1,18 @@
 """BattMind number settings (replaces the input_number helpers)."""
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import (
-    EXTRA_CONSUMPTION_NUMBERS, NUMBER_SETTINGS, STORM_NUMBER, STORM_NUMBER_KEY, WHAT_IF_INPUT_NUMBERS, WHAT_IF_OVERRIDE_NUMBERS, price_decimals,
+    DOMAIN, EXTRA_CONSUMPTION_NUMBERS, NUMBER_SETTINGS, STORM_NUMBER, STORM_NUMBER_KEY, WHAT_IF_INPUT_NUMBERS, WHAT_IF_OVERRIDE_NUMBERS, price_decimals,
 )
 from .coordinator import BattMindCoordinator
 from .entity import BattMindEntity, BattMindUpdatingEntity, remove_entity
@@ -18,6 +20,12 @@ from .utils.helpers import float_or_none
 
 # the entities read the coordinator's data and change only the integration's own settings
 PARALLEL_UPDATES = 0
+
+
+def _refuse_not_finite(value: float) -> None:
+    """number.set_value lets nan through (it is neither below the minimum nor above the maximum): it would be stored as a setting."""
+    if not math.isfinite(value):
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="number_not_finite")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
@@ -67,7 +75,7 @@ class BattMindNumber(BattMindEntity, NumberEntity, RestoreEntity):
 
     def _valid(self, value) -> float | None:
         value = float_or_none(value)
-        if value is None:
+        if value is None or not math.isfinite(value):
             return None
         return min(max(value, self.native_min_value), self.native_max_value)
 
@@ -93,6 +101,7 @@ class BattMindNumber(BattMindEntity, NumberEntity, RestoreEntity):
         return self.coordinator.settings.get(self._key, self._default)
 
     async def async_set_native_value(self, value: float) -> None:
+        _refuse_not_finite(value)
         self.coordinator.async_set_setting(self._key, value)
         self.async_write_ha_state()
 
@@ -134,6 +143,7 @@ class BattMindExtraConsumptionNumber(BattMindUpdatingEntity, NumberEntity, Resto
         return self.coordinator.settings.get(self._key, self._default)
 
     async def async_set_native_value(self, value: float) -> None:
+        _refuse_not_finite(value)
         self.coordinator.async_set_extra_consumption(self._key, value)
         self.async_write_ha_state()
 
@@ -187,5 +197,6 @@ class BattMindWhatIfNumber(BattMindUpdatingEntity, NumberEntity, RestoreEntity):
         return self.coordinator.what_if_inputs.get(self._key)
 
     async def async_set_native_value(self, value: float) -> None:
+        _refuse_not_finite(value)
         self.coordinator.async_set_what_if_input(self._key, value)
         self.async_write_ha_state()

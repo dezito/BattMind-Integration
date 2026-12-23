@@ -13,12 +13,13 @@ on:
         description: Existing release tag to attach the zip to (e.g. v1.0.8)
         required: true
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   zip:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # attaches the zip to the release
     env:
       DOMAIN: battmind
       TAG: ${{ github.event.release.tag_name || inputs.tag }}

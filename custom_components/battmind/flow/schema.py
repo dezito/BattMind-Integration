@@ -15,6 +15,7 @@ from ..const import (
     DEFAULT_DASHBOARD_ICON,
     ENTITY_OPTION_KEYS,
     LANGUAGES,
+    MAX_PRICE_PER_KWH,
     OPTION_PATHS,
     currency_symbol,
     dashboard_icon,
@@ -167,7 +168,7 @@ SELECTORS: dict[str, Any] = {
     "use_charge_discharge_loss_from_history": BOOLEAN,
     "battery_charging_efficiency_curve": OBJECT,
     "battery_discharging_efficiency_curve": OBJECT,
-    "powerwall_wear_cost_per_kwh": _number(0, 10, 0.001, "{valuta_kwh}"),  # 0.001: 0.1 kroner in euro is 0.013
+    "powerwall_wear_cost_per_kwh": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),  # 0.001: 0.1 kroner in euro is 0.013
     "unsupported_actions": selector.SelectSelector(
         selector.SelectSelectorConfig(
             options=list(CONTROLLABLE_ACTIONS),
@@ -218,14 +219,14 @@ SELECTORS: dict[str, Any] = {
     "stromligning_sell_nettariff": _entity("sensor", integration="stromligning"),
     "stromligning_sell_systemtariff": _entity("sensor", integration="stromligning"),
     "stromligning_sell_surcharge": _entity("sensor", integration="stromligning"),
-    "refund": _number(0, 10, 0.001, "{valuta_kwh}"),
-    "sell_fee": _number(0, 10, 0.001, "{valuta_kwh}"),
+    "refund": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),
+    "sell_fee": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),
     "spot_vat": _number(0, 50, 0.1, "%"),
-    "spot_surcharge": _number(0, 10, 0.001, "{valuta_kwh}"),
+    "spot_surcharge": _number(0, MAX_PRICE_PER_KWH, 0.001, "{valuta_kwh}"),
     # solar / weather
     "production_entity_id": _entity("sensor", device_class="power"),
     "inverter_discharging_power_limit": _number(100, 100000, 100, "W"),
-    "production_price": _number(-1, 10, 0.01, "{valuta_kwh}"),
+    "production_price": _number(-1, MAX_PRICE_PER_KWH, 0.01, "{valuta_kwh}"),
     "solar_export_limited": BOOLEAN,
     # Solcast (its detailedHourly), or Forecast.Solar / Helios Forecast (their solar forecast for the Energy dashboard)
     "forecast_entity_id": _entity("sensor", integration=(SOLCAST_PLATFORM, *KEY_SEMANTICS)),

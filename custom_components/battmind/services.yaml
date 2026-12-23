@@ -185,7 +185,7 @@ what_if:
       selector:
         number:
           min: 0
-          max: 10
+          max: 100000
           step: 0.001
           mode: box
     usage_reserve:
@@ -202,9 +202,8 @@ what_if:
       selector:
         number:
           min: 0
-          max: 10
+          max: 100000
           step: 0.01
-          unit_of_measurement: kr/kWh
           mode: box
     min_total_profit:
       name: Minimum total profit
@@ -212,9 +211,8 @@ what_if:
       selector:
         number:
           min: 0
-          max: 100
+          max: 1000000000
           step: 0.01
-          unit_of_measurement: kr
           mode: box
     min_sell_kwh:
       name: Minimum energy to sell
@@ -237,17 +235,15 @@ what_if:
       selector:
         number:
           min: 0
-          max: 1
+          max: 100000
           step: 0.01
-          unit_of_measurement: kr/kWh
           mode: box
     cheap_price_period_rise_threshold:
       selector:
         number:
           min: 0
-          max: 1
+          max: 100000
           step: 0.01
-          unit_of_measurement: kr/kWh
           mode: box
     powerwall_max_hours_old:
       selector:

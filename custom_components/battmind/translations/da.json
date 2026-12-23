@@ -2119,6 +2119,9 @@
     "entry_not_loaded": {
       "message": "BattMind-konfigurationsindgangen {entry_id} er ikke indlæst"
     },
+    "number_not_finite": {
+      "message": "Værdien skal være et endeligt tal (ikke NaN eller uendeligt)."
+    },
     "not_an_entry": {
       "message": "{entry_id} er ikke en BattMind-konfigurationsindgang"
     },

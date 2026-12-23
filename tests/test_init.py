@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import json
+import math
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -27,6 +28,7 @@ from custom_components.battmind import (
 )
 from custom_components.battmind.const import (
     DOMAIN,
+    MAX_PRICE_PER_KWH,
     NUMBER_SETTINGS,
     SELECT_SETTINGS,
     SENSOR_KEYS,
@@ -902,3 +904,38 @@ async def test_missing_entity_waits_and_notifies(hass: HomeAssistant, mock_entry
     message = next(call.args[1] for call in create.call_args_list if call.kwargs.get("notification_id", "").endswith("missing_entity_ids"))
     assert CONSUMPTION in message
     await async_unload_and_join(hass, mock_entry)
+
+
+@pytest.mark.parametrize("key", ["min_profit_per_kwh", "extra_consumption_kw", "what_if_history_days"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+async def test_a_number_that_is_not_finite_is_refused(hass: HomeAssistant, loaded_entry, key: str, value: float) -> None:
+    """number.set_value lets nan through (it is neither below the minimum nor above the maximum): the entity must refuse it."""
+    entity_id = f"number.{PREFIX}_{key}"
+    before = hass.states.get(entity_id).state
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True)
+    # inf is already refused by Home Assistant (out of range); nan is the one that gets through to the entity
+    if math.isnan(value):
+        assert raised.value.translation_key == "number_not_finite"
+    assert hass.states.get(entity_id).state == before
+
+
+async def test_a_restored_or_imported_number_that_is_not_finite_is_not_used(hass: HomeAssistant, loaded_entry) -> None:
+    from custom_components.battmind.number import BattMindNumber
+
+    number = BattMindNumber(loaded_entry.runtime_data, "min_profit_per_kwh", NUMBER_SETTINGS["min_profit_per_kwh"])
+    for value in (float("nan"), float("inf"), float("-inf"), "nan", "inf", None, "unknown"):
+        assert number._valid(value) is None, value
+    assert number._valid(0.5) == 0.5
+
+
+def test_the_actions_and_the_what_if_accept_the_amounts_the_number_entities_accept() -> None:
+    """The limits of services.yaml and of the what-if schema follow the number entities (a value one accepts is not refused by the other)."""
+    component = Path(__file__).parents[1] / "custom_components" / "battmind"
+    fields = yaml.safe_load((component / "services.yaml").read_text(encoding="utf-8"))["what_if"]["fields"]
+    for key in ("min_profit_per_kwh", "min_total_profit", "cheapest_price_rise_threshold", "cheap_price_period_rise_threshold"):
+        assert fields[key]["selector"]["number"]["max"] == NUMBER_SETTINGS[key]["max"], key
+    assert fields["wear_cost_per_kwh"]["selector"]["number"]["max"] == MAX_PRICE_PER_KWH
+    for key in ("min_profit_per_kwh", "cheapest_price_rise_threshold", "cheap_price_period_rise_threshold", "wear_cost_per_kwh"):
+        assert WHAT_IF_SCHEMA({key: 26.0})[key] == 26.0, key  # HUF: 0.5 kroner is 26
+    assert WHAT_IF_SCHEMA({"min_total_profit": 5000.0})["min_total_profit"] == 5000.0

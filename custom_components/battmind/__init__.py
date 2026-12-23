@@ -617,7 +617,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # only a battery's options are upgraded: the main fuse and a flexible load have options of their own
         options = upgrade_options(entry.options, entry.minor_version) if is_battery_entry(entry) else dict(entry.options)
         hass.config_entries.async_update_entry(entry, options=options, minor_version=OPTIONS_VERSION)
-        _LOGGER.debug("Migrated %s to version 1.%s", entry.title, OPTIONS_VERSION)
+        _LOGGER.debug("Migrated %s to version 1.%s", entry.entry_id, OPTIONS_VERSION)
     return True
 
 
@@ -705,25 +705,25 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
         try:
             await async_remove_flexible_store(hass, entry.entry_id)
         except (OSError, HomeAssistantError) as err:
-            _LOGGER.warning("Could not delete the stored run time of BattMind %s: %s", entry.title, err)
+            _LOGGER.warning("Could not delete the stored run time of BattMind %s: %s", entry.entry_id, err)
         return
     try:
         await async_remove_health_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:  # the removal goes on: the backup and the databases matter more
-        _LOGGER.warning("Could not delete the health check state of BattMind %s: %s", entry.title, err)
+        _LOGGER.warning("Could not delete the health check state of BattMind %s: %s", entry.entry_id, err)
     try:
         await async_remove_notices_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:
-        _LOGGER.warning("Could not delete the push notification state of BattMind %s: %s", entry.title, err)
+        _LOGGER.warning("Could not delete the push notification state of BattMind %s: %s", entry.entry_id, err)
     try:
         await async_remove_action_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:
-        _LOGGER.warning("Could not delete the stored battery action of BattMind %s: %s", entry.title, err)
+        _LOGGER.warning("Could not delete the stored battery action of BattMind %s: %s", entry.entry_id, err)
     # the data can be imported again (config flow of a new entry, or import_data)
     try:
         await async_export(hass, entry, "deleted")
     except Exception:  # noqa: BLE001
-        _LOGGER.exception("Could not back up BattMind %s, its databases are kept in .storage", entry.title)
+        _LOGGER.exception("Could not back up BattMind %s, its databases are kept in .storage", entry.entry_id)
         return
     await BattMindStorage(hass, entry.entry_id).async_remove()
     await WhatIfStorage(hass, entry.entry_id).store.async_remove()

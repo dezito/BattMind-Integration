@@ -757,3 +757,13 @@ async def test_last_full_charge_sensor_is_a_timestamp(hass: HomeAssistant, mock_
     assert datetime.datetime.fromisoformat(state.state).tzinfo is not None
     assert hass.states.get(BATTERY_LEVEL).state == "100"
     await async_unload_and_join(hass, mock_entry)
+
+
+def test_a_requirement_that_cannot_be_reached_is_found_also_with_prices_in_the_thousands() -> None:
+    """The detection compares the value with the penalty: the penalty follows the scale, or a plan with a storm shortfall could pass for it."""
+    scale = 3600.0
+    hours = [replace(hour, buy=hour.buy * scale, sell=hour.sell * scale) for hour in _hours()]
+    cfg = replace(CFG, max_charge=0.2, price_scale=scale)
+    result = optimize(hours, 20.0, _required(cfg), 0.0)
+    assert result.full_dropped == "unreachable"
+    assert result.actions == optimize(hours, 20.0, cfg, 0.0).actions

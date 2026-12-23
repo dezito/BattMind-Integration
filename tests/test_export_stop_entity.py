@@ -10,6 +10,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.battmind.binary_sensor import BattMindExportStop
+from custom_components.battmind.const import MAX_PRICE_PER_KWH
 
 from .conftest import PREFIX
 
@@ -38,7 +39,7 @@ async def test_the_settings_and_the_sensor_exist_with_their_defaults(hass: HomeA
     """A new entry (and so an old one, an old backup or an import without these settings) starts with the export stop on."""
     assert hass.states.get(f"switch.{PREFIX}_export_stop_enabled").state == "on"
     threshold = hass.states.get(f"number.{PREFIX}_export_stop_threshold")
-    assert float(threshold.state) == 0.0 and (threshold.attributes["min"], threshold.attributes["max"]) == (-10.0, 10.0)
+    assert float(threshold.state) == 0.0 and (threshold.attributes["min"], threshold.attributes["max"]) == (-MAX_PRICE_PER_KWH, MAX_PRICE_PER_KWH)  # not scaled: HUF amounts are tens
     assert hass.states.get(f"number.{PREFIX}_export_stop_max_per_day") is None  # removed: every period below the threshold is stopped
     state = hass.states.get(STOP)
     assert state.state == "off" and state.attributes["reason"] == "price_ok"  # on by default, and no sell price is below the threshold

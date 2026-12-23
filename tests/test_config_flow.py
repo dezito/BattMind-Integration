@@ -126,15 +126,17 @@ async def _finish_after_the_price_pages(hass: HomeAssistant, result):
 
 
 @pytest.mark.parametrize(
-    ("unit", "scale", "fee", "thresholds"),
+    ("unit", "scale", "fee", "thresholds", "wear"),
     [
-        ("DKK/kWh", 1.0, 0.03, None),
-        ("EUR/kWh", 0.134, 0.004, {"cheapest_price_rise_threshold": 0.067, "cheap_price_period_rise_threshold": 0.013}),
-        ("XYZ/kWh", None, 0.03, None),
-        (None, None, 0.03, None),
+        ("DKK/kWh", 1.0, 0.03, None, 0.1),
+        ("EUR/kWh", 0.134, 0.004, {"cheapest_price_rise_threshold": 0.067, "cheap_price_period_rise_threshold": 0.013}, 0.013),
+        ("HUF/kWh", 52.0, 1.56, {"cheapest_price_rise_threshold": 26.0, "cheap_price_period_rise_threshold": 5.2}, 5.2),
+        ("CZK/kWh", 3.3, 0.099, {"cheapest_price_rise_threshold": 1.65, "cheap_price_period_rise_threshold": 0.33}, 0.33),
+        ("XYZ/kWh", None, 0.03, None, 0.1),
+        (None, None, 0.03, None, 0.1),
     ],
 )
-async def test_a_new_entry_gets_the_price_scale_of_its_price_sensor(hass: HomeAssistant, unit, scale, fee, thresholds) -> None:
+async def test_a_new_entry_gets_the_price_scale_of_its_price_sensor(hass: HomeAssistant, unit, scale, fee, thresholds, wear) -> None:
     """The scale comes from the unit of the price sensor, not from Home Assistant's currency (EUR by default); the suggested
     sell fee and wear cost (on the fee page, after the price pages) and the starting values of the two price rise
     thresholds follow it, in kroner they stay as they are."""
@@ -144,7 +146,7 @@ async def test_a_new_entry_gets_the_price_scale_of_its_price_sensor(hass: HomeAs
     result = await _configure(hass, result, "prices_energidataservice", {"energidataservice_buy_entity_id": PRICE})
     assert result["step_id"] == "price_fees"
     assert form_defaults(result)["sell_fee"] == fee  # the suggestion is 0.03 kroner in the price currency
-    wear = 0.013 if scale == 0.134 else 0.1  # 0.1 kroner in the price currency, shown before it is stored
+    # the wear cost: 0.1 kroner in the price currency, shown before it is stored
     assert form_defaults(result)["powerwall_wear_cost_per_kwh"] == wear
     result = await _configure(hass, result, "price_fees", form_defaults(result))
     result = await _finish_after_the_price_pages(hass, result)
