@@ -1183,7 +1183,8 @@ views:
               |:---|---:|---:|---:|---:|---:|---:|
               {% for m in months | reverse -%}
               | **{{ m.label }}**{{ ' \*' if m.savings_partial else '' }} | {{ e(m.bill_without_all, m.savings_estimated) }} | {{ e(m.bill_solar_only, m.savings_estimated) }} | {{ e(m.bill_actual, m.savings_estimated) }} | {{ e(m.saved_solar, m.savings_estimated) }} | {{ e(m.saved_battery, m.savings_estimated) }} | **{{ e(m.saved_total, m.savings_estimated) }}** |
-              {% endfor %}
+              {% endfor -%}
+              | **@@total@@**{{ ' \*' if months | selectattr('savings_partial') | list else '' }} | **{{ e(a.total.bill_without_all, a.total.savings_estimated) }}** | **{{ e(a.total.bill_solar_only, a.total.savings_estimated) }}** | **{{ e(a.total.bill_actual, a.total.savings_estimated) }}** | **{{ e(a.total.saved_solar, a.total.savings_estimated) }}** | **{{ e(a.total.saved_battery, a.total.savings_estimated) }}** | **{{ e(a.total.saved_total, a.total.savings_estimated) }}** |
               {% if months | selectattr('savings_partial') | list %}
               @@savings_total_partial@@
               {% endif %}
