@@ -490,3 +490,14 @@ def test_a_far_away_end_time_is_not_walked_hour_by_hour() -> None:
 def test_a_forecast_of_nothing_is_not_taken_for_no_need() -> None:
     plan = make_plan(coming(10, 14), consumption={hour.timestamp: 0.0 for hour in plan_hours()})
     assert plan.floors == {} and not plan.complete
+
+
+def test_a_currency_worth_much_less_than_a_krone_keeps_the_level_for_the_storm_too() -> None:
+    """Prices in the thousands per kWh (VND, IDR): a price difference larger than the old penalty of 1000 must not make the plan
+    accept a shortfall it can avoid. The plan is the one of the same prices in kroner."""
+    scale = 3600.0
+    in_kroner = optimize(with_floor(cheap_night(), {7: 70.0}), 20.0, CFG, 0.0)
+    hours = [OptimizerHour(hour.timestamp, hour.buy * scale, hour.sell * scale, hour.consumption, hour.solar) for hour in cheap_night()]
+    big = optimize(with_floor(hours, {7: 70.0}), 20.0, cfg_with(price_scale=scale), 0.0)
+    assert big.levels[7] >= 70.0 - 0.5
+    assert big.actions == in_kroner.actions

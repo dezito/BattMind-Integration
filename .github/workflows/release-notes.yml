@@ -7,6 +7,13 @@ name: Draft release
 # and the workflow creates (or updates) a DRAFT release with them. Review the
 # draft and press Publish; release.yml then attaches the zip.
 # Needs the repository secret CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`).
+#
+# Three jobs, so that nothing that reads text written by others can also write to the repository:
+#   context  reads the tags and releases and asks GitHub for the list of merged pull requests (it needs write access for that);
+#            no model, no secret but the token;
+#   notes    Claude, with a read-only token and the model's secret, writes the notes (the pull request titles and commit
+#            messages it reads are written by others);
+#   publish  creates (or updates) the draft release from the notes; no model.
 
 on:
   workflow_dispatch:
@@ -37,30 +44,36 @@ on:
         description: Text of the warning (empty = "It may break your integration. Very early beta.")
         required: false
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: draft-release
   cancel-in-progress: false
 
 jobs:
-  draft:
+  context:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # generate-notes is a POST that GitHub only allows with write access; nothing here reads a model's output
     env:
       INPUT_TAG: ${{ inputs.tag }}
-      CAUTION: ${{ inputs.caution }}
-      CAUTION_TEXT: ${{ inputs.caution_text }}
       RELEASE_TYPE: ${{ inputs.beta && 'beta' || 'stable' }}
       BUMP: ${{ inputs.bump }}
       PREVIOUS_INPUT: ${{ inputs.previous_tag }}
       TARGET: ${{ github.event.repository.default_branch }}
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      tag: ${{ steps.context.outputs.tag }}
+      previous: ${{ steps.context.outputs.previous }}
+      prerelease: ${{ steps.context.outputs.prerelease }}
+      previous_notes: ${{ steps.context.outputs.previous_notes }}
+      whats_changed_notes: ${{ steps.context.outputs.whats_changed_notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
+          persist-credentials: false # git only reads here; gh uses GH_TOKEN
 
       - name: Collect release context
         id: context
@@ -72,8 +85,7 @@ jobs:
             echo "No tag given, using the suggested next version $TAG"
             echo "Suggested version: **$TAG** ($RELEASE_TYPE)" >> "$GITHUB_STEP_SUMMARY"
           fi
-          # The later steps read the tag from the environment.
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           tag_re='^v[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.]+|(a|b|rc)[0-9]+)?$'
           if ! [[ "$TAG" =~ $tag_re ]]; then
             echo "::error::Tag must look like v1.0.9, v1.0.9-beta.1 or v1.0.9.1b1, got '$TAG'"
@@ -111,8 +123,38 @@ jobs:
             -f tag_name="$TAG" -f target_commitish="$TARGET" -f previous_tag_name="$previous" \
             --jq .body > .release/whats-changed.md
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          # the two texts go on to the next jobs as outputs; the delimiter is random, so a text can not end its own output
+          delimiter="EOF_$(openssl rand -hex 16)"
+          for name in previous whats-changed; do
+            { echo "${name//-/_}_notes<<$delimiter"; cat ".release/$name.md"; echo; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
+          done
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           echo "Release $TAG (pre-release: $prerelease), compared with $previous"
+
+
+  notes:
+    needs: context
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # the model reads the repository and the token it is given can do nothing else
+    outputs:
+      notes: ${{ steps.hand_on.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false # the job's token is read-only: whatever the model could read of it, it can do nothing with it
+
+      - name: Put the release context where Claude reads it
+        env:
+          PREVIOUS_NOTES: ${{ needs.context.outputs.previous_notes }}
+          WHATS_CHANGED: ${{ needs.context.outputs.whats_changed_notes }}
+        run: |
+          set -euo pipefail
+          mkdir -p .release
+          printf '%s\n' "$PREVIOUS_NOTES" > .release/previous.md
+          printf '%s\n' "$WHATS_CHANGED" > .release/whats-changed.md
 
       - name: Write release notes with Claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -124,13 +166,13 @@ jobs:
             --max-turns 40
             --allowedTools "Read,Glob,Grep,Write,Bash(git log:*),Bash(git diff:*),Bash(git show:*)"
           prompt: |
-            Write the GitHub release notes for ${{ env.TAG }} of this Home Assistant integration.
-            The changes are everything between the tag ${{ steps.context.outputs.previous }} and HEAD.
-            Pre-release (beta for testers): ${{ steps.context.outputs.prerelease }}.
+            Write the GitHub release notes for ${{ needs.context.outputs.tag }} of this Home Assistant integration.
+            The changes are everything between the tag ${{ needs.context.outputs.previous }} and HEAD.
+            Pre-release (beta for testers): ${{ needs.context.outputs.prerelease }}.
 
             Gather the facts yourself:
-            - `git log --no-merges ${{ steps.context.outputs.previous }}..HEAD` for the commits.
-            - `git diff ${{ steps.context.outputs.previous }} HEAD -- docs ':!docs/development' README.md` and the English
+            - `git log --no-merges ${{ needs.context.outputs.previous }}..HEAD` for the commits.
+            - `git diff ${{ needs.context.outputs.previous }} HEAD -- docs ':!docs/development' README.md` and the English
               texts (`custom_components/*/translations/en.json`, `custom_components/*/texts/en.json`)
               for what users see and what the settings are called in the UI.
             - The code diff where the docs don't explain a change. AGENTS.md and `docs/development/` describe the project.
@@ -156,16 +198,37 @@ jobs:
             - Do not add a "What's Changed" list or a changelog link; they are appended afterwards.
             - Do not create or change any other file, and do not commit.
 
-      - name: Create or update the draft release
-        env:
-          PREVIOUS: ${{ steps.context.outputs.previous }}
-          PRERELEASE: ${{ steps.context.outputs.prerelease }}
+      - name: Hand the notes on
+        id: hand_on
         run: |
           set -euo pipefail
           if [ ! -s .release/notes.md ]; then
             echo "::error::Claude did not write .release/notes.md"
             exit 1
           fi
+          delimiter="EOF_$(openssl rand -hex 16)"
+          { echo "notes<<$delimiter"; cat .release/notes.md; echo; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [context, notes]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the draft release; no model runs in this job
+    env:
+      TAG: ${{ needs.context.outputs.tag }}
+      PREVIOUS: ${{ needs.context.outputs.previous }}
+      PRERELEASE: ${{ needs.context.outputs.prerelease }}
+      CAUTION: ${{ inputs.caution }}
+      CAUTION_TEXT: ${{ inputs.caution_text }}
+      TARGET: ${{ github.event.repository.default_branch }}
+      NOTES: ${{ needs.notes.outputs.notes }}
+      WHATS_CHANGED: ${{ needs.context.outputs.whats_changed_notes }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Create or update the draft release
+        run: |
+          set -euo pipefail
+          mkdir -p .release
           {
             # the warning is added here, not by Claude, so that the text is always the one that was typed
             if [ "$CAUTION" = "true" ]; then
@@ -173,7 +236,7 @@ jobs:
               if [ "$PRERELEASE" = "true" ]; then title="Do not update to this beta version"; fi
               printf '> [!CAUTION]\n> # ⛔☠️ %s ☠️⛔\n> %s\n\n' "$title" "${CAUTION_TEXT:-It may break your integration. Very early beta.}"
             fi
-            cat .release/notes.md; printf '\n\n'; cat .release/whats-changed.md
+            printf '%s\n\n%s\n' "$NOTES" "$WHATS_CHANGED"
           } > .release/body.md
           # HACS only offers a pre-release to users who turned on beta versions.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

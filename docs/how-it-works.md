@@ -272,8 +272,12 @@ in another currency, check the *Sell fee*, the *Wear cost* and the thresholds yo
 installation), and Home Assistant's own currency setting is not used for this. The price pages of Energi Data
 Service, Energy Price Forecast and the spot forecast integrations refuse a sensor in cents or pence (and Energi Data Service, Spot Forecast, Elprisprognos, EPEX Spot, GE-Spot and Nord Pool one per MWh or Wh, Energy Price Forecast one per Wh; Energy Price Forecast converts a price per MWh to kWh; Wattcast gives ct/kWh and is read as euro). A sensor that gets such a unit after the setup gives no prices (the planner uses the stored prices instead, a repair names the sensor, and its recorded history is left out of the what-if). The forecast sensor of Wattcast says its unit too (`forecast_unit`): in another unit than ct/kWh it gives no prices, with a warning in the log and no repair. Every price sensor must be in the same
 currency (a backup provider in another currency is refused). The rates are rough: they only
-set the size of the limits, no price is ever converted between currencies. Currencies worth much less than a krone (CZK, HUF, ISK)
-are not recognised yet.
+set the size of the limits, no price is ever converted between currencies. Currencies worth much less than a krone (CZK, HUF, ISK, UAH)
+are recognised by their code (`HUF/kWh`), CZK, HUF and UAH by their symbol too (`Ft/kWh`); a bare `kr/kWh` is kroner, also in Iceland. The amounts you
+enter yourself are never scaled, and the limits of those fields (and of the floors and thresholds, whose starting values follow the currency) are high
+enough for them. JPY, KRW, IDR, VND, RSD, MKD, ALL, TRY and MDL are recognised too (by their code, and ₩, ₫, ₺ by their symbol),
+with rough scales of 2.6 to 3600. Other currencies not in the table keep the scale of kroner (1.0): the money limits of the planner are
+then those of kroner, but the amounts you enter yourself still work. An entry made before keeps its scale (1.0) until its options are saved once.
 
 BattMind also keeps its **own price database**: every day the buy and sell prices from the price
 integration are stored per hour of the day and weekday (only real prices – never the estimates below). It

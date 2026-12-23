@@ -543,6 +543,13 @@ FULL_CHARGE_PENALTY = 1e9
 FULL_CHARGE_RULE = "full_charge_planner"
 
 
+def _penalty_scale(cfg: OptimizerConfig) -> float:
+    """The steering penalties (storm shortfall, full charge) are per kWh in a currency worth about a krone: in a currency
+    worth much less (VND, IDR: prices in the thousands) a price difference could be larger than the penalty, so they follow
+    the scale up. Never down: kroner and euro plans are unchanged."""
+    return max(cfg.price_scale, 1.0)
+
+
 def _full_charge_deadline(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig) -> int | None:
     """Index of the last hour of the full charge requirement (cfg.full_deadline), None without one.
 
@@ -578,17 +585,17 @@ def _full_charge_layer(
             if new_level >= reached:
                 after = full[index(new_level)]
             elif not_full is None:
-                after = full[index(new_level)] + FULL_CHARGE_PENALTY
+                after = full[index(new_level)] + FULL_CHARGE_PENALTY * _penalty_scale(cfg)
             else:
                 after = not_full[index(new_level)]
             total = cost + delivered * cfg.min_profit_per_kwh + after
             if hour.floor is not None:  # the storm warning's level, as in optimize()
-                total += max(hour.floor - new_level, 0.0) * to_kwh * STORM_SHORTFALL_PENALTY
+                total += max(hour.floor - new_level, 0.0) * to_kwh * STORM_SHORTFALL_PENALTY * _penalty_scale(cfg)
             if action == "force_discharge":
                 total += cfg.min_total_profit
             if best_cost is None or total < best_cost - 1e-9:
                 best_cost, best_option = total, (action, limit)
-        new_value.append(FULL_CHARGE_PENALTY * 2 if best_cost is None else best_cost)
+        new_value.append(FULL_CHARGE_PENALTY * _penalty_scale(cfg) * 2 if best_cost is None else best_cost)
         new_choice.append(best_option)
     return new_value, new_choice
 
@@ -639,7 +646,7 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
                 # min_profit_per_kwh / min_total_profit only steer the choice, the reported costs are real money
                 total = cost + delivered * cfg.min_profit_per_kwh + worth(value, new_level)
                 if hour.floor is not None:
-                    total += max(hour.floor - new_level, 0.0) * to_kwh * STORM_SHORTFALL_PENALTY
+                    total += max(hour.floor - new_level, 0.0) * to_kwh * STORM_SHORTFALL_PENALTY * _penalty_scale(cfg)
                 if action == "force_discharge":
                     total += cfg.min_total_profit
                 if best_cost is None or total < best_cost - 1e-9:
@@ -658,7 +665,7 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
     # between the table's grid and full_level: then it is reached, not dropped)
     last = deadline
     # no plan reaches full by the deadline: the requirement is dropped and the plan is the one without it
-    if deadline is not None and full_value[index(start_level)] >= FULL_CHARGE_PENALTY / 2:
+    if deadline is not None and full_value[index(start_level)] >= FULL_CHARGE_PENALTY * _penalty_scale(cfg) / 2:
         result.full_dropped, deadline = "unreachable", None
     level, unaged = start_level, cfg.unaged
     for position, (hour, hour_choice) in enumerate(zip(hours, choice)):

@@ -775,7 +775,7 @@ async def async_refresh_flexible_dashboards(hass: HomeAssistant, exclude_entry_i
         try:
             changed = await _async_write_dashboard(hass, entry, config, prefix, exclude_entry_id)
         except Exception:  # noqa: BLE001 - a dashboard failure never breaks the setup or unload of a flexible load
-            _LOGGER.exception("Could not update the BattMind dashboard of %s", entry.title)
+            _LOGGER.exception("Could not update the BattMind dashboard of %s", entry.entry_id)
             continue
         if changed:
             dashboard._config_updated()

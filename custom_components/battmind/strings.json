@@ -2119,6 +2119,9 @@
     "entry_not_loaded": {
       "message": "BattMind config entry {entry_id} is not loaded"
     },
+    "number_not_finite": {
+      "message": "The value must be a finite number (not NaN or infinity)."
+    },
     "not_an_entry": {
       "message": "{entry_id} is not a BattMind config entry"
     },

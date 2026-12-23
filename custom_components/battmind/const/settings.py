@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
-from .base import CHARGING_HISTORY_COMBINE_AFTER
+from .base import CHARGING_HISTORY_COMBINE_AFTER, MAX_MONEY_AMOUNT, MAX_PRICE_PER_KWH
 
 # --------------------------------------------------------------------------- #
 # Settings entities (dashboard "Indstillinger")
@@ -83,7 +83,7 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     },
     "cheapest_price_rise_threshold": {
         "min": 0.0,
-        "max": 1.0,
+        "max": MAX_PRICE_PER_KWH,
         "step": 0.01,
         "mode": "box",
         "unit": "{valuta_kwh}",
@@ -91,7 +91,7 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     },
     "cheap_price_period_rise_threshold": {
         "min": 0.0,
-        "max": 1.0,
+        "max": MAX_PRICE_PER_KWH,
         "step": 0.01,
         "mode": "box",
         "unit": "{valuta_kwh}",
@@ -99,7 +99,7 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     },
     "min_profit_per_kwh": {
         "min": 0.0,
-        "max": 10.0,
+        "max": MAX_PRICE_PER_KWH,
         "step": 0.01,
         "mode": "box",
         "unit": "{valuta_kwh}",
@@ -107,7 +107,7 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     },
     "min_total_profit": {
         "min": 0.0,
-        "max": 100.0,
+        "max": MAX_MONEY_AMOUNT,
         "step": 0.01,
         "mode": "box",
         "unit": "{valuta}",
@@ -151,8 +151,8 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
     # the export is stopped while the real sell price of the period is below this (binary sensor export_stop, engine/export_stop.py).
     # The user's own amount in the price currency: never scaled with price_scale (flow/entry.py _scale_money_defaults leaves it)
     "export_stop_threshold": {
-        "min": -10.0,
-        "max": 10.0,
+        "min": -MAX_PRICE_PER_KWH,
+        "max": MAX_PRICE_PER_KWH,
         "step": 0.01,
         "mode": "box",
         "unit": "{valuta_kwh}",

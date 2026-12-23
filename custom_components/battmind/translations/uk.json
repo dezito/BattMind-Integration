@@ -1923,6 +1923,9 @@
     "entry_not_loaded": {
       "message": "Запис конфігурації BattMind {entry_id} не завантажено"
     },
+    "number_not_finite": {
+      "message": "Значення має бути скінченним числом (не NaN і не нескінченністю)."
+    },
     "not_an_entry": {
       "message": "{entry_id} не є записом конфігурації BattMind"
     },

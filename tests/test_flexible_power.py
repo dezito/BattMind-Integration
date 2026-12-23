@@ -235,9 +235,14 @@ def test_price_per_mwh_has_its_currency() -> None:
 
 
 def test_currencies_the_integration_does_not_know_are_not_guessed() -> None:
-    assert _currency({_buy("energidataservice"): "Kč/kWh"}, "EUR") is None
     assert _currency({_buy("energidataservice"): "lei/kWh"}, "EUR") is None
-    assert _currency({_buy("energidataservice"): "Ft/kWh"}, "EUR") is None
+    assert _currency({_buy("energidataservice"): "XYZ/kWh"}, "EUR") is None
+
+
+def test_the_symbols_of_the_currencies_worth_much_less_than_a_krone_are_known() -> None:
+    assert _currency({_buy("energidataservice"): "Kč/kWh"}, "EUR") == "CZK"
+    assert _currency({_buy("energidataservice"): "Ft/kWh"}, "EUR") == "HUF"
+    assert _currency({_buy("energidataservice"): "₴/kWh"}, "EUR") == "UAH"
 
 
 def test_kr_is_home_assistant_currency_when_that_is_a_krone() -> None:

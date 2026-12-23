@@ -40,13 +40,34 @@ CURRENCY_PRICE_SCALE = {
     "RON": 0.67,
     "BGN": 0.26,
     "USD": 0.145,
+    "CZK": 3.3,
+    "HUF": 52.0,
+    "ISK": 19.0,
+    "UAH": 6.3,
+    "JPY": 22.0,
+    "KRW": 200.0,
+    "IDR": 2300.0,
+    "VND": 3600.0,
+    "RSD": 15.5,
+    "MKD": 8.5,
+    "ALL": 13.0,
+    "TRY": 6.5,
+    "MDL": 2.6,
 }
-# Currencies that are worth much less than a krone (CZK, HUF, ISK, UAH) are left out: their amounts would be above the
-# limits of the number entities and the flow fields, so an unknown unit keeps the scale as it is.
+# Currencies worth much less than a krone (CZK, HUF, ISK, UAH) are in the table too: the limits of the amounts a user
+# enters or the planner scales (fees, floors, thresholds, the price of a module) are not scaled and are high enough for them.
+# An unknown unit keeps the scale as it is. The scale is how many units of the currency one krone is worth, so the
+# currencies worth much less than a krone are far above 1 (JPY, KRW, IDR and VND: tens to thousands); the rates are rough.
+# Other currencies are not in the table yet: their entries keep the scale 1.0 (kroner), and the amounts they enter
+# themselves still work.
+# the most an amount per kWh and a total amount can be, in any currency (never scaled): HUF, ISK and CZK prices are tens
+# per kWh, IDR and VND thousands
+MAX_PRICE_PER_KWH = 100_000
+MAX_MONEY_AMOUNT = 1_000_000_000
 # what a price sensor writes before the "/kWh" of its unit: the symbols and "kr" (kroner, in practice DKK)
-CURRENCY_UNIT_ALIASES = {"KR": "DKK", "KR.": "DKK", "€": "EUR", "£": "GBP", "ZŁ": "PLN", "$": "USD"}
+CURRENCY_UNIT_ALIASES = {"KR": "DKK", "KR.": "DKK", "€": "EUR", "£": "GBP", "ZŁ": "PLN", "$": "USD", "KČ": "CZK", "FT": "HUF", "₴": "UAH", "₩": "KRW", "₫": "VND", "₺": "TRY"}
 # a stored scale outside this range is not a currency of the table (a hand edit, a damaged backup): kroner
-PRICE_SCALE_RANGE = (0.01, 100.0)
+PRICE_SCALE_RANGE = (0.01, 10000.0)
 # a scale below this rounds prices to 3 decimals instead of 2 (EUR 0.134: a price of 0.134 would lose most of its precision)
 PRICE_DECIMALS_SCALE_LIMIT = 0.5
 # the smallest gain per kWh a sale or a discharge has to earn, and the tolerance that makes two prices "the same" (kroner)
