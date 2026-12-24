@@ -1511,6 +1511,18 @@
           "name": "Aurinkotuotanto",
           "description": "Valinnainen. Skenaarion aurinkotuotanto prosentteina mitatusta. 100 on nykyiset paneelit, 150 puolitoistakertainen, 0 ei paneeleja. Vaatii aurinkotuotannon anturin."
         },
+        "solar_step": {
+          "name": "Aurinkotuotannon lisäys askelta kohden",
+          "description": "Valinnainen suuremman aurinkovoimalan vertailu. Aurinkotuotannon lisäys askelta kohden prosentteina mitatusta. Käyttää skenaarion akkua ja asetuksia. Vaatii aurinkotuotannon anturin."
+        },
+        "solar_step_price": {
+          "name": "Hinta askelta kohden",
+          "description": "Valinnainen. Mitä yhden askeleen paneelit maksavat yhteensä määritetyssä valuutassa. 0 tarkoittaa, ettei hintaa ole annettu, jolloin takaisinmaksua ei ole."
+        },
+        "solar_step_count": {
+          "name": "Lisäaskeleet",
+          "description": "Mitattuun tuotantoon verrattavien askelten määrä; oletus 4, enintään 12 ja yhteensä enintään 1000 %."
+        },
         "without_solar": {
           "name": "Simuloi koot myös ilman aurinkoa",
           "description": "Valinnainen. Simuloi myös ilman aurinkopaneeleja jokaisen akkukoon välillä ja moduulivertailussa. Kestää noin kaksi kertaa niin kauan."
@@ -1781,6 +1793,9 @@
       "what_if_range": {
         "name": "Mitä jos – Vertaa akkukokojen vaihteluväliä"
       },
+      "what_if_solar_steps": {
+        "name": "Mitä jos – Vertaa suurempaa aurinkovoimalaa"
+      },
       "what_if_without_solar": {
         "name": "Mitä jos – Simuloi koot myös ilman aurinkoa"
       },
@@ -1854,6 +1869,15 @@
       },
       "what_if_solar_production": {
         "name": "Mitä jos – Aurinkotuotanto"
+      },
+      "what_if_solar_step": {
+        "name": "Mitä jos – Aurinkotuotannon lisäys askelta kohden"
+      },
+      "what_if_solar_step_price": {
+        "name": "Mitä jos – Hinta askelta kohden"
+      },
+      "what_if_solar_step_count": {
+        "name": "Mitä jos – Lisäaskeleet"
       },
       "what_if_practice_share": {
         "name": "Mitä jos – Käytännössä odotettu osuus"
@@ -2241,6 +2265,9 @@
       "what_if_has_range": {
         "name": "Mitä jos -tuloksessa on kapasiteettiväli"
       },
+      "what_if_has_solar": {
+        "name": "Mitä jos -tuloksessa on aurinkotuotannon vertailu"
+      },
       "what_if_has_modules": {
         "name": "Mitä jos -tuloksessa on moduulivertailu"
       }
@@ -2291,6 +2318,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Anna module_capacity ja module_price yhdessä; module_count on valinnainen"
+    },
+    "what_if_solar_invalid": {
+      "message": "Aurinkotuotannon lisäyksen askelta kohden on oltava yli 0, hinta ei saa olla negatiivinen, askelten määrän on oltava 1–12 ja aurinkotuotannon yhteensä enintään 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "Moduulin kapasiteetin on oltava yli 0 ja enintään 1000 kWh, hinnan ei-negatiivinen ja module_count 1–12"

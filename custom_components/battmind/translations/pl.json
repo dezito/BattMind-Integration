@@ -1442,6 +1442,9 @@
       "what_if_range": {
         "name": "What-if – Porównaj zakres pojemności baterii"
       },
+      "what_if_solar_steps": {
+        "name": "What-if – Porównaj większą instalację PV"
+      },
       "what_if_without_solar": {
         "name": "What-if – Symuluj pojemności także bez PV"
       },
@@ -1515,6 +1518,15 @@
       },
       "what_if_solar_production": {
         "name": "What-if – Produkcja PV"
+      },
+      "what_if_solar_step": {
+        "name": "What-if – Dodatkowa produkcja PV na krok"
+      },
+      "what_if_solar_step_price": {
+        "name": "What-if – Cena kroku"
+      },
+      "what_if_solar_step_count": {
+        "name": "What-if – Dodatkowe kroki"
       },
       "what_if_practice_share": {
         "name": "What-if – Udział oczekiwany w praktyce"
@@ -1902,6 +1914,9 @@
       "what_if_has_range": {
         "name": "Wynik what-if zawiera zakres pojemności"
       },
+      "what_if_has_solar": {
+        "name": "Wynik what-if zawiera porównanie produkcji PV"
+      },
       "what_if_has_modules": {
         "name": "Wynik what-if zawiera porównanie modułów"
       }
@@ -1952,6 +1967,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Podaj razem module_capacity i module_price; module_count jest opcjonalny"
+    },
+    "what_if_solar_invalid": {
+      "message": "Dodatkowa produkcja PV na krok musi być większa niż 0, cena nie może być ujemna, liczba kroków musi wynosić od 1 do 12, a łączna produkcja PV najwyżej 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "Pojemność modułu musi być większa od 0 i nie większa niż 1000 kWh, cena nie może być ujemna, a module_count musi wynosić od 1 do 12"
@@ -2109,6 +2127,9 @@
         "current_battery_cost": {"name": "Cena obecnej baterii", "description": "Opcjonalnie: ile łącznie kosztowała obecna bateria, z falownikiem i montażem. Bez porównania modułów daje okres zwrotu obecnej baterii; z porównaniem zastępuje cenę wyliczoną z ceny modułu (wymaga ceny modułu powyżej 0). 0 oznacza, że nie podano."},
         "standby_power": {"name": "Pobór w gotowości baterii", "description": "Opcjonalnie. Stała moc w W pobierana przez system baterii przez całą dobę. Dodawana do rachunku każdej konfiguracji z baterią; plan ładowania jej nie uwzględnia. 0 oznacza, że nie jest liczona."},
         "solar_production": {"name": "Produkcja PV", "description": "Opcjonalnie. Produkcja PV scenariusza w procentach zmierzonej. 100 to obecne panele, 150 półtora raza tyle, 0 brak paneli. Wymaga czujnika produkcji PV."},
+        "solar_step": {"name": "Dodatkowa produkcja PV na krok", "description": "Opcjonalne porównanie większej instalacji PV. Dodatkowa produkcja PV na krok w procentach zmierzonej. Używa baterii i ustawień scenariusza. Wymaga czujnika produkcji PV."},
+        "solar_step_price": {"name": "Cena kroku", "description": "Opcjonalna. Ile łącznie kosztują panele jednego kroku, w skonfigurowanej walucie. 0 oznacza, że nie podano ceny, wtedy nie ma okresu zwrotu."},
+        "solar_step_count": {"name": "Dodatkowe kroki", "description": "Liczba kroków porównywanych ze zmierzoną produkcją; domyślnie 4, najwyżej 12 i najwyżej 1000 % łącznie."},
         "without_solar": {"name": "Symuluj pojemności także bez PV", "description": "Opcjonalnie. Symuluje każdą pojemność baterii z zakresu i porównania modułów także bez paneli PV. Trwa około dwa razy dłużej."},
         "practice_share": {"name": "Udział oczekiwany w praktyce", "description": "Opcjonalnie. Procent symulowanego zysku, którego oczekujesz w praktyce. Używany tylko przez kartę What-if, która pokazuje go obok wyniku; odpowiedź się nie zmienia. 0 oznacza, że nie podano."},
         "module_count": {"name": "Dodatkowe moduły baterii", "description": "Liczba całych modułów po wariancie bazowym z obecną pojemnością; domyślnie 5, maksymalnie 12."},

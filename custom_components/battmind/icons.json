@@ -201,6 +201,9 @@
       "what_if_modules": {
         "default": "mdi:battery-plus-variant"
       },
+      "what_if_solar_steps": {
+        "default": "mdi:solar-panel-large"
+      },
       "what_if_without_solar": {
         "default": "mdi:solar-power-variant-outline"
       },
@@ -280,6 +283,15 @@
       },
       "what_if_solar_production": {
         "default": "mdi:solar-power-variant"
+      },
+      "what_if_solar_step": {
+        "default": "mdi:solar-panel"
+      },
+      "what_if_solar_step_price": {
+        "default": "mdi:cash"
+      },
+      "what_if_solar_step_count": {
+        "default": "mdi:counter"
       },
       "what_if_practice_share": {
         "default": "mdi:percent-outline"
@@ -434,6 +446,9 @@
       },
       "what_if_has_range": {
         "default": "mdi:chart-line-variant"
+      },
+      "what_if_has_solar": {
+        "default": "mdi:solar-panel-large"
       },
       "what_if_has_modules": {
         "default": "mdi:battery-plus-variant"

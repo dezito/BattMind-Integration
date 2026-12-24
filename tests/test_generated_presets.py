@@ -52,6 +52,7 @@ PRESET_NAMES = [
     "what_if_monthly",
     "what_if_module_payback",
     "what_if_module_monthly_modules",
+    "what_if_solar_saved",
     "what_if_range_profit",
     "what_if_range_interval",
     "what_if_module_monthly_range",

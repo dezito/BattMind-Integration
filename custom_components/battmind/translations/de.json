@@ -1442,6 +1442,9 @@
       "what_if_range": {
         "name": "What-if – Bereich von Batteriekapazitäten vergleichen"
       },
+      "what_if_solar_steps": {
+        "name": "What-if – Größere Solaranlage vergleichen"
+      },
       "what_if_without_solar": {
         "name": "What-if – Größen auch ohne Solar simulieren"
       },
@@ -1515,6 +1518,15 @@
       },
       "what_if_solar_production": {
         "name": "What-if – Solarproduktion"
+      },
+      "what_if_solar_step": {
+        "name": "What-if – Zusätzliche Solarproduktion je Schritt"
+      },
+      "what_if_solar_step_price": {
+        "name": "What-if – Preis je Schritt"
+      },
+      "what_if_solar_step_count": {
+        "name": "What-if – Zusätzliche Schritte"
       },
       "what_if_practice_share": {
         "name": "What-if – In der Praxis erwarteter Anteil"
@@ -1902,6 +1914,9 @@
       "what_if_has_range": {
         "name": "What-if-Ergebnis hat ein Kapazitätsintervall"
       },
+      "what_if_has_solar": {
+        "name": "What-if-Ergebnis hat einen Vergleich der Solarproduktion"
+      },
       "what_if_has_modules": {
         "name": "What-if-Ergebnis hat einen Modulvergleich"
       }
@@ -1952,6 +1967,9 @@
     },
     "what_if_module_incomplete": {
       "message": "module_capacity und module_price müssen zusammen angegeben werden; module_count ist optional"
+    },
+    "what_if_solar_invalid": {
+      "message": "Die zusätzliche Solarproduktion je Schritt muss über 0 liegen, der Preis darf nicht negativ sein, die Anzahl der Schritte muss zwischen 1 und 12 liegen und die gesamte Solarproduktion darf höchstens 1000 % betragen (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "Die Modulkapazität muss größer als 0 und höchstens 1000 kWh sein, der Preis darf nicht negativ sein und module_count muss zwischen 1 und 12 liegen"
@@ -2109,6 +2127,9 @@
         "current_battery_cost": {"name": "Preis der aktuellen Batterie", "description": "Optional: was die aktuelle Batterie insgesamt gekostet hat, mit Wechselrichter und Installation. Ohne den Modulvergleich ergibt er die Amortisation der aktuellen Batterie; mit ihm ersetzt er den aus dem Modulpreis berechneten Preis (Modulpreis über 0 nötig). 0 bedeutet nicht angegeben."},
         "standby_power": {"name": "Standby-Verbrauch der Batterie", "description": "Optional. Konstante Leistung in W, die das Batteriesystem rund um die Uhr verbraucht. Wird bei jeder Konfiguration mit Batterie zur Rechnung addiert; der Ladeplan berücksichtigt sie nicht. 0 bedeutet nicht berücksichtigt."},
         "solar_production": {"name": "Solarproduktion", "description": "Optional. Solarproduktion des Szenarios in Prozent der gemessenen. 100 ist die aktuelle Solaranlage, 150 anderthalbmal so viel, 0 keine. Benötigt einen Sensor für die Solarproduktion."},
+        "solar_step": {"name": "Zusätzliche Solarproduktion je Schritt", "description": "Optionaler Vergleich einer größeren Solaranlage. Zusätzliche Solarproduktion je Schritt in Prozent der gemessenen. Verwendet Batterie und Einstellungen des Szenarios. Benötigt einen Sensor für die Solarproduktion."},
+        "solar_step_price": {"name": "Preis je Schritt", "description": "Optional. Was die Module eines Schritts insgesamt kosten, in der konfigurierten Währung. 0 bedeutet nicht angegeben, dann gibt es keine Amortisation."},
+        "solar_step_count": {"name": "Zusätzliche Schritte", "description": "Anzahl der Schritte, die mit der gemessenen Produktion verglichen werden; Standard ist 4, höchstens 12 und insgesamt höchstens 1000 %."},
         "without_solar": {"name": "Größen auch ohne Solar simulieren", "description": "Optional. Simuliert jede Batteriegröße des Bereichs und des Modulvergleichs auch ohne Solaranlage. Dauert etwa doppelt so lange."},
         "practice_share": {"name": "In der Praxis erwarteter Anteil", "description": "Optional. Prozentsatz des simulierten Gewinns, den du in der Praxis erwartest. Wird nur vom What-if-Tab verwendet, der ihn neben dem Ergebnis zeigt; die Antwort bleibt unverändert. 0 bedeutet nicht angegeben."},
         "module_count": {"name": "Zusätzliche Batteriemodule", "description": "Anzahl ganzer Module nach der Vergleichsbasis mit aktueller Kapazität; Standardwert 5, höchstens 12."},

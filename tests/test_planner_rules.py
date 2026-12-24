@@ -3113,6 +3113,111 @@ def test_what_if_without_a_production_sensor_has_no_solar_cases() -> None:
     assert "solar production sensor" in str(run({"solar_production": 150.0}).error)
 
 
+def test_what_if_compares_more_solar_production_with_the_scenarios_battery() -> None:
+    """The day of the four cases: the sun as measured gives 13 without a battery, and every 100 % more sells 5 * 2.5 kWh at 3.0."""
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    data = _what_if_data(engine, days=1)
+    options = {"step": 100.0, "price": 1000.0, "count": 2}
+
+    def run(overrides: dict, **kwargs):
+        return engine.run_job(
+            realistic_snapshot(now, 40, {"optimizer_control": True}), engine.what_if, deepcopy(data), overrides, **kwargs
+        )
+
+    empty = run({"battery_size": 0.0}, solar_comparison=options).value["solar_comparison"]
+    assert empty["battery_size"] == 0.0 and [row["solar_production"] for row in empty["rows"]] == [100.0, 200.0, 300.0]
+    assert [row["bill"] for row in empty["rows"]] == pytest.approx([13.0, -24.5, -62.0])
+    assert [row["saved"] for row in empty["rows"]] == pytest.approx([0.0, 37.5, 75.0])
+    assert sum(empty["rows"][2]["months"].values()) == pytest.approx(75.0, abs=0.011)
+    # a day is no year: nothing is scaled up and there is no payback
+    assert empty["annual"]["method"] == "unavailable"
+    assert empty["annual"]["rows"][1]["cumulative_vs_baseline"]["payback_years"] is None
+
+    # with a battery the rows are the net bills of the scenario; the first is as measured whatever the scenario's production,
+    # and a production that is simulated already is not simulated again
+    steps: list[dict] = []
+    result = run({"solar_production": 200.0, "battery_size": 15.0}, solar_comparison=options, progress=steps.append,
+                 standby_power=100.0).value
+    rows = result["solar_comparison"]["rows"]
+    assert rows[1]["bill"] == result["scenario"]["with"]["bill"]
+    assert rows[1]["saved"] == pytest.approx(rows[0]["bill"] - rows[1]["bill"], abs=0.011) and rows[1]["saved"] > 0
+    without = run({"solar_production": 200.0, "battery_size": 15.0}, progress=(plain := []).append, standby_power=100.0).value
+    assert "solar_comparison" not in without and without["scenario"] == result["scenario"]
+    assert steps[0]["steps"] == plain[0]["steps"] + 2  # 100 % and 300 %
+
+
+def test_what_if_solar_payback_is_the_price_by_the_lower_yearly_net_bill(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    data = _what_if_data(engine)
+    end = datetime.datetime(2025, 1, 1, tzinfo=datetime.timezone.utc).timestamp()
+    start = end - 365 * 86400
+    data["requested_period"] = {"start": start, "end": end}
+    for key, series in data["stats"].items():
+        data["stats"][key] = [(start + i * 3600, series[i % len(series)][1]) for i in range(365 * 24)]
+    real_replay = what_if_module.replay_history
+
+    def short_replay(engine_class, config, prefix, texts, settings, tz, hours, *args):
+        return real_replay(engine_class, config, prefix, texts, settings, tz, hours[:48], *args)
+
+    monkeypatch.setattr(what_if_module, "replay_history", short_replay)
+    snap = realistic_snapshot(datetime.datetime.combine(DAY, datetime.time(3, 30)), 40, {"optimizer_control": True})
+    job = engine.run_job(
+        snap, engine.what_if, deepcopy(data), {"wear_cost_per_kwh": 0.05}, solar_comparison={"step": 50.0, "price": 1000.0, "count": 2}
+    )
+    assert job.error is None, job.error
+    solar = job.value["solar_comparison"]
+    assert solar["annual"]["method"] == "strict"
+    for row, annual in zip(solar["rows"][1:], solar["annual"]["rows"][1:]):
+        total = annual["cumulative_vs_baseline"]
+        # the net bill after wear: the price of solar panels does not pay for the wear of the battery
+        assert total["annual_gain"] == row["saved"] > 0 and annual["annual_wear"] is None
+        assert total["payback_years"] == round(1000.0 * row["steps"] / row["saved"], 2)
+        assert annual["annual_bill"]["with"] == pytest.approx(row["bill"], abs=0.05)
+    step = solar["annual"]["rows"][2]["marginal_vs_previous"]
+    assert step["annual_gain"] == pytest.approx(solar["rows"][2]["saved"] - solar["rows"][1]["saved"], abs=0.011)
+
+    # a price of 0 is not entered: the savings are the same, but never a payback of 0 years
+    job = engine.run_job(
+        snap, engine.what_if, deepcopy(data), {"wear_cost_per_kwh": 0.05}, solar_comparison={"step": 50.0, "price": 0.0, "count": 2}
+    )
+    free = job.value["solar_comparison"]
+    assert free["rows"] == solar["rows"]
+    for row in free["annual"]["rows"][1:]:
+        assert row["cumulative_cost"] is None and row["cumulative_vs_baseline"]["annual_gain"] > 0
+        assert row["cumulative_vs_baseline"]["payback_years"] is None and row["marginal_vs_previous"]["payback_years"] is None
+
+    # sales valued from the buy price would make the panels look too good: no payback then
+    data["price_providers"] = [{
+        "name": "Energy Price Forecast", "buy_entity_id": "sensor.historical_buy", "sell_entity_id": "sensor.historical_buy", "sell_fee": 0.0,
+    }]
+    job = engine.run_job(snap, engine.what_if, deepcopy(data), {}, solar_comparison={"step": 50.0, "price": 1000.0, "count": 1})
+    assert job.error is None, job.error
+    assert job.value["solar_comparison"]["annual"]["status_reason"] == "missing_sell_price"
+
+
+@pytest.mark.parametrize(
+    ("sensor", "options", "message"),
+    [
+        ("sensor.solar_production", {"step": 0.0, "price": 1.0, "count": 1}, "Invalid solar production comparison"),
+        ("sensor.solar_production", {"step": float("nan"), "price": 1.0, "count": 1}, "Invalid solar production comparison"),
+        ("sensor.solar_production", {"step": 25.0, "price": -1.0, "count": 1}, "Invalid solar production comparison"),
+        ("sensor.solar_production", {"step": 100.0, "price": 1.0, "count": 10}, "Invalid solar production comparison"),
+        ("", {"step": 25.0, "price": 1.0, "count": 1}, "solar production sensor"),
+    ],
+)
+def test_what_if_refuses_an_invalid_solar_comparison(sensor: str, options: dict, message: str) -> None:
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {}, solar=True)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    data = _what_if_data(engine)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = sensor
+    result = engine.run_job(realistic_snapshot(now, 40, {}), engine.what_if, data, {}, solar_comparison=options)
+    assert isinstance(result.error, ValueError) and message in str(result.error)
+
+
 def test_what_if_standby_buys_what_the_solar_surplus_does_not_cover() -> None:
     start = datetime.datetime.combine(DAY, datetime.time(10))
     hours = [

@@ -402,6 +402,7 @@ class BattMindCoordinator(
         standby_power: float = 0.0,
         current_battery_cost: float = 0.0,
         without_solar: bool = False,
+        solar_comparison: dict | None = None,
     ) -> JobResult:
         """Load hourly recorder statistics and run an economic historical comparison.
 
@@ -471,7 +472,7 @@ class BattMindCoordinator(
             return await self._async_what_if_run(
                 overrides, history_days, start, end, entities, price_providers, report_phase,
                 report if progress else None, capacity_range, cancel_check, module_comparison, standby_power,
-                current_battery_cost, without_solar,
+                current_battery_cost, without_solar, solar_comparison,
             )
         finally:
             cancel_ticker()
@@ -492,6 +493,7 @@ class BattMindCoordinator(
         standby_power: float = 0.0,
         current_battery_cost: float = 0.0,
         without_solar: bool = False,
+        solar_comparison: dict | None = None,
     ) -> JobResult:
         """Read the Recorder history of the what-if comparison and run it on the what-if thread."""
         from homeassistant.components.recorder import get_instance, history
@@ -597,6 +599,8 @@ class BattMindCoordinator(
             job_kwargs["current_battery_cost"] = current_battery_cost
         if without_solar:
             job_kwargs["without_solar"] = True
+        if solar_comparison is not None:
+            job_kwargs["solar_comparison"] = solar_comparison
         if cancel_check:
             job_kwargs["cancel_check"] = cancel_check
         return await self._async_run_what_if_job(data, overrides, **job_kwargs)

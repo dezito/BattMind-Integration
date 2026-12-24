@@ -64,7 +64,8 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
 There are two ways to run a simulation.
 
 **From the dashboard.** The **What-if** tab of the BattMind dashboard has the inputs as entities: the
-history in days, the battery size, the scenario's solar production in percent (100 = as measured), the battery's standby power (optional), the share expected in practice (optional), a capacity range (a switch with start, end and step) and a module
+history in days, the battery size, the battery's standby power (optional), the share expected in practice (optional), the scenario's solar production in percent (100 = as measured), a comparison of
+more solar panels (a switch with the extra percent per step, the price of a step and the number of steps), a capacity range (a switch with start, end and step) and a module
 comparison (a switch with module capacity, price and number of modules), a switch that also simulates those battery sizes without solar panels, and optionally the price of the current
 battery. The rules and settings of the
 scenario are one entity each (*current*, *on* or *off* for a rule switch; a number or text that has no
@@ -173,6 +174,25 @@ favourable, and neither is the price of the panels. **Battery profit** stays wha
 same solar production: the effect of the panels is in the net bill and in the four cases. The payback times of the module
 comparison, the current battery's included, are with the changed solar production; **current_payback** is with the measured.
 
+### More solar panels in steps
+
+**solar_step** (%), **solar_step_price** and **solar_step_count** (the switch *Compare more solar panels* with its three fields)
+replay the scenario with more and more solar production, so the steps can be compared like battery modules. The first row is
+always the measured production (100 %), whatever **solar_production** is; 25 % and 4 steps give 125, 150, 175 and 200 %. The battery,
+rules and settings are the scenario's in every row. **solar_step** is required, **solar_step_count** defaults to 4 (1 to 12, at most
+1000 % in total), and **solar_step_price** is what the panels of one step cost in total, with installation. Each step is one
+more replay; a production that is simulated already is not simulated again. It needs a solar production sensor.
+
+The tab has a section of its own for it: the net bill of each row, what it saves against the current solar panels in the simulated
+period, and per year the saving, the price and the payback of the last step alone and of all steps, with a chart and the
+savings by month. The saving is the difference in the net bill **after** battery wear: unlike the price of a battery, the price
+of solar panels does not stand for that wear. The yearly figures have the same requirements and estimate of missing hours as the
+module comparison below. Without a price (0) no payback is shown.
+
+The response key **solar_comparison** has **battery_size**, **step**, **price**, **count**, **annual** (as in the module comparison;
+**module_count** is the number of steps, its "profit" is the saving against the measured production, and **annual_wear** is empty),
+**warnings** and **rows**: **steps**, **solar_production** (%), **bill**, **saved** and **months** (`YYYY-MM` → the saving of the month).
+
 **standby_power** (W, optional, up to 2000) is the constant draw of the battery system, also when it neither
 charges nor discharges. It is added to the net result with the battery of every setup that has a battery,
 once whatever the capacity or number of modules: at the buy price, and the part covered by solar surplus at
@@ -195,7 +215,7 @@ simulation is not changed. It is a rough estimate shown next to the unchanged fi
 response, the payback graph and the summary sentences do not use it. Your hindsight score under the analysis
 is a guide, but it is measured against the best possible plan, not against this simulation, and it varies
 with the season. 0 or left out: not shown. A changed share applies from the next simulation. With an estimated
-year the standby kept whole is scaled from the simulated hours, so that payback is approximate.
+year the standby kept whole is scaled from the simulated hours, so that payback is approximate. The comparison of more solar panels does not use the share.
 
 For an optional module comparison, provide **module_capacity** and **module_price** together;
 **module_count** is optional (defaults to 5 and is limited to 12).
@@ -343,6 +363,7 @@ configurations, as in other simulations.
 | Discharging and selling rules | **only_discharge_on_profit**, **prioritize_discharge_hours_by_energy_cost**, **discharge_before_solar**, **most_profit**, **sell_excess_kwh_available**, **force_powerwall_max_hours_old_discharge**, **powerwall_max_hours_old** |
 | Solar | **solar_production**, **optimize_solar_charging** |
 | Battery sizes without solar | **without_solar** |
+| More solar panels in steps | **solar_step**, **solar_step_price**, **solar_step_count** |
 
 With **solar_charging** off the solar surplus never charges the battery in the simulation: the planner sees no
 solar surplus, and the executed hours sell all of it instead of charging from it (the surplus is what is left
@@ -373,6 +394,7 @@ the current value beside the scenario value for each setting you changed.
 | **difference.bill** | scenario bill minus current bill; negative is better |
 | **range** | only when all three capacity interval fields are supplied: entries with **battery_size**, **profit**, **bill**, **difference_profit**, **difference_bill**, with a solar production sensor **saved_total** (and with **without_solar** also **battery_only_bill** and **battery_only_saved**), and **months** (`YYYY-MM` → that month's battery profit; the values sum to **profit** up to cent rounding), each compared with the current configuration |
 | **module_comparison** | only when module capacity and price are supplied: same-assumption current-capacity baseline plus cumulative whole-module results, actual matched-hour coverage, incremental historical gains, separate module costs, and annualization/payback fields when data suffices; **current_battery_cost** only when it was entered |
+| **solar_comparison** | only when **solar_step** is supplied: the scenario with more solar production step by step, see [More solar panels in steps](#more-solar-panels-in-steps) |
 | **current_payback** | only when **current_battery_cost** is above 0, without the module comparison: the payback of the current battery (see above) |
 | **coverage** | only when at least 24 hours of the requested period have no data: requested and missing hours, the hours missing before the first simulated hour and inside the period (**gap_hours**), the entity whose history starts last (**limited_by**) and the requested/simulated hours per month |
 | **estimate** | the rough estimate of the whole requested period (see below), or empty when there is too little data |

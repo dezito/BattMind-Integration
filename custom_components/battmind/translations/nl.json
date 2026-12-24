@@ -1511,6 +1511,18 @@
           "name": "Zonneproductie",
           "description": "Optioneel. Zonneproductie van het scenario in procent van de gemeten productie. 100 is de huidige zonnepanelen, 150 anderhalf keer zoveel, 0 geen. Vereist een sensor voor zonneproductie."
         },
+        "solar_step": {
+          "name": "Extra zonneproductie per stap",
+          "description": "Optionele vergelijking van meer zonnepanelen. Extra zonneproductie per stap in procent van de gemeten productie. Gebruikt de accu en instellingen van het scenario. Vereist een sensor voor zonneproductie."
+        },
+        "solar_step_price": {
+          "name": "Prijs per stap",
+          "description": "Optioneel. Wat de panelen van één stap in totaal kosten, in de ingestelde valuta. 0 betekent niet ingevuld, dan is er geen terugverdientijd."
+        },
+        "solar_step_count": {
+          "name": "Extra stappen",
+          "description": "Aantal stappen dat met de gemeten productie wordt vergeleken; standaard 4, hoogstens 12 en in totaal hoogstens 1000 %."
+        },
         "without_solar": {
           "name": "Simuleer de groottes ook zonder zon",
           "description": "Optioneel. Simuleert elke accugrootte van het bereik en de modulevergelijking ook zonder zonnepanelen. Duurt ongeveer twee keer zo lang."
@@ -1781,6 +1793,9 @@
       "what_if_range": {
         "name": "Wat-als – Vergelijk een reeks accugroottes"
       },
+      "what_if_solar_steps": {
+        "name": "Wat-als – Vergelijk meer zonnepanelen"
+      },
       "what_if_without_solar": {
         "name": "Wat-als – Simuleer de groottes ook zonder zon"
       },
@@ -1854,6 +1869,15 @@
       },
       "what_if_solar_production": {
         "name": "Wat-als – Zonneproductie"
+      },
+      "what_if_solar_step": {
+        "name": "Wat-als – Extra zonneproductie per stap"
+      },
+      "what_if_solar_step_price": {
+        "name": "Wat-als – Prijs per stap"
+      },
+      "what_if_solar_step_count": {
+        "name": "Wat-als – Extra stappen"
       },
       "what_if_practice_share": {
         "name": "Wat-als – In de praktijk verwacht aandeel"
@@ -2241,6 +2265,9 @@
       "what_if_has_range": {
         "name": "Wat-als-resultaat heeft een capaciteitsinterval"
       },
+      "what_if_has_solar": {
+        "name": "Wat-als-resultaat heeft een vergelijking van zonneproductie"
+      },
       "what_if_has_modules": {
         "name": "Wat-als-resultaat heeft een modulevergelijking"
       }
@@ -2291,6 +2318,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Geef module_capacity en module_price samen op; module_count is optioneel"
+    },
+    "what_if_solar_invalid": {
+      "message": "De extra zonneproductie per stap moet boven 0 zijn, de prijs mag niet negatief zijn, het aantal stappen moet van 1 tot 12 zijn en de totale zonneproductie hoogstens 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "De capaciteit van een module moet groter zijn dan 0 en hoogstens 1000 kWh, de prijs moet niet-negatief zijn, en module_count moet van 1 tot 12 zijn"

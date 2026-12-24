@@ -300,12 +300,15 @@ These rules apply to code, tests, documentation, and the dashboard.
 - Clearly distinguish historical hindsight from a realistic forecast. Do not
   present an optimistic backtest result as expected savings, earnings, or
   payback time.
-- What-if payback is calculated from the yearly saving before wear, because the
-  wear cost is the purchase price per lifetime kWh (user decision).
+- The What-if payback of a battery is calculated from the yearly saving before
+  wear, because the wear cost is the purchase price per lifetime kWh (user decision).
   `annual_gain` and `payback_years` keep their after-wear meaning, and saved
   results without `annual_wear` stay on the after-wear basis. In the share
   expected in practice the wear scales with the share, and an expected payback
-  is flagged when the expected gain after wear is below 0.
+  is flagged when the expected gain after wear is below 0. The payback of more
+  solar panels (`solar_comparison`) is calculated from the lower net bill after
+  wear, because the price of the panels does not cover the wear of the battery;
+  a price of 0 is not entered and gives no payback.
 - Add regression tests for bugs found (write the test first and confirm it
   fails without the fix) and for scenarios with missing or incomplete data.
 - Use Home Assistant data for validation when an environment is available and

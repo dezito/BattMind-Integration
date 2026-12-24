@@ -682,6 +682,68 @@ def _module_view(
     }
 
 
+def _solar_view(simulation: dict, months: dict | None, t: Translate) -> dict | None:
+    """The scenario with more and more solar production: what each step saves, and its payback.
+
+    The savings are the difference in the net bill (after wear, unlike the payback of a battery: the price of solar panels
+    does not stand for the wear of the battery). A price of 0 is not entered, so it gives no cost and no payback."""
+    comparison = simulation.get("solar_comparison")
+    if not comparison:
+        return None
+    annual = comparison.get("annual") or {}
+    has_annual = annual.get("method") in ("strict", "estimated")
+    reason = annual.get("status_reason")
+    price = comparison.get("price")
+    priced = _finite(price) and price > 0
+    warnings = comparison.get("warnings") or {}
+    annual_rows = {row.get("module_count"): row for row in annual.get("rows") or []} if has_annual else {}
+    rows = []
+    for row in comparison["rows"]:
+        steps = row["steps"]
+        annual_row = annual_rows.get(steps) or {}
+        result = {
+            "solar_production": row["solar_production"],
+            "bill": _round(row.get("bill")),
+            "saved": _round(row.get("saved")) if steps else None,
+            "total_cost": _round(price * steps) if priced and steps else None,
+        }
+        for name, key in (("step", "marginal_vs_previous"), ("total", "cumulative_vs_baseline")):
+            values = (annual_row.get(key) or {}) if steps else {}
+            gain, years = values.get("annual_gain"), values.get("payback_years")
+            result[f"{name}_gain"] = _round(gain)
+            result[f"{name}_payback_years"] = _round(years) if priced else None
+            result[f"{name}_no_payback"] = priced and _finite(gain) and not _finite(years)
+        rows.append(result)
+    monthly = None
+    added = [row for row in comparison["rows"] if row["steps"] and row.get("months")]
+    if months and added:
+        monthly = [
+            {
+                "label": f"{row['solar_production']:g} %",
+                "months": {key: _round(row["months"].get(key)) for key in months["order"]},
+            }
+            for row in spread(added, MAX_MONTHLY_SERIES)
+        ]
+    return {
+        "battery_size": comparison.get("battery_size"),
+        "step_price": _round(price) if priced else None,
+        "status": None if has_annual else (
+            reason if reason in ("missing_sell_price", "missing_sell_cost") else "estimate_unavailable"
+        ),
+        "estimated_hours": (annual.get("provenance") or {}).get("estimated_hours") if annual.get("method") == "estimated" else None,
+        "warnings": {key: warnings.get(key) or 0 for key in (
+            "dst_replay_resets", "tariff_estimated_hours", "raw_current_sell_cost_hours", "raw_unknown_sell_cost_hours",
+        )},
+        "rows": rows,
+        "has_no_payback": any(row["step_no_payback"] or row["total_no_payback"] for row in rows),
+        "monthly": monthly,
+        "chart": category_chart("solar", t("dashboard.what_if_solar_saved"), [
+            {"label": f"{row['solar_production']:g} %", "y": 0.0 if index == 0 else row["saved"]}
+            for index, row in enumerate(rows)
+        ]),
+    }
+
+
 def _rules_view(simulation: dict, t: Translate, currency: str) -> dict:
     """The rules and settings used by Current and the scenario, one row per rule that is active on either side."""
     sides = [simulation.get("current_assumptions"), simulation.get("assumptions")]
@@ -764,6 +826,9 @@ _INPUT_LABELS = {
     "battery_size": "dashboard.what_if_battery",
     "solar_production": "dashboard.what_if_solar_production",
     "without_solar": "dashboard.what_if_without_solar",
+    "solar_step": "dashboard.what_if_solar_step",
+    "solar_step_price": "dashboard.what_if_solar_step_price",
+    "solar_step_count": "dashboard.what_if_solar_step_count",
     "range_start": "dashboard.what_if_range_start",
     "range_end": "dashboard.what_if_range_end",
     "range_step": "dashboard.what_if_range_step",
@@ -779,7 +844,7 @@ _INPUT_LABELS = {
 # a capacity is shown with one decimal, a price with two, the days and the number of modules as they are
 _INPUT_DECIMALS = {
     "battery_size": 1, "range_start": 1, "range_end": 1, "range_step": 1, "module_capacity": 1, "module_price": 2,
-    "current_battery_cost": 2,
+    "current_battery_cost": 2, "solar_step_price": 2,
 }
 
 
@@ -880,5 +945,6 @@ def build_view(
         "months": months,
         "range": _range_view(simulation, months, t),
         "module": _module_view(simulation, months, t, language, share),
+        "solar": _solar_view(simulation, months, t),
         "rules": _rules_view(simulation, t, currency),
     }

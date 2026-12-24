@@ -444,7 +444,7 @@ def test_duration_rounds_to_whole_months_and_carries_into_years(years: float, ex
 
 def test_every_language_formats_the_view_without_missing_texts() -> None:
     for language in ("da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it"):
-        result = view(simulation(module_comparison=module_comparison()), language)
+        result = view(simulation(module_comparison=module_comparison(), solar_comparison=solar_comparison()), language)
         text = repr(result)
         assert "dashboard." not in text and "ui.what_if" not in text, language
         assert not math.isnan(result["summary"]["profit"]["difference"])
@@ -690,3 +690,58 @@ def test_the_oldest_saved_results_without_a_yearly_estimate_ask_for_a_new_run_to
 
     assert module["rows"][1]["payback_years"] == 16.67  # the payback after wear of the old result
     assert module["payback_basis"] == "after_wear" and not module["has_payback_over_lifetime"]
+
+
+def solar_comparison(**changes) -> dict:
+    """100, 125 and 150 %: the first step saves 400 a year for 4000, the second nothing."""
+    def gains(gain, years) -> dict:
+        return {"annual_gain": gain, "payback_years": years}
+
+    result = {
+        "battery_size": 20.0, "step": 25.0, "price": 4000.0, "count": 2,
+        "annual": {
+            "method": "estimated", "status_reason": None, "provenance": {"estimated_hours": 100},
+            "rows": [
+                {"module_count": 0, "cumulative_vs_baseline": gains(0.0, None), "marginal_vs_previous": gains(None, None)},
+                {"module_count": 1, "cumulative_vs_baseline": gains(400.0, 10.0), "marginal_vs_previous": gains(400.0, 10.0)},
+                {"module_count": 2, "cumulative_vs_baseline": gains(400.0, 20.0), "marginal_vs_previous": gains(0.0, None)},
+            ],
+        },
+        "warnings": {"dst_replay_resets": 2},
+        "rows": [
+            {"steps": 0, "solar_production": 100.0, "bill": 850.0, "saved": 0.0, "months": {key: 0.0 for key in MONTHS}},
+            {"steps": 1, "solar_production": 125.0, "bill": 725.0, "saved": 125.0, "months": dict(zip(MONTHS, [5.0, 10.0, 45.0, 65.0]))},
+            {"steps": 2, "solar_production": 150.0, "bill": 725.0, "saved": 125.0, "months": dict(zip(MONTHS, [5.0, 10.0, 45.0, 65.0]))},
+        ],
+    }
+    result.update(changes)
+    return result
+
+
+def test_the_solar_comparison_shows_the_step_alone_and_all_steps() -> None:
+    solar = view(simulation(solar_comparison=solar_comparison()))["solar"]
+    today, first, second = solar["rows"]
+    # the current solar panels are the baseline: no saving, price or payback of their own
+    assert today["bill"] == 850.0 and {value for key, value in today.items() if key not in ("solar_production", "bill")} == {None, False}
+    assert (first["saved"], first["step_gain"], first["step_payback_years"]) == (125.0, 400.0, 10.0)
+    assert (first["total_cost"], first["total_gain"], first["total_payback_years"]) == (4000.0, 400.0, 10.0)
+    assert (second["step_gain"], second["step_payback_years"], second["step_no_payback"]) == (0.0, None, True)
+    assert (second["total_cost"], second["total_payback_years"], second["total_no_payback"]) == (8000.0, 20.0, False)
+    assert solar["has_no_payback"] and solar["status"] is None and solar["estimated_hours"] == 100
+    assert [item["label"] for item in solar["monthly"]] == ["125 %", "150 %"] and solar["monthly"][0]["months"]["2026-04"] == 65.0
+    assert "[[1,0.0],[2,125.0],[3,125.0]]" in solar["chart"]["series"][0]["data_generator"]
+
+
+def test_the_solar_comparison_without_a_price_or_a_year_has_no_payback() -> None:
+    # a price of 0 is not entered: never a payback of 0 years
+    solar = view(simulation(solar_comparison=solar_comparison(price=0.0)))["solar"]
+    assert solar["step_price"] is None and not solar["has_no_payback"] and solar["rows"][1]["step_gain"] == 400.0
+    assert all(row[key] is None for row in solar["rows"] for key in ("total_cost", "step_payback_years", "total_payback_years"))
+
+    unavailable = {"method": "unavailable", "status_reason": "missing_sell_price", "rows": []}
+    solar = view(simulation(solar_comparison=solar_comparison(annual=unavailable)))["solar"]
+    assert solar["status"] == "missing_sell_price" and solar["rows"][1]["saved"] == 125.0 and solar["rows"][1]["total_cost"] == 4000.0
+    assert all(row[key] is None for row in solar["rows"] for key in ("step_gain", "total_gain", "total_payback_years"))
+    partial = {"method": "unavailable", "status_reason": "partial_year", "rows": []}
+    assert view(simulation(solar_comparison=solar_comparison(annual=partial)))["solar"]["status"] == "estimate_unavailable"
+    assert view(simulation())["solar"] is None

@@ -61,6 +61,7 @@ from .management.what_if_request import (
     WHAT_IF_SCHEMA,
     what_if_module_options as _what_if_module_options,
     what_if_range_values as _what_if_range_values,
+    what_if_solar_options as _what_if_solar_options,
 )
 from .management.what_if_storage import WhatIfStorage
 from .engine.planner.replay import WhatIfCancelled
@@ -398,9 +399,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         history_days = call.data["history_days"]
         capacity_range = _what_if_range_values(call.data)
         module_comparison = _what_if_module_options(call.data)
+        solar_comparison = _what_if_solar_options(call.data)
         range_keys = {
             "range_start", "range_end", "range_step", "module_capacity", "module_price", "module_count",
             "current_battery_cost", "standby_power", "practice_share", "without_solar",
+            "solar_step", "solar_step_price", "solar_step_count",
         }
         overrides = {
             key: value
@@ -449,6 +452,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     kwargs["capacity_range"] = capacity_range
                 if module_comparison is not None:
                     kwargs["module_comparison"] = module_comparison
+                if solar_comparison is not None:
+                    kwargs["solar_comparison"] = solar_comparison
                 if call.data.get("standby_power"):
                     kwargs["standby_power"] = call.data["standby_power"]
                 if call.data.get("without_solar"):
