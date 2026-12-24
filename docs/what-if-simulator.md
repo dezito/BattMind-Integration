@@ -64,7 +64,7 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
 There are two ways to run a simulation.
 
 **From the dashboard.** The **What-if** tab of the BattMind dashboard has the inputs as entities: the
-history in days, the battery size, the battery's standby power (optional), the share expected in practice (optional), the scenario's solar production in percent (100 = as measured), a comparison of
+history in days, the scenario's solar production in percent (100 = as measured), the battery size, the battery's standby power (optional), the share expected in practice (optional), a comparison of
 more solar panels (a switch with the extra percent per step, the price of a step and the number of steps), a capacity range (a switch with start, end and step) and a module
 comparison (a switch with module capacity, price and number of modules), a switch that also simulates those battery sizes without solar panels, and optionally the price of the current
 battery. The rules and settings of the
@@ -185,7 +185,8 @@ more replay; a production that is simulated already is not simulated again. It n
 
 The tab has a section of its own for it: the net bill of each row, what it saves against the current solar panels in the simulated
 period, and per year the saving, the price and the payback of the last step alone and of all steps, with a chart and the
-savings by month. The saving is the difference in the net bill **after** battery wear: unlike the price of a battery, the price
+savings by month. The line of the chart is coloured from red to green by what each step saves on top of the step before (green can be
+negative); it is a plain line with only one step, when all steps save the same or when a value is missing. The saving is the difference in the net bill **after** battery wear: unlike the price of a battery, the price
 of solar panels does not stand for that wear. The yearly figures have the same requirements and estimate of missing hours as the
 module comparison below. Without a price (0) no payback is shown.
 

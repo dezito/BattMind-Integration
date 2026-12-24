@@ -789,8 +789,8 @@ preselected (requires an administrator) for the settings the tab does not have.
 Current is an estimate assuming the current setup throughout the historical period, not the actual
 historical result. Focus on the difference between current and scenario; it too is an estimate.
 
-- **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, *Solar production* (%, the scenario's in percent of
-  the measured; only with a solar production sensor), *Battery standby power* (optional, W: added
+- **Inputs:** *What-if – History (days)*, *Solar production* (%, the scenario's in percent of
+  the measured; only with a solar production sensor), *Battery size (kWh)*, *Battery standby power* (optional, W: added
   to the bill of every setup with a battery), *Share expected in practice* (optional, %), *Price of current battery* (optional:
   what your current battery cost in total, with inverter and installation), the switch **Compare a range of battery
   sizes** with *From*, *To* and *Step*, and the switch **Compare battery modules** with *Module capacity*,

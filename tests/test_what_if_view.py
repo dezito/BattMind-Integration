@@ -6,6 +6,7 @@ import math
 import pytest
 
 from custom_components.battmind.engine.planner import what_if_view
+from custom_components.battmind.engine.planner.what_if_charts import gradient_color
 from custom_components.battmind.engine.planner.what_if_view import (
     build_view,
     duration_text,
@@ -730,6 +731,24 @@ def test_the_solar_comparison_shows_the_step_alone_and_all_steps() -> None:
     assert solar["has_no_payback"] and solar["status"] is None and solar["estimated_hours"] == 100
     assert [item["label"] for item in solar["monthly"]] == ["125 %", "150 %"] and solar["monthly"][0]["months"]["2026-04"] == 65.0
     assert "[[1,0.0],[2,125.0],[3,125.0]]" in solar["chart"]["series"][0]["data_generator"]
+
+
+def test_the_solar_chart_is_coloured_by_what_each_step_saves() -> None:
+    def chart(*saved) -> dict:
+        rows = [
+            {"steps": index, "solar_production": 100.0 + 25 * index, "bill": 850.0, "saved": value, "months": None}
+            for index, value in enumerate(saved)
+        ]
+        return view(simulation(solar_comparison=solar_comparison(rows=rows)))["solar"]["chart"]
+
+    # the steps save 100, 60 and 20: green, in between and red
+    colored = chart(0.0, 100.0, 160.0, 180.0)
+    stops = colored["apex_config"]["fill"]["gradient"]["colorStops"][0]
+    assert colored["gradient"] and [stop["color"] for stop in stops[::2]] == [gradient_color(ratio) for ratio in (1.0, 0.5, 0.0)]
+    # equal steps (also when they only differ by less than the rounding), one step and an unknown saving have no colours
+    for saved in ((0.0, 100.0, 200.0), (0.0, 100.001, 200.0), (0.0, 100.0), (0.0, 100.0, None, 300.0)):
+        plain = chart(*saved)
+        assert plain["gradient"] is False and "fill" not in plain["apex_config"]
 
 
 def test_the_solar_comparison_without_a_price_or_a_year_has_no_payback() -> None:

@@ -349,6 +349,9 @@ def test_what_if_view_has_the_layout_of_the_dev_environment() -> None:
     assert [card["type"] for card in sections[0]["cards"]] == ["custom:battmind-heading-card", "custom:battmind-markdown-card"]
     inputs = sections[1]["cards"][0]
     assert inputs["type"] == "entities" and inputs["entities"][0]["entity"] == "number.battmind_what_if_history_days"
+    # with solar panels their production is right below it
+    with_solar = _what_if_view("en", production_entity_id="sensor.solar")["sections"][1]["cards"][0]["entities"]
+    assert [row["entity"] for row in with_solar[:2]] == ["number.battmind_what_if_history_days", "number.battmind_what_if_solar_production"]
     # the rules: the explanation and the reset button, then the sections of the settings view
     assert [card["type"] for card in sections[2]["cards"][:3]] == ["custom:battmind-heading-card", "custom:battmind-markdown-card", "entities"]
     headings = lambda section: [card["heading"] for card in section["cards"] if card["type"] in ("heading", "custom:battmind-heading-card")]  # noqa: E731
@@ -420,7 +423,8 @@ def test_what_if_page_shows_money_with_two_decimals_and_kwh_with_one() -> None:
 def test_the_colour_notes_of_the_charts_are_only_shown_when_the_chart_is_coloured(language: str) -> None:
     texts = load_texts(language)
     markdown = [node["content"] for node in walk(_what_if_view(language)) if node.get("type") in ("markdown", "custom:battmind-markdown-card") and "content" in node]
-    for flag, key in (("rg.profit_chart.gradient", "what_if_chart_growth_legend"), ("rg.interval_chart.gradient", "what_if_interval_color_legend")):
+    for flag, key in (("rg.profit_chart.gradient", "what_if_chart_growth_legend"), ("rg.interval_chart.gradient", "what_if_interval_color_legend"),
+                      ("so.chart and so.chart.gradient", "what_if_solar_color_legend")):
         note = texts[f"dashboard.{key}"]
         card = next(content for content in markdown if note in content)
         assert card.split(note)[0].rstrip().endswith("{% if " + flag + " %}")
