@@ -67,10 +67,10 @@ with its own integration's names, and the copies are developed independently.
   keys the user sets win over the preset's (`merge`). The chosen sensor must end in the preset's key (`sensor.<base>_<key>`); the
   base of its name decides the sibling sensors and renames the preset's default names (`SPEC.baseDefault`), so a second entry (instance,
   car) or another prefix reads its own sensors. A form's schema is static, so the options of every preset show for every preset.
-- The generated presets: every chart of the dashboard template is a preset. `tools/gen_presets.py` (the same file in both
-  repositories) reads the template with its includes and writes the presets and their texts (`dashboard.*` in every language)
+- The generated presets: every chart of the dashboard template is a preset. `tools/gen_presets.py`
+  reads the template with its includes and writes the presets and their texts (`dashboard.*` in every language)
   between the markers `generated presets` in the cards file; run it after a change of a chart, a text or the tables at the top
-  of the script (`NAMES`, `LABELS`, `OPTIONS`, `LIVE_AXES`); `--check` fails when the block is out of date and never edit the block by hand.
+  of the script (`NAMES`, `LABELS`, `OPTIONS`); `--check` fails when the block is out of date and never edit the block by hand.
   The template stays the one source of every chart: the generated dashboard still carries the full chart configs, and a preset
   is the same chart with what the builder fills in made options: `@@placeholders@@` of the language's texts (Home Assistant's
   language, not the integration's), `price_unit` (empty: Home Assistant's currency as a symbol, the one place a preset reads it, else no unit), `refund` (only the label: the
