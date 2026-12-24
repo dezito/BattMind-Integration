@@ -1350,6 +1350,12 @@ async def test_the_solar_comparison_has_its_own_section(hass, loaded_entry):
     table = text[text.index("| **125 %**"):].split("\n")
     assert table[1].strip() == ""
 
+    # the note on the colours is only there when the chart has them: not with one step
+    assert DA_TEXTS["what_if_solar_color_legend"] not in text
+    more = {"steps": 2, "solar_production": 150.0, "bill": 700.0, "saved": 150.0, "months": {key: 37.5 for key in months}}
+    text = await rendered(simulation(solar_comparison={**comparison, "rows": [*comparison["rows"], more]}))
+    assert f"\n{DA_TEXTS['what_if_solar_color_legend']}" in text
+
     text = await rendered(simulation(solar_comparison={**comparison, "price": 0.0}))
     assert DA_TEXTS["what_if_solar_no_price"] in text and "0.00 år" not in text
     text = await rendered(simulation())

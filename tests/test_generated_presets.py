@@ -76,7 +76,7 @@ def test_a_part_of_a_chart_holds_the_series_and_axes_it_is_named_for() -> None:
     "price_solar": (["@@solar_forecast@@"], ["solar"], [0]),
     "price_plan": (["@@incl_taxes@@", "@@sell_price@@", "@@forecast@@", "@@charge@@", "@@force_discharge@@"], ["price", "zone", "state"], [0, 1, 3, 4]),
     }
-    assert list(expected) == [sp["name"] for sp in GEN.SPLITS[GEN.PREFIX]]
+    assert list(expected) == [sp["name"] for sp in GEN.SPLITS]
     for name, (series, axes, tooltip) in expected.items():
         record = presets[name]
         chart = GEN.chart_of({"kind": "template" if record.get("template") else "chart", "node": record["config"]})
@@ -96,7 +96,7 @@ def test_the_generated_presets_are_up_to_date() -> None:
 
 def test_every_chart_of_the_template_is_a_preset_with_a_text_in_every_language() -> None:
     presets, texts = GEN.preset_records()
-    assert len(presets) == len(GEN.units(GEN.template())) + len(GEN.SPLITS.get(GEN.PREFIX, [])) and presets
+    assert len(presets) == len(GEN.units(GEN.template())) + len(GEN.SPLITS) and presets
     for lang in [lang for lang in LANGUAGES if lang != "en-GB"]:
         assert all(f"preset_{name}" in texts[lang] for name in presets), lang
     # the keys of every language are the same (English is the fallback only of en-GB, which holds just what differs)
@@ -112,7 +112,7 @@ def _scenario(name: str, language: str, prefix: str, length: str = "km", **optio
     units = GEN.units(GEN.template())
     assert len(built) == len(units), "a chart of the template is missing in the built dashboard: the scenario must keep them all"
     presets, _ = GEN.preset_records()
-    names = GEN.main_names(units, GEN.base_default(), GEN.NAMES.get(GEN.PREFIX, {}))
+    names = GEN.main_names(units, GEN.base_default(), GEN.NAMES)
     span = f"{max(float(config['days_to_predict']) - 0.5, 0.5):g}d"
     values = {
         "price_unit": load_texts(language)["dashboard.valuta"], "refund": abs(config["prices"].get("refund", 0.0)) > 0,
@@ -121,7 +121,7 @@ def _scenario(name: str, language: str, prefix: str, length: str = "km", **optio
     }
     charts = []
     # the parts of a chart (SPLITS) are compared with the same split of the built chart
-    parts = [(GEN.split_unit(built[names.index(sp["parent"])], sp, load_texts(language)), sp["name"]) for sp in GEN.SPLITS.get(GEN.PREFIX, [])]
+    parts = [(GEN.split_unit(built[names.index(sp["parent"])], sp, load_texts(language)), sp["name"]) for sp in GEN.SPLITS]
     unbuildable: list[str] = []
     for unit, preset in [*zip(built, names), *parts]:
         record = presets[preset]

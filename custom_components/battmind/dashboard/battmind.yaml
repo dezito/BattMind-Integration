@@ -2651,6 +2651,9 @@ views:
               - entity: number.battmind_what_if_history_days
                 name:
                   type: entity
+              - entity: number.battmind_what_if_solar_production
+                name:
+                  type: entity
               - entity: number.battmind_what_if_battery_size
                 name:
                   type: entity
@@ -2664,9 +2667,6 @@ views:
                 name:
                   type: entity
               - type: divider
-              - entity: number.battmind_what_if_solar_production
-                name:
-                  type: entity
               - entity: switch.battmind_what_if_solar_steps
                 name:
                   type: entity
@@ -3475,6 +3475,10 @@ views:
                     {%- if so.warnings.dst_replay_resets > 0 %}<br>@@what_if_module_dst_warning@@ ({{ so.warnings.dst_replay_resets }}){% endif %}
 
                     **@@what_if_solar_saved@@ (@@valuta@@)**
+                    {% if so.chart and so.chart.gradient %}
+
+                    @@what_if_solar_color_legend@@
+                    {% endif %}
                     {%- endif %}
                 - type: custom:battmind-template-card
                   entities:

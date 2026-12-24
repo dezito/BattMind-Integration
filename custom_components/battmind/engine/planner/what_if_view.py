@@ -724,6 +724,13 @@ def _solar_view(simulation: dict, months: dict | None, t: Translate) -> dict | N
             }
             for row in spread(added, MAX_MONTHLY_SERIES)
         ]
+    points = []
+    for index, row in enumerate(rows):
+        saved = 0.0 if index == 0 else row["saved"]
+        previous = points[-1]["y"] if points else None
+        # the steps are equally large, so what a step adds is its rate
+        rate = _round(saved - previous) if _finite(saved) and _finite(previous) else None
+        points.append({"label": f"{row['solar_production']:g} %", "y": saved, "rate": rate})
     return {
         "battery_size": comparison.get("battery_size"),
         "step_price": _round(price) if priced else None,
@@ -737,10 +744,8 @@ def _solar_view(simulation: dict, months: dict | None, t: Translate) -> dict | N
         "rows": rows,
         "has_no_payback": any(row["step_no_payback"] or row["total_no_payback"] for row in rows),
         "monthly": monthly,
-        "chart": category_chart("solar", t("dashboard.what_if_solar_saved"), [
-            {"label": f"{row['solar_production']:g} %", "y": 0.0 if index == 0 else row["saved"]}
-            for index, row in enumerate(rows)
-        ]),
+        # each segment is coloured by what its step saves on top of the step before
+        "chart": category_chart("solar", t("dashboard.what_if_solar_saved"), points, gradient="segments"),
     }
 
 
