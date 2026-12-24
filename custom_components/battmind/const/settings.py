@@ -239,6 +239,32 @@ WHAT_IF_INPUT_NUMBERS: dict[str, dict[str, Any]] = {
         "unit": "%",
         "default": 100,
     },
+    # the comparison of more solar panels: extra production per step (% of the measured one), the price of a step (0 means not
+    # entered) and the number of steps
+    "what_if_solar_step": {
+        "min": 1,
+        "max": 900,
+        "step": 1,
+        "mode": "box",
+        "unit": "%",
+        "default": 25,
+    },
+    "what_if_solar_step_price": {
+        "min": 0,
+        "max": 1000000000,
+        "step": 1,
+        "mode": "box",
+        "unit": "{valuta}",
+        "default": 0,
+    },
+    "what_if_solar_step_count": {
+        "min": 1,
+        "max": 12,
+        "step": 1,
+        "mode": "box",
+        "unit": None,
+        "default": 4,
+    },
     # the constant draw of a battery system, added to the bill of every setup with a battery. 0 means not included
     "what_if_standby_power": {
         "min": 0,
@@ -317,15 +343,19 @@ WHAT_IF_INPUT_NUMBERS: dict[str, dict[str, Any]] = {
         "default": 5,
     },
 }
-# the two optional groups of the form (a capacity interval and the module comparison), and whether their battery sizes
-# are simulated without solar panels too (about twice the time)
+# the optional groups of the form (a capacity interval, the module comparison and more solar panels), and whether the
+# battery sizes are simulated without solar panels too (about twice the time)
 WHAT_IF_INPUT_SWITCHES: dict[str, dict[str, Any]] = {
     "what_if_range": {"default": False},
     "what_if_modules": {"default": False},
+    "what_if_solar_steps": {"default": False},
     "what_if_without_solar": {"default": False},
 }
 # the inputs that need a solar production sensor: without one they are not on the dashboard and not used
-WHAT_IF_SOLAR_INPUTS = ("number.battmind_what_if_solar_production", "switch.battmind_what_if_without_solar")
+WHAT_IF_SOLAR_INPUTS = (
+    "number.battmind_what_if_solar_production", "switch.battmind_what_if_without_solar", "switch.battmind_what_if_solar_steps",
+    "number.battmind_what_if_solar_step", "number.battmind_what_if_solar_step_price", "number.battmind_what_if_solar_step_count",
+)
 # A scenario value that stays "current" (no override) until the user chooses one. The scenario rules and settings are
 # overrides: only a changed value is sent to the simulation, Current always uses the live settings.
 WHAT_IF_OVERRIDE_CURRENT = "current"
@@ -353,6 +383,7 @@ WHAT_IF_FLAGS = {
     "what_if_has_months": "months",
     "what_if_has_range": "range",
     "what_if_has_modules": "module",
+    "what_if_has_solar": "solar",
 }
 # the state of the what_if_status sensor
 WHAT_IF_STATUSES = ("idle", "running", "stopping", "stopped", "failed")

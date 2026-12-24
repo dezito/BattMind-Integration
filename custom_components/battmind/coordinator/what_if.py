@@ -29,7 +29,7 @@ from ..const import (
 )
 from ..engine.planner.replay import WhatIfCancelled
 from ..engine.planner.what_if_view import build_view
-from ..management.what_if_request import WHAT_IF_SCHEMA, what_if_module_options, what_if_range_values
+from ..management.what_if_request import WHAT_IF_SCHEMA, what_if_module_options, what_if_range_values, what_if_solar_options
 from ..management.what_if_storage import DashboardJob, WhatIfStorage
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ _LOGGER = logging.getLogger(__name__)
 _REQUEST_FIELDS = (
     "config_entry_id", "history_days", "range_start", "range_end", "range_step",
     "module_capacity", "module_price", "module_count", "current_battery_cost", "standby_power",
-    "practice_share", "without_solar",
+    "practice_share", "without_solar", "solar_step", "solar_step_price", "solar_step_count",
 )
 # a failed attempt is shown with one of these reasons (texts: dashboard.what_if_reason_<reason>)
 INTERNAL_ERROR = "internal_error"
@@ -118,6 +118,12 @@ class CoordinatorWhatIf:
                 data["solar_production"] = float(production)
             if inputs.get("what_if_without_solar") and (inputs.get("what_if_range") or inputs.get("what_if_modules")):
                 data["without_solar"] = True
+            if inputs.get("what_if_solar_steps"):
+                for key in ("solar_step", "solar_step_price", "solar_step_count"):
+                    value = inputs.get(f"what_if_{key}")
+                    if value is None:
+                        raise vol.Invalid(f"what_if_{key} has no value")
+                    data[key] = float(value)
         cost = inputs.get("what_if_current_battery_cost")
         if cost is not None and float(cost) > 0:
             data["current_battery_cost"] = float(cost)
@@ -141,6 +147,7 @@ class CoordinatorWhatIf:
         data = WHAT_IF_SCHEMA({**data, "config_entry_id": self.entry.entry_id})
         what_if_range_values(data)
         what_if_module_options(data)
+        what_if_solar_options(data)
         return data
 
     # ------------------------------------------------------------------ #
@@ -261,12 +268,15 @@ class CoordinatorWhatIf:
         try:
             capacity_range = what_if_range_values(data)
             module_comparison = what_if_module_options(data)
+            solar_comparison = what_if_solar_options(data)
             overrides = {key: value for key, value in data.items() if key not in _REQUEST_FIELDS}
             kwargs: dict[str, Any] = {"cancel_check": job.check}
             if capacity_range is not None:
                 kwargs["capacity_range"] = capacity_range
             if module_comparison is not None:
                 kwargs["module_comparison"] = module_comparison
+            if solar_comparison is not None:
+                kwargs["solar_comparison"] = solar_comparison
             if data.get("standby_power"):
                 kwargs["standby_power"] = data["standby_power"]
             if data.get("without_solar"):

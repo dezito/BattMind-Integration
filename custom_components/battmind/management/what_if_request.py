@@ -1,4 +1,4 @@
-"""The inputs of a what-if simulation: the action schema and the validated capacity range and module options."""
+"""The inputs of a what-if simulation: the action schema and the validated capacity range, module and solar options."""
 from __future__ import annotations
 
 import math
@@ -14,7 +14,7 @@ from ..const import DOMAIN, MAX_PRICE_PER_KWH, NUMBER_SETTINGS, TEXT_SETTINGS, W
 
 def whole_module_count(value: float) -> int:
     if not value.is_integer():
-        raise vol.Invalid("Module count must be a whole number")
+        raise vol.Invalid("The count must be a whole number")
     return int(value)
 
 
@@ -25,6 +25,9 @@ WHAT_IF_SCHEMA = vol.Schema(
         vol.Optional("battery_size"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
         vol.Optional("solar_production"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1000)),
         vol.Optional("without_solar"): cv.boolean,
+        vol.Optional("solar_step"): vol.Coerce(float),
+        vol.Optional("solar_step_price"): vol.Coerce(float),
+        vol.Optional("solar_step_count"): vol.All(vol.Coerce(float), whole_module_count),
         vol.Optional("standby_power"): vol.All(vol.Coerce(float), vol.Range(min=0, max=2000)),
         vol.Optional("practice_share"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("range_start"): vol.Coerce(float),
@@ -167,3 +170,25 @@ def what_if_module_options(data: dict) -> dict | None:
     if cost > 0:  # 0 is not entered
         options["current_battery_cost"] = cost
     return options
+
+
+def what_if_solar_options(data: dict) -> dict | None:
+    """Validate the optional comparison of more solar production: %, price (0 = not entered) and number of steps."""
+    if not {"solar_step", "solar_step_price", "solar_step_count"} & set(data):
+        return None
+    step = float(data.get("solar_step", 0.0))  # needed: without it the comparison is refused
+    price = float(data.get("solar_step_price", 0.0))
+    count = int(data.get("solar_step_count", 4))
+    if (
+        not math.isfinite(step)
+        or step <= 0
+        or not math.isfinite(price)
+        or not 0 <= price <= 1000000000
+        or not 1 <= count <= 12
+        or 100 + count * step > 1000
+    ):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="what_if_solar_invalid",
+        )
+    return {"step": step, "price": price, "count": count}

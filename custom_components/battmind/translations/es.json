@@ -1511,6 +1511,18 @@
           "name": "Producción solar",
           "description": "Opcional. Producción solar del escenario en porcentaje de la medida. 100 son los paneles actuales, 150 una vez y media, 0 ninguno. Requiere un sensor de producción solar."
         },
+        "solar_step": {
+          "name": "Producción solar adicional por paso",
+          "description": "Comparación opcional de más paneles solares. Producción solar adicional por paso en porcentaje de la medida. Usa la batería y los ajustes del escenario. Requiere un sensor de producción solar."
+        },
+        "solar_step_price": {
+          "name": "Precio por paso",
+          "description": "Opcional. Lo que cuestan en total los paneles de un paso, en la moneda configurada. 0 significa no indicado, y entonces no hay amortización."
+        },
+        "solar_step_count": {
+          "name": "Pasos adicionales",
+          "description": "Número de pasos que se comparan con la producción medida; por defecto 4, como máximo 12 y 1000 % en total."
+        },
         "without_solar": {
           "name": "Simular también los tamaños sin solar",
           "description": "Opcional. Simula también sin paneles solares cada tamaño de batería del intervalo y de la comparación de módulos. Tarda aproximadamente el doble."
@@ -1781,6 +1793,9 @@
       "what_if_range": {
         "name": "Simulación – Comparar un rango de tamaños de batería"
       },
+      "what_if_solar_steps": {
+        "name": "Simulación – Comparar más paneles solares"
+      },
       "what_if_without_solar": {
         "name": "Simulación – Simular también los tamaños sin solar"
       },
@@ -1854,6 +1869,15 @@
       },
       "what_if_solar_production": {
         "name": "Simulación – Producción solar"
+      },
+      "what_if_solar_step": {
+        "name": "Simulación – Producción solar adicional por paso"
+      },
+      "what_if_solar_step_price": {
+        "name": "Simulación – Precio por paso"
+      },
+      "what_if_solar_step_count": {
+        "name": "Simulación – Pasos adicionales"
       },
       "what_if_practice_share": {
         "name": "Simulación – Parte esperada en la práctica"
@@ -2241,6 +2265,9 @@
       "what_if_has_range": {
         "name": "El resultado de la simulación tiene un intervalo de capacidad"
       },
+      "what_if_has_solar": {
+        "name": "El resultado de la simulación tiene una comparación de la producción solar"
+      },
       "what_if_has_modules": {
         "name": "El resultado de la simulación tiene una comparación de módulos"
       }
@@ -2291,6 +2318,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Indica module_capacity y module_price juntos; module_count es opcional"
+    },
+    "what_if_solar_invalid": {
+      "message": "La producción solar adicional por paso debe ser superior a 0, el precio no puede ser negativo, el número de pasos debe estar entre 1 y 12 y la producción solar total no puede superar el 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "La capacidad del módulo debe ser mayor que 0 y como máximo 1000 kWh, el precio no puede ser negativo, y module_count debe estar entre 1 y 12"

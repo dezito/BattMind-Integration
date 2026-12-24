@@ -1511,6 +1511,18 @@
           "name": "Produzione solare",
           "description": "Facoltativo. Produzione solare dello scenario in percentuale di quella misurata. 100 sono i pannelli attuali, 150 una volta e mezza, 0 nessuno. Richiede un sensore di produzione solare."
         },
+        "solar_step": {
+          "name": "Produzione solare aggiuntiva per passo",
+          "description": "Confronto facoltativo con più pannelli solari. Produzione solare aggiuntiva per passo in percentuale di quella misurata. Usa la batteria e le impostazioni dello scenario. Richiede un sensore di produzione solare."
+        },
+        "solar_step_price": {
+          "name": "Prezzo per passo",
+          "description": "Facoltativo. Quanto costano in totale i pannelli di un passo, nella valuta configurata. 0 significa non indicato, e allora non c’è ammortamento."
+        },
+        "solar_step_count": {
+          "name": "Passi aggiuntivi",
+          "description": "Numero di passi da confrontare con la produzione misurata; predefinito 4, al massimo 12 e 1000 % in totale."
+        },
         "without_solar": {
           "name": "Simula anche le capacità senza solare",
           "description": "Facoltativo. Simula anche senza pannelli solari ogni capacità della batteria dell’intervallo e del confronto dei moduli. Richiede circa il doppio del tempo."
@@ -1781,6 +1793,9 @@
       "what_if_range": {
         "name": "What-if – Confronta una gamma di dimensioni di batteria"
       },
+      "what_if_solar_steps": {
+        "name": "What-if – Confronta più pannelli solari"
+      },
       "what_if_without_solar": {
         "name": "What-if – Simula anche le capacità senza solare"
       },
@@ -1854,6 +1869,15 @@
       },
       "what_if_solar_production": {
         "name": "What-if – Produzione solare"
+      },
+      "what_if_solar_step": {
+        "name": "What-if – Produzione solare aggiuntiva per passo"
+      },
+      "what_if_solar_step_price": {
+        "name": "What-if – Prezzo per passo"
+      },
+      "what_if_solar_step_count": {
+        "name": "What-if – Passi aggiuntivi"
       },
       "what_if_practice_share": {
         "name": "What-if – Quota prevista nella pratica"
@@ -2241,6 +2265,9 @@
       "what_if_has_range": {
         "name": "Il risultato what-if ha un intervallo di capacità"
       },
+      "what_if_has_solar": {
+        "name": "Il risultato what-if ha un confronto della produzione solare"
+      },
       "what_if_has_modules": {
         "name": "Il risultato what-if ha un confronto dei moduli"
       }
@@ -2291,6 +2318,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Indica module_capacity e module_price insieme; module_count è facoltativo"
+    },
+    "what_if_solar_invalid": {
+      "message": "La produzione solare aggiuntiva per passo deve essere superiore a 0, il prezzo non può essere negativo, il numero di passi deve essere da 1 a 12 e la produzione solare totale al massimo 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "La capacità del modulo deve essere maggiore di 0 e al massimo 1000 kWh, il prezzo non deve essere negativo, e module_count deve essere da 1 a 12"

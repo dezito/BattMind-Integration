@@ -1511,6 +1511,18 @@
           "name": "Production solaire",
           "description": "Facultatif. Production solaire du scénario en pourcentage de la production mesurée. 100 correspond aux panneaux actuels, 150 à une fois et demie, 0 à aucun. Nécessite un capteur de production solaire."
         },
+        "solar_step": {
+          "name": "Production solaire supplémentaire par palier",
+          "description": "Comparaison facultative avec plus de panneaux solaires. Production solaire supplémentaire par palier en pourcentage de la production mesurée. Utilise la batterie et les réglages du scénario. Nécessite un capteur de production solaire."
+        },
+        "solar_step_price": {
+          "name": "Prix par palier",
+          "description": "Facultatif. Ce que coûtent au total les panneaux d’un palier, dans la devise configurée. 0 signifie non indiqué, il n’y a alors pas de temps de retour."
+        },
+        "solar_step_count": {
+          "name": "Paliers supplémentaires",
+          "description": "Nombre de paliers à comparer à la production mesurée; 4 par défaut, 12 au plus et 1000 % au total."
+        },
         "without_solar": {
           "name": "Simuler aussi les tailles sans solaire",
           "description": "Facultatif. Simule aussi sans panneaux solaires chaque taille de batterie de la plage et de la comparaison de modules. Prend environ deux fois plus de temps."
@@ -1781,6 +1793,9 @@
       "what_if_range": {
         "name": "What-if – Comparer une plage de tailles de batterie"
       },
+      "what_if_solar_steps": {
+        "name": "What-if – Comparer plus de panneaux solaires"
+      },
       "what_if_without_solar": {
         "name": "What-if – Simuler aussi les tailles sans solaire"
       },
@@ -1854,6 +1869,15 @@
       },
       "what_if_solar_production": {
         "name": "What-if – Production solaire"
+      },
+      "what_if_solar_step": {
+        "name": "What-if – Production solaire supplémentaire par palier"
+      },
+      "what_if_solar_step_price": {
+        "name": "What-if – Prix par palier"
+      },
+      "what_if_solar_step_count": {
+        "name": "What-if – Paliers supplémentaires"
       },
       "what_if_practice_share": {
         "name": "What-if – Part attendue en pratique"
@@ -2241,6 +2265,9 @@
       "what_if_has_range": {
         "name": "Le résultat what-if contient un intervalle de capacité"
       },
+      "what_if_has_solar": {
+        "name": "Le résultat what-if contient une comparaison de la production solaire"
+      },
       "what_if_has_modules": {
         "name": "Le résultat what-if contient une comparaison de modules"
       }
@@ -2291,6 +2318,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Fournissez module_capacity et module_price ensemble; module_count est facultatif"
+    },
+    "what_if_solar_invalid": {
+      "message": "La production solaire supplémentaire par palier doit être supérieure à 0, le prix ne doit pas être négatif, le nombre de paliers doit aller de 1 à 12 et la production solaire totale ne doit pas dépasser 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "La capacité d’un module doit être supérieure à 0 et au plus 1000 kWh, le prix doit être positif ou nul, et module_count doit aller de 1 à 12"

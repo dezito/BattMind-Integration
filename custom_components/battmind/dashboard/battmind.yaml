@@ -2654,9 +2654,6 @@ views:
               - entity: number.battmind_what_if_battery_size
                 name:
                   type: entity
-              - entity: number.battmind_what_if_solar_production
-                name:
-                  type: entity
               - entity: number.battmind_what_if_standby_power
                 name:
                   type: entity
@@ -2664,6 +2661,22 @@ views:
                 name:
                   type: entity
               - entity: number.battmind_what_if_current_battery_cost
+                name:
+                  type: entity
+              - type: divider
+              - entity: number.battmind_what_if_solar_production
+                name:
+                  type: entity
+              - entity: switch.battmind_what_if_solar_steps
+                name:
+                  type: entity
+              - entity: number.battmind_what_if_solar_step
+                name:
+                  type: entity
+              - entity: number.battmind_what_if_solar_step_price
+                name:
+                  type: entity
+              - entity: number.battmind_what_if_solar_step_count
                 name:
                   type: entity
               - type: divider
@@ -2936,7 +2949,7 @@ views:
               {% set a = sensor.attributes if sensor else {} %}
               {% set r = a.get('result') %}
               {% set v = a.get('view') %}
-              {% set reasons = {'no_recorder': '@@what_if_reason_no_recorder@@', 'no_buy_price': '@@what_if_reason_no_buy_price@@', 'history_failed': '@@what_if_reason_history_failed@@', 'range_incomplete': '@@what_if_reason_range_incomplete@@', 'range_invalid': '@@what_if_reason_range_invalid@@', 'module_incomplete': '@@what_if_reason_module_incomplete@@', 'module_invalid': '@@what_if_reason_module_invalid@@', 'invalid_inputs': '@@what_if_reason_invalid_inputs@@', 'save_failed': '@@what_if_reason_save_failed@@', 'internal_error': '@@what_if_reason_internal_error@@'} %}
+              {% set reasons = {'no_recorder': '@@what_if_reason_no_recorder@@', 'no_buy_price': '@@what_if_reason_no_buy_price@@', 'history_failed': '@@what_if_reason_history_failed@@', 'range_incomplete': '@@what_if_reason_range_incomplete@@', 'range_invalid': '@@what_if_reason_range_invalid@@', 'module_incomplete': '@@what_if_reason_module_incomplete@@', 'module_invalid': '@@what_if_reason_module_invalid@@', 'solar_invalid': '@@what_if_reason_solar_invalid@@', 'invalid_inputs': '@@what_if_reason_invalid_inputs@@', 'save_failed': '@@what_if_reason_save_failed@@', 'internal_error': '@@what_if_reason_internal_error@@'} %}
               {% if st == 'failed' -%}
               <ha-alert alert-type="error">@@what_if_dashboard_failed@@: {{ reasons.get(sa.get('reason'), sa.get('reason')) }}{% if sa.get('reason') in ['history_failed', 'save_failed', 'internal_error'] and sa.get('error') %} ({{ sa.get('error') }}){% endif %}</ha-alert>
               {%- elif st == 'stopped' -%}
@@ -3395,6 +3408,126 @@ views:
                           labels:
                             format: MMM yy
                       series: ${vars.series}
+            grid_options:
+              columns: full
+      - type: grid
+        column_span: 2
+        visibility:
+          - condition: state
+            entity: binary_sensor.battmind_what_if_has_solar
+            state: 'on'
+        cards:
+          # more solar panels: table, chart and months
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: binary_sensor.battmind_what_if_has_solar
+                state: 'on'
+            card:
+              type: vertical-stack
+              cards:
+                - type: custom:battmind-markdown-card
+                  content: |-
+                    {% macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro %}
+                    {% macro years(x) -%}{{ ('%.2f' | format(x) ~ ' @@what_if_module_years@@') if x is number else '–' }}{%- endmacro %}
+                    {% macro cap(x) -%}{{ '%.1f' | format(x) }} kWh{%- endmacro %}
+                    {% set sensor = states.sensor.battmind_what_if %}
+                    {% set a = sensor.attributes if sensor else {} %}
+                    {% set v = a.get('view') %}
+                    {% set so = v.get('solar') if v else none %}
+                    {% if so -%}
+                    ### @@what_if_solar_section@@
+
+                    **@@what_if_battery@@**: {{ cap(so.battery_size) }}{% if so.step_price is not none %} &middot; **@@what_if_solar_step_price@@**: {{ money(so.step_price) }}{% endif %}
+
+                    @@what_if_solar_note@@
+                    {% if so.status == 'missing_sell_price' %}
+
+                    <ha-alert alert-type="warning">@@what_if_module_missing_sell_price@@</ha-alert>
+                    {% elif so.status == 'missing_sell_cost' %}
+
+                    <ha-alert alert-type="warning">@@what_if_module_missing_sell_cost@@</ha-alert>
+                    {% elif so.status %}
+
+                    <ha-alert alert-type="warning">@@what_if_module_estimate_unavailable@@</ha-alert>
+                    {% endif %}
+                    {% if so.step_price is none %}
+
+                    <ha-alert alert-type="info">@@what_if_solar_no_price@@</ha-alert>
+                    {% endif %}
+
+                    | @@what_if_solar_production@@ | @@what_if_bill@@ | @@what_if_solar_saved@@ | @@what_if_solar_step_gain@@ | @@what_if_solar_step_payback@@ | @@what_if_solar_total_cost@@ | @@what_if_solar_total_gain@@ | @@what_if_solar_total_payback@@ |
+                    |:---|---:|---:|---:|---:|---:|---:|---:|
+                    {% for row in so.rows -%}
+                    | **{{ row.solar_production | round(1) | string | replace('.0', '') }} %** | {{ money(row.bill) }} | {{ money(row.saved) }} | {{ money(row.step_gain) }} | {{ years(row.step_payback_years) }} | {{ money(row.total_cost) }} | {{ money(row.total_gain) }} | {{ years(row.total_payback_years) }} |
+                    {% endfor %}
+                    {% if so.has_no_payback %}
+
+                    @@what_if_module_no_payback@@
+                    {% endif %}
+                    {% if so.estimated_hours %}
+
+                    @@what_if_module_estimate_note@@ @@what_if_module_estimated_hours@@: {{ so.estimated_hours }}.
+                    {% endif %}
+                    {%- if so.warnings.raw_current_sell_cost_hours > 0 %}<br>@@what_if_module_current_cost_warning@@ ({{ so.warnings.raw_current_sell_cost_hours }}){% endif %}
+                    {%- if so.warnings.raw_unknown_sell_cost_hours > 0 %}<br>@@what_if_module_missing_sell_cost@@ ({{ so.warnings.raw_unknown_sell_cost_hours }}){% endif %}
+                    {%- if so.warnings.tariff_estimated_hours > 0 %}<br>@@what_if_module_tariff_warning@@ ({{ so.warnings.tariff_estimated_hours }}){% endif %}
+                    {%- if so.warnings.dst_replay_resets > 0 %}<br>@@what_if_module_dst_warning@@ ({{ so.warnings.dst_replay_resets }}){% endif %}
+
+                    **@@what_if_solar_saved@@ (@@valuta@@)**
+                    {%- endif %}
+                - type: custom:battmind-template-card
+                  entities:
+                    - sensor.battmind_what_if
+                  variables:
+                    chart: |
+                      (() => {
+                        const s = states['sensor.battmind_what_if'];
+                        const v = s && s.attributes && s.attributes.view;
+                        const c = v && v.solar && v.solar.chart;
+                        const series = c ? c.series.map(x => Object.assign({ entity: 'sensor.battmind_what_if' }, x)) : [];
+                        return {
+                          days: c ? c.days : 3,
+                          series: series.length ? series : [{ entity: 'sensor.battmind_what_if', name: ' ', data_generator: 'return [];' }],
+                          apex: c ? c.apex_config : { chart: { height: '10px' }, legend: { show: false }, noData: { text: ' ' } },
+                        };
+                      })()
+                  card:
+                    type: custom:battmind-chart-card
+                    header:
+                      show: false
+                    graph_span: ${vars.chart.days + "d"}
+                    span:
+                      start: day
+                    now:
+                      show: false
+                    yaxis:
+                      - decimals: 2
+                    all_series_config:
+                      unit: ' @@valuta@@'
+                      float_precision: 2
+                      show:
+                        legend_value: false
+                        in_header: false
+                    apex_config: ${vars.chart.apex}
+                    series: ${vars.chart.series}
+                - type: custom:battmind-markdown-card
+                  content: |-
+                    {% macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro %}
+                    {% set sensor = states.sensor.battmind_what_if %}
+                    {% set a = sensor.attributes if sensor else {} %}
+                    {% set v = a.get('view') %}
+                    {% set so = v.get('solar') if v else none %}
+                    {% set mo = v.months if v else none %}
+                    {% if so and so.monthly and mo -%}
+                    **@@what_if_solar_monthly_title@@ (@@valuta@@)**
+
+                    | @@what_if_module_monthly_month@@ {% for item in so.monthly %}| {{ item.label }} {% endfor %}|
+                    |:---{% for item in so.monthly %}|---:{% endfor %}|
+                    {% for k in mo.order -%}
+                    | {{ k }} {% for item in so.monthly %}| {{ money(item.months.get(k)) }} {% endfor %}|
+                    {% endfor %}
+                    {%- endif %}
             grid_options:
               columns: full
       - type: grid

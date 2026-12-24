@@ -345,7 +345,7 @@ def test_what_if_view_has_the_layout_of_the_dev_environment() -> None:
     view = _what_if_view("en")
     assert view["max_columns"] == 4 and view["dense_section_placement"] is True
     sections = view["sections"]
-    assert [section.get("column_span", 1) for section in sections] == [4, 1, 1, 1, 1, 4, 4, 2, 2, 2, 2, 4]
+    assert [section.get("column_span", 1) for section in sections] == [4, 1, 1, 1, 1, 4, 4, 2, 2, 2, 2, 2, 4]
     assert [card["type"] for card in sections[0]["cards"]] == ["custom:battmind-heading-card", "custom:battmind-markdown-card"]
     inputs = sections[1]["cards"][0]
     assert inputs["type"] == "entities" and inputs["entities"][0]["entity"] == "number.battmind_what_if_history_days"
@@ -366,7 +366,7 @@ def test_what_if_view_has_the_layout_of_the_dev_environment() -> None:
     assert {c["state"] for cond in progress["visibility"] for c in cond["conditions"]} == {"running", "stopping"}
     assert [card["type"] for card in sections[6]["cards"]] == ["custom:battmind-heading-card"] and sections[6]["cards"][0]["heading"] == "Results"
 
-    # the status and the result with the monthly chart, then the module comparison, the capacity interval and the rules table
+    # the status and the result with the monthly chart, then the modules, the solar production, the capacity interval and the rules table
     result = sections[7]["cards"]
     assert [card["type"] for card in result] == ["custom:battmind-markdown-card", "conditional"]
     assert "█" not in result[0]["content"]  # the bar is in its own card
@@ -376,11 +376,13 @@ def test_what_if_view_has_the_layout_of_the_dev_environment() -> None:
         return {c["entity"] for node in walk(section) if node.get("type") == "conditional" for c in node["conditions"]}
 
     assert conditions(sections[8]) == {"binary_sensor.battmind_what_if_has_modules", "binary_sensor.battmind_what_if_has_months"}
-    assert conditions(sections[9]) == {"binary_sensor.battmind_what_if_has_range", "binary_sensor.battmind_what_if_has_months"}
-    assert "v.rules" in sections[10]["cards"][0]["content"]
+    assert conditions(sections[9]) == {"binary_sensor.battmind_what_if_has_solar"}
+    assert conditions(sections[10]) == {"binary_sensor.battmind_what_if_has_range", "binary_sensor.battmind_what_if_has_months"}
+    assert "v.rules" in sections[11]["cards"][0]["content"]
     # a section that only holds a part of the result is hidden until the result has that part
-    assert [section["visibility"][0]["entity"] for section in sections[8:11]] == [
-        "binary_sensor.battmind_what_if_has_modules", "binary_sensor.battmind_what_if_has_range", "sensor.battmind_what_if",
+    assert [section["visibility"][0]["entity"] for section in sections[8:12]] == [
+        "binary_sensor.battmind_what_if_has_modules", "binary_sensor.battmind_what_if_has_solar",
+        "binary_sensor.battmind_what_if_has_range", "sensor.battmind_what_if",
     ]
     # no card option was lost in the layout: nothing in the view is empty (null)
     assert [node for node in walk(view) for value in node.values() if value is None] == []

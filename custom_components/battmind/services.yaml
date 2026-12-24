@@ -59,6 +59,33 @@ what_if:
           step: 1
           unit_of_measurement: "%"
           mode: box
+    solar_step:
+      name: Extra solar production per step
+      description: Optional comparison of more solar panels. Extra solar production per step in percent of the measured production. Uses the scenario's battery and settings. Needs a solar production sensor.
+      selector:
+        number:
+          min: 1
+          max: 900
+          step: 1
+          unit_of_measurement: "%"
+          mode: box
+    solar_step_price:
+      name: Price per step
+      description: Optional. What the panels of one step cost in total, in the configured currency. 0 means not entered, then there is no payback.
+      selector:
+        number:
+          min: 0
+          step: 0.01
+          mode: box
+    solar_step_count:
+      name: Extra steps
+      description: Number of steps to compare with the measured production; defaults to 4 and is limited to 12, and to 1000 % in total.
+      selector:
+        number:
+          min: 1
+          max: 12
+          step: 1
+          mode: box
     without_solar:
       name: Also simulate the sizes without solar
       description: Optional. Also simulates every battery size of the range and the module comparison without solar panels. Takes about twice as long.

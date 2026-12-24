@@ -1478,6 +1478,9 @@
         "current_battery_cost": {"name": "Current battery cost", "description": "Optional: what the current battery cost in total, with inverter and installation. Without the module comparison it gives the payback of the current battery; with it, it replaces the price calculated from the module price (needs a module price above 0). 0 means not entered."},
         "standby_power": {"name": "Battery standby power", "description": "Optional. Constant power in W the battery system uses around the clock. Added to the bill of every setup with a battery; the plan does not take it into account. 0 means not included."},
         "solar_production": {"name": "Solar production", "description": "Optional. The scenario's solar production in percent of the measured production. 100 is the current solar panels, 150 half as much again, 0 none. Needs a solar production sensor."},
+        "solar_step": {"name": "Extra solar production per step", "description": "Optional comparison of more solar panels. Extra solar production per step in percent of the measured production. Uses the scenario's battery and settings. Needs a solar production sensor."},
+        "solar_step_price": {"name": "Price per step", "description": "Optional. What the panels of one step cost in total, in the configured currency. 0 means not entered, then there is no payback."},
+        "solar_step_count": {"name": "Extra steps", "description": "Number of steps to compare with the measured production; defaults to 4 and is limited to 12, and to 1000 % in total."},
         "without_solar": {"name": "Also simulate the sizes without solar", "description": "Optional. Also simulates every battery size of the range and the module comparison without solar panels. Takes about twice as long."},
         "practice_share": {"name": "Share expected in practice", "description": "Optional. Percent of the simulated gain you expect in practice. Only used by the What-if tab, which shows it next to the result; the response is unchanged. 0 means not entered."},
         "module_count": {"name": "Additional battery modules", "description": "Number of whole modules after the current-capacity baseline; defaults to 5 and is limited to 12."},
@@ -1640,6 +1643,9 @@
       "what_if_range": {
         "name": "What-if – Compare a range of battery sizes"
       },
+      "what_if_solar_steps": {
+        "name": "What-if – Compare more solar panels"
+      },
       "what_if_without_solar": {
         "name": "What-if – Also simulate the sizes without solar"
       },
@@ -1713,6 +1719,15 @@
       },
       "what_if_solar_production": {
         "name": "What-if – Solar production"
+      },
+      "what_if_solar_step": {
+        "name": "What-if – Extra solar production per step"
+      },
+      "what_if_solar_step_price": {
+        "name": "What-if – Price per step"
+      },
+      "what_if_solar_step_count": {
+        "name": "What-if – Extra steps"
       },
       "what_if_practice_share": {
         "name": "What-if – Share expected in practice"
@@ -2100,6 +2115,9 @@
       "what_if_has_range": {
         "name": "What-if result has a capacity interval"
       },
+      "what_if_has_solar": {
+        "name": "What-if result has a solar production comparison"
+      },
       "what_if_has_modules": {
         "name": "What-if result has a module comparison"
       }
@@ -2150,6 +2168,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Provide module_capacity and module_price together; module_count is optional"
+    },
+    "what_if_solar_invalid": {
+      "message": "The extra solar production per step must be above 0, the price must not be negative, the number of steps must be from 1 to 12 and the total solar production at most 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "Module capacity must be greater than 0 and no more than 1000 kWh, price must be non-negative, and module_count must be from 1 to 12"

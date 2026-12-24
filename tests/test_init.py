@@ -25,6 +25,7 @@ from custom_components.battmind import (
     _async_run_after_home_assistant_started,
     _what_if_notification,
     _what_if_range_values,
+    _what_if_solar_options,
 )
 from custom_components.battmind.const import (
     DOMAIN,
@@ -81,6 +82,21 @@ def test_what_if_capacity_range_validation_preserves_exact_values() -> None:
     ):
         with pytest.raises(ServiceValidationError):
             _what_if_range_values(data)
+
+
+def test_what_if_solar_options_need_a_step_and_stay_within_the_limits() -> None:
+    assert _what_if_solar_options({"solar_production": 150.0}) is None
+    assert _what_if_solar_options({"solar_step": 25}) == {"step": 25.0, "price": 0.0, "count": 4}
+    assert _what_if_solar_options({"solar_step": 75, "solar_step_price": 9000, "solar_step_count": 12}) == {
+        "step": 75.0, "price": 9000.0, "count": 12,
+    }
+    for data in (
+        {"solar_step_price": 9000}, {"solar_step": 0}, {"solar_step": float("nan")}, {"solar_step": 25, "solar_step_price": -1},
+        {"solar_step": 25, "solar_step_count": 13}, {"solar_step": 25, "solar_step_count": 0}, {"solar_step": 76, "solar_step_count": 12},
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            _what_if_solar_options(data)
+        assert error.value.translation_key == "what_if_solar_invalid"
 
 
 def test_what_if_new_service_fields_have_entity_names_and_descriptions() -> None:
@@ -156,7 +172,7 @@ def test_what_if_fields_are_translated_with_the_setting_names_in_every_language(
             assert service_fields[key]["name"] == translations["entity"][platform][key]["name"], (path.name, key)
         assert {
             "what_if_range_incomplete", "what_if_range_invalid",
-            "what_if_module_incomplete", "what_if_module_invalid",
+            "what_if_module_incomplete", "what_if_module_invalid", "what_if_solar_invalid",
         } <= set(translations["exceptions"])
 
 
@@ -306,13 +322,15 @@ async def test_what_if_reads_statistics_and_raw_recorder_history(
     coordinator._async_run_what_if_job = AsyncMock(return_value=JobResult(value={}))
 
     with patch("homeassistant.components.recorder.get_instance", return_value=recorder):
-        await coordinator.async_what_if({}, 1, capacity_range=[0, 5], standby_power=50.0, without_solar=True)
+        await coordinator.async_what_if({}, 1, capacity_range=[0, 5], standby_power=50.0, without_solar=True,
+                                        solar_comparison={"step": 25.0, "price": 0.0, "count": 4})
 
     assert recorder.async_add_executor_job.await_count == 3
     data, overrides = coordinator._async_run_what_if_job.await_args.args
     assert coordinator._async_run_what_if_job.await_args.kwargs["capacity_range"] == [0, 5]
     assert coordinator._async_run_what_if_job.await_args.kwargs["standby_power"] == 50.0
     assert coordinator._async_run_what_if_job.await_args.kwargs["without_solar"] is True
+    assert coordinator._async_run_what_if_job.await_args.kwargs["solar_comparison"] == {"step": 25.0, "price": 0.0, "count": 4}
     assert "current_battery_cost" not in coordinator._async_run_what_if_job.await_args.kwargs
     assert "stats" in data
     assert "long_term_statistics_timestamps" in data

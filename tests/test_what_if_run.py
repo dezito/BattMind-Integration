@@ -655,6 +655,26 @@ async def test_service_accepts_optional_module_comparison(hass, loaded_entry):
     }
 
 
+async def test_service_passes_the_solar_comparison_and_never_as_an_override(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value={"solar_comparison": {"rows": []}}))
+    data = {"config_entry_id": loaded_entry.entry_id, "solar_production": 150}
+    with (
+        patch("custom_components.battmind.persistent_notification.async_create"),
+        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+    ):
+        await hass.services.async_call(
+            DOMAIN, "what_if", {**data, "solar_step": 25, "solar_step_price": 9000, "solar_step_count": 3}, blocking=True, return_response=True,
+        )
+        call = coordinator.async_what_if.call_args
+        assert call.args[:2] == ({"solar_production": 150.0}, 365)
+        assert call.kwargs == {"solar_comparison": {"step": 25.0, "price": 9000.0, "count": 3}}
+        coordinator.async_what_if.reset_mock()
+        with pytest.raises(HomeAssistantError):  # a price without a step
+            await hass.services.async_call(DOMAIN, "what_if", {**data, "solar_step_price": 9000}, blocking=True, return_response=True)
+    coordinator.async_what_if.assert_not_called()
+
+
 async def test_service_passes_the_current_battery_cost_to_the_module_comparison(hass, loaded_entry):
     coordinator = loaded_entry.runtime_data
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value={"module_comparison": {"rows": []}}))
@@ -1266,12 +1286,75 @@ async def test_the_solar_inputs_are_sent_only_when_they_change_something(hass, l
     await run(hass)
     call = coordinator.async_what_if.call_args
     assert call.args[0]["solar_production"] == 150.0 and "without_solar" not in call.args[0]
-    assert call.kwargs["without_solar"] is True
+    assert call.kwargs["without_solar"] is True and "solar_comparison" not in call.kwargs
+    # the comparison of more solar panels: only with its switch on, and never an override of the scenario
+    await set_number(hass, "what_if_solar_step", 50)
+    await set_number(hass, "what_if_solar_step_price", 9000)
+    await set_number(hass, "what_if_solar_step_count", 3)
+    assert "solar_step" not in coordinator.what_if_request()
+    await switch(hass, "what_if_solar_steps", True)
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value=simulation()))
+    await run(hass)
+    call = coordinator.async_what_if.call_args
+    assert call.kwargs["solar_comparison"] == {"step": 50.0, "price": 9000.0, "count": 3}
+    assert not any(key.startswith("solar_step") for key in call.args[0])
+    # more than 1000 % in total is refused with a reason, before anything runs
+    await set_number(hass, "what_if_solar_step", 400)
+    await run(hass)
+    assert status(hass).state == "failed" and status(hass).attributes["reason"] == "solar_invalid"
+    text = "\n".join(_render(hass, content) for content in _what_if_markdown(coordinator))
+    assert DA_TEXTS["what_if_reason_solar_invalid"] in text
     # without a production sensor the inputs are hidden, so a value left in them is not used
     entity_ids["production_entity_id"] = ""
-    assert not {"solar_production", "without_solar"} & set(coordinator.what_if_request())
+    assert not {"solar_production", "without_solar", "solar_step"} & set(coordinator.what_if_request())
     shown = render_dashboard(coordinator.config, PREFIX, currency="DKK")
     assert "what_if_solar_production\n" not in shown and "what_if_without_solar\n" not in shown
+    assert "what_if_solar_step" not in shown
+
+
+async def test_the_solar_comparison_has_its_own_section(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    cards = _what_if_markdown(coordinator)
+
+    def gains(gain, years) -> dict:
+        return {"annual_gain": gain, "payback_years": years}
+
+    months = ["2026-01", "2026-02", "2026-03", "2026-04"]
+    comparison = {
+        "battery_size": 20.0, "step": 25.0, "price": 4000.0, "count": 1,
+        "annual": {"method": "estimated", "status_reason": None, "provenance": {"estimated_hours": 100}, "rows": [
+            {"module_count": 0, "cumulative_vs_baseline": gains(0.0, None), "marginal_vs_previous": gains(None, None)},
+            {"module_count": 1, "cumulative_vs_baseline": gains(400.0, 10.0), "marginal_vs_previous": gains(400.0, 10.0)},
+        ]},
+        "warnings": {"dst_replay_resets": 2, "raw_unknown_sell_cost_hours": 7},
+        "rows": [
+            {"steps": 0, "solar_production": 100.0, "bill": 850.0, "saved": 0.0, "months": {key: 0.0 for key in months}},
+            {"steps": 1, "solar_production": 125.0, "bill": 725.0, "saved": 125.0, "months": {key: 31.25 for key in months}},
+        ],
+    }
+
+    async def rendered(value) -> str:
+        coordinator.async_what_if = AsyncMock(return_value=JobResult(value=value))
+        await run(hass)
+        return "\n".join(_render(hass, content) for content in cards)
+
+    text = await rendered(simulation(solar_comparison=comparison))
+    assert hass.states.get(f"binary_sensor.{PREFIX}_what_if_has_solar").state == "on"
+    assert f"### {DA_TEXTS['what_if_solar_section']}" in text
+    assert "| **100 %** | 850.00 kr | – | – | – | – | – | – |" in text
+    assert "| **125 %** | 725.00 kr | 125.00 kr | 400.00 kr | 10.00 år | 4000.00 kr | 400.00 kr | 10.00 år |" in text
+    assert "| 2026-02 | 31.25 kr |" in text and "antal nulstillinger (2)" in text and "Estimerede timer: 100." in text
+    assert f"{DA_TEXTS['what_if_module_missing_sell_cost']} (7)" in text
+    assert DA_TEXTS["what_if_solar_no_price"] not in text and "None" not in text and "Undefined" not in text
+    # the table is followed by a blank line, so the text below it is not a row
+    table = text[text.index("| **125 %**"):].split("\n")
+    assert table[1].strip() == ""
+
+    text = await rendered(simulation(solar_comparison={**comparison, "price": 0.0}))
+    assert DA_TEXTS["what_if_solar_no_price"] in text and "0.00 år" not in text
+    text = await rendered(simulation())
+    assert DA_TEXTS["what_if_solar_section"] not in text
+    assert hass.states.get(f"binary_sensor.{PREFIX}_what_if_has_solar").state == "off"
 
 
 async def test_the_module_table_shows_the_basis_of_the_payback(hass, loaded_entry):

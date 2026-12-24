@@ -1511,6 +1511,18 @@
           "name": "Solproduktion",
           "description": "Valfritt. Scenariots solproduktion i procent av den uppmätta. 100 är de nuvarande solcellerna, 150 en och en halv gång så mycket, 0 inga. Kräver en solproduktionssensor."
         },
+        "solar_step": {
+          "name": "Extra solproduktion per steg",
+          "description": "Valfri jämförelse av en större solcellsanläggning. Extra solproduktion per steg i procent av den uppmätta. Använder scenariots batteri och inställningar. Kräver en sensor för solproduktion."
+        },
+        "solar_step_price": {
+          "name": "Pris per steg",
+          "description": "Valfritt. Vad panelerna i ett steg kostar totalt, i den konfigurerade valutan. 0 betyder inte angivet, då finns ingen återbetalning."
+        },
+        "solar_step_count": {
+          "name": "Extra steg",
+          "description": "Antal steg som jämförs med den uppmätta produktionen; standard är 4, högst 12 och högst 1000 % totalt."
+        },
         "without_solar": {
           "name": "Simulera även storlekarna utan solceller",
           "description": "Valfritt. Simulerar även varje batteristorlek i intervallet och moduljämförelsen utan solceller. Tar ungefär dubbelt så lång tid."
@@ -1781,6 +1793,9 @@
       "what_if_range": {
         "name": "What-if – Jämför ett intervall av batteristorlekar"
       },
+      "what_if_solar_steps": {
+        "name": "What-if – Jämför en större solcellsanläggning"
+      },
       "what_if_without_solar": {
         "name": "What-if – Simulera även storlekarna utan solceller"
       },
@@ -1854,6 +1869,15 @@
       },
       "what_if_solar_production": {
         "name": "What-if – Solproduktion"
+      },
+      "what_if_solar_step": {
+        "name": "What-if – Extra solproduktion per steg"
+      },
+      "what_if_solar_step_price": {
+        "name": "What-if – Pris per steg"
+      },
+      "what_if_solar_step_count": {
+        "name": "What-if – Extra steg"
       },
       "what_if_practice_share": {
         "name": "What-if – Andel förväntad i praktiken"
@@ -2241,6 +2265,9 @@
       "what_if_has_range": {
         "name": "What-if-resultatet har ett kapacitetsintervall"
       },
+      "what_if_has_solar": {
+        "name": "What-if-resultatet har en jämförelse av solproduktion"
+      },
       "what_if_has_modules": {
         "name": "What-if-resultatet har en moduljämförelse"
       }
@@ -2291,6 +2318,9 @@
     },
     "what_if_module_incomplete": {
       "message": "Ange module_capacity och module_price tillsammans; module_count är valfri"
+    },
+    "what_if_solar_invalid": {
+      "message": "Den extra solproduktionen per steg måste vara över 0, priset får inte vara negativt, antalet steg måste vara från 1 till 12 och den totala solproduktionen högst 1000 % (solar_step, solar_step_price, solar_step_count)"
     },
     "what_if_module_invalid": {
       "message": "Modulkapaciteten måste vara större än 0 och högst 1000 kWh, priset får inte vara negativt och module_count måste vara från 1 till 12"

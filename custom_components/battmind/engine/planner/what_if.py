@@ -519,7 +519,7 @@ class WhatIf:
     def what_if(
         self, data: dict, overrides: dict, progress=None, capacity_range: list[float] | None = None,
         cancel_check=None, module_comparison: dict | None = None, live: dict | None = None, standby_power: float = 0.0,
-        current_battery_cost: float = 0.0, without_solar: bool = False,
+        current_battery_cost: float = 0.0, without_solar: bool = False, solar_comparison: dict | None = None,
     ) -> dict:
         """Compare battery assumptions against historical hourly statistics.
 
@@ -527,6 +527,8 @@ class WhatIf:
         every PROGRESS_INTERVAL seconds with {"percent", "step", "steps", "hours", "total_hours"}.
         overrides may have solar_production: the scenario's production in % of the measured one (100 = as measured).
         without_solar: also replay every battery size of the range and the modules without solar panels.
+        solar_comparison: {"step", "price", "count"}: also replay the scenario with 1 to count steps of step % more solar
+        production than measured, each step at this price (0 = not entered).
         live: what_if_live_inputs() of the live engine. Without it the values come from this engine's own databases,
         which is only right on the live engine; an engine that runs the what-if on its own thread must be given it.
         """
@@ -760,9 +762,21 @@ class WhatIf:
             raise ValueError("Invalid solar production")
         if scenario_solar != 1.0 and not solar_id:
             raise ValueError("The solar production can only be changed with a solar production sensor")
+        solar_steps: list[float] = []  # the production of each row of the solar comparison in %, the first is as measured
+        if solar_comparison is not None:
+            solar_step, solar_price = float(solar_comparison["step"]), float(solar_comparison["price"])
+            solar_count = int(solar_comparison["count"])
+            if (
+                not math.isfinite(solar_step) or solar_step <= 0 or not math.isfinite(solar_price) or solar_price < 0
+                or not 1 <= solar_count <= 12 or 100.0 + solar_count * solar_step > 1000
+            ):
+                raise ValueError("Invalid solar production comparison")
+            if not solar_id:
+                raise ValueError("The solar production can only be compared with a solar production sensor")
+            solar_steps = [100.0 + index * solar_step for index in range(solar_count + 1)]
         hours = solar_hours(1.0)
         hours_by_solar = {1.0: hours}
-        for share in (scenario_solar, *((0.0,) if solar_id else ())):
+        for share in (scenario_solar, *((0.0,) if solar_id else ()), *(production / 100.0 for production in solar_steps)):
             if share not in hours_by_solar:
                 hours_by_solar[share] = solar_hours(share)
 
@@ -852,6 +866,11 @@ class WhatIf:
                     add_case(module_config, module_settings, module_start_level, scenario_solar),
                     add_case(module_config, module_settings, module_start_level, 0.0) if sizes_alone else None,
                 ))
+        # the scenario's battery and settings with more solar panels
+        solar_cases = [
+            (production, add_case(scenario_config, scenario_settings, start_level, production / 100.0))
+            for production in solar_steps
+        ]
         steps = len(cases)
         # the first plan is reported at once: the history is loaded and the simulation runs
         last_report = [-PROGRESS_INTERVAL]
@@ -1055,6 +1074,60 @@ class WhatIf:
             # what the user paid for the current battery: only used by the payback of the view
             if module_comparison.get("current_battery_cost") is not None:
                 module_result["current_battery_cost"] = float(module_comparison["current_battery_cost"])
+        solar_result = None
+        if solar_cases:
+            measured_case = calculated[solar_cases[0][1]]
+            missing_price = not sell_price_history_available or sell_from_buy_sensor
+            solar_rows, annual_cases = [], []
+            for index, (production, case) in enumerate(solar_cases):
+                bill = calculated[case]["with"]["bill"]
+                saved = round(measured_case["with"]["bill"] - bill, 2)
+                # The "profit" of a step is what its net bill is lower than with the measured production, in total and per
+                # month. No wear here: it is a real cost of the battery that the price of solar panels does not cover, so
+                # it stays in the bill (unlike the payback of a battery).
+                months = {
+                    key: {
+                        "hours": month["hours"],
+                        "profit": round(measured_case["months"][key]["bill"] - month["bill"], 2),
+                        "bill": month["bill"],
+                    }
+                    for key, month in calculated[case]["months"].items()
+                }
+                annual_cases.append((index, production, months, saved))
+                solar_rows.append({
+                    "steps": index,
+                    "solar_production": round(production, 2),
+                    "bill": bill,
+                    "saved": saved,
+                    "months": {key: month["profit"] for key, month in months.items()},
+                })
+            solar_annualization = _module_annualization(
+                timestamps, data.get("requested_period"), tz, missing_sell_price=missing_price,
+                missing_sell_cost=raw_unknown_cost_hours > 0,
+            )
+            solar_annual = _module_annual_estimate(
+                data.get("requested_period"), tz, timestamps, annual_cases, solar_annualization, solar_price,
+                missing_sell_price=missing_price, missing_sell_cost=raw_unknown_cost_hours > 0,
+            )
+            if solar_price == 0:  # not entered (unlike a module price of 0): no cost and never a payback of 0 years
+                for row in solar_annual["rows"]:
+                    row["cumulative_cost"] = None
+                    for key in ("cumulative_vs_baseline", "marginal_vs_previous"):
+                        row[key].update(payback_years=None, payback_before_wear_years=None)
+            solar_result = {
+                "battery_size": calculated[solar_cases[0][1]]["config"].battery_size,
+                "step": solar_step,
+                "price": solar_price,
+                "count": solar_count,
+                "annual": solar_annual,
+                "warnings": {
+                    "dst_replay_resets": _module_dst_resets(timestamps, tz),
+                    "tariff_estimated_hours": tariff_estimated_hours,
+                    "raw_current_sell_cost_hours": raw_current_cost_hours,
+                    "raw_unknown_sell_cost_hours": raw_unknown_cost_hours,
+                },
+                "rows": solar_rows,
+            }
         # the payback of the current battery on its own: with the module comparison its table has it
         payback_result = None
         current_size = calculated[current_case]["config"].battery_size
@@ -1130,6 +1203,8 @@ class WhatIf:
             result["range"] = range_results
         if module_result is not None:
             result["module_comparison"] = module_result
+        if solar_result is not None:
+            result["solar_comparison"] = solar_result
         if payback_result is not None:
             result["current_payback"] = payback_result
         return result
