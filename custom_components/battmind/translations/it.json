@@ -1507,6 +1507,14 @@
           "name": "Potenza standby della batteria",
           "description": "Facoltativo. Potenza costante in W che il sistema a batteria usa tutto il giorno. Aggiunta alla bolletta di ogni configurazione con una batteria; il piano non la considera. 0 significa non incluso."
         },
+        "solar_production": {
+          "name": "Produzione solare",
+          "description": "Facoltativo. Produzione solare dello scenario in percentuale di quella misurata. 100 sono i pannelli attuali, 150 una volta e mezza, 0 nessuno. Richiede un sensore di produzione solare."
+        },
+        "without_solar": {
+          "name": "Simula anche le capacità senza solare",
+          "description": "Facoltativo. Simula anche senza pannelli solari ogni capacità della batteria dell’intervallo e del confronto dei moduli. Richiede circa il doppio del tempo."
+        },
         "practice_share": {
           "name": "Quota prevista nella pratica",
           "description": "Facoltativo. Percentuale del guadagno simulato che ti aspetti nella pratica. Usata solo dalla scheda What-if, che la mostra accanto al risultato; la risposta non cambia. 0 significa non inserito."
@@ -1773,6 +1781,9 @@
       "what_if_range": {
         "name": "What-if – Confronta una gamma di dimensioni di batteria"
       },
+      "what_if_without_solar": {
+        "name": "What-if – Simula anche le capacità senza solare"
+      },
       "what_if_modules": {
         "name": "What-if – Confronta i moduli della batteria"
       }
@@ -1840,6 +1851,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Prezzo per modulo"
+      },
+      "what_if_solar_production": {
+        "name": "What-if – Produzione solare"
       },
       "what_if_practice_share": {
         "name": "What-if – Quota prevista nella pratica"

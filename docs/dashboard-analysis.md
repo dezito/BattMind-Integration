@@ -779,7 +779,8 @@ The **What-if** tab runs the [What-if simulator](what-if-simulator.md) from enti
 cards. A short note on current versus scenario and a **Read more** explain the controls. The
 controls come first: the inputs, and the scenario rules in the same sections as on the Settings tab
 (Control, Profit requirements, Charging, Discharging, Selling and Solar). Under the **Results** heading
-follow the status and result with the monthly chart, the module comparison, the capacity interval and the
+follow the status and result with the net bill
+[with and without solar and battery](what-if-simulator.md#with-and-without-solar-and-battery) and the monthly chart, the module comparison, the capacity interval and the
 rules table; the last three are hidden until the result has that part. The charts of a battery size,
 the profit per added kWh and the payback show their values when you hover over them. A
 link at the bottom opens **Settings → Developer tools → Actions** with the **battmind.what_if** action
@@ -788,11 +789,13 @@ preselected (requires an administrator) for the settings the tab does not have.
 Current is an estimate assuming the current setup throughout the historical period, not the actual
 historical result. Focus on the difference between current and scenario; it too is an estimate.
 
-- **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, *Battery standby power* (optional, W: added
+- **Inputs:** *What-if – History (days)*, *Battery size (kWh)*, *Solar production* (%, the scenario's in percent of
+  the measured; only with a solar production sensor), *Battery standby power* (optional, W: added
   to the bill of every setup with a battery), *Share expected in practice* (optional, %), *Price of current battery* (optional:
   what your current battery cost in total, with inverter and installation), the switch **Compare a range of battery
   sizes** with *From*, *To* and *Step*, and the switch **Compare battery modules** with *Module capacity*,
-  *Price per module* and *Additional modules*. The two switches decide whether the range and the module
+  *Price per module* and *Additional modules*. The switch **Also simulate the sizes without solar** (only with a solar
+  production sensor) adds what each of those sizes saves without solar panels. The first two switches decide whether the range and the module
   entities are used; a range has at most 12 sizes. The switch **Run simulation** starts a calculation (one at a time) when it is
   turned on and requests cancellation when it is turned off, and the status entity shows *idle*, *running*, *stopping*,
   *stopped* or *failed*. Only these entities and the scenario entities below are used by a new

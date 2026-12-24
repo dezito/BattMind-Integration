@@ -1507,6 +1507,14 @@
           "name": "Batteriets standbyförbrukning",
           "description": "Valfritt. Konstant effekt i W som batterisystemet använder dygnet runt. Läggs till i kalkylen för varje installation med batteri; planen tar inte hänsyn till den. 0 betyder inte inkluderat."
         },
+        "solar_production": {
+          "name": "Solproduktion",
+          "description": "Valfritt. Scenariots solproduktion i procent av den uppmätta. 100 är de nuvarande solcellerna, 150 en och en halv gång så mycket, 0 inga. Kräver en solproduktionssensor."
+        },
+        "without_solar": {
+          "name": "Simulera även storlekarna utan solceller",
+          "description": "Valfritt. Simulerar även varje batteristorlek i intervallet och moduljämförelsen utan solceller. Tar ungefär dubbelt så lång tid."
+        },
         "practice_share": {
           "name": "Andel förväntad i praktiken",
           "description": "Valfritt. Procent av den simulerade vinsten som du förväntar dig i praktiken. Används bara av fliken What-if, som visar den bredvid resultatet; svaret är oförändrat. 0 betyder inte angivet."
@@ -1773,6 +1781,9 @@
       "what_if_range": {
         "name": "What-if – Jämför ett intervall av batteristorlekar"
       },
+      "what_if_without_solar": {
+        "name": "What-if – Simulera även storlekarna utan solceller"
+      },
       "what_if_modules": {
         "name": "What-if – Jämför batterimoduler"
       }
@@ -1840,6 +1851,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Pris per modul"
+      },
+      "what_if_solar_production": {
+        "name": "What-if – Solproduktion"
       },
       "what_if_practice_share": {
         "name": "What-if – Andel förväntad i praktiken"

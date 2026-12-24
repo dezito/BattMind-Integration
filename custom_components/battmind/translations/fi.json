@@ -1507,6 +1507,14 @@
           "name": "Akun valmiustilan teho",
           "description": "Valinnainen. Vakioteho wateina, jonka akkujärjestelmä käyttää ympäri vuorokauden. Lisätään jokaisen akulla varustetun järjestelmän laskuun; suunnitelma ei ota sitä huomioon. 0 tarkoittaa, ettei sitä ole mukana."
         },
+        "solar_production": {
+          "name": "Aurinkotuotanto",
+          "description": "Valinnainen. Skenaarion aurinkotuotanto prosentteina mitatusta. 100 on nykyiset paneelit, 150 puolitoistakertainen, 0 ei paneeleja. Vaatii aurinkotuotannon anturin."
+        },
+        "without_solar": {
+          "name": "Simuloi koot myös ilman aurinkoa",
+          "description": "Valinnainen. Simuloi myös ilman aurinkopaneeleja jokaisen akkukoon välillä ja moduulivertailussa. Kestää noin kaksi kertaa niin kauan."
+        },
         "practice_share": {
           "name": "Käytännössä odotettu osuus",
           "description": "Valinnainen. Prosenttiosuus simuloidusta hyödystä, jonka odotat käytännössä. Käytetään vain Mitä jos -välilehdellä, joka näyttää sen tuloksen vieressä; vastaus ei muutu. 0 tarkoittaa, ettei sitä ole syötetty."
@@ -1773,6 +1781,9 @@
       "what_if_range": {
         "name": "Mitä jos – Vertaa akkukokojen vaihteluväliä"
       },
+      "what_if_without_solar": {
+        "name": "Mitä jos – Simuloi koot myös ilman aurinkoa"
+      },
       "what_if_modules": {
         "name": "Mitä jos – Vertaa akkumoduuleja"
       }
@@ -1840,6 +1851,9 @@
       },
       "what_if_module_price": {
         "name": "Mitä jos – Hinta moduulia kohden"
+      },
+      "what_if_solar_production": {
+        "name": "Mitä jos – Aurinkotuotanto"
       },
       "what_if_practice_share": {
         "name": "Mitä jos – Käytännössä odotettu osuus"

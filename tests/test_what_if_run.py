@@ -698,6 +698,22 @@ async def test_service_passes_the_standby_power_beside_the_overrides(hass, loade
             )
 
 
+async def test_service_passes_the_solar_production_as_an_override_and_the_sizes_without_solar_beside_it(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value={}))
+    data = {"config_entry_id": loaded_entry.entry_id, "solar_production": 150, "without_solar": True}
+    with (
+        patch("custom_components.battmind.persistent_notification.async_create"),
+        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+    ):
+        await hass.services.async_call(DOMAIN, "what_if", data, blocking=True, return_response=True)
+    assert coordinator.async_what_if.call_args.args[:2] == ({"solar_production": 150.0}, 365)
+    assert coordinator.async_what_if.call_args.kwargs["without_solar"] is True
+    for invalid in (-1, 1001):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(DOMAIN, "what_if", {**data, "solar_production": invalid}, blocking=True, return_response=True)
+
+
 async def test_stop_does_not_target_the_ordinary_service(hass, loaded_entry):
     entered, release = asyncio.Event(), asyncio.Event()
 
@@ -1190,6 +1206,72 @@ async def test_the_markdown_cards_render_the_published_result_and_status(hass, l
     await run(hass)
     rendered = "\n".join(_render(hass, content) for content in cards)
     assert "Sammenligningen kræver Home Assistants historik (Recorder)" in rendered
+
+
+async def test_the_cards_show_the_cases_with_and_without_solar_and_battery(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    cards = _what_if_markdown(coordinator)
+    cases = {"neither": 1000.0, "solar_only": 700.0, "battery_only": 910.0, "both": 555.0}
+    comparison = module_comparison()
+    for index, row in enumerate(comparison["rows"]):
+        row.update(saved_total=400.0 + index, battery_only_saved=80.0 + index)
+    sim = simulation(solar_battery={"current": cases, "scenario": cases}, module_comparison=comparison, range=[
+        {"battery_size": 10.0, "profit": 100.0, "bill": 900.0, "saved_total": 345.0, "battery_only_saved": 67.0},
+    ])
+    sim["assumptions"] = {**sim["assumptions"], "solar_production": 150.0, "sell_price_from_buy_sensor": True}
+    sim["standby"] = {"power": 50.0, "kwh": 438.0, "cost": 700.0, "scenario_cost": 650.0}
+
+    async def rendered(value) -> str:
+        coordinator.async_what_if = AsyncMock(return_value=JobResult(value=value))
+        await run(hass)
+        return "\n".join(_render(hass, content) for content in cards)
+
+    text = await rendered(sim)
+    assert "| Uden sol og batteri | 1000.00 kr | – | 1000.00 kr | – |" in text
+    assert "| 🔋 Kun batteri | 910.00 kr | 90.00 kr | 910.00 kr | 90.00 kr |" in text
+    assert "Solproduktion (%): 150." in text and "700.00 kr (Scenarie: 650.00 kr)" in text
+    assert DA_TEXTS["what_if_sell_from_buy"] in text
+    for value in ("345.00 kr", "67.00 kr", "402.00 kr", "82.00 kr"):
+        assert f"| {value} |" in text, value
+    # every table row has as many cells as its header
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("|:---"):
+            cells = line.count("|")
+            assert lines[index - 1].count("|") == cells, lines[index - 1]
+            for row in lines[index + 1:]:
+                if not row.startswith("|"):
+                    break
+                assert row.count("|") == cells, row
+    assert "None" not in text and "Undefined" not in text
+
+    # a result saved before the cases existed has none of it
+    old = await rendered(simulation(range=[{"battery_size": 10.0, "profit": 100.0, "bill": 900.0}]))
+    assert "| 🔋 Kun batteri" not in old and DA_TEXTS["what_if_cases_note"] not in old and DA_TEXTS["what_if_solar_changed"] not in old
+    assert f"{DA_TEXTS['what_if_saved_neither']} |" not in old and DA_TEXTS["what_if_sell_from_buy"] not in old
+
+
+async def test_the_solar_inputs_are_sent_only_when_they_change_something(hass, loaded_entry):
+    coordinator = loaded_entry.runtime_data
+    entity_ids = coordinator.config["solar"]["entity_ids"]
+    entity_ids["production_entity_id"] = "sensor.solar_production"
+    assert not {"solar_production", "without_solar"} & set(coordinator.what_if_request())
+    await set_number(hass, "what_if_solar_production", 150)
+    await switch(hass, "what_if_without_solar", True)
+    data = coordinator.what_if_request()
+    assert data["solar_production"] == 150.0 and "without_solar" not in data  # no sizes to compare
+    await switch(hass, "what_if_range", True)
+    assert coordinator.what_if_request()["without_solar"] is True
+    coordinator.async_what_if = AsyncMock(return_value=JobResult(value=simulation()))
+    await run(hass)
+    call = coordinator.async_what_if.call_args
+    assert call.args[0]["solar_production"] == 150.0 and "without_solar" not in call.args[0]
+    assert call.kwargs["without_solar"] is True
+    # without a production sensor the inputs are hidden, so a value left in them is not used
+    entity_ids["production_entity_id"] = ""
+    assert not {"solar_production", "without_solar"} & set(coordinator.what_if_request())
+    shown = render_dashboard(coordinator.config, PREFIX, currency="DKK")
+    assert "what_if_solar_production\n" not in shown and "what_if_without_solar\n" not in shown
 
 
 async def test_the_module_table_shows_the_basis_of_the_payback(hass, loaded_entry):

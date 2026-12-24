@@ -306,12 +306,14 @@ async def test_what_if_reads_statistics_and_raw_recorder_history(
     coordinator._async_run_what_if_job = AsyncMock(return_value=JobResult(value={}))
 
     with patch("homeassistant.components.recorder.get_instance", return_value=recorder):
-        await coordinator.async_what_if({}, 1, capacity_range=[0, 5], standby_power=50.0)
+        await coordinator.async_what_if({}, 1, capacity_range=[0, 5], standby_power=50.0, without_solar=True)
 
     assert recorder.async_add_executor_job.await_count == 3
     data, overrides = coordinator._async_run_what_if_job.await_args.args
     assert coordinator._async_run_what_if_job.await_args.kwargs["capacity_range"] == [0, 5]
     assert coordinator._async_run_what_if_job.await_args.kwargs["standby_power"] == 50.0
+    assert coordinator._async_run_what_if_job.await_args.kwargs["without_solar"] is True
+    assert "current_battery_cost" not in coordinator._async_run_what_if_job.await_args.kwargs
     assert "stats" in data
     assert "long_term_statistics_timestamps" in data
     assert data["price_providers"] == [

@@ -73,6 +73,7 @@ BattMindConfigEntry = ConfigEntry[BattMindCoordinator]
 
 _WHAT_IF_SETTINGS = (
     ("battery_size", "battery_size", "kWh"),
+    ("solar_production", "solar_production", "%"),
     ("minimum_level", "minimum_level", "%"),
     ("maximum_level", "maximum_level", "%"),
     ("starting_level", "starting_level", "%"),
@@ -399,7 +400,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         module_comparison = _what_if_module_options(call.data)
         range_keys = {
             "range_start", "range_end", "range_step", "module_capacity", "module_price", "module_count",
-            "current_battery_cost", "standby_power", "practice_share",
+            "current_battery_cost", "standby_power", "practice_share", "without_solar",
         }
         overrides = {
             key: value
@@ -450,6 +451,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     kwargs["module_comparison"] = module_comparison
                 if call.data.get("standby_power"):
                     kwargs["standby_power"] = call.data["standby_power"]
+                if call.data.get("without_solar"):
+                    kwargs["without_solar"] = True
                 if module_comparison is None and call.data.get("current_battery_cost"):
                     kwargs["current_battery_cost"] = float(call.data["current_battery_cost"])
                 if kwargs:

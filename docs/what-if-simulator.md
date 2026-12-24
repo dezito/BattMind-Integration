@@ -8,6 +8,7 @@ The **battmind.what_if** action answers questions such as:
 - How much do loss, wear or the reserve affect the result?
 - Would the rules have done better or worse than the whole period optimisation?
 - What would another rule switch, threshold or excluded selling hours have meant?
+- What do the solar panels and the battery each save, and what would more solar panels have changed?
 
 It replays the BattMind planner on your own hourly history twice: once with the current configuration
 and settings, and once with the values you change. Both use the same hourly Home Assistant long-term
@@ -63,8 +64,8 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
 There are two ways to run a simulation.
 
 **From the dashboard.** The **What-if** tab of the BattMind dashboard has the inputs as entities: the
-history in days, the battery size, the battery's standby power (optional), the share expected in practice (optional), a capacity range (a switch with start, end and step) and a module
-comparison (a switch with module capacity, price and number of modules), and optionally the price of the current
+history in days, the battery size, the scenario's solar production in percent (100 = as measured), the battery's standby power (optional), the share expected in practice (optional), a capacity range (a switch with start, end and step) and a module
+comparison (a switch with module capacity, price and number of modules), a switch that also simulates those battery sizes without solar panels, and optionally the price of the current
 battery. The rules and settings of the
 scenario are one entity each (*current*, *on* or *off* for a rule switch; a number or text that has no
 value until you enter one, which means *current*). Turn on **Run simulation** (the switch
@@ -139,6 +140,38 @@ what-if calculates. It only reads the live round trip loss and the measured effi
 the live engine, in a short job at the start. The [charging power by battery level](dashboard-analysis.md#charging-power-by-battery-level)
 and the [discharging power at a low battery level](dashboard-analysis.md#discharging-power-at-a-low-battery-level)
 are not simulated: the replay charges and discharges at the configured rates all the way.
+
+### With and without solar and battery
+
+With a solar production sensor every simulation also replays Current and Scenario without solar panels. The What-if tab
+then shows the net bill in four cases for each of them (response key **solar_battery**, with **current** and **scenario**;
+empty without the sensor):
+
+| Case | Meaning |
+|---|---|
+| Without solar and battery (**neither**) | the consumption bought from the grid |
+| Solar only (**solar_only**) | the solar panels without a battery: the surplus is sold |
+| Battery only (**battery_only**) | the same battery and settings without solar panels: it charges from the grid only |
+| Solar and battery (**both**) | the net result with the battery, as in the comparison above it |
+
+What is saved is the bill of **neither** minus the bill of the case. These are simulated bills after wear, so they are not the
+figures of [Solar panels and battery together](dashboard-analysis.md#solar-panels-and-battery-together), which counts plain
+money in the recorded hours. The price of the solar panels and the battery is not included. The consumption of ignored consumers
+is in none of the bills, and sun they used has no value here. Without a sell sensor (Energy Price Forecast, see below) sales are
+valued from the buy price, so the savings of the solar panels are too high; the tab warns about it. The extra replays make a simulation
+take longer (up to twice as long; a scenario that only has another solar production needs one, not two).
+
+The battery size range and the module comparison show per size what it saves against neither (**saved_total**).
+**without_solar** (the switch *Also simulate the sizes without solar*) also replays every size without solar panels and adds
+**battery_only_bill** and **battery_only_saved**; it takes about twice as long, so it is off by default.
+
+**solar_production** (%, optional, 0 to 1000) is the scenario's solar production in percent of the measured production: 100 is the
+current solar panels, 150 half as much again, 0 none. It needs a solar production sensor, and it also applies to the battery size
+range and the module comparison; Current always uses the measured production. Every hour is scaled alike, as if the
+new panels faced the same way. Limits of the inverter and the grid connection are not included, so a much larger figure is too
+favourable, and neither is the price of the panels. **Battery profit** stays what the battery earns, against no battery with the
+same solar production: the effect of the panels is in the net bill and in the four cases. The payback times of the module
+comparison, the current battery's included, are with the changed solar production; **current_payback** is with the measured.
 
 **standby_power** (W, optional, up to 2000) is the constant draw of the battery system, also when it neither
 charges nor discharges. It is added to the net result with the battery of every setup that has a battery,
@@ -308,7 +341,8 @@ configurations, as in other simulations.
 | Payback | **current_battery_cost** |
 | Charging rules | **cheapest_hour_fill_planner**, **cheapest_hour_fill_up**, **cheap_price_periods**, **cheapest_price_rise_threshold**, **cheap_price_period_rise_threshold**, **most_expensive_planner**, **needed_before_max_level_planner**, **negative_price_planner**, **grid_charge_to_sell** |
 | Discharging and selling rules | **only_discharge_on_profit**, **prioritize_discharge_hours_by_energy_cost**, **discharge_before_solar**, **most_profit**, **sell_excess_kwh_available**, **force_powerwall_max_hours_old_discharge**, **powerwall_max_hours_old** |
-| Solar | **optimize_solar_charging** |
+| Solar | **solar_production**, **optimize_solar_charging** |
+| Battery sizes without solar | **without_solar** |
 
 With **solar_charging** off the solar surplus never charges the battery in the simulation: the planner sees no
 solar surplus, and the executed hours sell all of it instead of charging from it (the surplus is what is left
@@ -333,10 +367,11 @@ the current value beside the scenario value for each setting you changed.
 | **assumptions** | the same for the scenario. In both, **round_trip_loss** (%) is the loss used, at the maximum power when **efficiency_curves** is true. **sell_history_missing_hours** counts the hours whose prices come from a price source without historical sell prices, nights included whether or not anything is sold. With a fixed solar sell price (**fixed_sell_price**, also here) a sale in those hours is valued at the full fixed price, but the spot price that should be subtracted from it is unknown: sales are valued too high while the spot price is above 0 (too low when it is negative), so the bills and the gain shown can be wrong. The notification and the What-if tab show it; without a fixed price these hours count as zero |
 | **current** | historical economy with the current configuration and settings |
 | **scenario** | economy with the changed values |
-| **standby** | with **standby_power** above 0: **power** (W), **kwh** and **cost** of one setup with a battery over the simulated hours; otherwise empty. **current** and **scenario** have **standby_kwh** and **standby_cost** with and without the battery |
+| **standby** | with **standby_power** above 0: **power** (W), **kwh** and **cost** of one setup with a battery over the simulated hours; otherwise empty. **current** and **scenario** have **standby_kwh** and **standby_cost** with and without the battery. **scenario_cost** is the cost with the scenario's **solar_production**, only when it is changed |
+| **solar_battery** | the net bill of Current and Scenario with and without solar panels and battery (see above); empty without a solar production sensor |
 | **difference.profit** | scenario profit minus current profit; positive is better |
 | **difference.bill** | scenario bill minus current bill; negative is better |
-| **range** | only when all three capacity interval fields are supplied: entries with exactly **battery_size**, **profit**, **bill**, **difference_profit**, **difference_bill**, and **months** (`YYYY-MM` → that month's battery profit; the values sum to **profit** up to cent rounding), each compared with the current configuration |
+| **range** | only when all three capacity interval fields are supplied: entries with **battery_size**, **profit**, **bill**, **difference_profit**, **difference_bill**, with a solar production sensor **saved_total** (and with **without_solar** also **battery_only_bill** and **battery_only_saved**), and **months** (`YYYY-MM` → that month's battery profit; the values sum to **profit** up to cent rounding), each compared with the current configuration |
 | **module_comparison** | only when module capacity and price are supplied: same-assumption current-capacity baseline plus cumulative whole-module results, actual matched-hour coverage, incremental historical gains, separate module costs, and annualization/payback fields when data suffices; **current_battery_cost** only when it was entered |
 | **current_payback** | only when **current_battery_cost** is above 0, without the module comparison: the payback of the current battery (see above) |
 | **coverage** | only when at least 24 hours of the requested period have no data: requested and missing hours, the hours missing before the first simulated hour and inside the period (**gap_hours**), the entity whose history starts last (**limited_by**) and the requested/simulated hours per month |
@@ -350,7 +385,8 @@ up to the profit and the net result. The items of the net result with the batter
 what is bought, minus what is sold, plus wear, minus the value of the energy left (**energy_value**), plus the
 value of the energy at the start (**start_value**), plus the standby cost (**standby_cost**). The column without a battery has none of the last three. Because the
 net result without a battery is the same for every setup, the difference in net result is the opposite
-of the difference in profit.
+of the difference in profit. That does not hold with a changed **solar_production**: the net result then also has the effect of
+the solar panels, the profit only that of the battery.
 
 ## Less history than requested
 

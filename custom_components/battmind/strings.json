@@ -1477,6 +1477,8 @@
         "module_price": {"name": "Battery module price", "description": "Price of one module in the configured currency; excludes installation and other costs. Zero is allowed."},
         "current_battery_cost": {"name": "Current battery cost", "description": "Optional: what the current battery cost in total, with inverter and installation. Without the module comparison it gives the payback of the current battery; with it, it replaces the price calculated from the module price (needs a module price above 0). 0 means not entered."},
         "standby_power": {"name": "Battery standby power", "description": "Optional. Constant power in W the battery system uses around the clock. Added to the bill of every setup with a battery; the plan does not take it into account. 0 means not included."},
+        "solar_production": {"name": "Solar production", "description": "Optional. The scenario's solar production in percent of the measured production. 100 is the current solar panels, 150 half as much again, 0 none. Needs a solar production sensor."},
+        "without_solar": {"name": "Also simulate the sizes without solar", "description": "Optional. Also simulates every battery size of the range and the module comparison without solar panels. Takes about twice as long."},
         "practice_share": {"name": "Share expected in practice", "description": "Optional. Percent of the simulated gain you expect in practice. Only used by the What-if tab, which shows it next to the result; the response is unchanged. 0 means not entered."},
         "module_count": {"name": "Additional battery modules", "description": "Number of whole modules after the current-capacity baseline; defaults to 5 and is limited to 12."},
         "minimum_level": {"name": "Minimum battery level", "description": "Temporary minimum battery state of charge in percent. Leave out to use the current setting."},
@@ -1638,6 +1640,9 @@
       "what_if_range": {
         "name": "What-if – Compare a range of battery sizes"
       },
+      "what_if_without_solar": {
+        "name": "What-if – Also simulate the sizes without solar"
+      },
       "what_if_modules": {
         "name": "What-if – Compare battery modules"
       }
@@ -1705,6 +1710,9 @@
       },
       "what_if_module_price": {
         "name": "What-if – Price per module"
+      },
+      "what_if_solar_production": {
+        "name": "What-if – Solar production"
       },
       "what_if_practice_share": {
         "name": "What-if – Share expected in practice"

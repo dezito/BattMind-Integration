@@ -230,6 +230,15 @@ WHAT_IF_INPUT_NUMBERS: dict[str, dict[str, Any]] = {
         "unit": "kWh",
         "default": 20,
     },
+    # the scenario's solar production in % of the measured one: 100 is not a change, 0 is no solar panels
+    "what_if_solar_production": {
+        "min": 0,
+        "max": 1000,
+        "step": 1,
+        "mode": "box",
+        "unit": "%",
+        "default": 100,
+    },
     # the constant draw of a battery system, added to the bill of every setup with a battery. 0 means not included
     "what_if_standby_power": {
         "min": 0,
@@ -308,11 +317,15 @@ WHAT_IF_INPUT_NUMBERS: dict[str, dict[str, Any]] = {
         "default": 5,
     },
 }
-# the two optional groups of the form: a capacity interval and the module comparison
+# the two optional groups of the form (a capacity interval and the module comparison), and whether their battery sizes
+# are simulated without solar panels too (about twice the time)
 WHAT_IF_INPUT_SWITCHES: dict[str, dict[str, Any]] = {
     "what_if_range": {"default": False},
     "what_if_modules": {"default": False},
+    "what_if_without_solar": {"default": False},
 }
+# the inputs that need a solar production sensor: without one they are not on the dashboard and not used
+WHAT_IF_SOLAR_INPUTS = ("number.battmind_what_if_solar_production", "switch.battmind_what_if_without_solar")
 # A scenario value that stays "current" (no override) until the user chooses one. The scenario rules and settings are
 # overrides: only a changed value is sent to the simulation, Current always uses the live settings.
 WHAT_IF_OVERRIDE_CURRENT = "current"

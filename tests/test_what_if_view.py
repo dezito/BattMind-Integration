@@ -76,11 +76,42 @@ def test_summary_and_monthly_series_with_the_best_month() -> None:
         "cycles": {"days": 120, "partial_year": True, "current": None, "scenario": None},
         "practice": None,
         "current_payback": None,
+        "solar_battery": None,
+        "solar_production": None,
     }
     monthly = result["months"]
     assert monthly["order"] == MONTHS
     assert monthly["difference"] == {"2026-01": 10.0, "2026-02": 10.0, "2026-03": 10.0, "2026-04": 20.0}
     assert monthly["best"] == {"current": "2026-02", "scenario": "2026-02", "difference": "2026-04"}
+
+
+def test_the_four_cases_are_compared_with_neither_solar_nor_battery() -> None:
+    cases = {
+        "current": {"neither": 1000.0, "solar_only": 700.0, "battery_only": 900.0, "both": 550.0},
+        "scenario": {"neither": 1000.0, "solar_only": 400.0, "battery_only": None, "both": -50.0},
+    }
+    sim = simulation(solar_battery=cases)
+    sim["assumptions"]["solar_production"] = 200.0
+    summary = view(sim, inputs={"solar_production": 200.0, "without_solar": True})["summary"]
+    rows = {row["case"]: row for row in summary["solar_battery"]}
+    assert list(rows) == ["neither", "solar_only", "battery_only", "both"]
+    assert rows["neither"]["current"] == {"bill": 1000.0, "saved": None}
+    assert rows["battery_only"]["current"] == {"bill": 900.0, "saved": 100.0}
+    assert rows["battery_only"]["scenario"] == {"bill": None, "saved": None}  # unknown is not a saving
+    assert rows["both"]["scenario"] == {"bill": -50.0, "saved": 1050.0}
+    assert summary["solar_production"] == 200.0
+    sim["assumptions"]["solar_production"] = 100.0
+    assert view(sim)["summary"]["solar_production"] is None
+
+
+def test_the_sizes_show_what_they_save_against_neither_only_when_it_is_known() -> None:
+    old = {"battery_size": 10.0, "profit": 100.0, "bill": 900.0}
+    result = view(simulation(range=[old]))["range"]
+    assert result["has_saved_total"] is False and result["has_battery_only"] is False and result["rows"][0]["saved_total"] is None
+    result = view(simulation(range=[{**old, "saved_total": 0.0}]))["range"]
+    assert result["has_saved_total"] is True and result["has_battery_only"] is False
+    result = view(simulation(range=[{**old, "saved_total": 300.0, "battery_only_saved": 90.0}]))["range"]
+    assert result["has_battery_only"] is True and result["rows"][0]["battery_only_saved"] == 90.0
 
 
 def test_monthly_series_needs_more_than_three_months_of_both_results() -> None:
@@ -598,6 +629,14 @@ def test_the_expected_payback_is_flagged_when_nothing_is_gained_after_wear(share
     # with perfect knowledge every setup covers its wear: only the warning of the practice table may show
     assert not module["has_payback_over_lifetime"]
     assert module["has_expected_over_lifetime"] is any(row["expected_payback_over_lifetime"] for row in module["rows"])
+
+
+def test_the_expected_payback_of_the_modules_uses_the_standby_cost_of_the_scenarios_solar_production() -> None:
+    def years(standby: dict) -> float:
+        sim = simulation(module_comparison=module_comparison_with_wear(), standby={"power": 50.0, "kwh": 438.0, **standby}, period={"hours": 8760})
+        return view(sim, inputs={"practice_share": 30.0})["module"]["rows"][0]["expected_whole_payback_years"]
+
+    assert years({"cost": 0.0, "scenario_cost": 100.0}) == years({"cost": 100.0}) == 100.0
 
 
 def current_payback(**changes) -> dict:

@@ -2654,6 +2654,9 @@ views:
               - entity: number.battmind_what_if_battery_size
                 name:
                   type: entity
+              - entity: number.battmind_what_if_solar_production
+                name:
+                  type: entity
               - entity: number.battmind_what_if_standby_power
                 name:
                   type: entity
@@ -2687,6 +2690,10 @@ views:
                 name:
                   type: entity
               - entity: number.battmind_what_if_module_count
+                name:
+                  type: entity
+              - type: divider
+              - entity: switch.battmind_what_if_without_solar
                 name:
                   type: entity
               - type: divider
@@ -2978,6 +2985,29 @@ views:
               | @@what_if_bill@@ | {{ money(v.summary.bill.current) }} | {{ money(v.summary.bill.scenario) }} | {{ money(v.summary.bill.difference) }} |
 
               @@what_if_bill_explain@@
+              {% set production = v.summary.get('solar_production') %}
+              {% if production is not none %}
+
+              <ha-alert alert-type="info">@@what_if_solar_production@@: {{ production | round(0) | int }}. @@what_if_solar_changed@@</ha-alert>
+              {% endif %}
+              {% set four = v.summary.get('solar_battery') %}
+              {% if four and r.assumptions.get('sell_price_from_buy_sensor') %}
+
+              <ha-alert alert-type="warning">@@what_if_sell_from_buy@@</ha-alert>
+              {% endif %}
+              {% set four_names = {'neither': '@@bill_without_all@@', 'solar_only': '☀️ @@bill_solar_only@@', 'battery_only': '🔋 @@bill_battery_only@@', 'both': '☀️🔋 @@bill_actual@@'} %}
+              {% if four %}
+
+              **@@what_if_cases_title@@**
+
+              | | @@what_if_current@@ ({{ cap(v.summary.current_capacity) }})<br>@@what_if_bill@@ | <br>@@what_if_saved_neither@@ | @@what_if_scenario@@ ({{ cap(v.summary.scenario_capacity) }})<br>@@what_if_bill@@ | <br>@@what_if_saved_neither@@ |
+              |:---|---:|---:|---:|---:|
+              {% for row in four -%}
+              | {{ four_names[row.case] }} | {{ money(row.current.bill) }} | {{ money(row.current.saved) }} | {{ money(row.scenario.bill) }} | {{ money(row.scenario.saved) }} |
+              {% endfor %}
+
+              @@what_if_cases_note@@
+              {% endif %}
               {% set pr = v.summary.get('practice') %}
               {% if pr %}
 
@@ -2986,7 +3016,7 @@ views:
               {% set sb = v.summary.get('standby') %}
               {% set rt = v.summary.get('round_trip_loss') %}
 
-              {% if sb %}**@@what_if_standby_included@@**: {{ sb.power | round(0) | int }} W &middot; {{ sb.kwh | round(1) }} kWh &middot; {{ money(sb.cost) }}{% else %}@@what_if_standby_not_included@@{% endif %}
+              {% if sb %}**@@what_if_standby_included@@**: {{ sb.power | round(0) | int }} W &middot; {{ sb.kwh | round(1) }} kWh &middot; {{ money(sb.cost) }}{% if sb.get('scenario_cost') is number %} (@@what_if_scenario@@: {{ money(sb.scenario_cost) }}){% endif %}{% else %}@@what_if_standby_not_included@@{% endif %}
               {% if rt and (rt.current is not none or rt.scenario is not none) %}
 
               **@@what_if_round_trip_used@@**: @@what_if_current@@ {{ (rt.current | round(1)) ~ ' %' if rt.current is not none else '–' }}{{ ' ¹' if rt.get('current_curves') else '' }} &middot; @@what_if_scenario@@ {{ (rt.scenario | round(1)) ~ ' %' if rt.scenario is not none else '–' }}{{ ' ¹' if rt.get('scenario_curves') else '' }}
@@ -3192,11 +3222,15 @@ views:
                     {% endfor %}
                     {%- endif %}
 
-                    | @@what_if_module_added@@ / @@what_if_module_capacity@@ | @@what_if_module_incremental_gain@@ | {{ '@@what_if_module_annual_saving@@' if m.get('payback_basis') == 'before_wear' else ('@@what_if_module_estimated_annual_gain@@' if m.method == 'estimated' else '@@what_if_module_annualized_gain@@') }} | @@what_if_module_price@@ | @@what_if_module_payback@@ | @@what_if_module_whole_cost@@ | {{ '@@what_if_module_whole_saving@@' if m.get('payback_basis') == 'before_wear' else '@@what_if_module_whole_gain@@' }} | @@what_if_module_whole_payback@@ |
-                    |:---|---:|---:|---:|---:|---:|---:|---:|
+                    | @@what_if_module_added@@ / @@what_if_module_capacity@@ | @@what_if_module_incremental_gain@@ | {{ '@@what_if_module_annual_saving@@' if m.get('payback_basis') == 'before_wear' else ('@@what_if_module_estimated_annual_gain@@' if m.method == 'estimated' else '@@what_if_module_annualized_gain@@') }} | @@what_if_module_price@@ | @@what_if_module_payback@@ | @@what_if_module_whole_cost@@ | {{ '@@what_if_module_whole_saving@@' if m.get('payback_basis') == 'before_wear' else '@@what_if_module_whole_gain@@' }} | @@what_if_module_whole_payback@@ |{% if m.get('has_saved_total') %} @@what_if_saved_neither@@ |{% endif %}{% if m.get('has_battery_only') %} @@bill_battery_only@@: @@what_if_saved_neither@@ |{% endif %}
+                    |:---|---:|---:|---:|---:|---:|---:|---:|{% if m.get('has_saved_total') %}---:|{% endif %}{% if m.get('has_battery_only') %}---:|{% endif %}
                     {% for row in m.rows -%}
-                    | {{ row.added_modules }} &middot; {{ cap(row.battery_size) }} | {{ money(row.incremental_gain) }} | {{ money(row.annual_saving if m.get('payback_basis') == 'before_wear' else row.annual_gain) }} | {{ money(row.module_price) }} | {{ years(row.payback_years) }}{{ ' ⚠️' if row.get('payback_over_lifetime') else '' }} | {{ money(row.whole_cost) }} | {{ money(row.whole_gain) }} | {{ years(row.whole_payback_years) }}{{ ' ⚠️' if row.get('whole_payback_over_lifetime') else '' }} |
+                    | {{ row.added_modules }} &middot; {{ cap(row.battery_size) }} | {{ money(row.incremental_gain) }} | {{ money(row.annual_saving if m.get('payback_basis') == 'before_wear' else row.annual_gain) }} | {{ money(row.module_price) }} | {{ years(row.payback_years) }}{{ ' ⚠️' if row.get('payback_over_lifetime') else '' }} | {{ money(row.whole_cost) }} | {{ money(row.whole_gain) }} | {{ years(row.whole_payback_years) }}{{ ' ⚠️' if row.get('whole_payback_over_lifetime') else '' }} |{% if m.get('has_saved_total') %} {{ money(row.saved_total) }} |{% endif %}{% if m.get('has_battery_only') %} {{ money(row.battery_only_saved) }} |{% endif %}
                     {% endfor %}
+                    {% if m.get('has_saved_total') %}
+
+                    @@what_if_saved_columns@@
+                    {% endif %}
                     {% if m.has_no_payback %}
 
                     @@what_if_module_no_payback@@
@@ -3392,13 +3426,13 @@ views:
                     {% if rg -%}
                     ### @@what_if_range_section@@
 
-                    | @@what_if_battery@@ | @@what_if_profit@@ | @@what_if_bill@@ | @@what_if_interval_profit@@ | @@what_if_interval_per_kwh@@ |
-                    |:---|---:|---:|---:|---:|
+                    | @@what_if_battery@@ | @@what_if_profit@@ | @@what_if_bill@@ | @@what_if_interval_profit@@ | @@what_if_interval_per_kwh@@ |{% if rg.get('has_saved_total') %} @@what_if_saved_neither@@ |{% endif %}{% if rg.get('has_battery_only') %} @@bill_battery_only@@: @@what_if_saved_neither@@ |{% endif %}
+                    |:---|---:|---:|---:|---:|{% if rg.get('has_saved_total') %}---:|{% endif %}{% if rg.get('has_battery_only') %}---:|{% endif %}
                     {% for row in rg.rows -%}
-                    | **{{ cap(row.battery_size) }}** | {{ best(money(row.profit), row.best_profit, '@@what_if_highest_profit@@') }} | {{ money(row.bill) }} | {{ money(row.interval_profit) }} | {{ best(perkwh(row.rate), row.best_rate, '@@what_if_highest_rate@@') }} |
+                    | **{{ cap(row.battery_size) }}** | {{ best(money(row.profit), row.best_profit, '@@what_if_highest_profit@@') }} | {{ money(row.bill) }} | {{ money(row.interval_profit) }} | {{ best(perkwh(row.rate), row.best_rate, '@@what_if_highest_rate@@') }} |{% if rg.get('has_saved_total') %} {{ money(row.saved_total) }} |{% endif %}{% if rg.get('has_battery_only') %} {{ money(row.battery_only_saved) }} |{% endif %}
                     {% endfor %}
 
-                    @@what_if_range_columns@@
+                    @@what_if_range_columns@@{% if rg.get('has_saved_total') %} @@what_if_saved_columns@@{% endif %}
 
                     {% if rg.profit_chart -%}
                     **@@what_if_chart@@ (@@valuta@@)**

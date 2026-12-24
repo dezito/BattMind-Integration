@@ -56,6 +56,7 @@ from ..const import (
     FLEXIBLE_REMAINING_KEY,
     FLEXIBLE_PLANNING_KEY,
     FLEXIBLE_RUN_NOW_KEY,
+    WHAT_IF_SOLAR_INPUTS,
     dashboard_icon,
     is_battery_entry,
     is_flexible_entry,
@@ -611,6 +612,8 @@ def render_dashboard(
         missing.add(DEBUG_BUTTON_SWITCH)
     # the rules the battery can't run (unsupported_actions) are off, so their switches and settings are hidden
     missing |= unsupported_entities(config)
+    if not config["solar"]["entity_ids"]["production_entity_id"]:
+        missing.update(WHAT_IF_SOLAR_INPUTS)
     _drop_missing_live(template, missing)
     content = yaml.dump(_drop_empty_groups(_prune(template, missing)), Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
 

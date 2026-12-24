@@ -3031,6 +3031,88 @@ def test_a_gap_in_an_hour_gives_periods_that_do_not_overlap() -> None:
     assert provider.buy_period_end(hour + datetime.timedelta(hours=3)) == hour + datetime.timedelta(hours=4)
 
 
+def test_what_if_gives_the_bill_with_and_without_solar_and_battery() -> None:
+    """A day, 1 kWh an hour in the house, 2.5 kWh of sun at 10-14; bought at 0.5 (0-5) and 2.5, sold at 3.0 at midday."""
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {"optimizer_control": True}, solar=True)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    data = _what_if_data(engine, days=1)
+
+    def run(overrides: dict, **kwargs):
+        return engine.run_job(
+            realistic_snapshot(now, 40, {"optimizer_control": True}), engine.what_if, deepcopy(data), overrides, **kwargs
+        )
+
+    plain = run({}).value
+    sun = plain["solar_battery"]["current"]
+    assert plain["solar_battery"]["scenario"] == sun  # nothing is changed
+    assert sun["neither"] == pytest.approx(6 * 0.5 + 18 * 2.5)
+    # the sun covers 5 * 1 kWh bought at 2.5 and 5 * 1.5 kWh is sold at 3.0
+    assert sun["solar_only"] == pytest.approx(48.0 - 12.5 - 7.5 * 3.0) and sun["both"] == plain["current"]["with"]["bill"]
+    assert sun["solar_only"] < sun["neither"] and sun["both"] < sun["battery_only"] < sun["neither"]
+    assert plain["assumptions"]["solar_production"] == plain["current_assumptions"]["solar_production"] == 100.0
+
+    # twice the sun in the scenario: 2.5 kWh more is sold in each of the 5 midday hours, Current is as before
+    more = run({"solar_production": 200.0}, capacity_range=[0.0, 10.0], without_solar=True, standby_power=100.0,
+               module_comparison={"module_capacity": 2.5, "module_price": 1000.0, "module_count": 1}).value
+    assert more["assumptions"]["solar_production"] == 200.0
+    assert more["solar_battery"]["current"]["solar_only"] == sun["solar_only"]
+    scenario = more["solar_battery"]["scenario"]
+    assert scenario["neither"] == sun["neither"]
+    assert scenario["solar_only"] == pytest.approx(48.0 - 12.5 - 20.0 * 3.0)  # 5 * 4 kWh is sold
+    assert more["standby"]["scenario_cost"] == more["scenario"]["with"]["standby_cost"]
+
+    # every size against neither: with the sun and, asked for, without it; no battery saves nothing without the sun
+    empty, ten = more["range"]
+    assert empty["saved_total"] == pytest.approx(scenario["neither"] - scenario["solar_only"], abs=0.011)
+    assert empty["battery_only_bill"] == scenario["neither"] and empty["battery_only_saved"] == 0.0
+    assert ten["saved_total"] == pytest.approx(scenario["neither"] - ten["bill"], abs=0.011)
+    assert 0 < ten["battery_only_saved"] < ten["saved_total"]
+    for row in more["module_comparison"]["rows"]:
+        assert row["battery_only_saved"] > 0 and row["saved_total"] > row["battery_only_saved"]
+    # not asked for: only the figure that needs no extra simulation
+    assert "battery_only_saved" not in run({}, capacity_range=[0.0]).value["range"][0]
+
+
+def test_what_if_battery_alone_never_charges_from_the_sun_and_no_sun_is_the_same_case() -> None:
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {}, solar=True)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = "sensor.solar_production"
+    data = _what_if_data(engine)
+    steps = []
+    result = engine.run_job(realistic_snapshot(now, 40, {}), engine.what_if, data, {"solar_production": 0.0}, progress=steps.append).value
+    assert result["scenario"]["charged_solar_kwh"] == 0.0 and result["scenario"]["with"]["sold_kwh"] >= 0.0
+    four = result["solar_battery"]
+    assert four["scenario"]["solar_only"] == four["scenario"]["neither"] and four["scenario"]["both"] == four["scenario"]["battery_only"]
+    assert four["current"]["battery_only"] == four["scenario"]["battery_only"]
+    assert steps[0]["steps"] == 2  # the same case is simulated once
+
+
+@pytest.mark.parametrize("production", [-1.0, float("nan")])
+def test_what_if_refuses_an_invalid_solar_production(production: float) -> None:
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {}, solar=True)
+    result = engine.run_job(realistic_snapshot(now, 40, {}), engine.what_if, _what_if_data(engine), {"solar_production": production})
+    assert isinstance(result.error, ValueError) and "Invalid solar production" in str(result.error)
+
+
+def test_what_if_without_a_production_sensor_has_no_solar_cases() -> None:
+    now = datetime.datetime.combine(DAY, datetime.time(3, 30))
+    engine, _ = planned(3, 40, {}, solar=True)
+    data = _what_if_data(engine)
+    engine.config["solar"]["entity_ids"]["production_entity_id"] = ""
+
+    def run(overrides: dict):
+        return engine.run_job(
+            realistic_snapshot(now, 40, {}), engine.what_if, deepcopy(data), overrides, capacity_range=[0.0], without_solar=True
+        )
+
+    result = run({}).value
+    assert result["solar_battery"] is None and "saved_total" not in result["range"][0]
+    # more of an unknown production is not the same as no change
+    assert "solar production sensor" in str(run({"solar_production": 150.0}).error)
+
+
 def test_what_if_standby_buys_what_the_solar_surplus_does_not_cover() -> None:
     start = datetime.datetime.combine(DAY, datetime.time(10))
     hours = [

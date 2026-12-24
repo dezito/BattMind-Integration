@@ -1507,6 +1507,14 @@
           "name": "Stand-byvermogen accu",
           "description": "Optioneel. Constant vermogen in W dat het accusysteem de klok rond gebruikt. Wordt opgeteld bij de rekening van elke opstelling met een accu; het plan houdt er geen rekening mee. 0 betekent niet inbegrepen."
         },
+        "solar_production": {
+          "name": "Zonneproductie",
+          "description": "Optioneel. Zonneproductie van het scenario in procent van de gemeten productie. 100 is de huidige zonnepanelen, 150 anderhalf keer zoveel, 0 geen. Vereist een sensor voor zonneproductie."
+        },
+        "without_solar": {
+          "name": "Simuleer de groottes ook zonder zon",
+          "description": "Optioneel. Simuleert elke accugrootte van het bereik en de modulevergelijking ook zonder zonnepanelen. Duurt ongeveer twee keer zo lang."
+        },
         "practice_share": {
           "name": "In de praktijk verwacht aandeel",
           "description": "Optioneel. Procent van de gesimuleerde winst die je in de praktijk verwacht. Wordt alleen gebruikt op het tabblad Wat-als, dat het naast het resultaat toont; het antwoord blijft ongewijzigd. 0 betekent niet ingevuld."
@@ -1773,6 +1781,9 @@
       "what_if_range": {
         "name": "Wat-als – Vergelijk een reeks accugroottes"
       },
+      "what_if_without_solar": {
+        "name": "Wat-als – Simuleer de groottes ook zonder zon"
+      },
       "what_if_modules": {
         "name": "Wat-als – Vergelijk accumodules"
       }
@@ -1840,6 +1851,9 @@
       },
       "what_if_module_price": {
         "name": "Wat-als – Prijs per module"
+      },
+      "what_if_solar_production": {
+        "name": "Wat-als – Zonneproductie"
       },
       "what_if_practice_share": {
         "name": "Wat-als – In de praktijk verwacht aandeel"
