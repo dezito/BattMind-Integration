@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Batterij vasthouden",
+      "description": "Voorkomt dat de batterij tot 60 minuten ontlaadt, voor een andere verbruiker zoals een verwarming op goedkope netstroom. Elke bron heeft zijn eigen tijd, en opnieuw vragen vervangt die; 0 minuten geeft hem vrij. Alleen de actie van de batterij verandert, niet het plan. Het antwoord zegt of de batterij wordt vastgehouden, tot wanneer en anders waarom.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Het item van de BattMind-thuisbatterij."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "0 tot 60. 0 geeft de vasthouding van deze bron vrij."
+        },
+        "source": {
+          "name": "Bron",
+          "description": "Wie vraagt, bijvoorbeeld degree_dealer.woonkamer. Elke bron houdt apart vast."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Planning afdwingen",
       "description": "Berekent het laadplan nu opnieuw.",

@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Mantener batería",
+      "description": "Impide que la batería se descargue durante hasta 60 minutos, para otro consumidor como un calefactor con electricidad de red barata. Cada origen tiene su propio tiempo y volver a pedirlo lo sustituye; 0 minutos lo libera. Solo cambia la acción de la batería, no el plan. La respuesta indica si la batería se mantiene, hasta cuándo y, si no, por qué.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "La entrada de la batería de casa de BattMind."
+        },
+        "minutes": {
+          "name": "Minutos",
+          "description": "De 0 a 60. 0 libera la retención de este origen."
+        },
+        "source": {
+          "name": "Origen",
+          "description": "Quién pregunta, por ejemplo degree_dealer.salon. Cada origen retiene por separado."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Forzar planificación",
       "description": "Recalcula ahora el plan de carga.",

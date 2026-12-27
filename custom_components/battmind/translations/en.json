@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Hold battery",
+      "description": "Keeps the battery from discharging for up to 60 minutes, for another consumer such as a heater on cheap grid power. Each source has its own time and asking again replaces it; 0 minutes releases it. Only the battery's action changes, not the plan. The answer says whether the battery is held, until when, and if not, why.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Config entry",
+          "description": "The BattMind home battery entry."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "0 to 60. 0 releases the hold of this source."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Who asks, for example degree_dealer.living_room. Each source holds on its own."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Enforce planning",
       "description": "Recalculates the charging plan now.",

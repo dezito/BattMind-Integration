@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Maintenir la batterie",
+      "description": "Empêche la batterie de se décharger pendant 60 minutes au plus, pour un autre consommateur comme un radiateur sur du courant réseau bon marché. Chaque source a son propre délai, et une nouvelle demande le remplace ; 0 minute le libère. Seule l'action de la batterie change, pas le plan. La réponse indique si la batterie est maintenue, jusqu'à quand, et sinon pourquoi.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrée de configuration",
+          "description": "L'entrée de la batterie domestique BattMind."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "De 0 à 60. 0 libère la retenue de cette source."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Qui demande, par exemple degree_dealer.salon. Chaque source retient séparément."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Forcer la planification",
       "description": "Recalcule le plan de recharge maintenant.",

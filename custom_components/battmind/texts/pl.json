@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Zwiększ wydajność baterii",
       "cheapest_hour_fill_up": "Ładowanie: Doładuj w najtańszym okresie"
     },
+    "battery_hold": {
+      "rule": "Bateria wstrzymana dla innego odbiorcy ({sources}) do {until}"
+    },
     "automation_test": {
       "rule": "Test Twojej automatyzacji: {action}",
       "not_run": "Test nie został jeszcze uruchomiony. Włącz **Przetestuj moją automatyzację**, aby go rozpocząć.",

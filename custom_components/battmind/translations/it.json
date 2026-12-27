@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Mantieni batteria",
+      "description": "Impedisce alla batteria di scaricarsi per al massimo 60 minuti, per un altro consumatore come un riscaldatore alimentato dalla rete a prezzo basso. Ogni origine ha il proprio tempo e chiederlo di nuovo lo sostituisce; 0 minuti lo rilascia. Cambia solo l'azione della batteria, non il piano. La risposta dice se la batteria è mantenuta, fino a quando e, altrimenti, perché.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Voce di configurazione",
+          "description": "La voce della batteria domestica di BattMind."
+        },
+        "minutes": {
+          "name": "Minuti",
+          "description": "Da 0 a 60. 0 rilascia la sospensione di questa origine."
+        },
+        "source": {
+          "name": "Origine",
+          "description": "Chi chiede, per esempio degree_dealer.soggiorno. Ogni origine trattiene per conto proprio."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Forza la pianificazione",
       "description": "Ricalcola subito il piano di ricarica.",

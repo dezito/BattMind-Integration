@@ -36,6 +36,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   │                                    calculated over the next day from `analysis_db["why_work"]`
 │   ├── automation_test.py               Test of the user's automation: step verdicts, held action, markdown result
 │   │                                    (the runner is `coordinator/automation_test.py`; the held action ends in `planning.py`)
+│   ├── battery_hold.py                  Holds for another consumer (`battmind.hold_battery`): the published action while held, the reasons, the expiry (the job is `coordinator/battery_hold.py`)
 │   └── battery.py / state.py            Battery model and planning state
 ├── prices/                              Price providers; CombinedPriceProvider is the only entry point
 │   ├── energypriceforecast.py           Energy Price Forecast: buy = its retail sensor, sell = its wholesale sensor

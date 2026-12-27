@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Hold batteri",
+      "description": "Forhindrer batteriet i at aflade i op til 60 minutter, for et andet forbrug som en elvarmer på billig strøm fra nettet. Hver kilde har sin egen tid, og en ny anmodning erstatter den; 0 minutter frigiver den. Kun batteriets handling ændres, ikke planen. Svaret siger, om batteriet holdes, til hvornår, og hvis ikke, hvorfor.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationspost",
+          "description": "Indgangen for BattMinds hjemmebatteri."
+        },
+        "minutes": {
+          "name": "Minutter",
+          "description": "0 til 60. 0 frigiver denne kildes hold."
+        },
+        "source": {
+          "name": "Kilde",
+          "description": "Hvem der spørger, fx degree_dealer.stue. Hver kilde holder for sig."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Gennemtving planlægning",
       "description": "Genberegner ladeplanen nu.",

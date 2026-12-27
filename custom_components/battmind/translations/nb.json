@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Hold batteriet",
+      "description": "Hindrer batteriet i å lades ut i opptil 60 minutter, for et annet forbruk som en varmeovn på billig nettstrøm. Hver kilde har sin egen tid, og en ny forespørsel erstatter den; 0 minutter frigjør den. Bare batteriets handling endres, ikke planen. Svaret sier om batteriet holdes, til når, og ellers hvorfor.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurasjonsoppføring",
+          "description": "Oppføringen for BattMinds hjemmebatteri."
+        },
+        "minutes": {
+          "name": "Minutter",
+          "description": "0 til 60. 0 frigjør denne kildens hold."
+        },
+        "source": {
+          "name": "Kilde",
+          "description": "Hvem som spør, for eksempel degree_dealer.stue. Hver kilde holder for seg selv."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Tving planlegging",
       "description": "Beregner ladeplanen på nytt nå.",

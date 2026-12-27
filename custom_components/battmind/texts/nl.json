@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Accurendement verbeteren",
       "cheapest_hour_fill_up": "Laden: bijvullen tijdens de goedkoopste periode"
     },
+    "battery_hold": {
+      "rule": "Batterij vastgehouden voor een andere verbruiker ({sources}) tot {until}"
+    },
     "automation_test": {
       "rule": "Je automatisering testen: {action}",
       "not_run": "De test is nog niet uitgevoerd. Zet **Mijn automatisering testen** aan om hem te starten.",

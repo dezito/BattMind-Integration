@@ -2216,6 +2216,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Batterie halten",
+      "description": "Verhindert, dass sich die Batterie für bis zu 60 Minuten entlädt, für einen anderen Verbraucher wie eine Heizung mit günstigem Netzstrom. Jede Quelle hat ihre eigene Zeit, und eine erneute Anfrage ersetzt sie; 0 Minuten gibt sie frei. Nur die Aktion der Batterie ändert sich, nicht der Plan. Die Antwort sagt, ob die Batterie gehalten wird, bis wann und andernfalls warum.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "Der Eintrag des BattMind-Hausspeichers."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "0 bis 60. 0 gibt die Haltung dieser Quelle frei."
+        },
+        "source": {
+          "name": "Quelle",
+          "description": "Wer fragt, z. B. degree_dealer.wohnzimmer. Jede Quelle hält für sich."
+        }
+      }
+    },
     "enforce_planning": {
       "description": "Berechnet den Ladeplan jetzt neu.",
       "fields": {

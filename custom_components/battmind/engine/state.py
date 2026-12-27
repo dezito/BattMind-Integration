@@ -36,6 +36,9 @@ class Snapshot:
     # the main fuse protection: seconds per hour (plan_check.hour_key) in which grid charging was held at 0 by the limit
     # (coordinator/grid_limit.py held_seconds); the plan check doesn't judge such an hour as not followed
     fuse_held: dict[str, float] = field(default_factory=dict)
+    # the real clock (UTC) of the job: the battery holds of other consumers expire on it, so a DST change is not read from
+    # the naive local time (engine/battery_hold.py); None in a snapshot made without it (the local time is then converted)
+    now_utc: datetime.datetime | None = None
 
 
 @dataclass

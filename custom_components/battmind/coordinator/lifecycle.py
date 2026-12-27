@@ -203,6 +203,7 @@ class CoordinatorLifecycle:
         self.entry.async_create_background_task(self.hass, self._async_startup(), name=f"battmind_{self.prefix}_startup")
 
     async def async_unload(self) -> None:
+        self._close_battery_hold()  # first: a hold request still running starts no timer after this
         if self._started_unsub:
             self._started_unsub()
         for unsub in self._unsubs:

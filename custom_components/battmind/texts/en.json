@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Enhance battery efficiency",
       "cheapest_hour_fill_up": "Charging: Fill up during cheapest period"
     },
+    "battery_hold": {
+      "rule": "Battery held for another consumer ({sources}) until {until}"
+    },
     "automation_test": {
       "rule": "Testing your automation: {action}",
       "not_run": "The test has not been run yet. Turn on **Test my automation** to start it.",
