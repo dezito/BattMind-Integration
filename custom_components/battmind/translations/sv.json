@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Håll batteriet",
+      "description": "Hindrar batteriet från att laddas ur i upp till 60 minuter, för en annan förbrukare som en värmare på billig nätel. Varje källa har sin egen tid, och en ny begäran ersätter den; 0 minuter släpper den. Det är bara batteriets åtgärd som ändras, inte planen. Svaret anger om batteriet hålls, till när och annars varför.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationspost",
+          "description": "Posten för BattMinds hembatteri."
+        },
+        "minutes": {
+          "name": "Minuter",
+          "description": "0 till 60. 0 släpper den här källans håll."
+        },
+        "source": {
+          "name": "Källa",
+          "description": "Vem som frågar, till exempel degree_dealer.vardagsrum. Varje källa håller för sig."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Tvinga fram planering",
       "description": "Räknar om laddplanen nu.",

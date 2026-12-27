@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Förbättra batteriets verkningsgrad",
       "cheapest_hour_fill_up": "Laddning: Fyll på under billigaste perioden"
     },
+    "battery_hold": {
+      "rule": "Batteriet hålls för en annan förbrukare ({sources}) till {until}"
+    },
     "automation_test": {
       "rule": "Testar din automation: {action}",
       "not_run": "Testet har inte körts än. Slå på **Test min automation** för att starta det.",

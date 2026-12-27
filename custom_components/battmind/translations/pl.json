@@ -2216,6 +2216,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Wstrzymaj baterię",
+      "description": "Nie pozwala baterii oddawać energii przez do 60 minut, dla innego odbiorcy, np. grzałki na tanim prądzie z sieci. Każde źródło ma własny czas, a ponowne żądanie go zastępuje; 0 minut go zwalnia. Zmienia się tylko działanie baterii, nie plan. Odpowiedź mówi, czy bateria jest wstrzymana, do kiedy, a jeśli nie, dlaczego.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Wpis konfiguracji",
+          "description": "Wpis domowej baterii BattMind."
+        },
+        "minutes": {
+          "name": "Minuty",
+          "description": "0 do 60. 0 zwalnia wstrzymanie tego źródła."
+        },
+        "source": {
+          "name": "Źródło",
+          "description": "Kto pyta, np. degree_dealer.salon. Każde źródło wstrzymuje osobno."
+        }
+      }
+    },
     "enforce_planning": {
       "description": "Przelicza plan ładowania teraz.",
       "fields": {

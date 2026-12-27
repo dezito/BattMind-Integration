@@ -397,3 +397,22 @@ import_data:
       default: false
       selector:
         boolean:
+
+hold_battery:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: battmind
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 60
+          step: 1
+          mode: box
+    source:
+      required: true
+      selector:
+        text:

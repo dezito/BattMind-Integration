@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Paranna akun hyötysuhdetta",
       "cheapest_hour_fill_up": "Lataus: Täytä halvimman jakson aikana"
     },
+    "battery_hold": {
+      "rule": "Akku pidetään toisen kuluttajan vuoksi ({sources}) klo {until} asti"
+    },
     "automation_test": {
       "rule": "Automaation testaus: {action}",
       "not_run": "Testiä ei ole vielä ajettu. Käynnistä se kytkemällä päälle **Testaa automaatio**.",

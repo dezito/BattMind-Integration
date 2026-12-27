@@ -165,6 +165,7 @@ class CoordinatorData:
         self._prune_buffers()
         snapshot = Snapshot(
             now=now,
+            now_utc=dt_util.utcnow(),
             tz=tz,
             settings=dict(self.settings),
             entity_states=entity_states,
@@ -194,6 +195,7 @@ class CoordinatorData:
         states = {entity_id: self.hass.states.get(entity_id) for entity_id in self.snapshot_entities}
         return Snapshot(
             now=self._local_now(),
+            now_utc=dt_util.utcnow(),
             tz=dt_util.get_default_time_zone(),
             settings=dict(self.settings),
             entity_states={entity_id: state.state if state else None for entity_id, state in states.items()},

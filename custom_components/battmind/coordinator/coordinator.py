@@ -50,13 +50,15 @@ from .events import CoordinatorEvents
 from .extra_consumption import CoordinatorExtraConsumption
 from .lifecycle import CoordinatorLifecycle
 from .automation_test import CoordinatorAutomationTest
+from .battery_hold import CoordinatorBatteryHold
 from .what_if import CoordinatorWhatIf
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class BattMindCoordinator(
-    CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorWhatIf, CoordinatorAutomationTest, CoordinatorExtraConsumption
+    CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorWhatIf, CoordinatorAutomationTest, CoordinatorExtraConsumption,
+    CoordinatorBatteryHold,
 ):
     """Owns the engine, the worker thread (and the what-if thread) and all scheduling for one config entry."""
 
@@ -72,6 +74,7 @@ class BattMindCoordinator(
         self.language = normalize_language(self.config.get("language"), normalize_language(hass.config.language))
         self._init_what_if()
         self._init_automation_test()
+        self._init_battery_hold()
 
         self.data: dict[str, Any] = {}
         self.attributes: dict[str, dict[str, Any]] = {}

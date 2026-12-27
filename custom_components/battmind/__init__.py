@@ -20,12 +20,14 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    BATTERY_HOLD_MAX_MINUTES,
     DOMAIN,
     FLEXIBLE_PLATFORMS,
     OPTIONS_VERSION,
     PLATFORMS,
     SERVICE_DEBUG_INFO,
     SERVICE_ENFORCE_PLANNING,
+    SERVICE_HOLD_BATTERY,
     SERVICE_EXPORT_DEBUG,
     SERVICE_EXPORT_DATA,
     SERVICE_IMPORT_DATA,
@@ -331,6 +333,13 @@ def _what_if_estimate_lines(
 
 
 SERVICE_SCHEMA = vol.Schema({vol.Optional("config_entry_id"): cv.string})
+HOLD_BATTERY_SCHEMA = vol.Schema(
+    {
+        vol.Required("config_entry_id"): cv.string,
+        vol.Required("minutes"): vol.All(vol.Coerce(int), vol.Range(min=0, max=BATTERY_HOLD_MAX_MINUTES)),
+        vol.Required("source"): vol.All(cv.string, vol.Length(min=1, max=100)),
+    }
+)
 IMPORT_SCHEMA = vol.Schema(
     {
         vol.Required("config_entry_id"): cv.string,
@@ -394,6 +403,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _enforce_planning(call: ServiceCall) -> None:
         for coordinator in _coordinators(hass, call):
             coordinator.async_request_charge(force=True)
+
+    async def _hold_battery(call: ServiceCall) -> ServiceResponse:
+        # config_entry_id is required: _coordinators() gives exactly that entry or raises a translated error
+        coordinator = _coordinators(hass, call)[0]
+        return await coordinator.async_hold_battery(call.data["source"], call.data["minutes"])
 
     async def _what_if_job(call: ServiceCall, coordinator: BattMindCoordinator) -> ServiceResponse:
         history_days = call.data["history_days"]
@@ -570,6 +584,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         hass.http.register_view(DebugDownloadView())
     async_register_admin_service(hass, DOMAIN, SERVICE_RECALC_HISTORY_TODAY, _recalc_history, schema=SERVICE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ENFORCE_PLANNING, _enforce_planning, schema=SERVICE_SCHEMA)
+    # changes what the battery does, like enforce_planning: open to every user, also called by integrations without a user
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_HOLD_BATTERY,
+        _hold_battery,
+        schema=HOLD_BATTERY_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_WHAT_IF,

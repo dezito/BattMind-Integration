@@ -614,7 +614,7 @@ Points a HACS reviewer raised; check every change against them.
   `import_data`, and the buttons export data, export debug info and reset dashboard (user decision). The buttons check
   the user themselves (`_AdminButton`), because `button.press` is not admin checked; test them with a normal user, as
   Home Assistant already refuses a read only one. Calls without a user (automations) are allowed.
-  `enforce_planning` and `what_if` are open to every user.
+  `enforce_planning`, `what_if` and `hold_battery` are open to every user.
 - Check the integration in ha-dev, not only in tests, and read
   `home-assistant.log` for `Detected blocking call` and errors from the
   integration. Tests that fake Home Assistant objects (`SimpleNamespace`,
@@ -1182,6 +1182,12 @@ electricity supplier charges for selling. Formula:
 
 ### Values for other consumers
 
+- `battmind.hold_battery` (`engine/battery_hold.py`, `coordinator/battery_hold.py`) keeps the battery from discharging for
+  another consumer. The name, the fields `config_entry_id`, `minutes` (0-60, 0 releases) and `source`, and `held` in the answer
+  are a contract with Degree Dealer's extra heat sources: change both. A hold only changes the published action
+  (`discharge_allowed` to `force_solar_only_charging`), never the plan, and never uses `battery_stopped`, which the blueprint's
+  fail-safe does not lift. A planned sale and hours of max. age discharge go first. A hold ends by itself and is not kept over a
+  restart.
 - `engine/live_values.py` publishes `cheap_now`/`expensive_now`, `price_now` and `flexible_surplus` after every
   `charge_if_needed()`, also when the plan fails; each value has its own try and becomes unknown with `reason` on error.
   `_unknown()` clears every attribute (the coordinator merges attributes per key).

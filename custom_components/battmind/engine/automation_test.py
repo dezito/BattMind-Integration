@@ -236,10 +236,13 @@ class AutomationTest:
     def automation_test_settle(self) -> None:
         """Make sure the sensor shows the real action when no hold is on. A calculation that failed before it published
         (prices, planner) would leave the last held action on the sensor, and so on the inverter."""
-        if self._automation_hold is None and self.last_powerwall_action and self._published_action != self.last_powerwall_action:
-            _LOGGER.warning("Publishing the last real action %s again, the calculation did not", self.last_powerwall_action)
-            self.set_state("powerwall_action", self.last_powerwall_action)
-            self._published_action = self.last_powerwall_action
+        if self._automation_hold is None and self.last_powerwall_action:
+            # what the sensor should show: the last real action, with the holds of other consumers applied (engine/battery_hold.py)
+            wanted = self.battery_hold_published(self.last_powerwall_action)
+            if self._published_action != wanted:
+                _LOGGER.warning("Publishing the last real action %s again, the calculation did not", wanted)
+                self.set_state("powerwall_action", wanted)
+                self._published_action = wanted
 
     def automation_hold_action(self, real_action: str) -> str | None:
         """Called by charge_if_needed with what it decided: the held action, or None (no hold, expired or dropped)."""

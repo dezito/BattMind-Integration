@@ -203,6 +203,11 @@ class Planning:
             # an expired or dropped test action must not stay on the sensor because this calculation failed
             if self._automation_hold is not None and self.now() >= self._automation_hold["until"]:
                 self._automation_hold, self._automation_abort = None, "expired"
+            # a hold for another consumer is a forced mode too: it ends with the forced modes, after FORCED_ACTION_FAILURES
+            if self.error_count >= FORCED_ACTION_FAILURES and self._source_holds:
+                _LOGGER.warning("The calculation keeps failing: the holds of other consumers end")
+                self._source_holds.clear()
+                self._set_battery_hold_attributes(False)
             self.end_forced_action()
             self.automation_test_settle()
             hold = self._automation_hold
@@ -217,6 +222,7 @@ class Planning:
         """Update the plan and decide what the battery should do right now."""
         t = self.t
         current_rules: dict = {}
+        old_energy_hour = False  # the max. age rule's discharge hour: a battery hold does not keep old energy in the battery
         try:
             self.full_charge_check()  # before the plan: a full battery ends a due full charge
             # the hours a period of extra consumption has covered so far: kept out of the history and the correction
@@ -280,6 +286,9 @@ class Planning:
             if temperature_entity:
                 self.notice("temperature_stop", stopped_by_temperature, detail=rule.split("\n")[0] if stopped_by_temperature else "")
 
+            # the max. age hour is marked on its own: the branch above is not reached when the hour is also a normal discharge
+            # hour (discharge_timestamps), so the flag comes from the timestamps, not from the branch
+            old_energy_hour = action == "discharge_allowed" and self._current_hour_in("force_powerwall_max_hours_old_discharge_timestamps") is not None
             if (supported := self.supported_action(action)) != action:
                 # the rules don't plan an action the inverter can't run, this only catches leftovers
                 _LOGGER.debug("Battery action %s is not supported by the inverter, running %s", action, supported)
@@ -304,17 +313,22 @@ class Planning:
             # the test of the user's automation (engine/automation_test.py) publishes another action for a while: the plan, the
             # rules of the planner and the unblocked hour stay what the plan decided, only the published action is held
             held = self.automation_hold_action(action)
+            # a hold for another consumer (engine/battery_hold.py) only changes what is published: the plan and its rule stay
+            hold = None if held is not None else self.battery_hold_action(action, old_energy_hour)
             if held is None:
                 self.session_rules.update(current_rules)
-                self.set_charging_rule(rule)
+                self.set_charging_rule(rule if hold is None else f"{self.battery_hold_text()}\n{rule}")
             else:
                 self.set_charging_rule(f"🧪{t('ui.automation_test.rule', action=t(f'ui.automation_test.action.{held}'))}")
-            self.set_state("powerwall_action", held or action)
+            published = held or hold or action
+            self.set_state("powerwall_action", published)
+            self._set_battery_hold_attributes(hold is not None)
             self.live_status_update(action, held is not None)
             if self._out is not None:
                 self._out.held = held is not None
-            self._published_action = held or action
-            self.plan_check_note("test" if held else action)
+            self._published_action = published
+            self._plan_rule, self._plan_old_energy = rule, old_energy_hour
+            self.plan_check_note("test" if held or hold else action)
             if action != "blocked_solar_charge":
                 self.unblocked_hour = reset_time_to_hour(self.now())
             if action != self.last_powerwall_action:

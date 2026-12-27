@@ -35,6 +35,7 @@ from ..const import (
 )
 from .analysis.analysis import Analysis
 from .automation_test import AutomationTest
+from .battery_hold import BatteryHold
 from .energy.energy import Energy
 from .export_stop import ExportStop
 from .extra_consumption import ExtraConsumption
@@ -71,7 +72,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, ExportStop):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, ExportStop):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -129,6 +130,11 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self._automation_abort: str | None = None
         # the action that last reached the action sensor (the held one during a test)
         self._published_action: str | None = None
+        # the holds of other consumers (engine/battery_hold.py): source -> when it ends (aware UTC); the rule text and the max. age
+        # flag of the last plan, which the holds need when they are published again without a calculation
+        self._source_holds: dict[str, datetime.datetime] = {}
+        self._plan_rule = ""
+        self._plan_old_energy = False
         # the days that had a real price for every hour, kept for the rest of the day (engine/live_values.py)
         self.live_day_prices: dict = {}
         # the time each published action held per hour, until the hour is judged (engine/analysis/plan_check.py)

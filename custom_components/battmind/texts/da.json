@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Forbedr batteriets virkningsgrad",
       "cheapest_hour_fill_up": "Ladning: Fyld op i billigste periode"
     },
+    "battery_hold": {
+      "rule": "Batteri holdt for et andet forbrug ({sources}) indtil {until}"
+    },
     "automation_test": {
       "rule": "Tester din automation: {action}",
       "not_run": "Testen er ikke kørt endnu. Slå **Test min automation** til for at starte den.",

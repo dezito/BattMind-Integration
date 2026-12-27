@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Améliorer le rendement de la batterie",
       "cheapest_hour_fill_up": "Recharge: remplir pendant la période la moins chère"
     },
+    "battery_hold": {
+      "rule": "Batterie maintenue pour un autre consommateur ({sources}) jusqu'à {until}"
+    },
     "automation_test": {
       "rule": "Test de votre automatisation: {action}",
       "not_run": "Le test n’a pas encore été lancé. Activez **Tester mon automatisation** pour le démarrer.",

@@ -482,6 +482,9 @@
       "enhance_battery_efficiency": "Batterieeffizienz verbessern",
       "cheapest_hour_fill_up": "Laden: In der günstigsten Zeit vollständig laden"
     },
+    "battery_hold": {
+      "rule": "Batterie für einen anderen Verbraucher gehalten ({sources}) bis {until}"
+    },
     "automation_test": {
       "rule": "Test deiner Automation: {action}",
       "not_run": "Der Test wurde noch nicht ausgeführt. Schalte **Meine Automation testen** ein, um ihn zu starten.",

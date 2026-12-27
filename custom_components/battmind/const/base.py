@@ -414,3 +414,9 @@ CHARGING_TYPES = {
 
 # the sections of the emoji description, in order
 EMOJI_DESCRIPTION_GROUPS = ("charge", "discharge", "status", "info")
+
+# Holding the battery for another consumer (engine/battery_hold.py, action battmind.hold_battery): the longest hold, the action
+# the battery is held in (it charges from the sun and does not discharge) and the actions that already keep it from discharging
+BATTERY_HOLD_MAX_MINUTES = 60
+BATTERY_HOLD_ACTION = "force_solar_only_charging"
+BATTERY_HOLD_KEEPS = ("battery_stopped", "grid_charging", "force_solar_only_charging")

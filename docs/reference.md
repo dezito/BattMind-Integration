@@ -45,13 +45,14 @@ Large attributes (markdown, plans) are not stored in the recorder database.
 | Service | Description |
 |---|---|
 | `battmind.enforce_planning` | Recalculate the plan now |
+| `battmind.hold_battery` | Keep the battery from discharging for up to 60 minutes, for another consumer such as a heater on cheap grid power (see [hold the battery](actions.md#hold-the-battery-for-another-consumer)); open to every user, like `enforce_planning` |
 | `battmind.recalc_charging_history_today` | Recalculate today's charging history |
 | `battmind.debug_info` | Returns internal state for troubleshooting |
 | `battmind.export_debug` | Save an anonymised debug file for a GitHub issue |
 | `battmind.export_data` | Save a backup of data and settings (see [Backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)) |
 | `battmind.import_data` | Replace data and settings with a backup |
 
-All services optionally take `config_entry_id` so they only affect one instance (`import_data` requires it).
+All services optionally take `config_entry_id` so they only affect one instance (`import_data` and `hold_battery` require it).
 
 `recalc_charging_history_today`, `debug_info`, `export_debug`, `export_data` and `import_data` require an
 administrator, and so do the buttons for export data, export debug info and reset dashboard. Automations can run

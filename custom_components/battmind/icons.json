@@ -486,6 +486,9 @@
     "enforce_planning": {
       "service": "mdi:calendar-refresh"
     },
+    "hold_battery": {
+      "service": "mdi:battery-lock"
+    },
     "what_if": {
       "service": "mdi:flask-outline"
     },

@@ -1453,6 +1453,24 @@
         }
       }
     },
+    "hold_battery": {
+      "name": "Pidä akku",
+      "description": "Estää akkua purkautumasta enintään 60 minuutin ajan toista kuluttajaa varten, esimerkiksi lämmitintä halvalla verkkosähköllä. Jokaisella lähteellä on oma aikansa, ja uudelleen pyytäminen korvaa sen; 0 minuuttia vapauttaa sen. Muuttuu vain akun toiminta, ei suunnitelma. Vastaus kertoo, pidetäänkö akkua, mihin asti ja muuten miksi.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Kokoonpanomerkintä",
+          "description": "BattMindin kotiakun merkintä."
+        },
+        "minutes": {
+          "name": "Minuuttia",
+          "description": "0–60. 0 vapauttaa tämän lähteen pidon."
+        },
+        "source": {
+          "name": "Lähde",
+          "description": "Kuka pyytää, esimerkiksi degree_dealer.olohuone. Jokainen lähde pitää omalla tahollaan."
+        }
+      }
+    },
     "enforce_planning": {
       "name": "Pakota suunnittelu",
       "description": "Laskee lataussuunnitelman uudelleen nyt.",

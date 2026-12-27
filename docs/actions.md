@@ -372,6 +372,45 @@ What the test does and does not do:
 - The hours of a test are shown as skipped in the check above, with the reason *Test*.
 - The result of the last finished test is kept over a restart.
 
+## Hold the battery for another consumer
+
+Another integration can ask BattMind to keep the battery from discharging for a few minutes, for example an electric heater
+that runs on cheap grid power while the house battery must not feed it. The action is `battmind.hold_battery`:
+
+| Field | Meaning |
+|---|---|
+| `config_entry_id` | the home battery entry of BattMind (required) |
+| `minutes` | 0 to 60 (required); 0 releases the hold of this source |
+| `source` | who asks, for example `degree_dealer.living_room` (required). Every source holds on its own; asking again replaces its time |
+
+```yaml
+action: battmind.hold_battery
+data:
+  config_entry_id: <the entry id of the home battery>
+  minutes: 10
+  source: degree_dealer.living_room
+```
+
+While it is held, the action sensor shows `force_solar_only_charging` instead of `discharge_allowed`: the battery charges
+from the sun and does not discharge. The plan is not changed, and the rule of the sensor says the battery is held for
+another consumer. The sensor's attributes `held_by` and `held_until` are set while a hold changes the action.
+
+The answer has three keys:
+
+- `held`: whether the battery does not discharge now, because of the hold or anyway (for example while it charges from the grid).
+- `until`: the time the source's hold ends while it is held, else nothing.
+- `reason`: nothing while it is held. Otherwise why it is not: `planned_sale` (the plan sells now, which is never held),
+  `old_energy` (the rule for old energy needs this hour's discharge), `blocked_solar_charge` (the plan blocks solar charging
+  and the battery feeds the house at full power), `not_supported` (the inverter can not run solar charging only, see
+  [unsupported actions](#when-the-inverter-cant-run-an-action)), `automation_test` (the test of your automation holds the
+  action), `not_running` (BattMind has not calculated a plan since it started, or the calculation keeps failing and no hold is taken) and `released` (no hold is on).
+
+Holds are checked when they are asked for, when the first one ends and in every plan, so a hold takes effect at once
+and ends at its time, without a new calculation for each renewal. A hold ends by itself after its minutes, so a caller that
+stops asking can not keep the battery held. A hold is not kept over a restart or a reload of BattMind. Two failed
+calculations in a row end the holds, like the other forced modes (see [fail-safe](#fail-safe)). A temperature stop is not
+changed. The hours of a hold are not judged by the [plan check](#does-the-battery-follow-the-action).
+
 ## Values for other consumers
 
 BattMind publishes four values for your own automations of other consumers, such as a heat pump, a water heater or a
@@ -542,6 +581,7 @@ not answer) is not tried again by the blueprint.
 |---|---|
 | `sensor.<prefix>_powerwall_action` | the action now |
 | ↳ `updated`, `valid_until` | when the action was last calculated, and until when it counts (see [Fail-safe](#fail-safe)) |
+| ↳ `held_by`, `held_until` | while a hold of another consumer changes the action: the sources that hold the battery and until when (see [hold the battery](#hold-the-battery-for-another-consumer)); otherwise empty |
 | ↳ `battery_level_flow` | the forecast battery level per hour |
 | ↳ `price_check` | the self test of the price providers on their own prices, per provider (see [getting started](getting-started.md#prices)); it only reports |
 | ↳ `solar_check` | what the solar forecast delivers: the source, and per day the hours with a value and their kWh (see [getting started](getting-started.md#solar-panels-and-weather-optional)); only with a forecast, it only reports |

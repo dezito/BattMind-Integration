@@ -91,6 +91,10 @@ The rewrite changed the foundation, the same way as for CJP:
 
 Like CJP, the integration was built together with Claude, Anthropic's AI assistant. Claude helped write the code; it is not part of what runs in Home Assistant, and BattMind itself does not use a language model.
 
+### Next version
+
+- Another integration can keep the battery from discharging for a few minutes with the action `battmind.hold_battery`, for example for a heater on cheap grid power; see [hold the battery](actions.md#hold-the-battery-for-another-consumer).
+
 ### v1.0.0 – v1.0.9 (23 October – 10 November 2026)
 
 - A [whole period optimisation](rules/optimizer.md) looks at the whole plan at once (7 days by default) and picks the battery action for every hour, so the bill of the period is as low as possible. If it cannot settle, the rules take over.
