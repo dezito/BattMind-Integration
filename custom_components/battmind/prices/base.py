@@ -233,6 +233,11 @@ class BasePriceProvider:
         """The tariffs included in the sell price."""
         return dict(_ZERO_TARIFFS)
 
+    def tariffs_lost(self, get_state: GetState) -> bool:
+        """True when a tariff attribute the sell prices were read from has gone missing or broken since the last update
+        (the scheduled read then makes the sell prices from zero tariffs; the price change trigger waits for it to come back)."""
+        return False
+
     def get_sell_costs(self, timestamp: datetime.datetime) -> dict | None:
         """Net and system tariff paid when selling, None = those of get_tariffs()."""
         return None
@@ -353,6 +358,28 @@ class CombinedPriceProvider:
     def has_unknown_tariff(self, get_state: GetState) -> bool:
         """True while a tariff sensor you selected gives no number (snapshot() has NaN for it): the sell prices that need it are dropped."""
         return any(math.isnan(value) for value in self.snapshot(get_state)["values"].values())
+
+    def is_tariff_entity(self, entity_id: str) -> bool:
+        """Whether a configured entity is a selected tariff sensor (read from its state, not its attributes)."""
+        return bool(entity_id) and entity_id in {self.entity_ids.get(key) for key in TARIFF_STATE_KEYS}
+
+    def usable(self, get_state: GetState) -> bool:
+        """Every price entity that gave prices at the last stored read has a state, no selected tariff is unknown, and no tariff the
+        sell prices need has gone missing or broken since the last stored read: the prices can be read without partial data (the
+        price change trigger checks only then). An entity that gave no prices at the last read does not count."""
+        for entity_id in self.price_entity_ids():
+            if entity_id in self.unavailable:
+                continue  # it gave no price at the last stored read (a dead backup sensor): it does not block the others
+            state = get_state(entity_id)
+            if state is None or getattr(state, "state", None) in ("unavailable", "unknown"):
+                return False  # a sensor that gave prices at the last read has become worse
+        if self.tariffs_lost(get_state):
+            return False
+        return not self.has_unknown_tariff(get_state)
+
+    def tariffs_lost(self, get_state: GetState) -> bool:
+        """True when a tariff the sell prices were read from has gone missing or broken since the last update (see the providers)."""
+        return any(provider.tariffs_lost(get_state) for provider in self.providers)
 
     def price_unit_divisors(self, get_state: GetState) -> dict[str, float | None]:
         """{entity_id: divisor} of the Energy Price Forecast, Energi Data Service, EPEX Spot, GE-Spot and Nord Pool sensors whose recorded history (the statistics
