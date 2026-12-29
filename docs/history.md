@@ -89,11 +89,13 @@ The rewrite changed the foundation, the same way as for CJP:
 
 ### Built together with Claude
 
-Like CJP, the integration was built together with Claude, Anthropic's AI assistant. Claude helped write the code; it is not part of what runs in Home Assistant, and BattMind itself does not use a language model.
+Like CJP, the integration was built together with Claude, Anthropic's AI assistant. Claude helped write the code; it is not part of what runs in Home Assistant, and BattMind itself does not use a language model. Its optional [AI tools](ai-tools.md) let an AI assistant you choose read its results; a second, optional set can hold the battery or set extra consumption, and every such change is a preview first, with a code from that preview and an assistant that is told to wait for your yes.
 
 ### Next version
 
 - Another integration can keep the battery from discharging for a few minutes with the action `battmind.hold_battery`, for example for a heater on cheap grid power; see [hold the battery](actions.md#hold-the-battery-for-another-consumer).
+- Optional read-only [AI assistant tools](ai-tools.md) (`battmind_status`, `battmind_plan`, `battmind_cheapest_start`, `battmind_savings`) let an AI conversation agent answer questions about the battery. BattMind registers them with Home Assistant when a battery entry is set up; nothing is sent anywhere unless the assistant is allowed to use BattMind.
+- A second, separate set of [AI assistant tools](ai-tools.md#changing-the-battery-separate-api) (**BattMind (may make changes)**) can hold the battery for 5 to 180 minutes, release that hold, and set or clear extra consumption. Every change is a preview first and needs a single-use code from that preview; it is read back before it is reported as changed, limited to 10 applied changes per hour per battery, and logged in memory.
 
 ### v1.0.0 – v1.0.9 (23 October – 10 November 2026)
 

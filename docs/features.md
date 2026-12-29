@@ -69,6 +69,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
 - **[Cost price of the battery's energy](how-it-works.md#the-cost-of-a-kwh-from-the-battery):** what the energy in the battery has cost (grid, solar, charge/discharge loss and wear)
 - **Detailed charging history and overview** as markdown
 - **[Analysis](dashboard-analysis.md#analysis)** of what the battery earns and how well BattMind plans
+- **[AI assistant tools](ai-tools.md)** (optional) – tools for an AI assistant in Home Assistant: read-only status, plan, cheapest start and savings, and a separate set that can hold the battery or set extra consumption: each change is shown as a preview first, and the assistant is told to wait for your yes; nothing is sent unless you tick BattMind under the assistant
 - **[What-if simulator](what-if-simulator.md):** replay the BattMind planner (rules or optimisation) on your history and compare battery capacity, power, loss, wear, reserve, the controller and every planning setting without changing the active plan; it skips incomplete hours, uses available Recorder/statistics history, restarts each data segment at the battery's minimum level, and applies historical sell tariffs conservatively
   - economy per month: charged (grid/solar), discharged, charge price, value of a discharged kWh, margin per kWh and savings
   - charged and discharged per rule, cycles and wear

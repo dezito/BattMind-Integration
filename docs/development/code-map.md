@@ -5,6 +5,8 @@ For contributors and coding agents. Linked from `AGENTS.md`.
 ```text
 custom_components/battmind/             The HA integration (HACS payload)
 ├── __init__.py                          Integration setup and platform forwarding
+├── llm_control.py                       Changing AI tools (second API, BattMind (may make changes)): previews, single-use codes bound to the values, target and actor, permission per entity, rate limit, read back, rollback, change log; registered and removed like llm_tools.py
+├── llm_tools.py                         Read-only AI lookup tools (Home Assistant's LLM API): registered when a battery entry is set up and removed only when the last battery entry is removed; the four tools, their pure helpers (exact `cheapest_run()`, hourly plan rows, savings) and `utils/flexible.real_time()` for UTC
 ├── coordinator/                         Shared data, updates, events, and lifecycle
 │   ├── grid_limit.py                    The main fuse limit (sensor `grid_charge_limit`): `GridPool` calculates every battery together (`allocate()`) from the main fuse entry's phase sensors (`utils/site.py`) and Cable Juice Planner's share (`utils/cjp.py`); `GridChargeLimiter` per battery reads its power and action, publishes, and counts the time grid charging is held at 0 for the plan check (`held_seconds()` → `Snapshot.fuse_held`); the rules are in `utils/grid_limit.py`; `read_phases()` is the one rule for reading the phase sensors (the pool and the site's entities); the pool tells the site (`SIGNAL_SITE_REFRESH`) after every calculation
 │   └── site.py                          The main fuse's runtime object (`BattMindSite`, the site entry's `runtime_data`): observes only (phase sensors, the pool's batteries and their power, the grid-available sensor for island operation, CJP's house current and cars' power), keeps `SiteValues` and tells its sensors (`SIGNAL_SITE_VALUES`) only when a shown value changed
@@ -37,6 +39,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── automation_test.py               Test of the user's automation: step verdicts, held action, markdown result
 │   │                                    (the runner is `coordinator/automation_test.py`; the held action ends in `planning.py`)
 │   ├── battery_hold.py                  Holds for another consumer (`battmind.hold_battery`): the published action while held, the reasons, the expiry (the job is `coordinator/battery_hold.py`)
+│   ├── control_state.py                 coordinator/control_state.py: the state of the changing AI tools: pending previews (single use, 5 minutes), the rate limit (10 applied changes per hour), the per-battery lock and the change log (in memory, the last 50); no import of llm_control, so the coordinator never needs it
 │   └── battery.py / state.py            Battery model and planning state
 ├── prices/                              Price providers; CombinedPriceProvider is the only entry point
 │   ├── energypriceforecast.py           Energy Price Forecast: buy = its retail sensor, sell = its wholesale sensor

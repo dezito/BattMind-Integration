@@ -9,6 +9,7 @@ every rule does, and how to connect it to your inverter.
 |---|---|
 | [Getting started](getting-started.md) | you install BattMind for the first time |
 | [Set up with an AI assistant](ai-setup.md) | you want an AI chat to guide you through the setup or the battery automation, with your own entities |
+| [Ask an AI assistant about the battery](ai-tools.md) | you want an AI conversation agent in Home Assistant to answer questions about the battery, its plan and the cheapest start from BattMind's results (read only); a separate set can hold the battery or set extra consumption, each change previewed first and the assistant told to wait for a yes |
 | [Tested integrations](tested-integrations.md) | which price integrations and solar forecasts are tested, by country |
 | [How BattMind plans](how-it-works.md) | you want to understand why the battery does what it does |
 | [Actions and battery control](actions.md) | you build the automation that controls the inverter, check that the battery follows the actions, or [test your automation](actions.md#test-your-automation) |

@@ -40,6 +40,7 @@ from ..management.dashboard_build import flexible_views
 from ..utils.flexible_overview import FlexibleSummary, render_section, summary_from_states, with_section
 from ..utils.formatting import translate
 from ..utils.power import unique_entity_ids
+from .control_state import ControlState
 from ..management.action_store import ActionStore
 from ..management.debug_export import DebugRecorder
 from ..management.notifier import PushNotifier
@@ -83,6 +84,8 @@ class BattMindCoordinator(
         self.restore_settings: dict[str, str] = {}
         self.solar_kwh_total: float | None = None
         self.started = False
+        # the changing AI tools (llm_control.py): pending previews, rate limit, lock and change log; new with each coordinator
+        self.control_state = ControlState()
         # the push notifications (management/notifier.py), made in async_setup when the texts are loaded
         self.notifier: PushNotifier | None = None
         self.action_store: ActionStore | None = None
