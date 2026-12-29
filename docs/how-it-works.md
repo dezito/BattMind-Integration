@@ -10,6 +10,20 @@ Every few minutes (the **interval**, default 5 min) BattMind:
 2. recalculates the plan – but only when one of these has changed since the last time
 3. sets `sensor.<prefix>_powerwall_action` to what the battery should do **right now**
 
+**Prices** are read at the start, at minute 2 of every hour, and when a price sensor of your provider changes (for example when
+tomorrow's prices are published around 13:00). A change is checked about 30 seconds after the first one of a burst. The check waits for a
+running job (a plan or a read) and then takes one snapshot of the price sensors and works the prices out on a copy of the provider.
+Nothing is stored unless the hours from the current hour on, or their prices, really changed and the check loses no hour that the stored
+or the planned prices have: partial data is kept out. When the stored prices differ from the ones of the last plan, a plan follows.
+At most one check runs every 5 minutes, counted from the end of the previous check, and that includes a check that found nothing: prices
+that arrive within 5 minutes after a harmless check are checked when the 5 minutes are over, so they can wait up to 5 minutes. A tick of
+the current hour alone does nothing, and an unrelated attribute gives no plan. While a price sensor that gave prices at the last stored
+read is unavailable, a selected tariff has no number, or a tariff that the sell prices were read from has gone missing or broken,
+nothing is checked; the scheduled reads work as before. A price sensor that gave no prices at the last read (a dead backup, say) does
+not stop the others.
+Missing or unavailable prices never trigger a plan, and the price change check does not read a price sensor that is unavailable (the scheduled read is unchanged). Every provider takes its
+prices from Home Assistant sensors, so every provider benefits; BattMind makes no request of its own.
+
 The plan covers **days to plan** (default 7: today and the next six days). It is shown on the dashboard
 with a reason for every hour: first the key figures of the period (the gain, what the battery is charged from the grid and from solar,
 and what it sells) with the full bill one click away, then a section for each day with something planned,

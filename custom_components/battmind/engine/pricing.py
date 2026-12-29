@@ -81,7 +81,7 @@ class Pricing:
     def get_hour_prices(self, update_prices: bool = False, sell_prices: bool = False) -> dict:
         """Prices per period. Returned dicts are shared - do not modify them.
 
-        Online prices are refreshed with update_prices=True (startup + minute 2). When the
+        Online prices are refreshed with update_prices=True (startup, minute 2, and when a price sensor changes: coordinator/price_trigger.py). When the
         provider has no prices, the last successful prices are used for 2 hours and after
         that offline prices forecast from the price history database.
         """

@@ -13,6 +13,26 @@ from .base import BasePriceProvider, GetState, _ZERO_TARIFFS, is_number, price_t
 _LOGGER = logging.getLogger(__name__)
 
 
+def tariffs_attribute_ok(tariffs) -> bool:
+    """True when the tariffs attribute has the three additional tariffs and the grid tariff of all 24 hours, as numbers."""
+    try:
+        additional = tariffs["additional_tariffs"]
+        return (
+            all(is_number(additional[key]) for key in ("transmissions_nettarif", "systemtarif", "elafgift"))
+            and all(is_number(tariffs["tariffs"][str(hour)]) for hour in range(24))
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _lost_now(get_state, entity_id: str, still_ok) -> bool:
+    """True when the entity has a state that is not unavailable or unknown, and its attributes are no longer still_ok."""
+    state = get_state(entity_id)
+    if state is None or getattr(state, "state", None) in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return False
+    return not still_ok(getattr(state, "attributes", None) or {})
+
+
 class EnergiDataServicePriceProvider(BasePriceProvider):
     """https://github.com/MTrab/energidataservice (raw_today / raw_tomorrow / forecast attributes)."""
 
@@ -92,6 +112,22 @@ class EnergiDataServicePriceProvider(BasePriceProvider):
 
     def _load_sell_forecast_prices(self):
         return self._forecast(self.sell_entity_id, sell=True)
+
+    def tariffs_lost(self, get_state) -> bool:
+        """True when the tariffs the sell prices were made from at the last stored read are missing or broken now, so the sell prices
+        would be made from zero tariffs. The tariffs are the sell sensor's (all 24 hours and the three additional tariffs), or,
+        for a raw sell sensor, the net and system tariff of the buy sensor (get_sell_costs). Compared with the attributes of the
+        last stored read, not with an event. An unavailable sensor is judged by usable() (its restored attributes do not count)."""
+        if not self.sell_entity_id:
+            return False
+        if (self.attributes.get(self.sell_entity_id) or {}).get("tariffs"):
+            if not tariffs_attribute_ok(self.attributes[self.sell_entity_id]["tariffs"]):
+                return False  # they were not all there at the last read: nothing was lost
+            return _lost_now(get_state, self.sell_entity_id, lambda attributes: tariffs_attribute_ok(attributes.get("tariffs")))
+        # a raw sell sensor: selling costs the net and system tariff of the buy sensor, if that gave them at the last read
+        if eds_sell_costs(self.attributes.get(self.buy_entity_id)) is None:
+            return False
+        return _lost_now(get_state, self.buy_entity_id, lambda attributes: eds_sell_costs(attributes) is not None)
 
     def get_tariffs(self, timestamp):
         try:

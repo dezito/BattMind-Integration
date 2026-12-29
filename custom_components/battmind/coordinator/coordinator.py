@@ -107,6 +107,8 @@ class BattMindCoordinator(
         self._charge_rerun = False
         self._charge_rerun_force = False
         self._settings_debounce: Callable[[], None] | None = None
+        # set with the triggers of a start (coordinator/events.py): the price entities' change trigger, None while not started
+        self._price_trigger = None
 
         self._buffers: dict[str, list[tuple[float, float | None]]] = {}
         self._statistics: dict[str, list[tuple[float, float]]] = {}
@@ -344,34 +346,57 @@ class BattMindCoordinator(
         published (no sensor, no last_job) and not recorded for the debug export.
         """
         async with self._job_lock:
-            cancel_check = job_kwargs.get("cancel_check")
-            if cancel_check:
-                cancel_check()
-            try:
-                snapshot = await self._async_snapshot(include_prices=include_prices, include_forecast=include_forecast)
-            except Exception as err:
-                if job_name == "charge_if_needed":
-                    await self._async_run_without_data("calculation_failed", err)
-                raise
-            if cancel_check:
-                cancel_check()
-            func = getattr(self.engine, job_name)
-            result: JobResult = await self.hass.loop.run_in_executor(
-                self._executor, partial(self.engine.run_job, snapshot, func, *args, **job_kwargs)
+            return await self._async_run_job_locked(
+                job_name, args, include_prices=include_prices, include_forecast=include_forecast, publish=publish,
+                job_kwargs=job_kwargs,
             )
-            if cancel_check:
-                cancel_check()
-            if publish:
-                await self._async_publish(result, job_name)
-                self.debug.record(job_name, args, snapshot, result, self.data.get("current_charging_rule"))
-            elif (
-                result.db_saves or result.states or result.attributes or result.notifications or result.request_reload
-                or result.conditions or result.ready or result.summary
-            ):
-                # a job that only reads must not have anything to publish: it would be lost without a trace
-                _LOGGER.error("Job %s was run without publishing but returned output that is discarded", job_name)
-            _LOGGER.debug("Job %s ran in %s for %.3fs", job_name, result.worker_thread, result.duration)
-            return result
+
+    async def _async_run_job_locked(
+        self, job_name: str, args: tuple, *, include_prices: bool, include_forecast: bool, publish: bool, job_kwargs: dict,
+        price_snapshot: dict | None = None,
+    ) -> JobResult:
+        """The body of async_run_job. The caller holds _job_lock. price_snapshot, when given, is the price data the job uses
+        instead of a new one (the price change check judges and stores one snapshot)."""
+        cancel_check = job_kwargs.get("cancel_check")
+        if cancel_check:
+            cancel_check()
+        try:
+            # a given price snapshot replaces the price read: it is not read twice
+            snapshot = await self._async_snapshot(
+                include_prices=include_prices and price_snapshot is None, include_forecast=include_forecast)
+        except Exception as err:
+            if job_name == "charge_if_needed":
+                await self._async_run_without_data("calculation_failed", err)
+            raise
+        if price_snapshot is not None:
+            snapshot.price_data = price_snapshot
+        if cancel_check:
+            cancel_check()
+        # the prices a plan uses are taken under the lock (a price read waits for it); they count as planned only when the plan
+        # finishes without an error (a failed or cancelled plan leaves the last planned prices in place). Without buy prices the
+        # plan works from the engine's cached prices, which are not these: nothing is noted then
+        plan_prices = self._price_maps() if job_name == "charge_if_needed" and self._price_trigger is not None else None
+        func = getattr(self.engine, job_name)
+        result: JobResult = await self.hass.loop.run_in_executor(
+            self._executor, partial(self.engine.run_job, snapshot, func, *args, **job_kwargs)
+        )
+        # the engine catches its own failures and reports them as calculation_ok False, so the error alone is not enough
+        calculated = (result.attributes.get("powerwall_action") or {}).get("calculation_ok") is True
+        if plan_prices is not None and plan_prices[0] and result.error is None and calculated:
+            self._price_trigger.note_plan(plan_prices)
+        if cancel_check:
+            cancel_check()
+        if publish:
+            await self._async_publish(result, job_name)
+            self.debug.record(job_name, args, snapshot, result, self.data.get("current_charging_rule"))
+        elif (
+            result.db_saves or result.states or result.attributes or result.notifications or result.request_reload
+            or result.conditions or result.ready or result.summary
+        ):
+            # a job that only reads must not have anything to publish: it would be lost without a trace
+            _LOGGER.error("Job %s was run without publishing but returned output that is discarded", job_name)
+        _LOGGER.debug("Job %s ran in %s for %.3fs", job_name, result.worker_thread, result.duration)
+        return result
 
     async def _async_run_without_data(self, job_name: str, *args) -> None:
         """Run and publish a job that must work when the data for a calculation can't be collected (_failure_snapshot).

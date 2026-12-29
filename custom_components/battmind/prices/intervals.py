@@ -4,9 +4,25 @@ from __future__ import annotations
 import datetime
 import logging
 import math
-from collections.abc import Iterable
+import threading
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 
 _LOGGER = logging.getLogger(__name__)
+
+_QUIET = threading.local()
+
+
+@contextmanager
+def quiet_warnings() -> Iterator[None]:
+    """On this thread, a price interval warning is neither logged nor recorded in _WARNED_INTERVALS: a trial on a copy of a
+    provider must not change what the live provider warns about later (the warning would be lost until the restart)."""
+    previous = getattr(_QUIET, "active", False)
+    _QUIET.active = True
+    try:
+        yield
+    finally:
+        _QUIET.active = previous
 
 
 def naive_timestamp(timestamp: datetime.datetime) -> datetime.datetime:
@@ -94,7 +110,7 @@ def common_interval_minutes(durations: Iterable[datetime.timedelta], warn: bool 
     for duration in durations:
         minutes = duration.total_seconds() / 60
         if minutes < 1 or minutes != int(minutes) or 60 % int(minutes) != 0:
-            if warn and minutes not in _WARNED_INTERVALS:
+            if warn and not getattr(_QUIET, "active", False) and minutes not in _WARNED_INTERVALS:
                 _WARNED_INTERVALS.add(minutes)
                 _LOGGER.warning("Ignoring a price interval of %s minutes: it does not divide an hour", f"{minutes:g}")
             continue
