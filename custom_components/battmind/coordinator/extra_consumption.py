@@ -75,18 +75,42 @@ class CoordinatorExtraConsumption:
                 if name != key:
                     async_dispatcher_send(self.hass, self.signal, name)
 
-    async def async_reset_extra_consumption(self) -> None:
-        """Clear the period. The hours it has covered are remembered first, while the settings still hold it."""
+    @callback
+    def async_apply_extra_consumption(self, values: dict[str, Any]) -> None:
+        """Set several fields of the period together (the changing AI tools, llm_control.py): every field that differs is set in
+        this one callback, so the plan is made again once (the settings are debounced), and the entities hear about each field.
+        Only the fields of the period are accepted; the values are not checked here (the caller validates them)."""
+        unknown = [name for name in values if name not in EXTRA_CONSUMPTION_KEYS]
+        if unknown:
+            raise ValueError(f"not a field of the extra consumption: {unknown}")
+        for name, value in values.items():
+            if self.settings.get(name) != value:
+                self.async_set_setting(name, value)
+                async_dispatcher_send(self.hass, self.signal, name)
+
+    async def async_record_extra_consumption_hours(self) -> None:
+        """Remember the hours the period has covered so far, while the settings still hold it. Never raises: every plan has
+        remembered the hours so far."""
         if self.started and any(self.settings.get(name) for name in EXTRA_CONSUMPTION_KEYS):
             try:
                 await self.async_run_job("record_extra_consumption_hours")
-            except Exception:  # noqa: BLE001 - every plan has remembered the hours so far: the period is cleared anyway
+            except Exception:  # noqa: BLE001 - the period is cleared anyway
                 _LOGGER.exception("The hours of the extra consumption could not be remembered")
+
+    async def async_reset_extra_consumption(self) -> bool:
+        """Clear the period. The hours it has covered are remembered first (a job: it may wait, and the period may change while it
+        waits). The fields are cleared only if they are still the ones seen before the wait; otherwise nothing changes. Returns
+        whether the period was cleared."""
+        seen = {name: self.settings.get(name) for name in EXTRA_CONSUMPTION_KEYS}
+        await self.async_record_extra_consumption_hours()
+        if any(self.settings.get(name) != seen[name] for name in EXTRA_CONSUMPTION_KEYS):
+            return False
         for name in EXTRA_CONSUMPTION_KEYS:
             cleared = 0.0 if name in EXTRA_CONSUMPTION_NUMBERS else None
             if self.settings.get(name) != cleared:
                 self.async_set_setting(name, cleared)
                 async_dispatcher_send(self.hass, self.signal, name)
+        return True
 
     async def async_expire_extra_consumption(self) -> None:
         """Clear the period once its end has passed (after a plan, which has remembered its last hours).

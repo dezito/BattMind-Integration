@@ -70,6 +70,21 @@ from .engine.planner.replay import WhatIfCancelled
 
 _LOGGER = logging.getLogger(__name__)
 
+try:
+    from .llm_tools import async_add_battery_entry, async_remove_battery_entry
+except Exception:  # noqa: BLE001 - the AI tools are optional: the integration sets up without them
+    _LOGGER.exception("The BattMind AI tools could not be loaded")
+    async_add_battery_entry = None
+    async_remove_battery_entry = None
+
+try:  # the changing AI tools: a second API, ticked separately (llm_control.py); optional like the read-only ones
+    from .llm_control import async_add_battery_entry as async_add_control_entry
+    from .llm_control import async_remove_battery_entry as async_remove_control_entry
+except Exception:  # noqa: BLE001 - the integration sets up without them
+    _LOGGER.exception("The BattMind changing AI tools could not be loaded")
+    async_add_control_entry = None
+    async_remove_control_entry = None
+
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 BattMindConfigEntry = ConfigEntry[BattMindCoordinator]
@@ -652,6 +667,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> bool:
+    # the AI tools (llm_tools.py) are registered first: a ticked API that is not registered makes the conversation agent fail,
+    # and the registration stays over unload, reload and a failed setup; a battery's removal takes it away with the last one
+    if async_add_battery_entry is not None and is_battery_entry(entry):
+        async_add_battery_entry(hass, entry)
+    if async_add_control_entry is not None and is_battery_entry(entry):
+        async_add_control_entry(hass, entry)  # independent of the read-only API: each one registers and removes on its own
     if is_site_entry(entry):
         # the main fuse: its options are read by the batteries' limits (utils/site.py) and by Cable Juice Planner; a change
         # is calculated at once (also a removal or disabling, which unloads it). Its runtime object only observes (the phase
@@ -726,6 +747,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
 
 async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) -> None:
     from .management.storage import BattMindStorage
+
+    if async_remove_battery_entry is not None and is_battery_entry(entry):
+        async_remove_battery_entry(hass, entry)
+    if async_remove_control_entry is not None and is_battery_entry(entry):
+        async_remove_control_entry(hass, entry)
 
     remove_issues(hass, entry.entry_id)
     if is_site_entry(entry):

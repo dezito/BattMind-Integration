@@ -423,6 +423,19 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             for ts in sorted(timestamps["force_discharge_timestamps"])
         ])
 
+        # the level the plan's battery level starts from, as measured now (for the AI tools, llm_tools.py): percent None when the
+        # sensor shows no number; the plan then starts from the fail-safe level, which is no measurement
+        measured = self.get_battery_level_or_none(stale_ok=False)
+        measured_at = self.now()
+        if self._snap is not None and self._snap.tz is not None:
+            measured_at = measured_at.replace(tzinfo=self._snap.tz)
+        self.set_attr("powerwall_action", "battery_level_measured", {
+            "percent": None if measured is None else round(measured, 1),
+            "read_at": measured_at.isoformat(timespec="seconds"),
+        })
+        # the time of this plan's own calculation: the moment the plan above was made (llm_tools.py reads it as plan_calculated)
+        self.set_attr("powerwall_action", "plan_calculated", measured_at.isoformat(timespec="seconds"))
+
         prediction_dicts = {key: {} for key in ("avg", "ema", "trend", "sum_avg", "sum_ema", "sum_trend", "all_days")}
         for day in sorted(k for k in charging_plan if isinstance(k, int)):
             hour_cost_prediction = charging_plan[day]["hour_cost_prediction"]

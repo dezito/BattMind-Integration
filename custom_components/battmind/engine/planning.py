@@ -193,6 +193,8 @@ class Planning:
             title=f"{self.title} error",
             notification_id=f"{self.name}_charge_if_needed_restart_count_error",
         )
+        # for the AI tools (llm_tools.py): this calculation did not get through, whatever the plan said before
+        self.set_attr("powerwall_action", "calculation_ok", False)
         self.error_count += 1
         if self.error_count >= 3 and self._out is not None:
             self._out.request_reload = reload
@@ -222,6 +224,7 @@ class Planning:
         """Update the plan and decide what the battery should do right now."""
         t = self.t
         current_rules: dict = {}
+        reason_code = "not_planned"  # why the action is what it is (llm_tools.py reads it; codes, no text)
         old_energy_hour = False  # the max. age rule's discharge hour: a battery hold does not keep old energy in the battery
         try:
             self.full_charge_check()  # before the plan: a full battery ends a due full charge
@@ -241,9 +244,11 @@ class Planning:
             temperature_entity, temperature, stopped_by_temperature = self.battery_temperature_state()
             if temperature_entity and temperature is None:
                 action = "battery_stopped"
+                reason_code = "temperature_unknown"
                 rule = t("ui.charge_if_needed.temperature_unavailable")
             elif stopped_by_temperature:
                 action = "battery_stopped"
+                reason_code = "temperature_stop"
                 rule = t(
                     "ui.charge_if_needed.temperature_safety_stop",
                     temperature=f"{temperature:.1f}",
@@ -252,6 +257,7 @@ class Planning:
                 )
             elif (charge_hour := self.current_hour_in_charge_hours()) is not None:
                 action = "grid_charging"
+                reason_code = "planned_charging"
                 current_rules.update(active_charging_rules(self.charge_hours[charge_hour]))
                 rule = t("ui.charge_if_needed.planned_charging", emoji=emoji_parse(self.charge_hours[charge_hour]))
             elif (sale_period := self.current_period_in_force_discharge()) is not None:
@@ -261,6 +267,7 @@ class Planning:
                 level = self.get_battery_level_or_none()
                 if level is not None and level > usage_floor:
                     action = "force_discharge"
+                    reason_code = "force_discharge"
                     current_rules["force_discharge"] = True
                     # the rule that sells (most profit, old energy, ...) for the analysis per rule
                     current_rules.update(emoji_rules(self._plan_today()["force_discharge_timestamps"][sale_period].get("emoji", "")))
@@ -268,19 +275,25 @@ class Planning:
                 else:
                     # The export reserve is still available to normal house consumption.
                     action = "discharge_allowed"
+                    # no level (the sensor is lost) or the level at the reserve: the same action, a different reason
+                    reason_code = "battery_level_unknown" if level is None else "export_reserve"
                     rule = t("ui.charge_if_needed.discharge_allowed")
             elif self._current_hour_in("discharge_timestamps") is not None:
                 action = "discharge_allowed"
+                reason_code = "planned_discharge"
                 rule = t("ui.charge_if_needed.discharge_allowed")
             elif self._current_hour_in("force_powerwall_max_hours_old_discharge_timestamps") is not None:
                 action = "discharge_allowed"
+                reason_code = "max_hours_old_discharge"
                 current_rules["force_powerwall_max_hours_old_discharge"] = True
                 rule = t("ui.charge_if_needed.force_powerwall_max_hours_old_discharge")
             elif self._current_hour_in("blocked_solar_charge_timestamps") is not None:
                 action = "blocked_solar_charge"
+                reason_code = "blocked_solar"
                 rule = t("ui.charge_if_needed.blocked_solar_charge")
             else:
                 action = "force_solar_only_charging"
+                reason_code = "not_planned"
                 rule = t("ui.charge_if_needed.not_charging")
 
             if temperature_entity:
@@ -294,6 +307,7 @@ class Planning:
                 _LOGGER.debug("Battery action %s is not supported by the inverter, running %s", action, supported)
                 current_rules.clear()
                 action = supported
+                reason_code = "not_supported"
                 rule = t(f"ui.charge_if_needed.{'discharge_allowed' if action == 'discharge_allowed' else 'not_charging'}")
 
             if (float_or_none(self.entity_state(self.config["solar"]["entity_ids"]["production_entity_id"])) or 0.0) > 0:
@@ -322,6 +336,12 @@ class Planning:
                 self.set_charging_rule(f"🧪{t('ui.automation_test.rule', action=t(f'ui.automation_test.action.{held}'))}")
             published = held or hold or action
             self.set_state("powerwall_action", published)
+            # the rules that made the action, as codes (llm_tools.py reads them; their texts are charging_type.<code>.description)
+            # the test of the user's automation is not the plan: it carries none of the plan's rules
+            self.set_attr("powerwall_action", "automation_test", held is not None)
+            self.set_attr("powerwall_action", "reason_code", reason_code if held is None else "automation_test")
+            self.set_attr("powerwall_action", "rules_now", [] if held is not None else sorted(
+                key for key, value in current_rules.items() if value is True))
             self._set_battery_hold_attributes(hold is not None)
             self.live_status_update(action, held is not None)
             if self._out is not None:
@@ -337,6 +357,7 @@ class Planning:
             self.error_count = 0
             self.notice("job_failing", False)
             self.stamp_action()  # last: only a calculation that got all the way through renews the action
+            self.set_attr("powerwall_action", "calculation_ok", True)
         except Exception as err:  # noqa: BLE001
             _LOGGER.exception("Error running charge_if_needed()")
             self._calculation_failed(err)

@@ -1237,6 +1237,20 @@ electricity supplier charges for selling. Formula:
 - Blueprint tests set up the `homeassistant` integration, avoid `async_block_till_done` around delays and waits, and turn
   the automations off at teardown (the 5-minute check is a timer).
 
+### AI tools (Home Assistant LLM API)
+
+`llm_tools.py` (read-only), `llm_control.py` (changes) and `coordinator/control_state.py`; what the user is told is in `docs/ai-tools.md`.
+
+- Two APIs: `battmind` is read-only and must never get a write path; `battmind_control` may make a few listed changes.
+- Register both first in entry setup and keep them over unload, reload and failed setup. Remove them only with the last
+  entry: an agent with an unregistered API fails completely.
+- Every change needs a preview and a single-use code bound to action, values, target, user and agent. If the state
+  changed, give a new preview.
+- Write in the entry's own task, shielded from cancellation, and read back before saying it changed. Undo only our own
+  values.
+- Check control permission on the matching dashboard entities. Codes and the change log stay in memory.
+- Missing or stale data is reported as such, never as a current value. Keep the AI docs page in step with the tools.
+
 ### Backups
 
 - Backups (`management/backup.py`): `BACKUP_FORMAT` is the format this version writes and reads. Raise it whenever an

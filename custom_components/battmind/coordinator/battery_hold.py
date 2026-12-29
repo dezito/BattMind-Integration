@@ -18,7 +18,10 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
+from ..const import BATTERY_HOLD_ACTION
 from ..engine import JobResult
+from ..engine.battery_hold import hold_effect
+from ..engine.planning import FORCED_ACTION_FAILURES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +57,32 @@ class CoordinatorBatteryHold:
             return not_running  # the holds of the timer stay as they are: the next calculation prunes them
         self._schedule_battery_hold_expiry(value["next_expiry"])
         return {key: value[key] for key in ("held", "until", "reason")}
+
+    def battery_hold_closed(self) -> bool:
+        """True once the entry unloads: no hold is taken any more."""
+        return self._battery_hold_closed
+
+    def battery_hold_status(self) -> dict[str, Any]:
+        """What the holds are now, read without a job (the changing AI tools preview from it): the holds of the sources still
+        running (aware UTC expiries), whether the calculation keeps failing, whether the automation test holds the action, the
+        action the plan has now, and what a hold would do to it (hold_reason_now None: the battery would not discharge)."""
+        engine = self.engine  # the holds, the failures and the test are the engine's (engine/battery_hold.py)
+        if engine is None:
+            return {"holds": {}, "failing": False, "automation_test": False, "action": "", "hold_reason_now": "not_running",
+                    "published_if_held": "", "hold_unsupported": False}
+        now = dt_util.utcnow()  # the expiry is compared with the clock, as the caller reads it
+        action = engine.last_powerwall_action or ""
+        published, reason = (hold_effect(action, engine.unsupported_actions(), engine._plan_old_energy)
+                             if action else (action, "not_running"))
+        return {
+            "holds": {source: until for source, until in engine._source_holds.items() if until > now},
+            "failing": engine.error_count >= FORCED_ACTION_FAILURES,
+            "automation_test": engine._automation_hold is not None,
+            "action": action,
+            "hold_reason_now": reason,
+            "published_if_held": published,
+            "hold_unsupported": BATTERY_HOLD_ACTION in engine.unsupported_actions(),  # the hold can not be taken at all
+        }
 
     @callback
     def _schedule_battery_hold_expiry(self, when: datetime.datetime | None) -> None:
