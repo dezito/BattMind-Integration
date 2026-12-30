@@ -3607,3 +3607,84 @@ def test_the_plan_total_marks_an_estimated_column_with_an_approx_sign(monkeypatc
     assert bare is not None and bare["estimated"] == 1
     assert f"| **💸 Betalt for strøm** | **≈{bare['paid']:.2f} kr** |" in engine.last_overview
     assert "| **☀️ Solcellerne sparer** | ≈" in engine.last_overview and "| **💰 Solceller og batteri sparer sammen** | ≈" in engine.last_overview
+
+
+def test_overview_says_why_nothing_is_sold_on_a_day() -> None:
+    """The reason of the planner's sale check is shown on a day without a sale, and only then (the plan itself is unchanged)."""
+    # the excess must cover at least 1000 kWh: no hour can take it, so the day has no sale
+    settings = {"optimizer_control": False, "min_sell_kwh": 1000, "most_profit": False, "grid_charge_to_sell": False,
+                "force_powerwall_max_hours_old_discharge": False, "discharge_before_solar": False}
+    engine, _ = planned(0, 30, settings, days=1)
+    assert not sales(engine)
+    overview = engine.last_overview
+    assert TEXTS["ui.reason.title.no_excess"] in overview
+    assert TEXTS["ui.reason.min_kwh_to_sell"] in overview
+    assert TEXTS["ui.reason.stopped_by.min_total_profit"] not in overview
+
+
+def test_overview_names_the_best_hour_when_the_price_pays_but_another_limit_stops_the_sale() -> None:
+    """The excess is there, but the minimum total profit of a sale is out of reach: the best hour's numbers are shown."""
+    settings = {"optimizer_control": False, "min_total_profit": 100000, "most_profit": False, "grid_charge_to_sell": False,
+                "force_powerwall_max_hours_old_discharge": False, "discharge_before_solar": False}
+    engine, _ = planned(0, 90, settings, solar=True, days=1)  # a full battery and sun: there is excess to sell
+    assert not sales(engine)
+    overview = engine.last_overview
+    assert TEXTS["ui.reason.title.no_good_sell_time"] in overview
+    assert TEXTS["ui.reason.profit_per_kwh"] in overview
+    assert TEXTS["ui.reason.stopped_by.min_total_profit"] in overview  # the one limit that stopped the best hour
+    assert TEXTS["ui.reason.stopped_by.min_profit_per_kwh"] not in overview
+
+
+def test_overview_hides_the_reason_on_a_day_with_a_sale() -> None:
+    engine, _ = planned(0, 30, {}, days=1, solar=True, negative=True)
+    assert sales(engine)
+    assert TEXTS["ui.reason.title.no_good_sell_time"] not in engine.last_overview
+    assert TEXTS["ui.reason.title.no_excess"] not in engine.last_overview
+
+
+def _plan_figures(engine) -> dict:
+    """What the plan does: the sales and the charge sessions of each day, as text (the reason of a day is not part of it)."""
+    return {
+        day: (sorted(str(ts) for ts in engine.plan[day]["force_discharge_timestamps"]),
+              sorted(str(ts) for ts in engine.plan[day]["charging_sessions"]))
+        for day in (0, 1)
+    }
+
+
+def _optimiser_reason_prefixes() -> tuple[str, ...]:
+    return tuple(TEXTS[f"ui.reason.{key}"].split("{")[0] for key in (
+        "optimizer_keeps_energy", "optimizer_no_sale", "rest_of_day_keeps_energy", "rest_of_day_no_sale"))
+
+
+def test_the_optimiser_gives_the_reason_of_a_day_without_sale_and_the_plan_is_the_same_without_it(monkeypatch) -> None:
+    """With the optimiser in control: the day without a sale names the optimiser's own reason (never a rule title), and the
+    plan is the same as without the text."""
+    from custom_components.battmind.engine.planner.future.optimizer import FutureOptimizer
+
+    settings = {"optimizer_control": True, "sell_excess_kwh_available": True}
+    options = {"powerwall_wear_cost_per_kwh": 5.0}  # no sell price covers the wear, so the optimiser sells nothing
+    engine, _ = planned(0, 30, settings, solar=True, days=2, options=options)
+    with_text = {day: engine.plan[day].get("force_discharge_timestamps_empty") for day in (0, 1) if not engine.plan[day]["force_discharge_timestamps"]}
+    figures = _plan_figures(engine)
+    assert any(with_text.values()), "the scenario has a day without a sale that gets a reason"
+    for day, text in with_text.items():
+        assert text is None or text.startswith(_optimiser_reason_prefixes()), text  # the optimiser's own text, or none
+        assert TEXTS["ui.reason.title.no_excess"] not in str(text) and TEXTS["ui.reason.title.no_good_sell_time"] not in str(text)
+
+    monkeypatch.setattr(FutureOptimizer, "optimal_no_sale_reason", lambda self, *args, **kwargs: "")
+    engine_plain, _ = planned(0, 30, settings, solar=True, days=2, options=options)
+    assert _plan_figures(engine_plain) == figures  # the text changes no plan figure
+
+    monkeypatch.setattr(FutureOptimizer, "optimal_no_sale_reason", lambda self, *args, **kwargs: 1 / 0)  # a failing text
+    engine_failing, _ = planned(0, 30, settings, solar=True, days=2, options=options)
+    assert _plan_figures(engine_failing) == figures  # the plan is applied in full, without the reason
+    assert not any(engine_failing.plan[day].get("force_discharge_timestamps_empty") for day in (0, 1))
+
+
+def test_with_every_sale_rule_off_the_optimiser_shows_no_reason_and_no_rule_title() -> None:
+    from custom_components.battmind.engine.planner.future.optimizer import SALE_RULES
+
+    engine, _ = planned(0, 30, {"optimizer_control": True, **dict.fromkeys(SALE_RULES, False)}, solar=True, days=1)
+    assert not engine.plan[0]["force_discharge_timestamps"]  # the optimiser may not sell either
+    assert not engine.plan[0].get("force_discharge_timestamps_empty")
+    assert TEXTS["ui.reason.title.no_excess"] not in engine.last_overview

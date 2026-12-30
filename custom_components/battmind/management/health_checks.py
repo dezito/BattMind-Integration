@@ -9,6 +9,8 @@ no service and switches nothing. Its repairs are:
 - power_without_unit: a power sensor without a unit whose values look like kW (value_checks.py), so it is read 1000 times too small
 - battery_level_fraction: a battery level read as % whose values look like a share 0..1, so it is read 100 times too small
 - price_unit_scale: a price sensor in a subunit of its currency (øre, cent), per MWh or per Wh, so the prices are in another scale (100 or 1000 times too large, or 1000 times too small)
+- sell_price_near_buy: today's real sell prices are about the buy prices in most hours (prices/spread.py): usually the wrong sensor or missing tariffs, but net metering or fixed tariffs can do it too, so it is information only and can be ignored
+- export_stop_not_working: the export stop is on, but the user's power sensor still shows an export above the limit for GRACE (management/export_watch.py): the stop does not work. Information only, and it changes nothing
 - blueprint_automation_lost: the automation made from the BattMind blueprint was switched on, and is now off or deleted
 - plan_not_followed: the battery did not do what the published action asked (engine/analysis/plan_check.py)
 - consumption_frozen: the house consumption sensor has shown the same value for FROZEN_AFTER or longer (only that sensor:
@@ -46,21 +48,26 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
+from ..const.settings import EXPORT_STOP_KEY
+from ..prices.spread import is_near_buy
 from ..utils.power import power_unit_known, unique_entity_ids
-from .automation_inputs import blueprint_automation_ids
+from .automation_inputs import blueprint_automation_ids, export_stop_measurements
 from .dependency_checks import (
     ISSUE_BATTERY_FRACTION,
     ISSUE_BLUEPRINT_LOST,
     ISSUE_CONSUMPTION_FROZEN,
     ISSUE_ENTITIES_MISSING,
     ISSUE_ENTITY_UNITS,
+    ISSUE_EXPORT_STOP_NOT_WORKING,
     ISSUE_PLAN_NOT_FOLLOWED,
     ISSUE_POWER_WITHOUT_UNIT,
     ISSUE_PRICE_UNIT,
+    ISSUE_SELL_NEAR_BUY,
     NOTHING,
     RECHECK_DELAY,
     _lines,
 )
+from .export_watch import GRACE, ExportWatch, export_watts
 from .value_checks import (
     KW_LOOKING_MAX,
     POWER_SCALE_DAYS,
@@ -250,6 +257,12 @@ def _unit_ok(unit: Any, battery_level: bool) -> bool:
     return power_unit_known(unit)
 
 
+
+def _watch_key(cfg: dict) -> tuple[str, float, str]:
+    """One timing per measurement: the same meter with another limit or sign is another measurement."""
+    return cfg["power"], cfg["limit"], cfg["sign"]
+
+
 class HealthWatcher:
     """Keeps the health repairs of one battery entry up to date: at start, every hour, after a registry change of a
     watched sensor, when the blueprint automation changes state, and when the plan check is published again."""
@@ -264,6 +277,7 @@ class HealthWatcher:
         covered: Callable[[], set[str]],
         text: Callable[[str, str | None], str],
         price_units: Callable[[], tuple[list[tuple[str, str]], bool] | None] | None = None,
+        sell_near_buy: Callable[[], tuple[int, int] | None] | None = None,
         notifier: Any = None,
     ) -> None:
         """config: the BattMind configuration (build_config); entities: the configured entities of the entry;
@@ -278,11 +292,13 @@ class HealthWatcher:
         self._covered = covered
         self._text = text
         self._price_units = price_units
+        self._sell_near_buy = sell_near_buy
         # the push notifications (management/notifier.py): None without (the repairs are the same)
         self._notifier = notifier
         self.configured = set(entities)
         self._entities = sorted(self.configured)
         home = config["home"]["entity_ids"]
+        self._solar_entity = config["solar"]["entity_ids"]["production_entity_id"] or None  # the sun, for the export stop check
         power = unique_entity_ids(
             [
                 home["powerwall_watt_flow_entity_id"],
@@ -326,6 +342,17 @@ class HealthWatcher:
         # the automation entities of the blueprint found by the last check, and their state listener
         self._automations: frozenset[str] = frozenset()
         self._automation_unsub: CALLBACK_TYPE | None = None
+        # export_stop_not_working: the measurements of the export stop automations found by the last check, their timings, whether
+        # a check has read the file yet, and the listener and timer of the states
+        self._export_stop = ""
+        self._export_cfgs: list[dict] = []
+        self._export_known = False
+        self._export_watches: dict[tuple[str, float, str], ExportWatch] = {}
+        self._solar_entity: str | None = None
+        self._export_entities: frozenset[str] = frozenset()
+        self._export_unsub: CALLBACK_TYPE | None = None
+        self._export_later: CALLBACK_TYPE | None = None
+        self._export_raised: bool | None = None  # what the repair was last set to (None: not yet judged since the start)
         self._unsubs: list[CALLBACK_TYPE] = []
         self._later: CALLBACK_TYPE | None = None
         self._task: asyncio.Task | None = None
@@ -380,6 +407,10 @@ class HealthWatcher:
             unsub()
         self._unsubs.clear()
         self._watch_automations(frozenset())
+        self._watch_export(frozenset())
+        if self._export_later is not None:
+            self._export_later()
+            self._export_later = None
         if self._later is not None:
             self._later()
             self._later = None
@@ -457,6 +488,8 @@ class HealthWatcher:
             ("power_without_unit", self._check_power_scale),
             ("battery_level_fraction", self._check_battery_scale),
             ("price_unit_scale", self._check_price_units),
+            ("sell_price_near_buy", self._check_sell_near_buy),
+            ("export_stop_not_working", self._check_export_stop),
             ("plan_not_followed", self._check_plan),
             ("consumption_frozen", self._check_consumption_frozen),
             ("sensors_unavailable", self._check_unavailable),
@@ -686,6 +719,18 @@ class HealthWatcher:
             self._create(ISSUE_PRICE_UNIT, {"entities": _lines([f"{entity_id} ({unit})" for entity_id, unit in problems])})
         elif judged:
             self._delete(ISSUE_PRICE_UNIT)
+
+    async def _check_sell_near_buy(self) -> None:
+        """sell_price_near_buy: today's real sell prices are (nearly) the buy prices. Judged by the price provider (prices/spread.py):
+        (judged hours, near hours). None (too few real hours yet) keeps the repair as it is; a verdict that is not near removes it."""
+        result = None if self._sell_near_buy is None else self._sell_near_buy()
+        if result is None:
+            return
+        judged, near = result
+        verdict = is_near_buy(judged, near)
+        if verdict is None:
+            return  # between the two shares (prices/spread.py): no verdict, the repair stays as it is
+        self._set_issue(ISSUE_SELL_NEAR_BUY, verdict, {"judged": str(judged), "near": str(near)})
 
     async def _check_consumption_frozen(self) -> None:
         """consumption_frozen: the house consumption sensor shows the same value for FROZEN_AFTER or longer (inform only).
@@ -924,6 +969,87 @@ class HealthWatcher:
             await self._store.async_save(data)
         except (OSError, HomeAssistantError) as err:
             _LOGGER.warning("Could not save the BattMind health check state: %s", err)
+
+    async def _check_export_stop(self) -> None:
+        """export_stop_not_working: reads the export stop automations of the blueprint (executor), then judges the states.
+
+        The file is read again at every check, so an automation that is added, changed or removed is found at once (the
+        automations are reloaded). The stop sensor is found by its unique id in the entity registry, so a renamed entity is
+        still watched. A file that can't be read is unclear: the repair and the timings stay as they are. Without such an
+        automation, or one without a power sensor, nothing is measured and the repair is deleted."""
+        entity = er.async_get(self.hass).async_get_entity_id("binary_sensor", DOMAIN, f"{self.entry.entry_id}_{EXPORT_STOP_KEY}")
+        if entity is None:
+            return  # not in the registry yet: nothing is known
+        path = self.hass.config.path(AUTOMATION_CONFIG_PATH)
+        found = await self.hass.async_add_executor_job(export_stop_measurements, path, entity)
+        if self._stopped or found is None:
+            return
+        self._export_known = True
+        self._export_stop = entity
+        self._export_cfgs = found
+        self._export_watches = {_watch_key(cfg): self._export_watches.get(_watch_key(cfg), ExportWatch()) for cfg in found}
+        self._watch_export(frozenset({entity, *(cfg["power"] for cfg in found)}))
+        self._judge_export()
+
+    def _watch_export(self, entities: frozenset[str]) -> None:
+        """Listen to the export stop and the power sensors of the measurements found by the last check (again when they change)."""
+        if entities == self._export_entities:
+            return
+        self._export_entities = entities
+        if self._export_unsub is not None:
+            self._export_unsub()
+            self._export_unsub = None
+        if entities:
+            self._export_unsub = async_track_state_change_event(self.hass, sorted(entities), self._export_changed)
+
+    @callback
+    def _export_changed(self, _event: Event) -> None:
+        self._judge_export()
+
+    @callback
+    def _export_timer(self, _now: datetime.datetime) -> None:
+        self._export_later = None
+        self._judge_export()
+
+    @callback
+    def _judge_export(self) -> None:
+        """The repair from the states, for every measured automation: raised when the stop is on and an export is above its
+        limit for GRACE; deleted when none is, for GRACE, with the stop on (export_watch.py). A stop that is off is no
+        conclusion, and so is an unknown state.
+
+        Created once when it is raised and deleted when it is not: the states change often, the issue registry is not
+        written for each change. While a timing runs a timer judges again when GRACE has passed, since a power sensor that
+        stays the same sends no state."""
+        if not self._export_known or self._stopped:
+            return
+        if not self._export_cfgs:
+            for watch in self._export_watches.values():
+                watch.reset()
+            if self._export_raised is not False:  # None: not judged since the start, a repair from before may still be there
+                self._export_raised = False
+                self._set_issue(ISSUE_EXPORT_STOP_NOT_WORKING, False, {})
+            return
+        stop = self.hass.states.get(self._export_stop)
+        stop_on = stop is not None and stop.state == "on"  # any other state (off, unavailable, unknown) is a gap in the judgement
+        solar = self.hass.states.get(self._solar_entity) if self._solar_entity else None
+        solar_w = None if solar is None else export_watts(solar.state, solar.attributes.get("unit_of_measurement"), "positive")
+        now = _utcnow()
+        verdicts: list[tuple[dict, bool | None]] = []
+        for cfg in self._export_cfgs:
+            meter = self.hass.states.get(cfg["power"])
+            watts = None if meter is None else export_watts(meter.state, meter.attributes.get("unit_of_measurement"), cfg["sign"])
+            verdicts.append((cfg, self._export_watches[_watch_key(cfg)].judge(now, stop_on, watts, cfg["limit"], solar_w)))
+        raised = [cfg for cfg, verdict in verdicts if verdict is True]
+        if not raised and any(verdict is None for _cfg, verdict in verdicts):
+            if any(watch.pending for watch in self._export_watches.values()) and self._export_later is None:
+                self._export_later = async_call_later(self.hass, GRACE + datetime.timedelta(seconds=1), self._export_timer)
+            return
+        verdict = bool(raised)
+        if verdict == self._export_raised:
+            return
+        self._export_raised = verdict
+        cfg = raised[0] if raised else self._export_cfgs[0]
+        self._set_issue(ISSUE_EXPORT_STOP_NOT_WORKING, verdict, {"power": cfg["power"], "limit": f"{cfg['limit']:g}"})
 
     def _watch_automations(self, entities: frozenset[str]) -> None:
         """Listen to the state of the blueprint automations found by the last check (again when the set changes)."""

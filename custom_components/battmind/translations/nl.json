@@ -1481,6 +1481,28 @@
         }
       }
     },
+    "cheapest_start": {
+      "name": "Goedkoopste starttijd",
+      "description": "Zoekt de goedkoopste ononderbroken run van de opgegeven uren in de inkoopprijzen die BattMind kent, en vergelijkt die met nu starten. Antwoordt met start, einde en kosten per kW voor elke batterij. Alleen lezen: verandert niets.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Batterij",
+          "description": "De batterij die je vraagt. Leeg laten voor alle batterijen."
+        },
+        "run_hours": {
+          "name": "Duur",
+          "description": "Hoeveel uur de run duurt, bv. 2,5 voor een vaatwasser."
+        },
+        "within_hours": {
+          "name": "Klaar binnen",
+          "description": "De run moet binnen zoveel uur vanaf nu klaar zijn. Geef dit of uiterlijk klaar op, niet beide."
+        },
+        "latest_finish": {
+          "name": "Uiterlijk klaar",
+          "description": "De run moet vóór dit tijdstip klaar zijn. Geef dit of Klaar binnen op, niet beide."
+        }
+      }
+    },
     "what_if": {
       "name": "Wat-als-simulator",
       "description": "Speelt de BattMind-planner af op maximaal een jaar aan uurlijkse geschiedenis. Huidig is een schatting die de huidige configuratie de hele periode aanhoudt, niet het werkelijke historische resultaat. Let vooral op het verschil tussen huidig en scenario; ook dat is een schatting. Het laatste resultaat wordt opgeslagen; het actieve plan en de instellingen veranderen niet.",
@@ -2292,6 +2314,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "Duur moet tussen 0,25 en 24 uur liggen."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Geef klaar binnen of uiterlijk klaar op, niet beide."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Klaar binnen moet tussen 0,25 en 168 uur liggen."
+    },
+    "cheapest_start_no_battery": {
+      "message": "Er is geen geladen accu om te vragen. Stel eerst een accu in, of wacht tot hij is geladen."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "Uiterlijk klaar moet een datum en tijd zijn."
+    },
     "action_failed": {
       "message": "De actie is mislukt: {error}"
     },
@@ -2395,6 +2432,14 @@
     "price_unit_scale": {
       "title": "Prijssensoren in een subeenheid, per MWh of per Wh ({prefix})",
       "description": "BattMind ({prefix}) leest prijzen uit deze sensoren, maar ze staan in een eenheid die BattMind niet omrekent:\n{entities}\n\nDe prijzen staan in een subeenheid van de valuta (øre of cent), per MWh of per Wh (Energy Price Forecast rekent een prijs per MWh zelf om), dus ze zijn 100 keer te groot (subeenheid), 1000 keer te groot (per MWh) of 1000 keer te klein (per Wh). BattMind gebruikt de prijzen van zo’n sensor niet van Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot of Nord Pool: de prijzen van de volgende aanbieder of de opgeslagen prijzen worden in plaats daarvan gebruikt. Een Strømligning-sensor, een Octopus Energy-sensor of een tariefsensor wordt zoals die is gelezen, dus voor die zijn het plan en de besparingsberekening fout.\n\nRepareer het bij de bron: zet in Energi Data Service in de opties van de integratie **Show prices in cent** uit en stel **Price calculated in** in op kWh. Of kies een sensor met de valuta per kWh (bijvoorbeeld kr/kWh) onder **Configureren** in de BattMind-integratie. Voer daarna *Mijn automatisering testen* uit op het BattMind-dashboard om te controleren dat de accu het plan nog volgt.\n\nZijn de prijzen echt in de valuta per kWh, negeer dan deze melding. Ze verdwijnt vanzelf wanneer geen prijssensor in een subeenheid, per MWh of per Wh staat.\n\nDe prijssensor van Wattcast moet ct/kWh geven; elke andere eenheid is daarvoor fout."
+    },
+    "sell_price_near_buy": {
+      "title": "De verkoopprijs is bijna de inkoopprijs ({prefix})",
+      "description": "In {near} van de {judged} echte uren vandaag las BattMind een verkoopprijs van minstens 95 % van de inkoopprijs in hetzelfde uur. De verkoopprijs ligt meestal ver onder de inkoopprijs, omdat tarieven, belastingen en heffingen alleen aan de inkoopkant worden betaald. Zo'n dichte verkoopprijs betekent meestal dat de verkeerde sensor als verkoopprijs is gekozen, of dat de inkoopprijs de tarieven en belastingen mist.\n\nControleer de prijssensoren onder **Configureren** in de BattMind-integratie: de inkoopprijs moet wat u betaalt omvatten en de verkoopprijs wat u krijgt. Controleer daarna de prijzen in het plan op het dashboard.\n\nAls ze echt zo dicht bij elkaar liggen (salderen, vaste gelijke tarieven of bijna elk uur dezelfde prijs), kunt u deze reparatie negeren: ze verandert niets aan het plan. Ze verdwijnt vanzelf als de verkoopprijs duidelijk onder de inkoopprijs ligt."
+    },
+    "export_stop_not_working": {
+      "title": "De exportstop werkt niet ({prefix})",
+      "description": "De exportstop staat aan, maar de vermogenssensor {power} toont nog steeds een export boven {limit} W gedurende minstens 15 minuten. De automatisering bereikt de omvormer misschien niet, is gestopt met werken, of de sensor toont de verkeerde richting.\n\nControleer de exportstop-automatisering onder **Instellingen → Automatiseringen** (de blueprint is BattMind - export stop) en de eigen exportgrens van de omvormer. BattMind wijzigt de omvormer niet; deze reparatie meldt alleen.\n\nDe reparatie verdwijnt vanzelf wanneer de export 15 minuten lang op of onder de grens is, terwijl de exportstop aan staat. Een korte uitschakeling, bv. bij een wisseling van prijsperiode, verandert niets."
     },
     "consumption_frozen": {
       "title": "De sensor van het huisverbruik toont dezelfde waarde ({prefix})",

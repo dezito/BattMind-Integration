@@ -32,6 +32,7 @@ from .const import (
     SERVICE_EXPORT_DATA,
     SERVICE_IMPORT_DATA,
     SERVICE_RECALC_HISTORY_TODAY,
+    SERVICE_CHEAPEST_START,
     SERVICE_WHAT_IF,
     SIGNAL_SITE_UPDATE,
     SITE_PLATFORMS,
@@ -41,6 +42,7 @@ from .const import (
     is_site_entry,
     upgrade_options,
 )
+from .llm_tools import MAX_RUN_HOURS, MAX_WITHIN_HOURS, cheapest_start_answer, cheapest_start_request
 from .management.backup import BACKUP_DIR, async_export, async_import
 from .management.blueprint_install import async_install_blueprints
 from .coordinator import BattMindCoordinator
@@ -348,6 +350,22 @@ def _what_if_estimate_lines(
 
 
 SERVICE_SCHEMA = vol.Schema({vol.Optional("config_entry_id"): cv.string})
+# the same ranges as the AI tool battmind_cheapest_start (llm_tools.py); the checks that need the time are done by cheapest_start_request
+CHEAPEST_START_SCHEMA = vol.Schema(
+    {
+        vol.Optional("config_entry_id"): cv.string,
+        vol.Required("run_hours"): vol.All(vol.Coerce(float), vol.Range(min=0.25, max=MAX_RUN_HOURS)),
+        vol.Optional("within_hours"): vol.All(vol.Coerce(float), vol.Range(min=0.25, max=MAX_WITHIN_HOURS)),
+        vol.Optional("latest_finish"): cv.string,
+    }
+)
+# the error codes of cheapest_start_request and their translated errors (strings.json, exceptions)
+CHEAPEST_START_ERRORS = {
+    "invalid_run_hours": "cheapest_start_run_hours",
+    "give_within_hours_or_latest_finish_not_both": "cheapest_start_both_limits",
+    "invalid_within_hours": "cheapest_start_within_hours",
+    "invalid_latest_finish": "cheapest_start_latest_finish",
+}
 HOLD_BATTERY_SCHEMA = vol.Schema(
     {
         vol.Required("config_entry_id"): cv.string,
@@ -564,6 +582,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             output["saved_results"].update(result["saved_results"])
         return output
 
+    async def _cheapest_start(call: ServiceCall) -> ServiceResponse:
+        # read only: the cheapest run in the buy prices of the plan, the same answer as the AI tool battmind_cheapest_start
+        now = dt_util.now().replace(microsecond=0)
+        tz = dt_util.get_default_time_zone()
+        args = {key: call.data[key] for key in ("run_hours", "within_hours", "latest_finish") if call.data.get(key) is not None}
+        request, error = cheapest_start_request(args, now, tz)
+        if error is not None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=CHEAPEST_START_ERRORS.get(error, "cheapest_start_run_hours")
+            )
+        entries = [coordinator.entry for coordinator in _coordinators(hass, call)]
+        if not entries:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cheapest_start_no_battery")
+        return cheapest_start_answer(hass, entries, request, now, tz)
+
     async def _export_data(call: ServiceCall) -> ServiceResponse:
         files = {}
         for coordinator in _coordinators(hass, call):
@@ -612,6 +645,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         SERVICE_WHAT_IF,
         _what_if,
         schema=WHAT_IF_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CHEAPEST_START,
+        _cheapest_start,
+        schema=CHEAPEST_START_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     await async_install_blueprints(hass)

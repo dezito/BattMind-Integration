@@ -129,6 +129,7 @@ class Overview:
             levels = {_naive(hour["hour"]): hour.get(level_key) for hour in shadow.get("hours", []) if isinstance(hour, dict) and hour.get("hour")}
             body: list[str] = []
             later: list[str] = []  # the days after tomorrow, behind "show all days"
+            planned_any = False  # a day with a planned charge or sale (a day with only the reason for no sale is no plan)
             for day in days:
                 data = charging_plan[day]
                 joined = {}
@@ -144,8 +145,11 @@ class Overview:
                     )
                 )
                 joined.update(data["charging_sessions"])
-                if not joined:
+                # why nothing is sold that day: the planner's own reason (selling.py), shown only while the day has no sale
+                no_sale_reason = "" if data["force_discharge_timestamps"] else data.get("force_discharge_timestamps_empty") or ""
+                if not joined and not no_sale_reason:
                     continue
+                planned_any = planned_any or bool(joined)
                 lines = body if day <= 1 else later
                 weekday = t(f"ui.calendar.weekday_names.{day_of_week_text(data['start_of_day'])}")
                 day_name = f"{t(f'{prefix}.today' if day == 0 else f'{prefix}.tomorrow')} · " if day <= 1 else ""
@@ -153,6 +157,10 @@ class Overview:
                 sold = _day_kwh(data, "force_discharge_timestamps", "kwh")
                 lines.append(f"#### {day_name}{weekday} {data['start_of_day'].strftime('%d/%m')}\n")
                 lines.append(f"{_day_strip(data, now)}<br>📈 {bought:.1f} kWh · 📤 {sold:.1f} kWh\n")
+                if no_sale_reason:
+                    lines.append(f"{no_sale_reason}\n")
+                if not joined:
+                    continue
                 lines.append(f"| {t('ui.common.time')} | {t(f'{prefix}.action')} | 🔋 |")
                 lines.append("|:---|:---|---:|")
                 rows = [
@@ -185,7 +193,7 @@ class Overview:
                 overview.append(f"<details><summary><b>{t(f'{prefix}.show_all_days')}</b></summary>\n")
                 overview.extend(later)
                 overview.append("</details>\n")
-            if not (body or later):
+            if not planned_any:
                 overview.append(f"**{t(f'{prefix}.no_upcoming_charging_planned')}**\n")
 
             # all prices offline, or hours the provider has no price for, filled from the price history

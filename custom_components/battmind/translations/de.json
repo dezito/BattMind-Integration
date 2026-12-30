@@ -1923,6 +1923,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "Laufzeit muss zwischen 0,25 und 24 Stunden liegen."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Entweder Fertig innerhalb oder Spätestes Ende angeben, nicht beides."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Fertig innerhalb muss zwischen 0,25 und 168 Stunden liegen."
+    },
+    "cheapest_start_no_battery": {
+      "message": "Es ist kein geladener Akku vorhanden, der gefragt werden kann. Richte zuerst einen Akku ein oder warte, bis er geladen ist."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "Spätestes Ende muss ein Datum und eine Uhrzeit sein."
+    },
     "action_failed": {
       "message": "Die Aktion ist fehlgeschlagen: {error}"
     },
@@ -2027,6 +2042,14 @@
       "title": "Preissensoren in Untereinheit, pro MWh oder pro Wh ({prefix})",
       "description": "BattMind ({prefix}) liest Preise von diesen Sensoren, aber sie sind in einer Einheit, die BattMind nicht umrechnet:\n{entities}\n\nDie Preise sind in einer Untereinheit der Währung (Øre oder Cent), pro MWh oder pro Wh (Energy Price Forecast rechnet einen Preis pro MWh selbst um), also 100-mal zu groß (Untereinheit), 1000-mal zu groß (pro MWh) oder 1000-mal zu klein (pro Wh). BattMind nutzt die Preise eines solchen Sensors von Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot und Nord Pool nicht: Stattdessen werden die Preise des nächsten Anbieters oder die gespeicherten Preise verwendet. Ein Strømligning-Sensor, ein Octopus-Energy-Sensor oder ein Tarifsensor wird so gelesen, wie er ist; für diese sind der Plan und die Berechnung der Ersparnis falsch.\n\nBehebe es an der Quelle: schalte in Energi Data Service **Preise in Cent anzeigen** aus und stelle in den Optionen der Integration **Preis wird berechnet in** auf kWh. Oder wähle unter **Konfigurieren** in der BattMind-Integration einen Sensor mit der Währung pro kWh (z. B. kr/kWh). Starte danach *Meine Automation testen* im BattMind-Dashboard, um zu prüfen, dass der Akku dem Plan weiter folgt.\n\nWenn die Preise wirklich in der Währung pro kWh sind, kannst du diese Reparatur ignorieren. Sie verschwindet von selbst, wenn kein Preissensor in einer Untereinheit, pro MWh oder pro Wh ist.\n\nDer Preissensor von Wattcast muss ct/kWh liefern; jede andere Einheit ist dafür falsch."
     },
+    "sell_price_near_buy": {
+      "title": "Der Verkaufspreis ist fast der Einkaufspreis ({prefix})",
+      "description": "Zu {near} der {judged} echten Stunden heute las BattMind einen Verkaufspreis von mindestens 95 % des Einkaufspreises in derselben Stunde. Der Verkaufspreis liegt meist deutlich unter dem Einkaufspreis, weil Tarife, Steuern und Abgaben nur auf der Einkaufsseite anfallen. So eng beieinander bedeutet meist, dass der falsche Sensor als Verkaufspreis gewählt ist oder dem Einkaufspreis Tarife und Steuern fehlen.\n\nPrüfen Sie die Preissensoren unter **Konfigurieren** in der BattMind-Integration: Der Einkaufspreis muss alles enthalten, was Sie zahlen, der Verkaufspreis, was Sie erhalten. Prüfen Sie dann die Preise im Plan auf dem Dashboard.\n\nSind sie wirklich so eng (Nettoabrechnung, feste gleiche Tarife oder fast jede Stunde derselbe Preis), können Sie diese Reparatur ignorieren: Sie ändert nichts am Plan. Sie verschwindet von selbst, wenn der Verkaufspreis deutlich unter dem Einkaufspreis liegt."
+    },
+    "export_stop_not_working": {
+      "title": "Der Exportstopp funktioniert nicht ({prefix})",
+      "description": "Der Exportstopp ist eingeschaltet, aber der Leistungssensor {power} zeigt seit mindestens 15 Minuten einen Export über {limit} W. Die Automation erreicht den Wechselrichter vielleicht nicht, hat aufgehört zu funktionieren, oder der Sensor zeigt die falsche Richtung.\n\nPrüfen Sie die Exportstopp-Automation unter **Einstellungen → Automationen** (ihr Blueprint ist BattMind - export stop) und die eigene Exportbegrenzung des Wechselrichters. BattMind ändert den Wechselrichter nicht; diese Reparatur meldet nur.\n\nDie Reparatur verschwindet von selbst, wenn der Export 15 Minuten lang auf oder unter der Grenze liegt, während der Exportstopp eingeschaltet ist. Ein kurzes Ausschalten, z. B. beim Wechsel der Preisperiode, ändert nichts."
+    },
     "consumption_frozen": {
       "title": "Der Hausverbrauchssensor zeigt immer denselben Wert ({prefix})",
       "description": "BattMind ({prefix}) verwendet den Hausverbrauchssensor {entity} für den Plan. Er zeigt seit {since} denselben Wert, {value}. Wenn ein Verbrauchssensor nicht mehr aktualisiert wird, hängen meist die Integration oder das Gerät, das ihn liefert, und der Plan nutzt einen veralteten Wert für den Hausverbrauch.\n\nPrüfe die Integration oder das Gerät, das diesen Sensor liefert, und starte sie bei Bedarf neu. Führe danach *Meine Automation testen* im BattMind-Dashboard aus, um zu prüfen, ob der Akku dem Plan noch folgt.\n\nDiese Reparatur verschwindet von selbst, sobald der Sensor einen anderen Wert zeigt. Sie ändert nichts an BattMind oder deinen Automationen: Ignoriere sie, wenn der Wert wirklich konstant ist."
@@ -2112,6 +2135,28 @@
     }
   },
   "services": {
+    "cheapest_start": {
+      "name": "Günstigster Startzeitpunkt",
+      "description": "Sucht den günstigsten zusammenhängenden Lauf der angegebenen Stunden in den Kaufpreisen, die BattMind kennt, und vergleicht ihn mit dem Start jetzt. Liefert Start, Ende und Kosten je kW für jede Batterie. Nur lesend: ändert nichts.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Batterie",
+          "description": "Die Batterie, die gefragt wird. Leer lassen für alle Batterien."
+        },
+        "run_hours": {
+          "name": "Laufzeit",
+          "description": "Wie viele Stunden der Lauf dauert, z. B. 2,5 für eine Spülmaschine."
+        },
+        "within_hours": {
+          "name": "Fertig innerhalb",
+          "description": "Der Lauf muss innerhalb dieser Stunden ab jetzt fertig sein. Entweder dies oder spätestes Ende angeben, nicht beides."
+        },
+        "latest_finish": {
+          "name": "Spätestes Ende",
+          "description": "Der Lauf muss vor dieser Zeit fertig sein. Entweder dies oder Fertig innerhalb angeben, nicht beides."
+        }
+      }
+    },
     "what_if": {
       "name": "What-if-Simulator",
       "description": "Spielt die BattMind-Planung mit bis zu einem Jahr stündlicher Historie nach. Aktuell ist eine Schätzung, die die aktuelle Konfiguration für den gesamten Zeitraum annimmt, nicht das tatsächliche historische Ergebnis. Konzentrieren Sie sich auf den Unterschied zwischen Aktuell und Szenario; auch er ist eine Schätzung. Das letzte Ergebnis wird gespeichert; der aktive Plan und die Einstellungen bleiben unverändert.",

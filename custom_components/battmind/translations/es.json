@@ -1481,6 +1481,28 @@
         }
       }
     },
+    "cheapest_start": {
+      "name": "Hora de inicio más barata",
+      "description": "Busca el tramo continuo más barato de las horas indicadas en los precios de compra que BattMind conoce, y lo compara con empezar ahora. Responde con el inicio, el fin y el coste por kW de cada batería. Solo lectura: no cambia nada.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Batería",
+          "description": "La batería a consultar. Déjalo vacío para todas las baterías."
+        },
+        "run_hours": {
+          "name": "Duración",
+          "description": "Cuántas horas dura el tramo, p. ej. 2,5 para un lavavajillas."
+        },
+        "within_hours": {
+          "name": "Terminar en",
+          "description": "El tramo debe terminar dentro de estas horas desde ahora. Indica esto o el fin más tardío, no ambos."
+        },
+        "latest_finish": {
+          "name": "Fin más tardío",
+          "description": "El tramo debe terminar antes de esta hora. Indica esto o Terminar en, no ambos."
+        }
+      }
+    },
     "what_if": {
       "name": "Simulador «qué pasaría si»",
       "description": "Repite el planificador de BattMind sobre hasta un año de historial por horas. Actual es una estimación que supone la configuración actual durante todo el periodo, no el resultado histórico real. Céntrate en la diferencia entre actual y escenario; también es una estimación. Se guarda el último resultado; el plan activo y los ajustes no cambian.",
@@ -2292,6 +2314,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "La duración debe estar entre 0,25 y 24 horas."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Indica terminar en o fin más tardío, no ambos."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Terminar en debe estar entre 0,25 y 168 horas."
+    },
+    "cheapest_start_no_battery": {
+      "message": "No hay ninguna batería cargada a la que preguntar. Configura una batería primero o espera a que se cargue."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "El fin más tardío debe ser una fecha y hora."
+    },
     "action_failed": {
       "message": "La acción ha fallado: {error}"
     },
@@ -2395,6 +2432,14 @@
     "price_unit_scale": {
       "title": "Sensores de precio en subunidad, por MWh o por Wh ({prefix})",
       "description": "BattMind ({prefix}) lee precios de estos sensores, pero están en una unidad que BattMind no convierte:\n{entities}\n\nLos precios están en una subunidad de la moneda (øre o céntimo), por MWh o por Wh (Energy Price Forecast convierte por sí mismo un precio por MWh), así que son 100 veces demasiado grandes (subunidad), 1000 veces demasiado grandes (por MWh) o 1000 veces demasiado pequeños (por Wh). BattMind no usa los precios de un sensor así de Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot o Nord Pool: se usan en su lugar los precios del siguiente proveedor o los precios guardados. Un sensor de Strømligning, un sensor de Octopus Energy o un sensor de tarifa se lee tal cual, así que para ellos el plan y el cálculo del ahorro son erróneos.\n\nSoluciónalo en el origen: en Energi Data Service desactiva **Show prices in cent** y pon **Price calculated in** en kWh en las opciones de la integración. O elige un sensor con la moneda por kWh (por ejemplo kr/kWh) en **Configurar** de la integración BattMind. Después ejecuta *Probar mi automatización* en el panel de BattMind para comprobar que la batería sigue el plan.\n\nSi los precios están de verdad en la moneda por kWh, ignora esta reparación. Desaparece sola cuando ningún sensor de precio está en una subunidad, por MWh o por Wh.\n\nEl sensor de precios de Wattcast debe dar ct/kWh; cualquier otra unidad es incorrecta para él."
+    },
+    "sell_price_near_buy": {
+      "title": "El precio de venta es casi el precio de compra ({prefix})",
+      "description": "En {near} de las {judged} horas reales de hoy BattMind leyó un precio de venta de al menos el 95 % del precio de compra en la misma hora. El precio de venta suele ser mucho más bajo que el de compra, porque los peajes, impuestos y cargos solo se pagan del lado de la compra. Un precio tan cercano suele significar que se eligió un sensor equivocado como precio de venta, o que al precio de compra le faltan peajes e impuestos.\n\nRevisa los sensores de precio en **Configurar** de la integración BattMind: el precio de compra debe incluir lo que pagas y el de venta lo que cobras. Después revisa los precios del plan en el panel.\n\nSi de verdad están tan cerca (balance neto, tarifas fijas iguales o casi el mismo precio cada hora), puedes ignorar esta reparación: no cambia nada del plan. Desaparece sola cuando el precio de venta queda claramente por debajo del de compra."
+    },
+    "export_stop_not_working": {
+      "title": "El corte de exportación no funciona ({prefix})",
+      "description": "El corte de exportación está activado, pero el sensor de potencia {power} sigue mostrando una exportación por encima de {limit} W durante 15 minutos o más. La automatización puede no llegar al inversor, puede haber dejado de funcionar o el sensor puede mostrar la dirección contraria.\n\nRevisa la automatización de corte de exportación en **Ajustes → Automatizaciones** (su blueprint es BattMind - export stop) y el límite de exportación del propio inversor. BattMind no cambia el inversor: esta reparación solo informa.\n\nLa reparación desaparece sola cuando la exportación está en o por debajo del límite durante 15 minutos con el corte encendido. Un apagado breve, por ejemplo al cambiar de periodo de precio, no cambia nada."
     },
     "consumption_frozen": {
       "title": "El sensor de consumo de la casa muestra siempre el mismo valor ({prefix})",

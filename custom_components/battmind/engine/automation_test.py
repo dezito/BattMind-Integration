@@ -47,6 +47,7 @@ WINDOW_SECONDS = 30  # a measurement is the mean of the last seconds
 SAMPLE_SECONDS = 10  # between measurements
 HOLD_MARGIN_SECONDS = 90  # the hold lives this long after the step's timeout, if nothing releases it
 PASSES_NEEDED = 2  # measurements in a row that must agree
+OPPOSITE_PASSES = 3  # measurements in a row that show the battery moving the other way before a step is called opposite
 MIN_POINTS = 90  # of the 100 points of a window every sensor must have a number for
 STALE_SECONDS = 300  # a battery power, consumption or solar sensor that has not reported for this long is not trusted
 # W
@@ -84,7 +85,10 @@ def judge_step(
     discharge_limit_w: what the battery can discharge at most.
     Returns {"verdict": "ok" | "fail" | "skip", "reason": why it is a skip, "surplus"/"deficit": W}, and with the reason
     "limit" also "limit_side": "full" or "empty" (the limit the step is skipped for, for the text of the step). A fail
-    of discharge_allowed that went on selling after a sale before has "detail": "export".
+    of discharge_allowed that went on selling after a sale before has "detail": "export". A fail of grid_charging or
+    force_discharge where the battery clearly moved the other way (more than normal operation could move it) has
+    "detail": "opposite" (a movement the other way that began in the step); the coordinator calls the step opposite only when
+    the last OPPOSITE_PASSES measurements of the step had it. The movement must have grown by MOVE_W against before.
     """
     charge, discharge, level = sample["charge"], sample["discharge"], sample["level"]
     load_max, load_min = max(sample["load"], sample["use"]), min(sample["load"], sample["use"])
@@ -110,6 +114,10 @@ def judge_step(
         if full:
             return result("skip", "limit", "full")
         if charge < MOVE_W:
+            # the battery discharges clearly more than normal operation could: the other way round (sensor sign, swapped steps)
+            # only a movement that began in the step: one that was already there before the command is not the command's
+            if discharge >= MOVE_W and discharge - could_discharge >= MOVE_W and discharge - before.get("discharge", 0.0) >= MOVE_W:
+                return result("fail", detail="opposite")
             return result("fail")
         # more than the sun could have charged, or the sun may have done it alone
         return result("ok") if charge - could_charge >= MOVE_W else result("skip", "unproven")
@@ -117,6 +125,9 @@ def judge_step(
         if empty:
             return result("skip", "limit", "empty")
         if discharge < MOVE_W:
+            # the battery charges clearly more than normal operation could: the other way round (sensor sign, swapped steps)
+            if charge >= MOVE_W and charge - could_charge >= MOVE_W and charge - before.get("charge", 0.0) >= MOVE_W:
+                return result("fail", detail="opposite")
             return result("fail")
         # more than the house used: it was sold
         return result("ok") if discharge - could_discharge >= MOVE_W else result("skip", "unproven")
@@ -403,6 +414,9 @@ def step_text(t: Callable[..., str], step: dict) -> str:
     if step["status"] == "fail" and step["action"] == "discharge_allowed" and step.get("detail") == "export":
         # it went on selling: the forced discharge was not ended (a charging car does not explain a sale)
         return t("ui.automation_test.fail.discharge_allowed_export", **seen)
+    if step["status"] == "fail" and step.get("detail") == "opposite":
+        # the battery moved the other way for a while: the sign of its power sensor or the steps of the automation
+        return t(f"ui.automation_test.fail.{step['action']}_opposite", **seen)
     text = t(f"ui.automation_test.{step['status']}.{step['action']}", **seen)
     if step["status"] == "fail" and step["action"] in ("discharge_allowed", "blocked_solar_charge"):
         text += " " + t("ui.automation_test.ev_hint")

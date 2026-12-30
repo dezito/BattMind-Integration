@@ -14,8 +14,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import translation
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.util import dt as dt_util
 
-from ..const import DOMAIN, ENTITY_UNAVAILABLE_STATES
+from ..const import DOMAIN, ENTITY_UNAVAILABLE_STATES, scaled
 from ..engine import BattMindEngine
 from ..management.dependency_checks import DependencyWatcher
 from ..management.action_store import ActionStore, async_recorded_action
@@ -23,6 +24,7 @@ from ..management.health_checks import HealthWatcher
 from ..management.notifier import PushNotifier
 from ..prices import stromligning_entities_to_watch
 from ..prices.currency import energypriceforecast_entities
+from ..prices.spread import FLOOR_KR as SPREAD_FLOOR_KR
 from ..utils.cjp import CJP_DOMAIN, cjp_charger_power_entities
 from ..utils.solcast import solcast_endings_for_days
 from ..utils.formatting import load_texts
@@ -119,6 +121,7 @@ class CoordinatorLifecycle:
             dependency.covered_entities,
             self.t,
             price_units=self._price_unit_problems,
+            sell_near_buy=self._sell_near_buy,
             notifier=self.notifier,
         )
         await watcher.async_load()
@@ -130,6 +133,16 @@ class CoordinatorLifecycle:
         the engine has a price provider: nothing is judged then, so a repair stays as it is."""
         provider = self.price_provider
         return None if provider is None else provider.price_unit_problems(self.hass.states.get)
+
+    def _sell_near_buy(self) -> tuple[int, int] | None:
+        """The real sell prices of today judged against the buy prices (CombinedPriceProvider.sell_price_judged). A fixed solar
+        sell price is a settlement, not a sell sensor, so nothing is judged there. None before the engine has a price provider."""
+        provider = self.price_provider
+        if provider is None:
+            return None
+        if self.config["solar"]["production_price"] != -1.0:
+            return 0, 0
+        return provider.sell_price_judged(dt_util.now().replace(tzinfo=None), scaled(self.config, SPREAD_FLOOR_KR))
 
     @callback
     def _on_config_entry_changed(self, change: ConfigEntryChange, entry: ConfigEntry) -> None:

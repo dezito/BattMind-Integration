@@ -670,24 +670,48 @@ def _limit_from(args: dict[str, Any], now: datetime.datetime, tz: datetime.tzinf
             return None, "invalid_within_hours"
         return (now + datetime.timedelta(hours=hours)).astimezone(datetime.timezone.utc), None
     if latest:
-        parsed = dt_util.parse_datetime(str(latest))
+        try:
+            parsed = dt_util.parse_datetime(str(latest))  # ValueError for an impossible date such as 30 February
+        except ValueError:
+            parsed = None
         if parsed is None:
             return None, "invalid_latest_finish"
         return (parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=tz)).astimezone(datetime.timezone.utc), None
     return None, None
 
 
-async def _cheapest_tool(hass: HomeAssistant, args: dict[str, Any]) -> dict[str, Any]:
+def cheapest_start_request(args: dict[str, Any], now: datetime.datetime, tz: datetime.tzinfo) -> tuple[dict[str, Any] | None, str | None]:
+    """The checked question of battmind_cheapest_start and of the battmind.cheapest_start action: ({"run_hours", "limit"}, None),
+    or (None, the error code). The limit is the latest finish in UTC, or None."""
     run_hours = _finite(args.get("run_hours"))
     if run_hours is None or not 0 < run_hours <= MAX_RUN_HOURS:
-        return {"available": False, "reason": "invalid_run_hours"}
-    now = dt_util.now().replace(microsecond=0)  # one now for the whole call: the window, the start and the saving
-    tz = dt_util.get_default_time_zone()
+        return None, "invalid_run_hours"
     limit, error = _limit_from(args, now, tz)
     if error is not None:
+        return None, error
+    return {"run_hours": run_hours, "limit": limit}, None
+
+
+def cheapest_start_answer(hass: HomeAssistant, entries: list[ConfigEntry], request: dict[str, Any],
+                          now: datetime.datetime, tz: datetime.tzinfo) -> dict[str, Any]:
+    """The cheapest start of each entry (the same calculation for the tool and the action): {"batteries": [...]}."""
+    answers = []
+    for entry in entries:
+        currency = price_currency_of(entry.options, hass.states.get, hass.config.currency)
+        answers.append({"name": entry.title, **_cheapest(entry.runtime_data, now, tz, request["run_hours"], request["limit"], currency)})
+    return {"batteries": answers}
+
+
+async def _cheapest_tool(hass: HomeAssistant, args: dict[str, Any]) -> dict[str, Any]:
+    now = dt_util.now().replace(microsecond=0)  # one now for the whole call: the window, the start and the saving
+    tz = dt_util.get_default_time_zone()
+    request, error = cheapest_start_request(args, now, tz)
+    if error is not None:
         return {"available": False, "reason": error}
-    return _per_battery(hass, args, lambda entry, when, zone, currency: _cheapest(
-        entry.runtime_data, when, zone, run_hours, limit, currency), now)
+    entries, error = _select(_battery_entries(hass), args)
+    if error is not None:
+        return error
+    return cheapest_start_answer(hass, entries, request, now, tz)
 
 
 def _tool_specs() -> list[tuple[str, str, Any, Handler]]:

@@ -744,3 +744,109 @@ def test_the_default_action_of_an_unsupported_battery_is_what_it_runs_instead() 
     assert llm_tools._action_lookup(attributes, flow_hours, frozenset({"force_solar_only_charging"}))(period) == "discharge_allowed"
     outside = llm_tools._Period(hour.replace(hour=15), hour.replace(hour=15, minute=15), 1.0, None, False)
     assert llm_tools._action_lookup(attributes, flow_hours, frozenset())(outside) is None
+
+
+async def test_the_cheapest_start_action_answers_like_the_tool_and_checks_its_input(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, conversation_trace
+) -> None:
+    """battmind.cheapest_start (read only, a response) is the same calculation as battmind_cheapest_start; a wrong input is a
+    translated error, and the action only answers when it is asked for a response."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    api = await _context_api(hass)
+    tool = (await api.async_call_tool(
+        llm.ToolInput(tool_name="battmind_cheapest_start", tool_args={"run_hours": 1.0, "within_hours": 24})
+    )).data["batteries"][0]
+    answer = await hass.services.async_call(
+        DOMAIN, "cheapest_start", {"run_hours": 1.0, "within_hours": 24}, blocking=True, return_response=True)
+    battery = answer["batteries"][0]
+    assert battery["name"] == loaded_entry.title
+    assert battery["available"] == tool["available"]
+    assert set(battery) == set(tool)  # the same answer keys, for the calculation has the same shape
+    assert battery.get("reason") == tool.get("reason")
+
+    for data, key in (
+        ({"run_hours": 1.0, "within_hours": 24, "latest_finish": "2027-01-10T12:00:00"}, "cheapest_start_both_limits"),
+        ({"run_hours": 1.0, "latest_finish": "not a time"}, "cheapest_start_latest_finish"),
+        ({"run_hours": 1.0, "within_hours": 500}, None),  # the schema range: Home Assistant refuses it before the action runs
+    ):
+        with pytest.raises(Exception) as err:
+            await hass.services.async_call(DOMAIN, "cheapest_start", data, blocking=True, return_response=True)
+        if key is not None:
+            assert isinstance(err.value, ServiceValidationError) and err.value.translation_key == key
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "cheapest_start", {"run_hours": 1.0}, blocking=True)  # no response asked for
+
+
+async def test_the_cheapest_start_action_gives_the_tools_start_and_cost_for_the_named_battery(
+    hass: HomeAssistant, fixed_prices_entry: MockConfigEntry, conversation_trace, freezer
+) -> None:
+    """With the fixed prices (0.10 at 03:00, the cheapest hour): the action names an actual start, gives the same answer as the
+    tool, and asks only the battery it names. An unknown entry is a translated error."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    freezer.move_to(datetime.datetime.combine(dt_util.now().date(), datetime.time(12), tzinfo=dt_util.get_default_time_zone()))
+    await fixed_prices_entry.runtime_data.async_run_job("charge_if_needed", True, include_forecast=True)
+    api = await _context_api(hass)
+    tool = (await api.async_call_tool(
+        llm.ToolInput(tool_name="battmind_cheapest_start", tool_args={"run_hours": 1.0, "within_hours": 24})
+    )).data["batteries"][0]
+    answer = await hass.services.async_call(
+        DOMAIN, "cheapest_start", {"run_hours": 1.0, "within_hours": 24, "config_entry_id": fixed_prices_entry.entry_id},
+        blocking=True, return_response=True)
+    assert len(answer["batteries"]) == 1
+    battery = answer["batteries"][0]
+    assert battery["name"] == fixed_prices_entry.title
+    assert battery["available"] is True and battery["start"] is not None
+    assert dt_util.parse_datetime(battery["start"]) == dt_util.parse_datetime(tool["start"])
+    assert battery["cost_for_1_kw"] == pytest.approx(0.10) == pytest.approx(tool["cost_for_1_kw"])
+    assert battery == tool
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "cheapest_start", {"run_hours": 1.0, "config_entry_id": "not-an-entry"},
+                                       blocking=True, return_response=True)
+    assert err.value.translation_key in ("entry_not_loaded", "not_an_entry")
+
+
+async def test_the_cheapest_start_action_refuses_an_impossible_date_and_no_battery(hass: HomeAssistant, loaded_entry: MockConfigEntry, conversation_trace) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "cheapest_start", {"run_hours": 1.0, "latest_finish": "2027-02-30T10:00:00"},
+                                       blocking=True, return_response=True)
+    assert err.value.translation_key == "cheapest_start_latest_finish"
+    # no battery loaded any more: the translated no-battery error
+    await async_unload_and_join(hass, loaded_entry)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "cheapest_start", {"run_hours": 1.0}, blocking=True, return_response=True)
+    assert err.value.translation_key == "cheapest_start_no_battery"
+
+
+async def test_the_cheapest_start_action_names_every_battery_and_one_when_it_is_asked_for(hass: HomeAssistant, loaded_entry: MockConfigEntry, conversation_trace) -> None:
+    """Two batteries: without config_entry_id the action answers for each, with it only for the named one; the values are the
+    tool's, battery by battery."""
+    from .conftest import MOCK_OPTIONS
+
+    second = MockConfigEntry(
+        domain=DOMAIN, title="BattMind (bmtest2)",
+        data={CONF_ENTITY_PREFIX: "bmtest2", "legacy_prefix": None, "initial_settings": {}}, options=dict(MOCK_OPTIONS),
+    )
+    second.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(second.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    try:
+        api = await _context_api(hass)
+        tool = (await api.async_call_tool(
+            llm.ToolInput(tool_name="battmind_cheapest_start", tool_args={"run_hours": 1.0, "within_hours": 24})
+        )).data["batteries"]
+        answer = await hass.services.async_call(
+            DOMAIN, "cheapest_start", {"run_hours": 1.0, "within_hours": 24}, blocking=True, return_response=True)
+        by_name = {battery["name"]: battery for battery in answer["batteries"]}
+        assert set(by_name) == {loaded_entry.title, second.title}
+        assert by_name == {battery["name"]: battery for battery in tool}
+        one = await hass.services.async_call(
+            DOMAIN, "cheapest_start", {"run_hours": 1.0, "within_hours": 24, "config_entry_id": second.entry_id},
+            blocking=True, return_response=True)
+        assert len(one["batteries"]) == 1
+        assert one["batteries"][0] == by_name[second.title]
+    finally:
+        await async_unload_and_join(hass, second)

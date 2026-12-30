@@ -1481,6 +1481,28 @@
         }
       }
     },
+    "cheapest_start": {
+      "name": "Halvin aloitusaika",
+      "description": "Etsii annetun mittaisen yhtäjaksoisen jakson halvimman ajan BattMindin tuntemista ostohinnoista ja vertaa sitä aloittamiseen nyt. Vastaa aloituksen, lopun ja hinnan kilowattia kohden jokaiselle akulle. Vain luku: ei muuta mitään.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Akku",
+          "description": "Akku, jolta kysytään. Jätä tyhjäksi kaikille akuille."
+        },
+        "run_hours": {
+          "name": "Kesto",
+          "description": "Kuinka monta tuntia jakso kestää, esim. 2,5 astianpesukoneelle."
+        },
+        "within_hours": {
+          "name": "Valmis ennen",
+          "description": "Jakson on oltava valmis tästä lähtien näiden tuntien sisällä. Anna joko tämä tai viimeinen valmistumisaika, ei molempia."
+        },
+        "latest_finish": {
+          "name": "Viimeinen valmistumisaika",
+          "description": "Jakson on oltava valmis ennen tätä aikaa. Anna joko tämä tai Valmis ennen, ei molempia."
+        }
+      }
+    },
     "what_if": {
       "name": "Mitä jos -simulaattori",
       "description": "Toistaa BattMind-suunnittelijan jopa vuoden tuntitasoisen historian yli. Nykyinen on arvio, joka olettaa nykyisen asetuksen koko jakson ajan, ei todellinen historiallinen tulos. Keskity nykyisen ja skenaarion väliseen eroon; sekin on arvio. Viimeisin tulos tallennetaan; aktiivista suunnitelmaa ja asetuksia ei muuteta.",
@@ -2292,6 +2314,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "Kesto on oltava 0,25–24 tuntia."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Anna joko valmis ennen tai viimeinen valmistumisaika, ei molempia."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Valmis ennen on oltava 0,25–168 tuntia."
+    },
+    "cheapest_start_no_battery": {
+      "message": "Ei ladattua akkua, jolta voi kysyä. Lisää akku ensin tai odota, että se on ladattu."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "Viimeisen valmistumisajan on oltava päivämäärä ja kellonaika."
+    },
     "action_failed": {
       "message": "Toiminto epäonnistui: {error}"
     },
@@ -2395,6 +2432,14 @@
     "price_unit_scale": {
       "title": "Hinta-anturit alayksikössä, per MWh tai per Wh ({prefix})",
       "description": "BattMind ({prefix}) lukee hintoja näiltä antureilta, mutta ne ovat yksikössä, jota BattMind ei muunna:\n{entities}\n\nHinnat ovat valuutan alayksikössä (öre tai sentti), per MWh tai per Wh (Energy Price Forecast muuntaa hinnan per MWh itse), joten ne ovat 100 kertaa liian suuria (alayksikkö), 1000 kertaa liian suuria (per MWh) tai 1000 kertaa liian pieniä (per Wh). BattMind ei käytä tällaisen anturin hintoja palveluista Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot tai Nord Pool: käytetään seuraavan palvelun hintoja tai tallennettuja hintoja. Strømligning-anturi, Octopus Energy -anturi tai tariffianturi luetaan sellaisenaan, joten niiden kohdalla suunnitelma ja säästölaskenta ovat väärin.\n\nKorjaa lähteessä: Energi Data Servicessa kytke pois **Show prices in cent** ja aseta **Price calculated in** arvoon kWh integraation asetuksissa. Tai valitse anturi, jonka yksikkö on valuutta per kWh (esim. kr/kWh), kohdassa **Määritä** BattMind-integraatiossa. Aja sitten BattMindin koontinäkymässä *Testaa automaatio* varmistaaksesi, että akku yhä seuraa suunnitelmaa.\n\nJos hinnat todella ovat valuutassa per kWh, ohita tämä korjaus. Se poistuu itsestään, kun yksikään hinta-anturi ei ole alayksikössä, per MWh tai per Wh.\n\nWattcastin hinta-anturin on annettava ct/kWh; mikä tahansa muu yksikkö on sille väärin."
+    },
+    "sell_price_near_buy": {
+      "title": "Myyntihinta on lähes ostohinta ({prefix})",
+      "description": "{near} tunnilla {judged} tunnista BattMind luki tänään myyntihinnan, joka on vähintään 95 % saman tunnin ostohinnasta. Myyntihinta on yleensä selvästi ostohintaa alempi, koska tariffit, verot ja maksut maksetaan vain ostopuolella. Näin lähellä oleva myyntihinta tarkoittaa yleensä, että myyntihinnaksi on valittu väärä anturi tai ostohinnasta puuttuvat tariffit ja verot.\n\nTarkista hinta-anturit BattMind-integraation **Määritä**-kohdasta: ostohinnan on sisällettävä maksamasi hinta ja myyntihinnan saamasi hinta. Tarkista sitten suunnitelman hinnat kojelaudalta.\n\nJos ne ovat todella näin lähellä (nettolaskutus, kiinteät samat tariffit tai lähes sama hinta joka tunti), voit jättää tämän korjauksen huomiotta: se ei muuta suunnitelmaa. Se poistuu itsestään, kun myyntihinta on selvästi ostohintaa alempi."
+    },
+    "export_stop_not_working": {
+      "title": "Vientipysäytys ei toimi ({prefix})",
+      "description": "Vientipysäytys on päällä, mutta tehoanturi {power} näyttää yhä yli {limit} W:n syöttöä vähintään 15 minuuttia. Automaatio ei ehkä tavoita vaihtosuuntaajaa, se on lakannut toimimasta tai anturi näyttää väärän suunnan.\n\nTarkista vientipysäytyksen automaatio kohdasta **Asetukset → Automaatiot** (sen blueprint on BattMind - export stop) ja vaihtosuuntaajan oma viennin raja. BattMind ei muuta vaihtosuuntaajaa: tämä korjaus vain ilmoittaa.\n\nKorjaus häviää itsestään, kun vienti on rajan tasolla tai sen alla 15 minuuttia ja vientipysäytys on päällä. Lyhyt pois päältä olo, esim. hintajakson vaihtuessa, ei muuta mitään."
     },
     "consumption_frozen": {
       "title": "Talon kulutusanturi näyttää saman arvon ({prefix})",

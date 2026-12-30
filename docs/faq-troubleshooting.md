@@ -55,6 +55,16 @@ using it now wouldn't pay for what it cost. The reason is in the plan (⏳ or �
 
 ## Why does it sell less than I expected?
 
+- The plan shows the reason on a day without a sale, under that day's line in the plan (📅 on the overview). When the
+  optimiser is in control, the reason is the optimiser's own: its best sell price of that day (for today: of the rest of the day, in the hours it may sell in) against what the energy in
+  the battery costs with loss and wear, so either the sell price does not beat that cost, or the optimiser's plan still did
+  not sell at a higher price. The rules' limits do not apply to the optimiser's plan, and no rule reason is shown then.
+  When the *Sell excess kWh* rule decides, the reason is either *No excess kWh available to sell* (with the battery kWh that
+  could be sold against the minimum kWh to sell), or *No good times to sell excess kWh*. The second one gives the best hour
+  the battery could sell in: its sell price, what the energy costs with loss and wear, and the minimum profit per kWh. When
+  the price pays, it names the ONE limit that stopped that hour (the reserve, the minimum kWh to sell, the minimum profit per
+  kWh or the minimum total profit); when that best hour is on another day, the date is shown too. The reason is the planner's
+  own check, not a second calculation, and it disappears as soon as the plan sells on that day.
 - The sell price is usually much lower than the buy price (tariffs and taxes). Selling only pays when it
   beats using the energy in the house.
 - **Min. kWh for export**, **min. total profit** or **excluded sell hours** stop small sales.
@@ -188,6 +198,8 @@ restart, until the problem is gone.
   level sensor reports a unit other than %. A unit with an h at the end (Wh, kWh, MWh) is read as the unit without it,
   so kWh is read as kW. A power sensor with no unit is read as W (the next repair checks that it fits). The repair
   disappears when every such sensor reports a unit BattMind can read.
+- **The sell price is almost the buy price:** on the hours of today that have passed, BattMind judged the real sell and buy prices of the same hour (the hours with a negative or near-zero price, and the forecast and corrected prices, are left out). When at least 20 hours are judged and at least 90 % of them have a sell price of at least 95 % of the buy price, the repair is shown with the numbers. Between 50 % and 90 % the answer is not clear, so a repair that is there stays as it is; under 50 % it is cleared. Usually the wrong sensor is chosen as the sell price, or the buy price lacks its tariffs and taxes: check the price sensors under *Configure*. Net metering or fixed equal tariffs can also look like this; then ignore the repair, it changes nothing in the plan. It disappears by itself when the sell price is clearly lower than the buy price (under half of the judged hours near the buy price).
+- **The export stop does not work:** the export stop sensor is on, but the *Export power* sensor of the export stop blueprint still shows an export above the limit for 15 minutes or more. The automation may not reach the inverter, may have stopped working, or the meter may show the wrong direction: check the automation (*Settings → Automations*, blueprint *BattMind - export stop*) and the inverter's own export limit. BattMind does not change the inverter. Without an *Export power* sensor in the blueprint, this repair is never shown. It disappears by itself when the export is at or below the limit for 15 minutes while the stop is on; a stop that is off for only a few minutes (a change of price period) keeps the timing and draws no conclusion.
 - **Power sensors without a unit:** BattMind reads a power sensor without a unit in W. The repair is raised when the
   sensor's current value is between -50 and 50 (its absolute value is 50 or less), when its values over the last 3 days (from
   the recorder history) never went above 50 either way, some of them are decimal numbers, there are at least 10 values, and
