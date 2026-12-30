@@ -60,7 +60,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         """W of the hour of the day (oldest first) the consumption forecast is made from: the same weekday's once there are
         enough of them, else every day's (utils/consumption_history.py)."""
         return reverse_list(get_list_values(
-            weekday_rows(self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0]), timestamp)
+            weekday_rows(self.holiday_rows(self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0])), timestamp)
         ))
 
     def consumption_forecast_kwh(
@@ -152,6 +152,16 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         diff_all_days: list[tuple[float, float]] = []  # the same for the forecast from every day, shown beside it on the dashboard (never planned with)
         for hour in range(48):
             dt = current_hour - datetime.timedelta(hours=hour + 1)
+            # a holiday hour (engine/holiday.py) with the switch off counts as neutral: measured = forecast, so it neither pulls
+            # the factor down nor up, and the factor starts at 1.0 and moves only with the hours at home. Without a forecast
+            # (no history, or 0 W) it is left out, as any hour without one.
+            if self.holiday_hour(dt) and not self.holiday_correction_counts():
+                raw_rows = self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion")
+                if (neutral_all := self.get_forecast_value(raw_rows)) > 0.0:
+                    diff_all_days.append((neutral_all, neutral_all))
+                if (neutral := self.get_forecast_value(weekday_rows(raw_rows, dt))) > 0.0:
+                    diff_pairs.append((neutral, neutral))
+                continue
             consumption = self.power_values(from_timestamp=dt, to_timestamp=dt + datetime.timedelta(hours=1))[
                 "power_consumption_without_all_exclusion"
             ]
@@ -165,7 +175,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             # the factor towards 0 on a new installation); an hour without history also reads 0 W, so a forecast of 0 W
             # is left out too: it cannot tell a real 0 from no history
             # the forecast that hour had: of its own weekday's rows when there are enough (utils/consumption_history.py)
-            rows = self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion")
+            rows = self.holiday_rows(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion"))
             if (forecast_all_days := self.get_forecast_value(rows)) > 0.0:
                 diff_all_days.append((consumption, forecast_all_days))
             forecast = self.get_forecast_value(weekday_rows(rows, dt))
@@ -247,7 +257,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                         "price": price,
                         "cost": None if price is None else price * value,
                     }
-                all_days = self.get_forecast_value(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion", [0.0]))
+                all_days = self.get_forecast_value(self.holiday_rows(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion", [0.0])))
                 all_days_kwh = max(all_days, 0.0) / 1000 * correction_all_days
                 # the same extra as the plan's forecast beside it
                 charging_plan[day]["all_days_prediction"][hour] = all_days_kwh + extra_consumption_kwh(dt, all_days_kwh)
@@ -385,6 +395,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         if correction is not None or self.solar_correction_published:  # an engine that never had the correction publishes nothing
             self.set_attr("powerwall_action", "solar_correction", correction)
         self.solar_correction_published = correction is not None
+        level_target = self.level_target_summary()
+        if level_target is not None or self.level_target_published:  # an engine that never had the target publishes nothing
+            self.set_attr("powerwall_action", "level_target", level_target)
+        self.level_target_published = level_target is not None
 
         # timestamps per action for automations (attributes on sensor.<prefix>_powerwall_action)
         actions = {

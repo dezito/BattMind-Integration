@@ -90,6 +90,9 @@
     "blocked_solar_charge": {
       "description": "Estetty aurinkolataus"
     },
+    "level_target": {
+      "description": "Ladattu tai säästetty akun tavoitetasoa varten"
+    },
     "storm_warning": {
       "description": "Ladattu tai pidätetty myrskyvaroitusta varten"
     }
@@ -252,7 +255,9 @@
       "heading": "Joustavat kuormat",
       "running_until": "Käy nyt kello {end} asti",
       "none_planned": "Ei suunniteltua käyttöä",
-      "unknown": "Tuntematon"
+      "unknown": "Tuntematon",
+      "fuse_waiting": "Odottaa tilaa pääsulakkeelta",
+      "fuse_paused": "Pääsulake on keskeyttänyt"
     },
     "set_default_entity_states": {
       "markdown_guide": "Käytä Markdown-korttia, johon lisää: {{{{ states.sensor.{name}_overview.attributes.overview }}}}",
@@ -372,6 +377,18 @@
       "loading_db": "Ladataan tietokantoja",
       "loading_history": "Ladataan latauksen historiaa",
       "calc_charging_plan": "Lasketaan lataussuunnitelmaa"
+    },
+    "level_target": {
+      "active": "Akun tavoitetaso on päällä: vähintään {level} % viimeistään kello {time} joka päivä.",
+      "limited": "{percent} % ylittää akun enimmäistason, joten suunnitelma tehdään tasolle {level} %.",
+      "no_time": "Akun tavoitetaso on päällä, mutta kellonaika puuttuu, joten se ei muuta mitään.",
+      "no_effect_minimum": "Akun tavoitetaso on päällä, mutta {level} % ei ylitä akun vähimmäistasoa, joten se ei muuta mitään.",
+      "short": "Tasoa {level} % ei saavuteta ajankohtaan {time} mennessä. Suunnitelma pääsee niin lähelle kuin mahdollista: noin {expected} %.",
+      "cost": "Se maksaa noin {cost} {valuta} enemmän {until} asti verrattuna suunnitelmaan ilman tavoitetta. Häviöt, kuluminen, myynti ja akkuun jäävän energian arvo ovat mukana.",
+      "cost_none": "Se ei maksa juuri nyt käytännössä mitään ylimääräistä.",
+      "cost_met": "Suunnitelma saavuttaa tason itsestään, joten se ei maksa mitään ylimääräistä.",
+      "cost_unknown": "Lisäkustannusta ei voi laskea juuri nyt.",
+      "waiting": "Ajankohdalla {time} ei ole vielä oikeaa sähkön hintaa, joten tavoite otetaan sinä päivänä mukaan vasta, kun hinta tiedetään."
     },
     "extra_consumption": {
       "none": "Lisäkulutusta ei ole asetettu.",
@@ -595,6 +612,8 @@
         "sell_before_solar": "Myydään ennen kuin aurinko täyttää akun",
         "sell_before_cheap_charge": "Myydään ennen halpaa latausta",
         "storm": "Myrskyvaroitus",
+        "level_target": "Akun tavoitetaso",
+        "level_target_hold": "Säästetty akun tavoitetasoa varten",
         "storm_hold": "Pidetään myrskyvaroitusta varten"
       },
       "stopped_by": {
@@ -679,6 +698,7 @@
       "no_data": "Ei tietoja",
       "no_charging_history": "**Ei latauksen historiaa**",
       "full_charge_due": "Päiviä viimeisestä täydestä latauksesta",
+      "level_target_keep": "Akussa on oltava vähintään **{level}%** viimeistään {time}",
       "storm_keep": "Pitää vähintään **{level}%** myrskyä varten alkaen {time}: odotettu käyttö {kwh} kWh plus {buffer} % puskuri",
       "taper_limited": "Rajoitettu {kwh} kWh:iin: akku lataa hitaammin, kun se on lähes täynnä",
       "discharge_taper_limited": "Rajoitettu {kwh} kWh:iin: akku purkaa hitaammin, kun se on lähes tyhjä",
@@ -710,7 +730,7 @@
     "flex_reason_window_too_short": "Aikaväli on liian lyhyt",
     "flex_reason_error": "Laskenta epäonnistui, katso loki",
     "flex_status_done": "Valmis",
-    "help_flexible": "Joustava kuorma on laite, jonka on käytävä tietyn määrän tunteja päivässä, mutta ei kiinteään aikaan, esim. uima-altaan pumppu tai vedenlämmitin. Jokainen on oma BattMind-merkintänsä. BattMind suunnittelee käyntinsä asettamasi ikkunan halvimmassa osassa ja kytkee binäärianturin **Käynnistä nyt** päälle, kun kuorman pitäisi käydä. BattMind ei koskaan kytke laitetta: oma automaatiosi seuraa kohtaa **Käynnistä nyt**.\n\nKun napsautat kuorman nimen alla olevaa riviä, paitsi Suunnittelu, avautuu sen entiteetti. Napsauttamalla **Suunnittelu** suunnittelu kytketään päälle tai pois. Muut rivit avaavat entiteettinsä: **Käynnistä nyt**, **Seuraava käynnistys**, **Jäljellä oleva käyttöaika** ja vain, kun tehona on kW, **Jäljellä olevien käyttöjaksojen suunniteltu kustannus** sekä **Jäljellä olevien käyttöjaksojen suunniteltu energia**. Ilman hintoja suunniteltu kustannus ja energia näyttävät Tuntematon, eivät koskaan 0. Rivi jätetään pois, kun sen entiteetti puuttuu tai on pois käytöstä.\n\nRivien alla oleva teksti kertoo, mitä rivit eivät kerro:\n\n* **Seuraava käynnistys**: seuraava käynti alkuajoineen ja loppuajoineen, esim. 2026-12-20 01:00–04:00. Loppuaika näyttää päivämäärän vain, kun se on eri päivä, esim. 2026-12-20 23:00–2026-12-21 02:00. – kun seuraavaa käyntiä ei ole. Kun tehona on kW, saman käynnin kustannus näytetään myös, esim. 2026-12-20 01:00–04:00 · 1.20 DKK. Se on laskelma hinnoista, ei mittaus, ja se jätetään pois, kun jonkin käynnin hinta puuttuu tai on tuntematon.\n* **Tila** ja **Syy**: mitä suunnitelma sanoo ja miksi. Tuntemattomat tai saatavilla olemattomat arvot näyttävät –. Tauon aikana tila näyttää *Keskeytetty*, ja seuraava käynnistys, suunniteltu kustannus ja energia ovat tuntemattomia.\n* **Suunniteltu aikaväli** ja **Tunnit tehty / suunniteltu**: ikkuna, jo ajetut tunnit ja vielä suunnitellut tunnit.\n\nSuunnitelma voi muuttua, kun uudet hinnat saapuvat, joten käynnit ja kustannus voivat siirtyä. Syksyn aikamuutoksessa suunniteltu kustannus laskee toistuvan tunnin molemmat kierrokset (katso docs/flexible-load.md). Tämä osio näytetään vain, kun käytössä oleva joustava kuorma käyttää tätä kotiakkua hintoihinsa.\n\n**Suunnittelu**: kuorman kytkin. Päällä (oletus) antaa BattMindin suunnitella käynnit. Pois päältä pysäyttää kuorman: mitään ei suunnitella, käynnissä oleva käynti pysähtyy ja tila on *Keskeytetty*. Tauko käynnin keskellä lopettaa sen; kun suunnittelu on taas päällä, loppuosa on uusi käynnistys. Se lasketaan käynnistyksiin, eikä vähimmäiskäyntiaika päde tauon yli. Kun käytössä on *Yhdessä jaksossa* tai viimeinen sallittu käynnistys, ikkunan loppuosa ei siis välttämättä käy. Kytkin säilyy uudelleenkäynnistysten yli, ja automaatio voi kytkeä sen, esim. vain tiettyjen ehtojen ollessa voimassa.",
+    "help_flexible": "Joustava kuorma on laite, jonka on käytävä tietyn määrän tunteja päivässä, mutta ei kiinteään aikaan, esim. uima-altaan pumppu tai vedenlämmitin. Jokainen on oma BattMind-merkintänsä. BattMind suunnittelee käyntinsä asettamasi ikkunan halvimmassa osassa ja kytkee binäärianturin **Käynnistä nyt** päälle, kun kuorman pitäisi käydä. BattMind ei koskaan kytke laitetta: oma automaatiosi seuraa kohtaa **Käynnistä nyt**.\n\nKun napsautat kuorman nimen alla olevaa riviä, paitsi Suunnittelu, avautuu sen entiteetti. Napsauttamalla **Suunnittelu** suunnittelu kytketään päälle tai pois. Muut rivit avaavat entiteettinsä: **Käynnistä nyt**, **Seuraava käynnistys**, **Jäljellä oleva käyttöaika** ja vain, kun tehona on kW, **Jäljellä olevien käyttöjaksojen suunniteltu kustannus** sekä **Jäljellä olevien käyttöjaksojen suunniteltu energia**. Ilman hintoja suunniteltu kustannus ja energia näyttävät Tuntematon, eivät koskaan 0. Rivi jätetään pois, kun sen entiteetti puuttuu tai on pois käytöstä.\n\nRivien alla oleva teksti kertoo, mitä rivit eivät kerro:\n\n* **Seuraava käynnistys**: seuraava käynti alkuajoineen ja loppuajoineen, esim. 2026-12-20 01:00–04:00. Loppuaika näyttää päivämäärän vain, kun se on eri päivä, esim. 2026-12-20 23:00–2026-12-21 02:00. – kun seuraavaa käyntiä ei ole. Kun tehona on kW, saman käynnin kustannus näytetään myös, esim. 2026-12-20 01:00–04:00 · 1.20 DKK. Se on laskelma hinnoista, ei mittaus, ja se jätetään pois, kun jonkin käynnin hinta puuttuu tai on tuntematon.\n* **Tila** ja **Syy**: mitä suunnitelma sanoo ja miksi. Tuntemattomat tai saatavilla olemattomat arvot näyttävät –. Tauon aikana tila näyttää *Keskeytetty*, ja seuraava käynnistys, suunniteltu kustannus ja energia ovat tuntemattomia.\n* **Suunniteltu aikaväli** ja **Tunnit tehty / suunniteltu**: ikkuna, jo ajetut tunnit ja vielä suunnitellut tunnit.\n* **Pääsulake**: vain kuormalle, joka odottaa tilaa pääsulakkeelta (valinta kuorman kohdassa **Määritä**). Se näyttää, käykö kuorma, odottaako se vai onko se keskeytetty ja miksi, kuinka kauan sitä on pidätetty tässä ikkunassa ja eikö se sen takia ehdi valmiiksi. Odottanut kuorma käynnistyy, kun sen vaiheilla on ollut tilaa minuutin ajan. Kun sulake on ylikuormittunut, ensin antaa periksi kotiakku, sitten autot ja viimeisenä kuorma; se on silloin tauolla vähintään 10 minuuttia. Kuormaa, jota ei saa keskeyttää, ei pysäytetä ylikuormituksen takia. Valitse sille käyntianturi: muuten Home Assistantin uudelleenkäynnistys voi keskeyttää sen. Suunnitelma tehdään kuten ennenkin, mutta aika, jonka kuormaa pidätetään, suunnitellaan myöhemmäksi, ehkä korkeampaan hintaan. BattMind sammuttaa vain anturin ”Käynnistä nyt”: automaatiosi on silloin sammutettava myös laite, muuten tauko ei suojaa mitään. *Ei käytössä* tarkoittaa, että kuorma käy suunnitelman mukaan, kantoi pääsulake mitä tahansa; syy on sen vieressä.\n\nSuunnitelma voi muuttua, kun uudet hinnat saapuvat, joten käynnit ja kustannus voivat siirtyä. Syksyn aikamuutoksessa suunniteltu kustannus laskee toistuvan tunnin molemmat kierrokset (katso docs/flexible-load.md). Tämä osio näytetään vain, kun käytössä oleva joustava kuorma käyttää tätä kotiakkua hintoihinsa.\n\n**Suunnittelu**: kuorman kytkin. Päällä (oletus) antaa BattMindin suunnitella käynnit. Pois päältä pysäyttää kuorman: mitään ei suunnitella, käynnissä oleva käynti pysähtyy ja tila on *Keskeytetty*. Tauko käynnin keskellä lopettaa sen; kun suunnittelu on taas päällä, loppuosa on uusi käynnistys. Se lasketaan käynnistyksiin, eikä vähimmäiskäyntiaika päde tauon yli. Kun käytössä on *Yhdessä jaksossa* tai viimeinen sallittu käynnistys, ikkunan loppuosa ei siis välttämättä käy. Kytkin säilyy uudelleenkäynnistysten yli, ja automaatio voi kytkeä sen, esim. vain tiettyjen ehtojen ollessa voimassa.",
     "flex_status_insufficient_window": "Aikaväli liian lyhyt",
     "flex_reason_no_starts_left": "Aikavälillä ei ole enää käynnistyksiä",
     "flex_label_run_now": "Käynnistä nyt",
@@ -728,6 +748,27 @@
     "flex_reason_waiting_for_prices_constraints": "Odotetaan hintoja (rajoitukset)",
     "flex_reason_continue_running_block": "Käynnissä oleva käyttö kattaa loput",
     "flex_label_planned_cost": "Jäljellä olevien käyttöjaksojen suunniteltu kustannus",
+    "flex_label_fuse": "Pääsulake",
+    "flex_fuse_status_inactive": "Ei käytössä",
+    "flex_fuse_status_ready": "Ei tarvitse käydä nyt",
+    "flex_fuse_status_waiting": "Odottaa",
+    "flex_fuse_status_running": "Käy",
+    "flex_fuse_status_paused": "Keskeytetty",
+    "flex_fuse_reason_no_room": "liian vähän tilaa sen vaiheilla, tai ei vielä minuutin ajan",
+    "flex_fuse_reason_kept_for_car": "tila pidetään vapaana autolle",
+    "flex_fuse_reason_no_measurement": "vaihe-anturi ei anna tuoretta mittausta, tai Cable Juice Planner ei tiedä autojen virtaa",
+    "flex_fuse_reason_islanded": "sähköverkko on poissa",
+    "flex_fuse_reason_too_big": "se tarvitsee enemmän virtaa kuin pääsulake voi antaa",
+    "flex_fuse_reason_one_at_a_time": "toinen kuorma käynnistyi juuri",
+    "flex_fuse_reason_overload": "pääsulake oli ylikuormittunut",
+    "flex_fuse_reason_error": "tarkistus epäonnistui, katso loki",
+    "flex_fuse_reason_no_main_fuse": "pääsulaketta ei ole lisätty",
+    "flex_fuse_reason_protection_off": "pääsulakkeen suojaus on pois päältä",
+    "flex_fuse_reason_not_set_up": "sen teho tai vaiheet puuttuvat",
+    "flex_fuse_held": "tuntia pidätetty tässä ikkunassa",
+    "flex_fuse_retry": "voi käynnistyä uudelleen aikaisintaan klo",
+    "flex_fuse_late": "ei ehdi valmiiksi ennen ikkunan loppua pääsulakkeen takia",
+    "flex_fuse_missed": "tuntia jäi puuttumaan viime ikkunassa pääsulakkeen takia",
     "axis_price": "Hinta",
     "axis_consumption": "Kulutus",
     "axis_total": "Yhteensä",
@@ -918,6 +959,7 @@
     "section_profit": "Voittovaatimukset (kaikki säännöt)",
     "section_charging": "Lataus: halvimmat tunnit",
     "section_charging_other": "Lataus: muut säännöt",
+    "section_level_target": "Lataus: akun tavoitetaso",
     "section_full_charge": "Lataus: täysi lataus",
     "section_discharging": "Purku",
     "section_selling": "Myynti",
@@ -929,6 +971,8 @@
     "help_profit": "Voittorajat päättävät, milloin akku puretaan ja milloin se myy.\n\n* **Vähimmäisvoitto per kWh**: jokaisen akusta otetun kWh:n (talossa käytetyn tai myydyn) on tuotettava tämän verran per kWh latauksen häviön ja kulumisen jälkeen. Verkkolataus suunnitellaan vain, kun purku kannattaa.\n* **Vähimmäiskokonaisvoitto**: myynnin verkkoon on tuotettava tämä vähintään yhteensä (per tunti; ei käytetä lataukseen tai talon omaan kulutukseen).\n* **Vähimmäisylijäämä-kWh viennille**: pienin määrä, joka myydään kerralla.\n* **Älä myy tunteina**: tunnit (esim. 17,18,19), joina ei myydä mitään.\n* **Varaus talolle**: akun prosenttiosuus, joka säilytetään talon omaan kulutukseen eikä myydä.\n* **Suurempi varaus, kun ennuste usein osuu väärin**: kun tämä on päällä, varaus talolle kasvaa sillä, kuinka paljon kulutusennuste on tavallisesti ollut pielessä, seuraavien 12 tunnin talon käytölle. Se vain pidättää myyntejä: akku ei koskaan osta tehoa täyttääkseen sen, ja talo saa aina käyttää energiaa. Mitä jos -simulaattori ja pisteytys käyttävät vain omaa varaustasi.",
     "help_charging": "Aurinkoylijäämä latautuu aina ensin; verkkolataus ei koskaan syrjäytä aurinkoa, joka myytäisiin halvemmalla kuin verkon kWh:n kustannus.\n\n* **Halvimmat tunnit**: täytä akku päivän kulutukseen nähden halvimpina tunteina (*täytä*: enimmäistasoon).\n  * **Halvat hinta-ajanjaksot**: paikallisten matalan hinnan jaksojen määrä päivässä.\n  * **Halpajakson hinnannousu**: kuinka paljon hinta voi nousta jakson alimman hinnan yläpuolelle ennen kuin jakso päättyy.\n  * **Halvimman hinnan nousu**: kuinka paljon tunti voi olla päivän alimman hinnan yläpuolella ja silti kuulua tähän sääntöön.",
     "help_charging_other": "* **Kalleimmat tunnit**: lataa kalleimpia tunteja varten, joita akku ei kata.\n* **Tarve ennen enimmäistasoa**: lataa se vähä, mikä puuttuu, ennen kuin aurinko täyttää akun.\n* **Negatiiviset hinnat**: täytä akku, kun lataus kannattaa, vaikka energiaa ei koskaan käytetäisi.",
+    "warning_level_target": "BattMind löytää halvimman suunnitelman itse. Tämä asetus pakottaa suunnitelman ja tekee siitä yleensä kalliimman. Käytä sitä vain, jos tarvitset energiaa akkuun tiettyyn aikaan.",
+    "help_level_target": "BattMind löytää halvimman suunnitelman itse. Tavoitetaso pakottaa suunnitelman ja tekee siitä yleensä kalliimman. Suunnitelman yhteenveto näyttää, mitä se maksaa lisää.\n\n* **Akun tavoitetaso**: kun se on päällä, akussa on joka päivä vähintään valittu taso valittuun aikaan. Sen jälkeen akkua käytetään taas vapaasti. Pois päältä se ei muuta mitään.\n* **Tavoitetaso**: taso prosentteina. Jos se ylittää akun enimmäistason, käytetään enimmäistasoa. Jos se ei ylitä vähimmäistasoa tai alittaa talon varauksen, se ei muuta mitään.\n* **Valmis viimeistään**: kellonaika, johon mennessä taso on saavutettava.\n\nTaso saavutetaan mahdollisimman halvalla: ensin auringolla, jos se riittää, muuten halvimpina tunteina ennen kellonaikaa. Akkua saa edelleen käyttää tai siitä saa myydä aiemmin päivällä, jos se kannattaa ja taso silti saavutetaan. Jos tasoa ei voi saavuttaa, suunnitelma pääsee niin lähelle kuin mahdollista, ja yhteenveto näyttää, mitä on odotettavissa. Päivä otetaan mukaan vasta, kun kellonajalla on oikea sähkön hinta. What-if laskee ilman tavoitetasoa.",
     "help_full_charge": "* **Suositeltu täysi lataus joka**: jotkin LFP-akut tarvitsevat täyslatauksen silloin tällöin, jotta akunhallintajärjestelmä voi kalibroitua. Kun tästä määrästä enemmän päiviä on kulunut siitä, kun akku viimeksi saavutti enimmäistasonsa (miinus 1 %), BattMind lataa sen verkosta kohti sitä tasoa halvimpina tunteina ennen huomisen loppua (ennen tämän päivän loppua, kun se on jo myöhässä, myös kun täyslatausta ei ole kirjattu eikä sitä löydy historiasta). Se odottaa, kunnes tähän määräaikaan asti olevat hinnat tunnetaan, jättää *Vähimmäisvoitto per kWh* huomiotta ja antaa auringon ladata ensin. Jos akku ei pääse sinne ajoissa, suunnitelma kertoo siitä ja pudottaa latauksen. *Suunniteltavat päivät* arvolla 1 suunnitellaan vain myöhässä oleva täyslataus. 0 = pois.\n* **Viimeisin täysi lataus**: milloin akku viimeksi saavutti enimmäistasonsa (miinus 1 %); kirjataan myös silloin, kun luku on 0.",
     "help_discharging": "* **Vain voitto**: estä purku tunteina, joina akun kWh-kustannus (sis. häviö ja kuluminen) on korkeampi kuin hinta.\n* **Priorisoi kalliit tunnit**: säästä akkua kalleimpia tunteja varten, kunnes se on taas ladattu.\n* **Ennen aurinkoa**: käytä/myy akku ennen aurinkoa, kun se täyttyy joka tapauksessa auringosta ja ylijäämä myydään halvalla.\n* **Enimmäisikä kWh (tunteina)**: tätä vanhempi energia käytetään myös ilman voittoa, ja se myydään, kun se kannattaa enemmän.",
     "help_selling": "* **Maksimoi voitto**: myy kalleimmilla jaksoilla, kun se kannattaa enemmän kuin energian käyttäminen itse.\n* **Myy ylijäämä-kWh**: myy energia, jota ei käytetä, ennen kuin akku on taas tyhjä tai täysi.\n* **Osta myydäkseen**: lataa halvalla verkosta vain myydäkseen kWh:n uudelleen, kun se kannattaa häviön ja kulumisen jälkeen.\n* **Käytä keskiyön akun varaustasoa**: katso vain keskiyöhön asti koko ennustejakson sijaan.",
@@ -996,6 +1040,18 @@
     "savings_total_estimated": "≈ Arvio: kuukautta ei kirjattu tunti kerrallaan hintoineen, joten luku lasketaan kuukauden käytöstä (ilman ohitettuja kuluttajia) keskimääräiseen ostohintaan, talon oman auringon käyttöön samalla hinnalla (ei myyntiä) sekä akun säästöön ja kulumiseen lisättynä.",
     "savings_total_title": "Säästö kuukaudessa: aurinko ja akku",
     "savings_total_explain": "Mitä talo maksoi verkolle kuukaudessa kolmessa tapauksessa BattMindin kirjaamista tunneista todellisilla hinnoilla. Ostettu kWh arvostetaan ostohinnalla, myyty myyntihinnalla.\n\n* **Ilman aurinkoa ja akkua**: talon käyttö, joka ostettiin verkosta (talon mittari ilman ohitettuja kuluttajia, esimerkiksi auto).\n* **Vain aurinko**: sama talo aurinkopaneeleineen mutta ilman akkua: aurinko kattaa käytön ensin, ylijäämä myydään.\n* **Aurinko ja akku**: mikä sähkölasku todella oli akun latauksen ja purkamisen kanssa.\n* **☀️ Aurinkopaneelit säästävät** = ilman aurinkoa ja akkua − vain aurinko. **🔋 Akku säästää** = vain aurinko − aurinko ja akku: rahana, häviöt mukana mutta kulumista ei vähennetä, joten se ei ole sama luku kuin *Talous kuukausittain* -osion **Säästö**, joka arvostaa energian sen mukaan, mitä se maksoi akussa, ja on kulumisen jälkeen. Akun säästö voi olla negatiivinen kuukautena, jona akku ladattiin verkosta ja energiaa ei vielä käytetä. **Säästetty yhteensä** = nämä kaksi yhdessä = ilman aurinkoa ja akkua − aurinko ja akku.\n\nTaulukon yläpuolella: näytettyjen kuukausien (enintään 13) säästetty yhteensä. Alin rivi, **Yhteensä**, laskee yhteen jokaisen sarakkeen näytetyiltä kuukausilta; jos jollakin niistä on * tai ≈, myös summalla on. Sarakkeet näyttävät ☀️ ja 🔋 kuukausittain päällekkäin: kummallekin on laatta, joka näyttää viimeisen täyden kuukauden ja sen muutoksen edelliseen kuukauteen verrattuna; sarakkeen napsautus näyttää sen kuukauden molemmat luvut ja niiden summan, ja katkoviiva näyttää saman kuukauden vuotta aiemmin, kun sellainen on.\n\nAurinko ja käyttö lasketaan netoksi tunneittain (hintavälin mukaan), kuten muussa BattMindissa. Kuukausi, jonka perässä on *, on osa kuukautta: päivät ennen tämän laskemista, tunnit joita ei koskaan kirjattu sekä tunnit ilman todellista hintaa tai menetetyn talon tai akun anturin kanssa jätetään pois eikä niitä lasketa nollaksi. Vain aurinkotuotannon anturilla. ≈ luvun edessä on arvio (katso taulukon alla oleva huomautus). Sarakkeissa piirretään myös arvioidut kuukaudet. Kuten muissa kaavioissa, viiva näyttää keskiarvon ja paras kuukausi hehkuu.",
+    "section_self_use": "Säästö verrattuna tavalliseen omakäyttöön (arvio)",
+    "self_use_intro": "Säästetty verrattuna invertterin omaan ohjaukseen, arviolta:",
+    "self_use_cost": "Tavallinen omakäyttö",
+    "self_use_actual": "Kuten oli",
+    "self_use_energy": "Jäljellä oleva energia",
+    "self_use_saved": "Säästetty (arvio)",
+    "self_use_days": "Lasketut päivät",
+    "self_use_left_out": "Pois jätetyt päivät",
+    "self_use_missing_intro": "Pois jätetyt päivät viimeisten 30 päivän ajalta:",
+    "self_use_no_sun": "aurinkotuotantoa on voitu rajoittaa (vientipysäytys tai vientiraja)",
+    "self_use_no_batteries": "useita BattMind-akkuja samassa talossa",
+    "self_use_explain": "Arvio siitä, mitä BattMind on säästänyt verrattuna tavalliseen omakäyttöön, joka on useimpien invertterien oma ohjaus: aurinkoylijäämä menee akkuun ja akku kattaa talon kulutuksen, ilman latausta verkosta ja ilman suunniteltua myyntiä. Jokaisen päivän jälkeen päivä lasketaan uudelleen näin mitatulla kulutuksella ja auringolla, todellisilla hinnoilla ja samalla akulla (koko, vähimmäis- ja enimmäistaso, teho, häviöt ja kuluminen).\n\n* **Tavallinen omakäyttö**: mitä päivä olisi maksanut: verkkolasku ja akun kuluminen.\n* **Kuten oli**: mitä päivä maksoi, samalla tavalla laskettuna.\n* **Jäljellä oleva energia**: akuissa on harvoin yhtä paljon energiaa päivän lopussa. Tämä on se, mitä eron arvo nousi tai laski päivän aikana. Yksi kWh enemmän akussa lasketaan päivän keskimääräisellä ostohinnalla, josta on vähennetty purkuhäviö. Ero siirtyy seuraavaan päivään, joten arvon virheet kumoavat toisensa peräkkäisinä päivinä. Pois jätetyn päivän jälkeen molemmat akut alkavat taas yhtä suurista varauksista, joten jokainen pois jätetty päivä jättää summaan yhden arvion.\n* **Säästetty (arvio)** = tavallinen omakäyttö − kuten oli + jäljellä oleva energia. Päivä, jona BattMind pärjäsi huonommin kuin tavallinen omakäyttö, on negatiivinen, ja se lasketaan mukaan kuukauteen.\n* **Lasketut päivät** ja **Pois jätetyt päivät**: päivä jätetään pois, kun tunti, anturi, todellinen hinta tai akun taso puuttuu tai kun vertailuun ei voi luottaa. Sitä ei koskaan lasketa nollana. Alin rivi kertoo syyt viimeisten 30 päivän ajalta.\n\nKaikki, mitä akku teki, lasketaan mukaan, myös se, mikä maksaa tarkoituksella: myrskyvaroitus, akun tasotavoite, täysi lataus tai aika, jolloin ohjasit akkua itse.\n\nMitä luku ei tiedä: invertterin omalla tilalla voi olla eri vähimmäistaso tai teho, tai se voi toimia toisin. Kulutus tunnetaan tunneittain, joten lyhyet akun tehon ylittävät huiput eivät näy. Ohitetut kuluttajat (esimerkiksi auto) on jätetty pois, vaikka invertteri kattaisi usein nekin akusta. Laskelmassa tyhjä akku ei maksa valmiustilan kulutuksestaan. Päivää, jona aurinkotuotantoa on voitu rajoittaa, 25 tunnin päivää ja taloa, jossa on useita BattMind-akkuja, ei vertailla.",
     "section_rules": "Säännöittäin (12 kuukautta)",
     "rules_charging": "Lataus",
     "rules_discharging": "Purku",
@@ -1244,6 +1300,8 @@
     "what_if_reason_internal_error": "Simulointi epäonnistui; katso Home Assistantin loki.",
     "section_storm": "Myrskyvaroitus",
     "help_storm": "BattMind pitää akun ladattuna myrskyvaroitusta varten asetuksissa valitusta entiteetistä (MeteoAlarm). Vain tuuli-, lumi/jää- tai ukkosvaroitukset valitulla tasolla tai sen yli lasketaan, ja vain varoitukset, joilla on alkuaika: ilman sitä mitään ei suunnitella ja tila kertoo sen.\n\n* **Myrskyvaroitus**: varoituksen tila. *Tulossa* tai *Aktiivinen* tarkoittaa, että suunnitelma pitää sille akun varaustason. Sen alla: milloin varoitus alkaa ja päättyy, taso jolla akkua pidetään, odotettu talon käyttö ilman aurinkoa sekä puskuri, joka lisätään ennusteelle, joka on ollut pielessä (mitä ennuste on missannut viimeisen 30 päivän aikana, vähintään 20 %). Kun *Laske valmiustilan kulutus suunnitelmaan* on päällä, akkujärjestelmän valmiustilan kulutus kuuluu odotettuun käyttöön.\n* **Tunnit, jotka myrskyvaroitus ilman loppuaikaa kattaa**: kuinka kauan varoitus lasketaan, kun sillä on alkuaika mutta ei loppuaikaa.\n\nPidettävä taso laskee tunti tunnilta myrskyn edetessä, eikä sen alle myydä mitään. Lataus sijoitetaan halvimpiin tunteihin ennen kuin tasoa tarvitaan; jos akku ei ehdi sinne ajoissa, sitä ladataan niin paljon kuin pystytään. Ilman varavirtalähdettä täysi akku ei pidä taloa käynnissä sähkökatkossa.",
+    "section_holiday_mode": "Lomatila",
+    "help_holiday_mode": "Kytke tämä päälle, kun talo on tyhjillään, esim. lomalla. Tunnit, jolloin se on päällä, eivät ole normaalia käyttöä: ne jätetään pysyvästi oppimasta kulutuksesta, myös uudelleenkäynnistyksen jälkeen, joten niiden takia tavallisten päivien ennuste ei laske. Ennusteen 48 tunnin korjaus seuraa matalaa kulutusta, kun kytkin on päällä, joten loman ennuste laskee. Kun kytkin on pois päältä, lomatunnit jätetään pois myös korjauksesta, joten kotiintulon ensimmäiset päivät lähtevät normaalista opitusta kulutuksesta. Lomatuntia ei käytetä arvioimaan, kuinka hyvin ennuste osuu. Kustannukset, säästöt ja historia lasketaan edelleen lomapäivät mukaan. Jaksot säilytetään vain niin kauan kuin kulutushistoriassa on niiden päiviä.\n\nBattMind ei koskaan sammuta lomatilaa itse. Kun kulutus on taas ollut suurempi noin vuorokauden tai pysynyt lähellä normaalia kolme vuorokautta, BattMind näyttää vain korjauksen, joka ehdottaa sen sammuttamista.",
     "section_extra_consumption": "Lisäkulutus",
     "help_extra_consumption": "Kerro BattMindille, kun talo käyttää tavallista enemmän, esim. sauna, vieraat tai lämpöpumppu täydellä teholla. Suunnitelma lisää sen tunnin kulutusennusteeseen jakson tunneille ja lataa sitä varten vain siellä, missä se kannattaa (hinta, häviöt, kuluminen ja vähimmäisvoitto huomioiden); muuten talo ostaa tehon verkosta jaksolla. Jos aurinkoennusteessa on tunnilla jakson aikana ylijäämää, lisäkulutus käyttää sitä ensin.\n\n* **Lisäkulutus (kW)**: vakiolisäteho jaksolla, esim. 5 kW on 5 kWh enemmän jokaisessa täydessä tunnissa.\n* **Lisäkulutus (%)**: tai osuus enemmän kuin ennuste, esim. 50 %. Toisen asettaminen asettaa toisen arvoksi 0.\n* **Lisäkulutus alkaen / päättyen**: jakso. Arvo ilman alkua alkaa nyt ja päättyy keskiyöllä (tänään); alku ilman loppua päättyy seuraavaan keskiyöhön; menneisyyden alku siirtyy nykyhetkeen; loppu ilman alkua alkaa nyt; loppu ennen alkua siirtää alun tuntia ennen sitä (ei ennen nykyhetkeä); menneisyyden loppu tyhjentää jakson.\n* **Nollaa lisäkulutus**: tyhjentää jakson. Se tyhjenee itsestään, kun loppu on ohi.\n* **Lisäkulutus** (tila): ei jaksoa, suunniteltu tai aktiivinen. Kun jakso on suunniteltu tai aktiivinen, sen alla on taulukko jäljellä olevista tunneista: tavallinen ennuste, ennuste lisäyksen kanssa ja mitä suunnitelma tekee tunnilla (akku, verkko, verkkolataus, myynti tai aurinko), sekä se, käytetäänkö akkua jaksolla lainkaan. Taulukon yläpuolella kerrotaan myös, kuinka täynnä suunnitelma pitää akun jakson alkaessa ja riittääkö se koko jaksolle. Lopuksi hintaero: mitä suunnitelma maksaisi, jos se olisi tehty tavallista kulutusta varten, kun lisäkulutus käytetään silti (vain kun optimoija ohjaa akkua). Se on arvio: BattMind suunnittelee koko ajan uudelleen.\n\nJakson tunnit jätetään pois kulutushistoriasta, aurinkoylijäämähistoriasta ja ennusteen korjauksesta, joten ennuste on jälkeenpäin taas normaali. Mitä jos -simulaattori ei käytä jaksoa.",
     "section_other_consumers": "Teho muille kuluttajille",

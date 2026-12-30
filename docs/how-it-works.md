@@ -76,6 +76,66 @@ any statistics is simply left out, so it doesn't stop the whole backfill.
 The battery power is the average of the hour, so an hour that both charged and discharged only counts the
 difference.
 
+### Holiday mode
+
+**Settings → Holiday mode** (switch `switch.<prefix>_holiday_mode`, off by default) tells BattMind that the house is empty,
+e.g. on holiday. Turn it on when you leave and off when you are back.
+
+- While it is on, the hours it covers (a partly covered hour counts as a whole one) are **not normal use**: they are left
+  out of the learned consumption for good: the hourly consumption and solar surplus history, the long-term statistics
+  backfill, the forecast rows the plan reads (the same weekday's or every day's), the learning days and the forecast
+  backtest. The forecast of normal days is therefore not lowered by the holiday.
+- The 48 hour correction of the forecast follows the low use **while the switch is on**, so the forecast of the holiday comes
+  down. The correction is limited (0.5 to 3.0 times the forecast), so a house that is empty may still get a forecast that is
+  higher than what it uses. When the switch is **off**, the holiday hours count as neutral in the correction (measured = forecast), so the first days
+  at home start from the normal learned use.
+- The periods are stored (start and end, naive local time; the open one ends when the switch is turned off) and kept
+  across restarts, reloads and backups. A period is forgotten once the consumption history no longer keeps its days (at most 100 days: the highest setting, so a lower setting does not forget one early).
+- A restore of an older backup keeps the periods of the current database too. A holiday that was running when the backup was
+  made ends in the restored data at that time (or when the current database says it ended), so the days since then stay
+  normal days. The switch itself is not part of a backup: it stays as it is now, whatever an older backup says.
+- Costs, savings, the charging history and the analysis of the hours still count the holiday days. A holiday hour is not
+  used to judge how well the forecast hits.
+- If too few normal days are left in the consumption history, BattMind shows its usual learning state, the same as on a new
+  installation. An hour of the day that has no normal day at all is known to the forecast as no history (its existing rule, which
+  reads it as 0 kWh); the learning state is shown for it, and the learning rules stay off.
+- The switch changes the period at the time you change it; an off switch while Home Assistant was stopped is noticed at
+  the next start, so the period then ends at that start.
+
+- **A forgotten switch:** while the switch is on, BattMind stores the measured use and the normal forecast of every whole
+  hour, and judges from those hours whether somebody is home again. If it looks like it, it raises the repair **You seem to be
+  home again**, usually one to one and a half days after you came back, and after about three days when the use is less clear.
+  BattMind **never turns the switch off by itself**: it only tells.
+  - Each hour counts up to its own forecast at most, so a car charge or a sauna is one normal hour, not many. A day is 24
+    hours with at least 22 judged ones. A use of 0 W (the battery's charging and ignored consumers are taken off it) is a
+    measurement; an hour with a forecast of 0 has no weight.
+  - The level of the holiday is the use of its **lowest day** as a part of the forecast. It can only go down, so the days at
+    home after a forgotten switch do not raise it.
+  - When that level is at most 50 % of the forecast, the repair is raised when the last 24 hours have come at least 60 % of
+    the way from the level to the normal forecast, at least 6 of those hours are clearly above the holiday's own use around that
+    time of day, and the rise has lasted at least 20 hours. Unless it went on without a break, at least 4 of its hours must also
+    lie outside its longest unbroken stretch, so one evening is not enough.
+  - The holiday's own use of an hour is the highest use of the low days in that hour or the one before or after it, so a heater
+    that runs at changing hours in the empty house does not count as people. An hour is learned a day later, when the days on
+    both sides of it were low.
+  - The repair is also raised after three days in a row with at least 70 % of the normal forecast each, for example in a house that
+    uses nearly half when it is empty, or when guests use far more than normal. When the use has never been clearly low, it has
+    another text, **The holiday mode is on, but the use looks normal**.
+  - The time in the repair is the first hour of the rise. It is found once, and it and the figures do not change while the repair
+    is there. It can be some hours late when you came back at night, or at an hour when an appliance also ran in the empty house.
+  - The repair clears when the switch is turned off, when the use of 24 hours is back at the lowest level or close to it, or
+    after two days in a row that are both at most 50 % of the forecast and less than halfway from the lowest day to the 60 % above
+    (a cold spell that eases). If you come back after that, the repair gets a new time.
+  - An hour is not judged when it has no measurement or no learned forecast, when the consumption or the battery power sensor
+    was lost, when it has extra consumption, or while BattMind is learning. Such hours never raise the repair and never clear it.
+  - It can be wrong: heating that lifts the use of an empty house most of the way to normal for about a day looks like people,
+    a long visit can too when an appliance of the empty house runs for hours at a new time around it, and a house where somebody
+    only comes by in the evenings is not found. An empty house that uses between 50 % and 70 % of the
+    forecast is not judged as either.
+  - The attribute `holiday_check` of the action sensor shows the judgment, see [the attributes](actions.md).
+- **Storm warning buffer:** when the last 30 days hold too few measured days because of a holiday, the buffer comes from the
+  last 30 measured days before it, also after two holidays close together, not from the default of 20 %.
+
 ### Extra consumption for a period
 
 When you know the house will use more than usual (a sauna, guests, a heat pump on high), set it under
@@ -454,6 +514,8 @@ With *Control the battery with the whole period optimisation* off, the plan is b
    5. 🕰️ [Max. age of kWh](rules/discharging.md#-max-age-of-kwh)
 4. 🎛️ [Optimise solar charging](rules/solar.md#-optimise-solar-charging) moves solar charging to the cheap
    solar hours.
+5. ⏰ [Battery level target](rules/charging.md#-battery-level-target), only while it is on: the cheapest hours before the time
+   are changed (a sale is cancelled, the energy is held, or the grid charges) until the level is there in time.
 
 After every rule the battery level forecast is recalculated, so the next rule builds on what the earlier
 ones planned. The order matters:
@@ -476,6 +538,13 @@ above 0, and more days than that since the battery last reached its maximum leve
 charges it from the grid in the cheapest hours before the end of tomorrow (or today, when it is a day
 overdue). This is the one grid charge that is not planned for a profit: it needs the prices up to the
 deadline and ignores min. profit per kWh, but the sun still goes first. See [Full charge](rules/charging.md#-full-charge).
+
+### A battery level at a fixed time
+
+BattMind finds the cheapest plan by itself. If you need energy in the battery at a certain time, *Battery level target* makes
+sure the battery is at e.g. 80 % by 06:50 every day. That forces the plan and normally makes it more expensive: the plan
+overview shows by how much, compared with the plan without it. See
+[Battery level target](rules/charging.md#-battery-level-target).
 
 ## From plan to action
 
@@ -508,6 +577,8 @@ What each action should make the inverter do is described under [Actions](action
 - **Prices missing:** single hours are filled from the [price database](#prices). If all prices are gone,
   BattMind keeps the last prices for 2 hours, then plans entirely with the database.
 - **A rule fails:** the other rules still run, and you get a notification with the error.
+- **The battery level target can't be reached in time:** the plan comes as close as it can and the overview shows the level to
+  expect. It is never dropped.
 - **A full charge can't be reached before the deadline** (for example too little charge power or too little
   time): the overview says so and drops it. Without prices up to the deadline it waits instead. With grid
   charging unsupported by the inverter the full charge is simply off. Solar charging is not blocked before

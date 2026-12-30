@@ -9,7 +9,8 @@ These rules decide when the battery charges from the grid. All of them:
   will use, unless that solar is sold for more than the grid kWh costs
 
 The [full charge](#-full-charge) is the exception to the first two: it charges for the battery's health,
-not for profit, so it ignores *Min. profit per kWh*.
+not for profit, so it ignores *Min. profit per kWh*. The [battery level target](#-battery-level-target) is the other one:
+it charges because you asked for a level at a time.
 
 With the [whole period optimisation](optimizer.md) on, the switches decide which kinds of charging the
 optimisation may use. The optimisation also values the energy left in the battery at the end of the period,
@@ -159,3 +160,64 @@ configured **Maximum level**: if your battery needs 100 %, set the maximum level
 - The deadline has to be inside the plan (*Days to plan*): with a plan of 1 day, it only plans a full charge
   that is already a day overdue (deadline today). It is not part of the
   [what-if simulator](../what-if-simulator.md).
+
+---
+
+## ⏰ Battery level target
+
+**Switch:** *Battery level target* (`switch.<prefix>_level_target`, default off) · **Number:** *Target level*
+(`number.<prefix>_level_target_percent`, default 80 %) · **Time:** *Ready by* (`time.<prefix>_level_target_time`,
+default 07:00)
+
+> [!WARNING]
+> BattMind finds the cheapest plan by itself. This setting forces the plan and normally makes it **more expensive**.
+> Only use it if you need energy in the battery at a certain time. While it is on, the plan overview shows what it
+> costs extra.
+
+While the switch is on, the battery is at the target level or higher at the time you choose, every day. After that the
+battery is used freely again. While it is off, the plan is exactly the one without the setting.
+
+- **The level is there before the time, not after it**, also with a time such as 06:50 and with 15-minute prices: only
+  the minutes before the time count, and a charge in the hour of the time is put in the price periods before it first.
+- **As cheaply as possible.** The sun first when it is enough by then, otherwise the cheapest hours before the time. The
+  battery may still be used or sell earlier in the day when that pays, with losses and wear, and the level is still reached.
+- **It is not a rule among the others:** the switches of the charging rules don't turn it off. With all of them off,
+  BattMind charges up to the target and no further.
+- **The limits still count:** the lowest and the highest level, the charge power, a [storm warning](storm.md), a hold, the
+  excluded sell hours and a battery that can't charge from the grid (then only the sun and holding the energy help). Energy
+  older than the [max. age](discharging.md#-max-age-of-kwh) is only held where the level could not be reached otherwise.
+- **A target above the highest level** is the highest level, and the overview says so. **A target that is not above the
+  lowest level** changes nothing, and the overview says so. A target below the
+  [reserve for the house](selling.md#profit-requirements) still counts: the reserve only holds sales back, the house can use the
+  battery below it.
+- **If the level can't be reached**, the plan comes as close as it can, and the overview shows the level to expect.
+- **A day counts only when the time has a real electricity price**, as with the full charge: never on a price forecast, the
+  price history or offline prices. Until then the overview says that it waits.
+- **A [full charge](#-full-charge) keeps its own deadline.** Both can be active on the same day.
+- **When the clock changes:** a time inside the hour that is missing in spring is due when that hour would begin. In the hour
+  that comes twice in autumn, the first one counts.
+
+**What it costs extra.** BattMind makes the plan without the target too and compares the two over the hours of the plan,
+in money: what is bought and sold, losses, wear and the value of what is left in the battery at the end. If the plan
+reaches the level by itself, it is used unchanged and the overview says that it costs nothing extra. If the comparison
+can't be made, the overview says that the cost is not known. When the rules control the battery, their plan is compared
+the same way. With 15-minute prices, the cost counts the prices of the periods the charge is put in to be ready before the time; a charge in any other hour counts at that hour's average price, so the cost can be a little off. The cost is never shown below 0: a plan that ends up a little cheaper is shown as no extra cost.
+
+Good to know:
+
+- The plan is made in whole hours and is made again at every *Planning interval* and when the time has passed. Until then,
+  the overview can show the rest of the hour of the time as held.
+- The [main fuse limit](../main-fuse.md) is not known in advance. When it holds the charging back, the plan is made again from
+  the level the battery really has, and the rest is moved to the hours that are left. If the charge was planned in the last
+  hours before the time, there may be too little time left. What the fuse held back in those hours is then missing: a 10 kWh
+  battery that was to charge at 5 kW in the last two hours and only gets half of it, ends almost 50 percentage points under
+  the target. As soon as the plan sees it, the overview shows the level to expect.
+- A solar forecast that is too high has the same effect when it fails late: the plan counted on sun that did not come, and there
+  may be too little time left to buy the rest.
+- BattMind does not add an extra hour by itself. Set the time an hour or two earlier if the house often uses most of the fuse at
+  night, or if you must be able to rely on the level on a day with uncertain sun.
+- With *Use midnight battery level* on, each day is planned on its own: the evening before only brings what the next day can't
+  charge itself.
+- It is not part of the [what-if simulator](../what-if-simulator.md), and the
+  [hindsight score](../dashboard-analysis.md#hindsight-score) compares with the best plan without a target, so the score can
+  be lower while it is on.

@@ -17,6 +17,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   - **Negative prices:** fill the battery when charging pays, even if the energy is never used
   - **Buy to sell:** charge cheaply from the grid only to sell the kWh again when it pays after loss and wear
   - **Full charge:** for LFP batteries that need a periodic full charge for battery-management-system calibration: when the battery has not reached its maximum level for the set number of days, charge it to the maximum level in the cheapest hours before the end of tomorrow (no switch, 0 days = off)
+  - **Battery level target (off by default):** the battery is at the level you choose at the time you choose, every day, as cheaply as possible. It forces the plan and normally makes it more expensive; the plan overview shows by how much
 - **[Discharging rules](rules/discharging.md)**
   - **Profit only:** block discharging in hours where the battery's kWh cost (incl. loss and wear) is higher than the price
   - **Prioritise by energy cost:** save the battery for the most expensive hours until it is charged again
@@ -73,6 +74,8 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
 - **[What-if simulator](what-if-simulator.md):** replay the BattMind planner (rules or optimisation) on your history and compare battery capacity, power, loss, wear, reserve, the controller and every planning setting without changing the active plan; it skips incomplete hours, uses available Recorder/statistics history, restarts each data segment at the battery's minimum level, and applies historical sell tariffs conservatively
   - economy per month: charged (grid/solar), discharged, charge price, value of a discharged kWh, margin per kWh and savings
   - charged and discharged per rule, cycles and wear
+  - what BattMind [saved against plain self-use](dashboard-analysis.md#savings-against-plain-self-use), the inverter's own control, per
+    day and month (an estimate)
   - measured round trip loss against the configured loss, and self-sufficiency (solar, battery, grid)
   - the battery system's [measured standby use](dashboard-analysis.md#measured-standby-use), which the plan can
     optionally count on

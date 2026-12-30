@@ -15,7 +15,10 @@
           "contiguous": "W jednym ciągu",
           "max_starts": "Maksymalna liczba uruchomień na okno",
           "running_entity_id": "Czujnik pracy (opcjonalnie)",
-          "power_kw": "Moc w kW (opcjonalnie)"
+          "power_kw": "Moc w kW (opcjonalnie)",
+          "fuse_limit": "Czekaj na miejsce pod zabezpieczeniem głównym",
+          "fuse_phases": "Odbiornik jest na",
+          "fuse_pause": "Można wstrzymać przy przeciążeniu zabezpieczenia głównego"
         },
         "data_description": {
           "entity_prefix": "Na przykład pool_pump lub water_heater. Nie może być używany przez inny wpis BattMind.",
@@ -28,7 +31,10 @@
           "contiguous": "Przepracuj wszystkie godziny w jednym bloku.",
           "max_starts": "Największa liczba uruchomień na okno. 0 = bez limitu.",
           "running_entity_id": "Przełącznik, czujnik binarny, input boolean lub światło, które jest włączone, gdy odbiornik pracuje: czas, w którym jest włączone, liczy się jako czas pracy. Bez niego liczy się czas, w którym czujnik binarny „Uruchom teraz” jest włączony.",
-          "power_kw": "Moc odbiornika, gdy pracuje. Dzięki niej BattMind pokazuje planowany koszt i energię pozostałych cykli. Plan się nie zmienia. Zostaw puste, jeśli nie dotyczy."
+          "power_kw": "Moc odbiornika, gdy pracuje. Dzięki niej BattMind pokazuje planowany koszt i energię pozostałych cykli. Plan się nie zmienia. Zostaw puste, jeśli nie dotyczy.",
+          "fuse_limit": "Czujnik binarny „Uruchom teraz” włącza się wtedy tylko, gdy czujniki faz pokazują miejsce dla odbiornika, i pokazuje, dlaczego odbiornik czeka. Plan powstaje jak dotąd, ale czas, przez który odbiornik jest wstrzymywany, jest planowany później, może po wyższej cenie. Wymaga mocy, faz i zabezpieczenia głównego w BattMind z włączoną ochroną; bez chronionego zabezpieczenia głównego odbiornik pracuje zgodnie z planem.",
+          "fuse_phases": "Trzy fazy (ten sam prąd na każdej) albo jedna faza, na której jest odbiornik. Potrzebne, aby czekać na miejsce pod zabezpieczeniem głównym.",
+          "fuse_pause": "Włączone: „Uruchom teraz” wyłącza się na co najmniej 10 minut, gdy zabezpieczenie główne jest przeciążone, a magazyny i auta nie ustąpią wystarczająco, albo gdy czujnik fazy nie daje pomiaru. Wyłączone, dla urządzenia, którego nie wolno przerywać (pralka): rozpoczęty cykl nie jest zatrzymywany przez przeciążenie. Wybierz czujnik pracy: inaczej ponowne uruchomienie Home Assistant może go przerwać. BattMind wyłącza tylko „Uruchom teraz”: Twoja automatyzacja musi wtedy wyłączyć także urządzenie, inaczej wstrzymanie niczego nie chroni."
         }
       },
       "solar_forecast_source": {
@@ -624,6 +630,9 @@
       "invalid_min_run": "Użyj od 0 do 720 minut.",
       "invalid_power": "Użyj wartości większej niż 0 i najwyżej 100 kW.",
       "power_entities_exist": "Encje planowanego kosztu i energii z tym prefiksem już istnieją i należą do czegoś innego. Najpierw zmień ich nazwę lub je usuń.",
+      "fuse_power_required": "Czekanie na miejsce pod zabezpieczeniem głównym wymaga podania mocy odbiornika.",
+      "fuse_phases_required": "Czekanie na miejsce pod zabezpieczeniem głównym wymaga wybrania faz odbiornika.",
+      "fuse_too_small": "Odbiornik potrzebuje do startu więcej prądu, niż zabezpieczenie główne może dać na jego fazach, nawet gdy nic innego nie działa, więc nigdy by się nie uruchomił. Sprawdź moc i fazy.",
       "invalid_max_starts": "Użyj od 0 do 10 (0 = bez limitu).",
       "window_too_short": "Okno jest krótsze niż czas pracy.",
       "price_sensor_required": "Wybierz ten czujnik. Jeśli go nie masz, zatwierdź ponownie bez niego, aby wrócić do dostawców cen.",
@@ -676,7 +685,10 @@
           "contiguous": "W jednym ciągu",
           "max_starts": "Maksymalna liczba uruchomień na okno",
           "running_entity_id": "Czujnik pracy (opcjonalnie)",
-          "power_kw": "Moc w kW (opcjonalnie)"
+          "power_kw": "Moc w kW (opcjonalnie)",
+          "fuse_limit": "Czekaj na miejsce pod zabezpieczeniem głównym",
+          "fuse_phases": "Odbiornik jest na",
+          "fuse_pause": "Można wstrzymać przy przeciążeniu zabezpieczenia głównego"
         },
         "data_description": {
           "name": "Wyświetlana jako nazwa urządzenia, na przykład Pompa basenowa.",
@@ -688,7 +700,10 @@
           "contiguous": "Przepracuj wszystkie godziny w jednym bloku.",
           "max_starts": "Największa liczba uruchomień na okno. 0 = bez limitu.",
           "running_entity_id": "Przełącznik, czujnik binarny, input boolean lub światło, które jest włączone, gdy odbiornik pracuje: czas, w którym jest włączone, liczy się jako czas pracy. Bez niego liczy się czas, w którym czujnik binarny „Uruchom teraz” jest włączony.",
-          "power_kw": "Moc odbiornika, gdy pracuje. Dzięki niej BattMind pokazuje planowany koszt i energię pozostałych cykli. Plan się nie zmienia. Zostaw puste, jeśli nie dotyczy."
+          "power_kw": "Moc odbiornika, gdy pracuje. Dzięki niej BattMind pokazuje planowany koszt i energię pozostałych cykli. Plan się nie zmienia. Zostaw puste, jeśli nie dotyczy.",
+          "fuse_limit": "Czujnik binarny „Uruchom teraz” włącza się wtedy tylko, gdy czujniki faz pokazują miejsce dla odbiornika, i pokazuje, dlaczego odbiornik czeka. Plan powstaje jak dotąd, ale czas, przez który odbiornik jest wstrzymywany, jest planowany później, może po wyższej cenie. Wymaga mocy, faz i zabezpieczenia głównego w BattMind z włączoną ochroną; bez chronionego zabezpieczenia głównego odbiornik pracuje zgodnie z planem.",
+          "fuse_phases": "Trzy fazy (ten sam prąd na każdej) albo jedna faza, na której jest odbiornik. Potrzebne, aby czekać na miejsce pod zabezpieczeniem głównym.",
+          "fuse_pause": "Włączone: „Uruchom teraz” wyłącza się na co najmniej 10 minut, gdy zabezpieczenie główne jest przeciążone, a magazyny i auta nie ustąpią wystarczająco, albo gdy czujnik fazy nie daje pomiaru. Wyłączone, dla urządzenia, którego nie wolno przerywać (pralka): rozpoczęty cykl nie jest zatrzymywany przez przeciążenie. Wybierz czujnik pracy: inaczej ponowne uruchomienie Home Assistant może go przerwać. BattMind wyłącza tylko „Uruchom teraz”: Twoja automatyzacja musi wtedy wyłączyć także urządzenie, inaczej wstrzymanie niczego nie chroni."
         }
       },
       "solar_forecast_source": {
@@ -1310,6 +1325,9 @@
       "invalid_min_run": "Użyj od 0 do 720 minut.",
       "invalid_power": "Użyj wartości większej niż 0 i najwyżej 100 kW.",
       "power_entities_exist": "Encje planowanego kosztu i energii z tym prefiksem już istnieją i należą do czegoś innego. Najpierw zmień ich nazwę lub je usuń.",
+      "fuse_power_required": "Czekanie na miejsce pod zabezpieczeniem głównym wymaga podania mocy odbiornika.",
+      "fuse_phases_required": "Czekanie na miejsce pod zabezpieczeniem głównym wymaga wybrania faz odbiornika.",
+      "fuse_too_small": "Odbiornik potrzebuje do startu więcej prądu, niż zabezpieczenie główne może dać na jego fazach, nawet gdy nic innego nie działa, więc nigdy by się nie uruchomił. Sprawdź moc i fazy.",
       "invalid_max_starts": "Użyj od 0 do 10 (0 = bez limitu).",
       "window_too_short": "Okno jest krótsze niż czas pracy.",
       "price_sensor_required": "Wybierz ten czujnik. Jeśli go nie masz, zatwierdź ponownie bez niego, aby wrócić do dostawców cen.",
@@ -1351,6 +1369,12 @@
     "switch": {
       "flexible_planning": {
         "name": "Planowanie"
+      },
+      "level_target": {
+        "name": "Żądany poziom baterii"
+      },
+      "holiday_mode": {
+        "name": "Tryb urlopowy"
       },
       "export_stop_enabled": {
         "name": "Zatrzymaj eksport przy ujemnych cenach sprzedaży"
@@ -1482,6 +1506,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Maks. wiek kWh w magazynie energii"
+      },
+      "level_target_percent": {
+        "name": "Żądany poziom"
       },
       "full_charge_recommended": {
         "name": "Zalecane pełne ładowanie co"
@@ -1704,6 +1731,11 @@
           "on": "Wł.",
           "off": "Wył."
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Gotowe do"
       }
     },
     "datetime": {
@@ -2053,6 +2085,14 @@
     "consumption_frozen": {
       "title": "Czujnik zużycia domu pokazuje cały czas tę samą wartość ({prefix})",
       "description": "BattMind ({prefix}) używa czujnika zużycia domu {entity} w planie. Od {since} pokazuje tę samą wartość, {value}. Gdy czujnik zużycia przestaje się zmieniać, zwykle zawiesiła się integracja albo urządzenie, które go dostarcza, a plan używa starej wartości zużycia domu.\n\nSprawdź integrację lub urządzenie dostarczające ten czujnik i w razie potrzeby je zrestartuj. Następnie uruchom *Przetestuj moją automatyzację* na pulpicie BattMind, aby sprawdzić, czy bateria nadal podąża za planem.\n\nTa naprawa znika sama, gdy czujnik pokaże inną wartość. Nie zmienia niczego w BattMind ani w twoich automatyzacjach: zignoruj ją, jeśli wartość naprawdę jest stała."
+    },
+    "holiday_forgotten": {
+      "title": "Wygląda na to, że znowu jesteś w domu ({prefix})",
+      "description": "Tryb urlopowy (`switch.{prefix}_holiday_mode`) jest włączony od {since}, ale zużycie domu jest wyższe od {changed}. Wygląda na to, że ktoś znowu jest w domu.\n\nJeśli jesteś w domu, wyłącz tryb urlopowy: od tej chwili godziny znowu liczą się jako normalne zużycie. BattMind nigdy sam go nie wyłącza, bo goście albo dłuższa fala mrozu mogą wyglądać tak samo, a pusty dom zostałby wtedy nauczony jako normalne zużycie.\n\nJak to oceniamy: zużycie w każdej godzinie porównujemy z normalną prognozą tej godziny, a zużycia ponad prognozę nie liczymy. W najniższej dobie urlopu dom zużył {level} prognozy. W ciągu 24 godzin przed pojawieniem się tej naprawy było to {recent}, a {up} z tych godzin było wyraźnie powyżej urlopowego zużycia o tej samej porze dnia. Naprawa pojawia się, gdy zużycie jest wyraźnie bliżej normalnego niż najniższej doby, a wzrost trwa około doby, albo gdy przez trzy doby z rzędu było blisko normalnego. Jeden wieczór albo jedno ładowanie samochodu nie wystarczy.\n\nNaprawa znika, gdy tryb urlopowy zostanie wyłączony albo gdy zużycie znowu było niskie przez jedną do dwóch dób. Godziny bez pomiaru albo z dodatkowym zużyciem nie są oceniane."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "Tryb urlopowy jest włączony, ale zużycie wygląda na normalne ({prefix})",
+      "description": "Tryb urlopowy (`switch.{prefix}_holiday_mode`) jest włączony od {since}, ale zużycie domu nigdy nie było wyraźnie niskie. W każdej z trzech dób przed pojawieniem się tej naprawy było blisko normalnej prognozy albo powyżej niej.\n\nJeśli jesteś w domu, wyłącz tryb urlopowy: od tej chwili godziny znowu liczą się jako normalne zużycie. BattMind nigdy sam go nie wyłącza. Jeśli dom naprawdę stoi pusty, np. bo ogrzewanie działa jak zwykle, możesz zignorować tę naprawę.\n\nNaprawa znika, gdy tryb urlopowy zostanie wyłączony albo gdy zużycie było wyraźnie niskie przez całą dobę. Godziny bez pomiaru albo z dodatkowym zużyciem nie są oceniane."
     },
     "plan_not_followed": {
       "title": "Bateria nie podąża za planem ({prefix})",

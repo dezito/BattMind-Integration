@@ -18,6 +18,7 @@ from custom_components.battmind.const import (
     SELECT_SETTINGS,
     SWITCH_SETTINGS,
     TEXT_SETTINGS,
+    TIME_SETTINGS,
     WHAT_IF_BUTTON_KEYS,
     WHAT_IF_FLAGS,
     WHAT_IF_INPUT_NUMBERS,
@@ -77,7 +78,7 @@ def test_the_analysis_sections_are_grouped_under_full_width_headings(language: s
         else:
             groups[-1][1].extend(headings)
     expected = [
-        ("group_results", ["section_economy", "section_rules", "section_score", "section_cycles", "section_sufficiency"]),
+        ("group_results", ["section_economy", "section_rules", "section_score", "section_self_use", "section_cycles", "section_sufficiency"]),
         ("group_plan", ["section_planned", "section_expensive"]),
         ("group_forecasts", ["section_forecast", "consumption_forecast", "section_solar_forecast", "section_price_forecast"]),
         ("group_battery", ["section_loss", "section_efficiency_curve"]),
@@ -98,6 +99,7 @@ def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
         (3, ["economy"]),
         (1, ["rules", "score"]),
         (4, ["savings_total"]),
+        (4, ["self_use"]),
         (2, ["cycles"]),
         (2, ["sufficiency"]),
         (4, ["group_plan"]),
@@ -495,7 +497,7 @@ def test_chart_span_follows_days_to_predict(days: int, span: str) -> None:
 def test_every_setting_is_on_the_settings_view() -> None:
     settings_view = yaml.safe_load(rendered("en"))["views"][1]
     entities = {node["entity"] for node in walk(settings_view) if isinstance(node.get("entity"), str)}
-    for platform, keys in (("switch", SWITCH_SETTINGS), ("number", NUMBER_SETTINGS), ("select", SELECT_SETTINGS), ("text", TEXT_SETTINGS)):
+    for platform, keys in (("switch", SWITCH_SETTINGS), ("number", NUMBER_SETTINGS), ("select", SELECT_SETTINGS), ("text", TEXT_SETTINGS), ("time", TIME_SETTINGS)):
         for key in keys:
             assert f"{platform}.battmind_{key}" in entities, key
 
@@ -1108,9 +1110,9 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     """Like the analysis: a full-width heading for each group, one section for each topic beneath it, the most important first."""
     groups = dict(_settings_groups())
     assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
-    assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Discharging", "Selling", "Export stop", "Solar"]
+    assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Charging: battery level target", "Discharging", "Selling", "Export stop", "Solar"]
     # (the storm warning follows Battery when one is chosen; the values for other consumers are last: they are not part of the plan)
-    assert groups["Plan settings"] == ["Control", "Extra consumption", "Forecasts", "Battery", "Power for other consumers"]
+    assert groups["Plan settings"] == ["Control", "Extra consumption", "Holiday mode", "Forecasts", "Battery", "Power for other consumers"]
     assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
     view = yaml.safe_load(rendered("en"))["views"][1]
     shown = _entities_by_heading(view)
@@ -1127,6 +1129,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert shown["Export stop"] == {"export_stop_enabled", "export_stop_threshold", "export_stop"}
     assert shown["Solar"] == {"solar_charging", "optimize_solar_charging"}
     assert shown["Charging: full charge"] == {"full_charge_recommended", "last_full_charge"}
+    assert shown["Charging: battery level target"] == {"level_target", "level_target_percent", "level_target_time"}
     assert shown["Charging: other rules"] == {"most_expensive_planner", "needed_before_max_level_planner", "negative_price_planner"}
     assert len(shown["Charging: cheapest hours"]) == 5
     # a topic is in exactly one group

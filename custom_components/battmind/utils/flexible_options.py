@@ -11,6 +11,9 @@ from typing import Any
 
 from ..const.flexible import (
     FLEXIBLE_DEFAULTS,
+    FLEXIBLE_FUSE_KEY,
+    FLEXIBLE_FUSE_PAUSE_KEY,
+    FLEXIBLE_FUSE_PHASES_KEY,
     FLEXIBLE_HOURS_RANGE,
     FLEXIBLE_HOURS_STEP,
     FLEXIBLE_MAX_STARTS_MAX,
@@ -19,6 +22,7 @@ from ..const.flexible import (
     FLEXIBLE_POWER_MAX_KW,
 )
 from .flexible import FlexibleSettings, settings_errors
+from .grid_limit import BATTERY_PHASES
 
 # the codes of settings_errors() and the field each belongs to
 ERROR_FIELDS = {
@@ -74,9 +78,21 @@ def flexible_power(options: dict[str, Any]) -> float | None:
     return power if power is not None and 0 < power <= FLEXIBLE_POWER_MAX_KW else None
 
 
+def flexible_fuse(options: dict[str, Any]) -> bool:
+    """The load is to wait for room under the main fuse (a missing key or anything but True: as before, it is not)."""
+    return options.get(FLEXIBLE_FUSE_KEY) is True
+
+
+def flexible_fuse_phases(options: dict[str, Any]) -> tuple[int, ...] | None:
+    """The grid phases the load is on, None when they are not given."""
+    phases = options.get(FLEXIBLE_FUSE_PHASES_KEY)
+    return BATTERY_PHASES.get(phases) if isinstance(phases, str) else None
+
+
 def flexible_options(user_input: dict[str, Any]) -> dict[str, Any]:
     """The options to store, from a submitted form (the entity prefix is entry data, not an option). The power is stored only
-    when one is given: an empty field is no key, never 0."""
+    when one is given: an empty field is no key, never 0. The main fuse's fields are stored only when they say something
+    else than before they existed (off, no phases, may be paused)."""
     hours = _finite(user_input.get("hours", FLEXIBLE_DEFAULTS["hours"]))
     options: dict[str, Any] = {
         "name": str(user_input.get("name") or "").strip(),
@@ -93,6 +109,12 @@ def flexible_options(user_input: dict[str, Any]) -> dict[str, Any]:
     if power is not None and power != "":
         number = _finite(power)
         options[FLEXIBLE_POWER_KEY] = number if number is not None else power  # a bad value is kept, so the check names it
+    if user_input.get(FLEXIBLE_FUSE_KEY) is True:
+        options[FLEXIBLE_FUSE_KEY] = True
+    if user_input.get(FLEXIBLE_FUSE_PHASES_KEY):
+        options[FLEXIBLE_FUSE_PHASES_KEY] = user_input[FLEXIBLE_FUSE_PHASES_KEY]
+    if user_input.get(FLEXIBLE_FUSE_PAUSE_KEY) is False:
+        options[FLEXIBLE_FUSE_PAUSE_KEY] = False
     return options
 
 
@@ -129,6 +151,11 @@ def flexible_errors(options: dict[str, Any]) -> dict[str, str]:
         errors["name"] = "name_required"
     if FLEXIBLE_POWER_KEY in options and flexible_power(options) is None:
         errors[FLEXIBLE_POWER_KEY] = "invalid_power"
+    if flexible_fuse(options):  # without the power and the phases nobody can tell whether there is room
+        if FLEXIBLE_POWER_KEY not in options:
+            errors[FLEXIBLE_POWER_KEY] = "fuse_power_required"
+        if flexible_fuse_phases(options) is None:
+            errors[FLEXIBLE_FUSE_PHASES_KEY] = "fuse_phases_required"
     hours = _finite(options.get("hours"))
     if (
         hours is None

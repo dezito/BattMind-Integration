@@ -22,7 +22,7 @@
 - 💰 **Knows what every stored kWh cost** – grid or solar, charging and discharging loss and battery wear
 - 📈 **Sells only when it pays** – after loss, wear and your own profit requirements (energy past its max. age is the exception)
 - 🧠 **Plans 1–7 days ahead** – whole-period optimisation, or individually selectable rules that explain every decision
-- 🔍 **Shows what the battery really earned** – savings, forecast accuracy and a hindsight score per day
+- 🔍 **Shows what the battery really earned** – savings, also against your inverter's own control (an estimate), forecast accuracy and a hindsight score per day
 - 🔌 **Fits any controllable inverter** – the blueprint lets you map each action to your own inverter integration, so you set up the control yourself, with [ready-made actions](docs/README.md#inverters) for some
 - 🧪 **What-if simulator** – replay the planner on your own history with another battery or other settings
 
@@ -59,7 +59,7 @@ The full list is in [Features](docs/features.md).
 
 - **Charging plan for 1–7 days** from electricity prices, forecasts and your own consumption history
 - **Two ways to control the battery:** [whole period optimisation](docs/rules/optimizer.md) (default) or rules that decide each hour
-- **[Charging rules](docs/rules/charging.md):** cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell and a periodic full charge
+- **[Charging rules](docs/rules/charging.md):** cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell, a periodic full charge and an optional battery level at a fixed time
 - **[Discharging rules](docs/rules/discharging.md):** profit only, prioritise by energy cost, before the sun and max. age of kWh
 - **[Selling rules](docs/rules/selling.md):** maximise profit, sell excess kWh, minimum profit and excluded hours
 - **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning
@@ -74,7 +74,7 @@ The full list is in [Features](docs/features.md).
     for the hours a forecast does not cover
   - So far only Solcast is [confirmed with real data](docs/tested-integrations.md)
 - **[Cost price of the battery's energy](docs/how-it-works.md#the-cost-of-a-kwh-from-the-battery)** including source, loss and wear
-- **[Main fuse](docs/main-fuse.md) (optional):** a live limit for charging from the grid from the phase sensors at the main meter, shared by several batteries and with Cable Juice Planner's cars (home battery or cars first)
+- **[Main fuse](docs/main-fuse.md) (optional):** a live limit for charging from the grid from the phase sensors at the main meter, shared by several batteries and with Cable Juice Planner's cars (home battery or cars first). [Flexible loads](docs/flexible-load.md#under-the-main-fuse) can wait for room under it too
 - **[Flexible load](docs/flexible-load.md) (optional):** a pool pump, a water heater or a washing machine runs its hours in the cheapest part of a daily window; BattMind turns a binary sensor on and your own automation switches the device. With a power in kW it also shows the planned cost and energy. A planning switch on the load's device pauses the planning when it is off, so your own automations can decide when BattMind plans
 - **[Values for other consumers](docs/actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of power now and the solar surplus, for your own automations or the included blueprints for a relay by price (also SG Ready) and a consumer on the solar surplus
 - **[Export stop at negative sell prices](docs/actions.md#export-stop-at-negative-sell-prices):** a binary sensor that is on while the real sell price is below a threshold, and a blueprint that runs your own actions to stop and restore the export. On by default
@@ -230,7 +230,7 @@ A backup is one JSON file in `/config/battmind_backups/` with the databases, the
 - **When you delete an instance**, a backup is saved automatically (`…_deleted.json`) before the databases are removed.
 - **Export** (administrators) with the *Export data* button on the device, under **Configure → Backup** or with `battmind.export_data`.
 - **Import into a new instance**: when you create a new one, the setup offers to restore one of the backups. The configuration is pre-filled, and databases and settings are restored on first start.
-- **Import into an existing instance** under **Configure → Backup** or with `battmind.import_data` (`file: battmind_20261024_120000.json`). Databases and settings are replaced, and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
+- **Import into an existing instance** under **Configure → Backup** or with `battmind.import_data` (`file: battmind_20261024_120000.json`). Databases and settings are replaced (the switch *Holiday mode* stays as it is), and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
 - **Backups from a newer version:** a backup in a format your BattMind can't read is not offered, and `import_data` refuses it without changing anything. Update BattMind first.
 
 ---

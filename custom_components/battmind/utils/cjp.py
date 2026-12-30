@@ -7,7 +7,8 @@ import logging
 import math
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import CoreState, HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,6 +132,29 @@ def _cjp_site_call(hass: HomeAssistant, name: str) -> Any:
     except Exception:  # noqa: BLE001
         _LOGGER.debug("Cable Juice Planner's site gave no %s", name, exc_info=True)
         return None
+
+
+def cjp_cars_unknown(hass: HomeAssistant) -> bool:
+    """CJP's running site has the methods that tell what its cars draw and still want, and one of them gives no numbers now (a
+    phase sensor without a reading, an error), or its site is still to be loaded: that is not "no cars". An older CJP without a
+    method is not meant, nor a site that is disabled or failed to load."""
+    site = (hass.data.get(CJP_DOMAIN) or {}).get("site")
+    if site is None:
+        return any(
+            entry.data.get("site") and not entry.disabled_by and (
+                entry.state in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.UNLOAD_IN_PROGRESS)
+                or (entry.state is ConfigEntryState.NOT_LOADED and hass.state is not CoreState.running)
+            )
+            for entry in hass.config_entries.async_entries(CJP_DOMAIN)
+        )
+    return (callable(getattr(site, CJP_BATTERY_SHARE, None)) and cjp_battery_share(hass, "cars_first") is None) or (
+        callable(getattr(site, CJP_HOUSE_CURRENT, None)) and cjp_house_current(hass) is None
+    )
+
+
+def cjp_site_runs(hass: HomeAssistant) -> bool:
+    """Cable Juice Planner runs a grid connection: it may give a car current at any time."""
+    return (hass.data.get(CJP_DOMAIN) or {}).get("site") is not None
 
 
 def cjp_house_current(hass: HomeAssistant) -> list[float] | None:

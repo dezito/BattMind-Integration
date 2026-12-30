@@ -27,6 +27,26 @@ def _calendar_days(month: str, today: datetime.date) -> int:
     return max((min(last, today - datetime.timedelta(days=1)) - first).days + 1, 0)
 
 
+def _self_use_days(days: dict[str, dict], today: datetime.date, first: datetime.date) -> tuple[list[dict], dict[str, int]]:
+    """The closed days from `first` compared with plain self-use, and the days left out per reason. A day that was never recorded
+    is left out too ("hours"), but not the days before the first one BattMind knows."""
+    rows: list[dict] = []
+    missing: dict[str, int] = {}
+    known = min(days, default=today.isoformat())
+    for offset in range((today - first).days):
+        date = (first + datetime.timedelta(days=offset)).isoformat()
+        if date < known:
+            continue
+        entry = days.get(date, {"no_self_use": "hours"})
+        figures = entry.get("self_use")
+        if isinstance(figures, dict) and _is_num(figures.get("saved")):
+            rows.append({"date": date, **{key: figures.get(key) for key in ("saved", "cost", "actual")}})
+        else:
+            reason = entry.get("no_self_use") or "history"
+            missing[reason] = missing.get(reason, 0) + 1
+    return rows, missing
+
+
 class AnalysisPublishing:
     """The analysis published as entity states."""
 
@@ -85,6 +105,7 @@ class AnalysisPublishing:
             self._analysis_prune()
             self._publish_analysis()
             self.set_attr("powerwall_action", "plan_check", self.plan_check_summary())
+            self.set_attr("powerwall_action", "holiday_check", self.holiday_check())
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Publishing the analysis failed")
 
@@ -222,6 +243,18 @@ class AnalysisPublishing:
                     savings_estimated=True,
                 )
             months.append(row)
+
+        # against plain self-use (self_use.py): the sum of the days that have the figure, and how many have not. A month from before
+        # the figure existed has none (None, not 0)
+        self_use_rows, self_use_missing = _self_use_days(days, today, today - datetime.timedelta(days=ANALYSIS_SCORE_DAYS))
+        for row in months:
+            first = datetime.date.fromisoformat(f"{row['month']}-01")
+            following = (first + datetime.timedelta(days=32)).replace(day=1)
+            compared, left_out = _self_use_days(days, min(today, following), first)
+            tried = any("self_use" in day or "no_self_use" in day for date, day in days.items() if date[:7] == row["month"])
+            row["saved_self_use"] = round(sum(entry["saved"] for entry in compared), 2) if compared else None
+            row["self_use_days"] = len(compared) if tried else None
+            row["self_use_missing"] = sum(left_out.values()) if tried else None
 
         def window(first: datetime.date) -> list[dict]:
             return [closed[date] for date in sorted(closed) if date >= first.isoformat()]
@@ -439,9 +472,11 @@ class AnalysisPublishing:
                 "wear": round(sum(row["wear"] for row in months), 2),
                 # the months that have them (None without one), estimated for a month that has none recorded (savings_estimated)
                 "savings_estimated": any(row["savings_estimated"] for row in months),
+                "self_use_days": sum(row["self_use_days"] or 0 for row in months),
+                "self_use_missing": sum(row["self_use_missing"] or 0 for row in months),
                 **{
                     key: round(sum(row[key] for row in months if row[key] is not None), 2) if any(row[key] is not None for row in months) else None
-                    for key in ("bill_without_all", "bill_solar_only", "bill_actual", "saved_solar", "saved_battery", "saved_total")
+                    for key in ("bill_without_all", "bill_solar_only", "bill_actual", "saved_solar", "saved_battery", "saved_total", "saved_self_use")
                 },
             },
             "rules": rules,
@@ -471,6 +506,9 @@ class AnalysisPublishing:
             "score_30": round(sum(row["saved"] for row in recent_scores) / possible_30, 3) if possible_30 > min_possible else None,
             "score_days": len(recent_scores),
             "score_missing": score_missing,
+            # what every day of the last 30 saved against plain self-use, the inverter's own control (an estimate), and the days left out
+            "self_use": [{key: value if key == "date" else round(_num(value), price_decimals(self.config)) for key, value in row.items()} for row in self_use_rows],
+            "self_use_missing": self_use_missing,
             "expensive": expensive[-ANALYSIS_TABLE_DAYS:],
             "expensive_30": {
                 "days": len(expensive_30),

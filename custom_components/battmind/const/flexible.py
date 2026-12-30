@@ -38,6 +38,12 @@ FLEXIBLE_MAX_STARTS_MAX = 10
 FLEXIBLE_POWER_KEY = "power_kw"
 FLEXIBLE_POWER_MAX_KW = 100.0
 FLEXIBLE_POWER_STEP_KW = 0.01
+# optional, stored only when they differ from "as before": the load waits for room under the main fuse (only True turns it on),
+# the phases it is on (utils/grid_limit.py BATTERY_PHASES: three, l1, l2, l3), and whether it may be paused when the fuse is
+# overloaded (only False keeps it running). utils/flexible_fuse.py, coordinator/flexible_fuse.py
+FLEXIBLE_FUSE_KEY = "fuse_limit"
+FLEXIBLE_FUSE_PHASES_KEY = "fuse_phases"
+FLEXIBLE_FUSE_PAUSE_KEY = "fuse_pause"
 
 # the entities (unique_id f"{entry_id}_{key}", entity id f"<domain>.<prefix>_{key}", translation key f"flexible_{key}")
 FLEXIBLE_RUN_NOW_KEY = "run_now"

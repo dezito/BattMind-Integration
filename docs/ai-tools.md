@@ -35,7 +35,7 @@ keeps pointing at tools that are no longer there.
 
 | Tool | What it answers | Source |
 |---|---|---|
-| `battmind_status` | The action now with `reason_code` (why it is that action) and its rules as codes, `automation_test` (true when the action is the test of an automation; it has no rules then), whether the battery is held and until when, the next grid charge period, the battery level as it was read at the last calculation (or `not_measured`), the buy and sell price now, `sell_forecast_marked`, the currency and the times of the plan | the published action, the plan and its calculation |
+| `battmind_status` | The action now with `reason_code` (why it is that action) and its rules as codes, `automation_test` (true when the action is the test of an automation; it has no rules then), whether the battery is held and until when, the next grid charge period, the battery level as it was read at the last calculation (or `not_measured`), the `level_target` the user has set with the level expected per day and what it costs extra (null while it is off, and an unknown cost is null), the buy and sell price now, `sell_forecast_marked`, the currency and the times of the plan | the published action, the plan and its calculation |
 | `battmind_plan` | Up to 48 hourly rows from the current hour: `buy_average` (the buy price weighted by length), `buy_min`, `buy_max`, `sell`, whether the buy price is a forecast, `actions` (what the plan does in the hour, each action with its own start and end, for example grid charging or a sale; a charge covers only its own price period, and the rest of the hour gets the action the plan lists for it, or the default `force_solar_only_charging` when the battery-level flow covers that hour; an hour the plan does not cover has no action), and `expected_level_percent` at the end of the hour | the plan's price chart and planned periods |
 | `battmind_cheapest_start` | For a run of `run_hours` (up to 24), the cheapest unbroken start, optionally before `latest_finish` or within `within_hours` (up to 168), its finish, its cost per kW of power, and the cost of starting now | the plan's buy prices |
 | `battmind_savings` | The savings after wear for each published month, this month, and the total for the period the answer names. Each month says whether its figures cover only part of the month (`saved_partial`); the total lists those months (`partial_months`) and `period.months` says how many months it covers | the saved analysis |
@@ -94,6 +94,10 @@ A tool never fills a gap with a guess or with 0.
 - `saved_battery`, `saved_solar` and `saved_total` are marked with `saved_estimated` when BattMind estimated them.
 - `saved_partial` is true for a month whose figures cover only part of it: an hour without a real price or not recorded, or a day
   recorded before the figures existed. `partial_months` in the total names those months.
+- `estimated_saved_vs_self_use` is what BattMind saved compared with plain self-use, the inverter's own control. It is always an
+  estimate and can be negative ([how it is calculated](dashboard-analysis.md#savings-against-plain-self-use)). `vs_self_use_days` is
+  the number of days in it and `vs_self_use_days_left_out` the days that could not be compared. `null` means unknown, not 0.
+  `total_estimated_saved_vs_self_use`, `total_vs_self_use_days` and `total_vs_self_use_days_left_out` are the same for the period.
 - The total covers the period the answer names: at most the last 13 months that BattMind publishes. No published months
   means `no_months_published`, not 0.
 

@@ -20,6 +20,8 @@ FLEXIBLE_OVERVIEW_ICON = "🔌"  # the heading's icon, as the other overview hea
 WAITING_STATUSES = frozenset({"prices_pending", "no_prices", "waiting", "insufficient_window", "invalid_settings", "paused"})
 # the runtime reasons of a load without a plan: its plan is unknown, not "nothing planned"
 NO_PLAN_REASONS = frozenset({"no_battery", "battery_not_loaded", "no_price_provider", "error"})
+# the statuses of a load that is due and kept off by the main fuse (coordinator/flexible_fuse.py)
+FUSE_HELD = frozenset({"waiting", "paused"})
 _UNKNOWN_STATES = ("unknown", "unavailable")
 # characters that Markdown or HTML would read in a load's title (and a line break, which would end the list item)
 _MARKDOWN_SPECIAL = str.maketrans({"\\": "\\\\", "`": "\\`", "*": "\\*", "_": "\\_", "[": "\\[", "]": "\\]", "|": "\\|", "<": "&lt;", ">": "&gt;", "\n": " ", "\r": " "})
@@ -37,6 +39,8 @@ class FlexibleSummary:
     next_known: bool = True  # False when the next start is unavailable: then no "none planned" is written
     next_cost: float | None = None  # the planned cost of the next run (None when unknown; only with next_run)
     cost_unit: str | None = None  # its unit, with next_cost
+    fuse: str | None = None  # the status under the main fuse, only for a load that waits for room there
+    fuse_late: bool = False  # it can't finish before its window ends because of the main fuse
 
 
 def _when(value: Any) -> datetime.datetime | None:
@@ -86,7 +90,9 @@ def summary_from_states(title: str, run: Any, next_start: Any, now: datetime.dat
         # not known which of the runs the next start would be)
         upcoming = [(start, end) for start, end in runs if start >= now]
         next_run = min(upcoming, default=None)
-    return FlexibleSummary(title, running_until, next_run, status, reason, next_known, next_cost, cost_unit)
+    fuse = None if run is None else run.attributes.get("fuse_status")
+    late = run is not None and run.attributes.get("fuse_late") is True
+    return FlexibleSummary(title, running_until, next_run, status, reason, next_known, next_cost, cost_unit, fuse, late)
 
 
 def _end_text(start: datetime.datetime, end: datetime.datetime) -> str:
@@ -100,6 +106,12 @@ def _markdown(text: str) -> str:
 
 
 def _line(summary: FlexibleSummary, t: Callable[..., str], today: datetime.date) -> str:
+    """The line of one load, with a warning when the main fuse keeps it from finishing in time."""
+    text = _state_text(summary, t, today)
+    return f"{text} · {t('dashboard.flex_fuse_late')}" if summary.fuse_late else text
+
+
+def _state_text(summary: FlexibleSummary, t: Callable[..., str], today: datetime.date) -> str:
     next_text = None
     if summary.next_run is not None:
         start, end = summary.next_run
@@ -111,6 +123,9 @@ def _line(summary: FlexibleSummary, t: Callable[..., str], today: datetime.date)
         until = end.strftime("%H:%M") if end.date() == today else end.strftime("%Y-%m-%d %H:%M")
         running = t("ui.flexible_overview.running_until", end=until)
         return f"{running} · {next_text}" if next_text else running
+    if summary.fuse in FUSE_HELD:  # due now, but the main fuse keeps it off
+        held = t(f"ui.flexible_overview.fuse_{summary.fuse}")
+        return f"{held} · {next_text}" if next_text else held
     if next_text is not None:
         return next_text
     if summary.reason in NO_PLAN_REASONS:  # a battery that is missing or not ready: unknown, not "no prices" or "none planned"

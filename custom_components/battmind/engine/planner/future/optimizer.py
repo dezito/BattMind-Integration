@@ -8,6 +8,7 @@ from collections import defaultdict
 from dataclasses import replace
 
 from ...optimizer import (
+    LEVEL_TARGET_RULE,
     MIN_GRID_CHARGE_KWH,
     RULE_SWITCHES,
     OptimizerConfig,
@@ -22,6 +23,7 @@ from ...optimizer import (
     requirement_cost,
     sale_use_prices,
     simulate,
+    storm_holds_not_needed,
     without_solar_and_battery,
 )
 from ....const import price_decimals, price_scale
@@ -184,14 +186,50 @@ class FutureOptimizer:
         # the min. profit, else buying just to hold the energy at the end would pay)
         end_value = ctx.efficiency * max(average([hour.buy for hour in hours]) - wear - ctx.get_min_profit_per_kwh(), 0.0)
         storm_changes = {}
+        self.rule_storm_old = set()
         if storm is not None and storm.floors:
             # the rules' plan keeps the level too: it charges in the cheapest hours before it is missed and cancels sales under it
             rule_actions, rule_limits, storm_changes = enforce_storm_floor(hours, start_level, optimizer_config, rule_actions, rule_limits)
+            # the hours it holds without needing to: energy older than the max. age may still be used there
+            self.rule_storm_old = {
+                hours[index].timestamp
+                for index in storm_holds_not_needed(hours, start_level, optimizer_config, rule_actions, rule_limits, storm_changes)
+            }
+        # ⏰ battery level target (engine/level_target.py): the hours get the level to have in time, False without one
+        # (a failure in the target never takes the storm level or the plan with it: each step has its own try)
+        target_changes = {}
+        try:
+            level_target = self.level_target_hours(hours, optimizer_config)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The battery level target could not be planned")
+            level_target = False
+            for hour in hours:
+                hour.target, hour.target_share, hour.target_need = None, 1.0, None
+        if level_target:
+            # an hour the storm holds without needing to (rule_storm_old) uses its energy older than the max. age all the same: with a
+            # target its hour is planned like that, so the level of the target counts what the battery really does
+            for index, hour in enumerate(hours):
+                if hour.timestamp in self.rule_storm_old and self._old_energy_listed(ctx, hour.timestamp):
+                    rule_actions[index] = "discharge_allowed"
+                    if storm_changes[index][0] == "force_discharge":
+                        storm_changes[index] = ("force_discharge", "discharge_allowed")
+                    else:
+                        del storm_changes[index]
+            try:
+                rule_actions, rule_limits, target_changes = self.level_target_rules(
+                    ctx, hours, start_level, optimizer_config, end_value, rule_actions, rule_limits
+                )
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("The battery level target of the rules could not be planned")
         # known before the optimiser runs: if it fails, the rules still keep the level and the pace of the battery (future_charging())
         early = (
             simulate(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits)
-            if storm_changes or optimizer_config.charge_taper or optimizer_config.discharge_taper else None
+            if storm_changes or target_changes or optimizer_config.charge_taper or optimizer_config.discharge_taper else None
         )
+        self.rule_target = {
+            hours[index].timestamp: (before, after, early.grid_kwh[index] if after == "grid_charging" else 0.0, hours[index].buy)
+            for index, (before, after) in target_changes.items()
+        }
         self.rule_storm = {
             hours[index].timestamp: (
                 before, after, early.grid_kwh[index] if after == "grid_charging" else rule_limits[index] or 0.0, hours[index].buy
@@ -209,12 +247,17 @@ class FutureOptimizer:
             }
             if optimizer_config.discharge_taper else {}
         )
-        optimal, explanations = self.shadow_optimize(hours, start_level, optimizer_config, end_value)
+        if level_target:
+            optimal, explanations = self.level_target_optimize(hours, start_level, optimizer_config, end_value, ctx)
+        else:
+            optimal, explanations = self.shadow_optimize(hours, start_level, optimizer_config, end_value)
         rules = simulate(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits)
         if storm is not None:
             controls = self.enabled("optimizer_control") and optimal.converged
             self.storm_outcome(hours, optimal.levels if controls else rules.levels, "optimal" if controls else "rules")
             self.storm_finish(storm, hours)
+        if level_target:
+            self.level_target_controls(self.enabled("optimizer_control") and optimal.converged)
         self_consumption = simulate(hours, start_level, optimizer_config, ["discharge_allowed"] * len(hours), end_value)
         optimal_limits = [
             grid if action == "grid_charging" else sold if action == "force_discharge" else None
@@ -378,6 +421,11 @@ class FutureOptimizer:
             ),
         }
 
+    def _old_energy_listed(self, ctx, timestamp) -> bool:
+        """True when the rules' plan uses energy older than the max. age in the hour (listed by its rule or found by shadow_plan)."""
+        day = ctx.charging_plan.get(days_between(ctx.current_hour, timestamp)) or {}
+        return timestamp in self.rule_old_energy or timestamp in day.get("force_powerwall_max_hours_old_discharge_timestamps", ())
+
     def apply_max_age_to_rules(self, ctx) -> bool:
         """The rules control the battery: hours that held back old energy use the battery instead (shadow_plan found them).
 
@@ -415,6 +463,7 @@ class FutureOptimizer:
             "negative_price_planner": ctx.r("title.negative_price"),
             "grid_charge_to_sell": ctx.r("title.buy_to_sell"),
             STORM_RULE: ctx.r("title.storm"),
+            LEVEL_TARGET_RULE: ctx.r("title.level_target"),
             "full_charge_planner": ctx.r("title.full_charge"),
         }
         sale_titles = {
@@ -462,6 +511,8 @@ class FutureOptimizer:
                         f"{ctx.r('full_charge_due')}: **{f'{elapsed:.0f}' if isinstance(elapsed, (int, float)) else '–'}**<br>"
                         + (f"{ctx.r('highest_level_time')}: **{when(target)}**<br>" if target is not None else "")
                     )
+                elif rule == LEVEL_TARGET_RULE:
+                    target_text = f"{self.level_target_reason(ctx, timestamp)}<br>"
                 elif target is None:
                     target_text = ""
                 elif rule == STORM_RULE:
@@ -568,6 +619,13 @@ class FutureOptimizer:
                 plan_day["blocked_discharge_timestamps"][timestamp] = (
                     f"<details><summary>{emoji_parse({STORM_RULE: True})}{ctx.r('title.storm_hold')}</summary>"
                     f"{self.storm_reason(ctx, self.storm_state['plan'], timestamp)}<br>{level_text}"
+                    "</details>"
+                )
+            elif rule == LEVEL_TARGET_RULE:
+                # held for the battery level target: the battery keeps its energy until the time
+                plan_day["blocked_discharge_timestamps"][timestamp] = (
+                    f"<details><summary>{emoji_parse({LEVEL_TARGET_RULE: True})}{ctx.r('title.level_target_hold')}</summary>"
+                    f"{self.level_target_reason(ctx, timestamp)}<br>{level_text}"
                     "</details>"
                 )
             elif rule == "only_discharge_on_profit":

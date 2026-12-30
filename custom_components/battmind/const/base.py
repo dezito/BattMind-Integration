@@ -6,7 +6,7 @@ MANUFACTURER = "dezito"
 CONF_ENTITY_PREFIX = "entity_prefix"
 DEFAULT_ENTITY_PREFIX = "battmind"
 
-PLATFORMS = ["sensor", "binary_sensor", "switch", "number", "select", "text", "button", "datetime"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "number", "select", "text", "button", "datetime", "time"]
 
 # Price providers in priority order. For each hour the planner and the what-if use the
 # first configured provider that has a price, then fall back to the next one.
@@ -302,6 +302,12 @@ CHARGING_TYPES = {
     "storm_warning": {
         "priority": 3.45,
         "emoji": "🌪️",
+        "group": "charge"
+    },
+    # a charge or a hold for the battery level target (engine/level_target.py); only its own switch turns it on
+    "level_target": {
+        "priority": 3.47,
+        "emoji": "⏰",
         "group": "charge"
     },
     "discharge_before_solar": {

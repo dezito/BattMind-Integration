@@ -29,6 +29,7 @@ from ..const import (
     LEARNING_DISABLED_SWITCHES,
     NUMBER_SETTINGS,
     SWITCH_SETTINGS,
+    TIME_SETTINGS,
     supported_action,
     unsupported_actions,
     unsupported_switches,
@@ -39,7 +40,9 @@ from .battery_hold import BatteryHold
 from .energy.energy import Energy
 from .export_stop import ExportStop
 from .extra_consumption import ExtraConsumption
+from .holiday import HolidayMode
 from .full_charge import FullCharge
+from .level_target import LevelTarget
 from .live_status import LiveStatus
 from .live_values import LiveValues
 from .reserve import ForecastReserve
@@ -72,7 +75,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, ExportStop):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, LevelTarget, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, HolidayMode, ExportStop):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -151,6 +154,8 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.reserve_state: dict | None = None  # the reserve of the last plan (engine/reserve.py), None without the switch
         self.reserve_published = False  # the attribute usage_reserve of the action sensor was set (it is cleared when the extra reserve ends)
         self.solar_correction_published = False  # the same for the attribute solar_correction
+        self.level_target_plan: dict | None = None  # the battery level target of the last plan (engine/level_target.py), None without
+        self.level_target_published = False  # the same for the attribute level_target
 
         # per job
         self._snap: Snapshot | None = None
@@ -240,7 +245,10 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         # an hour with extra consumption (engine/extra_consumption.py) is no normal hour: kept out of the consumption and the
         # solar surplus history
         self.remember_extra_consumption_hours()
-        if not self.extra_consumption_hour(timestamp):
+        # a holiday hour (engine/holiday.py) is no normal use either: kept out of the same histories
+        self.remember_holiday_hours()
+        self.record_holiday_hour(timestamp)  # the home again judgment, before analysis_hour_end() publishes it
+        if not self.extra_consumption_hour(timestamp) and not self.holiday_hour(timestamp):
             # an hour in which the export was stopped (engine/export_stop.py) had its sun cut on purpose: no measurement of the sun
             if not self.export_stop_hour(timestamp):
                 self.solar_available_append_to_db(
@@ -277,6 +285,8 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
             return SWITCH_SETTINGS[key]["default"]
         if key in NUMBER_SETTINGS:
             return NUMBER_SETTINGS[key]["default"]
+        if key in TIME_SETTINGS:
+            return TIME_SETTINGS[key]["default"]
         return None
 
     def unsupported_actions(self) -> frozenset[str]:

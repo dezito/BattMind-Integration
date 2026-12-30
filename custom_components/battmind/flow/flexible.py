@@ -20,6 +20,9 @@ from ..const import (
     CONF_ENTITY_PREFIX,
     DOMAIN,
     FLEXIBLE_DEFAULTS,
+    FLEXIBLE_FUSE_KEY,
+    FLEXIBLE_FUSE_PAUSE_KEY,
+    FLEXIBLE_FUSE_PHASES_KEY,
     FLEXIBLE_HOURS_RANGE,
     FLEXIBLE_HOURS_STEP,
     FLEXIBLE_MAX_STARTS_MAX,
@@ -32,7 +35,10 @@ from ..const import (
     FLEXIBLE_TITLE,
     is_battery_entry,
 )
-from ..utils.flexible_options import flexible_errors, flexible_options
+from ..utils.flexible_fuse import fits_ever, load_amps, start_amps
+from ..utils.flexible_options import flexible_errors, flexible_fuse, flexible_fuse_phases, flexible_options, flexible_power
+from ..utils.grid_limit import BATTERY_PHASES
+from ..utils.site import protected_site
 from .schema import BOOLEAN, _number
 
 FLEXIBLE_STEP = "flexible_load"
@@ -94,6 +100,17 @@ def flexible_schema(hass: HomeAssistant, values: dict[str, Any], *, prefix: str 
     schema[vol.Optional(FLEXIBLE_POWER_KEY, description={"suggested_value": values.get(FLEXIBLE_POWER_KEY)})] = _number(
         FLEXIBLE_POWER_STEP_KW, FLEXIBLE_POWER_MAX_KW, FLEXIBLE_POWER_STEP_KW, "kW"
     )
+    # the main fuse: off, no phases and may be paused are what a load without these options has
+    schema[vol.Required(FLEXIBLE_FUSE_KEY, default=flexible_fuse(values))] = BOOLEAN
+    phases = values.get(FLEXIBLE_FUSE_PHASES_KEY)
+    schema[vol.Optional(FLEXIBLE_FUSE_PHASES_KEY, description={"suggested_value": phases if phases in BATTERY_PHASES else None})] = (
+        selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(BATTERY_PHASES), translation_key="grid_battery_phases", mode=selector.SelectSelectorMode.DROPDOWN
+            )
+        )
+    )
+    schema[vol.Required(FLEXIBLE_FUSE_PAUSE_KEY, default=values.get(FLEXIBLE_FUSE_PAUSE_KEY) is not False)] = BOOLEAN
     return vol.Schema(schema)
 
 
@@ -110,11 +127,24 @@ def foreign_entity_ids(hass: HomeAssistant, entity_ids: Iterable[str]) -> list[s
 
 
 def flexible_page_errors(hass: HomeAssistant, options: dict[str, Any]) -> dict[str, str]:
-    """flexible_errors() and the battery: it must be one of BattMind's home batteries."""
+    """flexible_errors(), the battery (it must be one of BattMind's home batteries), and the main fuse: a load that could not
+    even start alone on its phases would never run."""
     errors = flexible_errors(options)
     if options.get("battery_entry_id") not in {entry.entry_id for entry in battery_entries(hass)}:
         errors["battery_entry_id"] = "battery_required"
+    if flexible_fuse(options) and not errors and not _fits_the_fuse(hass, options):
+        errors[FLEXIBLE_FUSE_KEY] = "fuse_too_small"
     return errors
+
+
+def _fits_the_fuse(hass: HomeAssistant, options: dict[str, Any]) -> bool:
+    """The load could start with nothing else on its phases (also when no main fuse is protected: then nothing is checked)."""
+    site, power, phases = protected_site(hass), flexible_power(options), flexible_fuse_phases(options)
+    if site is None or power is None or phases is None:
+        return True
+    fuses = (float(site["fuse_l1"] or 0.0), float(site["fuse_l2"] or 0.0), float(site["fuse_l3"] or 0.0))
+    needed = start_amps(load_amps(power, phases, float(site["voltage"] or 0.0) or 230.0))
+    return fits_ever(needed, phases, fuses, float(site["margin"] or 0.0))
 
 
 class BattMindFlexibleOptionsFlow(OptionsFlow):
@@ -143,8 +173,9 @@ class BattMindFlexibleOptionsFlow(OptionsFlow):
                 self.hass.config_entries.async_update_entry(self.config_entry, title=flexible_title(options["name"]), options=options)
                 return self.async_create_entry(data=options)
             values = {**values, **options}
-            if FLEXIBLE_POWER_KEY not in options:
-                values.pop(FLEXIBLE_POWER_KEY, None)  # cleared: do not show the stored value again
+            for key in (FLEXIBLE_POWER_KEY, FLEXIBLE_FUSE_KEY, FLEXIBLE_FUSE_PHASES_KEY, FLEXIBLE_FUSE_PAUSE_KEY):
+                if key not in options:
+                    values.pop(key, None)  # cleared: do not show the stored value again
         return self.async_show_form(
             step_id=FLEXIBLE_STEP,
             data_schema=flexible_schema(self.hass, values),

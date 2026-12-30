@@ -25,6 +25,10 @@ day overdue), whatever *Min. profit per kWh* says. When BattMind has no *Last fu
 battery level history, the battery counts as a day overdue. It is meant for LFP batteries that need it. Set the
 number to 0 to switch it off.
 
+If the hour is marked ⏰, you have turned on *Battery level target*: the battery is charged to the level you chose before the
+time you chose, also when that doesn't pay. The plan overview shows what it costs extra. Turn the switch off to get the
+cheapest plan again. See [battery level target](rules/charging.md#-battery-level-target).
+
 ## It planned to charge tonight, but the battery wasn't charged in the morning
 
 Usually the plan changed during the night. BattMind recalculates the plan every few minutes, and it moves
@@ -230,6 +234,11 @@ restart, until the problem is gone.
   with the currency per kWh (e.g. kr/kWh) under **Configure**. The repair disappears when no price sensor is in a
   subunit, per MWh or per Wh, checked every hour. If the prices really are in the currency per kWh, ignore the repair.
   In the repair text of the other languages than Danish, English and German, the Energi Data Service options are only in English.
+- **You seem to be home again**, or **The holiday mode is on, but the use looks normal:** the holiday mode is still on, but the
+  house has used clearly more for about a day, or its use has been near normal for three days in a row.
+  Turn the holiday mode off if you are home: BattMind never does it by itself. An empty house can raise it too, for example when
+  the heating runs as usual; ignore the repair then. It disappears when the holiday mode is turned off, or when the use has been
+  low for one to two days. See [Holiday mode](how-it-works.md#holiday-mode).
 - **The automation made from the blueprint is off:** the automation that uses the BattMind blueprint for the battery
   was switched on before, and is now turned off or deleted. A repair is only raised after BattMind has seen that
   automation on, so one you never made from the blueprint, or one kept in another file than `automations.yaml`, never

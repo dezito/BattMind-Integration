@@ -93,9 +93,13 @@ Like CJP, the integration was built together with Claude, Anthropic's AI assista
 
 ### Next version
 
+- A [battery level target](rules/charging.md#-battery-level-target): the battery is at a level you choose at a time you choose, every day, as cheaply as possible. It is off by default, because it forces the plan and normally makes it more expensive; the plan overview shows by how much.
+- A [holiday mode](how-it-works.md#holiday-mode): turn it on while the house is empty, and those hours are left out of the learned consumption for good. A repair tells when the use looks like somebody is home again.
+- The analysis shows what BattMind [saved against plain self-use](dashboard-analysis.md#savings-against-plain-self-use), the inverter's own control: an estimate per day and month, with the days that could not be compared counted beside it. Days where BattMind did worse are shown as they are.
 - Another integration can keep the battery from discharging for a few minutes with the action `battmind.hold_battery`, for example for a heater on cheap grid power; see [hold the battery](actions.md#hold-the-battery-for-another-consumer).
 - Optional read-only [AI assistant tools](ai-tools.md) (`battmind_status`, `battmind_plan`, `battmind_cheapest_start`, `battmind_savings`) let an AI conversation agent answer questions about the battery. BattMind registers them with Home Assistant when a battery entry is set up; nothing is sent anywhere unless the assistant is allowed to use BattMind.
 - A second, separate set of [AI assistant tools](ai-tools.md#changing-the-battery-separate-api) (**BattMind (may make changes)**) can hold the battery for 5 to 180 minutes, release that hold, and set or clear extra consumption. Every change is a preview first and needs a single-use code from that preview; it is read back before it is reported as changed, limited to 10 applied changes per hour per battery, and logged in memory.
+- A [flexible load](flexible-load.md#under-the-main-fuse) can wait for room under the main fuse: *Run now* turns on only when its phases have room, and the load is paused when the fuse is overloaded and the batteries and the cars do not give way enough. It is off by default and needs the load's power and phases, and your automation must also turn the device off when *Run now* goes off. The time a load is kept off is planned later in its window.
 
 ### v1.0.0 – v1.0.9 (23 October – 10 November 2026)
 

@@ -118,7 +118,7 @@ class BattMindFlexibleRunNow(BattMindFlexibleEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        return self.load.is_on_at(self.load.now_local())
+        return self.load.is_on()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -152,6 +152,25 @@ class BattMindFlexibleRunNow(BattMindFlexibleEntity, BinarySensorEntity):
             # None: every price slot could be chosen; else the plan was made on groups of this many minutes (the work budget)
             "resolution_minutes": plan.resolution_minutes if plan else None,
             "next_change": None if (change := load.upcoming(load.next_change(now))) is None else change.isoformat(timespec="minutes"),
+            **self._fuse_attributes(),
+        }
+
+    def _fuse_attributes(self) -> dict[str, Any]:
+        """The main fuse's part, only for a load that waits for room under it (coordinator/flexible_fuse.py)."""
+        load, fuse = self.load, self.load.fuse
+        if fuse is None:
+            return {}
+        now, retry_at = dt_util.utcnow(), fuse.retry_at()
+        return {
+            "fuse_status": fuse.status,
+            "fuse_reason": fuse.reason,
+            "fuse_since": None if fuse.since is None else dt_util.as_local(fuse.since).isoformat(timespec="seconds"),
+            "fuse_retry_at": None if retry_at is None else dt_util.as_local(retry_at).isoformat(timespec="seconds"),
+            # the current per phase a start needs (A)
+            "fuse_needed": None if fuse.needed is None else round(fuse.needed, 1),
+            "fuse_held_hours": round(fuse.held_seconds / 3600, 2),
+            "fuse_late": load.fuse_late(now),
+            "fuse_missed_hours": fuse.missed_hours,
         }
 
 

@@ -19,7 +19,7 @@ from homeassistant.core import Event, EventStateChangedData, State
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.json import json_bytes
 
-PLATFORMS = ("sensor", "binary_sensor", "switch", "number", "select", "text", "button", "datetime")
+PLATFORMS = ("sensor", "binary_sensor", "switch", "number", "select", "text", "button", "datetime", "time")
 PACKAGE = "custom_components.battmind"
 
 # Classes with extra state attributes that are small and stay recorded (class name -> why they are small).

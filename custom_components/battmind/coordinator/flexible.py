@@ -33,6 +33,12 @@ work on the event loop:
   end of the window, when the running entity changes, when the UTC offset changes (daylight saving: nothing is followed until
   the plan is made again), and every REFRESH_INTERVAL. A plan made for a run state that changed while it was made is made
   again. Timers follow real time: a wall-clock edge of the repeated autumn hour is the first of its two UTC times still to come.
+* Main fuse (only with the option ``fuse_limit``, `fuse` is None without it): a run that is due is on only while the pool of the
+  loads behind the main fuse allows it (coordinator/flexible_fuse.py). The plan does not know it: `is_on_at()` is what is
+  planned, `is_on()` what the binary sensor shows. A block that the fuse pauses is held like one without a plan (PAUSE_OFF): its
+  time does not count, it is not ended and no new start is used; when it goes on it gets a new min run lock. With a running
+  entity the same holds for an OFF while the fuse keeps the load off and for HOLD_MAX_GAP after it (the user's automation
+  turned it off because the binary sensor went off, and needs a moment to turn it on again).
 """
 from __future__ import annotations
 
@@ -45,7 +51,7 @@ from typing import Any
 
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntry, ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_OFF, STATE_ON
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -76,8 +82,10 @@ from ..utils.flexible import (
     real_time,
     window_instance,
 )
-from ..utils.flexible_options import flexible_power, flexible_settings
+from ..utils.flexible_fuse import plan_held, slots_from_now
+from ..utils.flexible_options import flexible_fuse, flexible_power, flexible_settings
 from ..utils.flexible_power import planned_figures
+from .flexible_fuse import HELD_SHOWN_SECONDS, OFF_SHOWN_SECONDS, FlexibleFusePool, LoadFuse
 
 _LOGGER = logging.getLogger(__name__)
 _UTC = datetime.timezone.utc
@@ -176,6 +184,15 @@ class BattMindFlexibleLoad:
         self._pause_kind: str | None = None
         self._hold_until: datetime.datetime | None = None  # UTC; the no plan hold ends then
         self._unknown_since: datetime.datetime | None = None  # UTC; the running entity unknown since then
+        # the main fuse's part, only for a load that opted in; until when a paused block may wait for its running entity to turn on
+        self.fuse: LoadFuse | None = LoadFuse(self.options) if flexible_fuse(self.options) else None
+        self._fuse_pool: FlexibleFusePool | None = None
+        self._resume_until: datetime.datetime | None = None
+        # when Run now last went off (None: not since the run began, over a restart too), and when the running entity's state came
+        # back after it was gone or Home Assistant started: what it says then may be old (on_is_proof())
+        self._run_now = False
+        self._off_since: datetime.datetime | None = None
+        self._entity_back: datetime.datetime | None = None
         self._real_plan = False  # the plan shown is the planner's on real prices (not the one without prices)
         self._plan_offset: datetime.timedelta | None = None  # the UTC offset when the plan shown was made
         self._block_counted = False
@@ -295,6 +312,16 @@ class BattMindFlexibleLoad:
         if self.running:
             self.plan = self._placeholder(now)
             self._plan_offset = now.astimezone(self.tz).utcoffset()
+        if self.fuse is not None:  # judged before the entities are added: their first state never ignores the fuse
+            if not self._run_now:  # it was off when it was stored, or nobody knows
+                self._off_since = now
+            if self.hass.state is not CoreState.running and self.running_entity_on() is not None:
+                self._entity_back = self._entity_reported()
+            self._fuse_pool = FlexibleFusePool.of(self.hass)
+            self._fuse_pool.add(self)
+            self.entry.async_on_unload(self._leave_fuse)  # also when the setup fails later on
+            self._fuse_pool.evaluate(self)
+            self._note_run_now(now)
 
     async def async_start(self) -> None:
         """Follow the battery, the running entity and the clock, and make the first plan (after async_restore())."""
@@ -320,6 +347,7 @@ class BattMindFlexibleLoad:
             self._ha_stop_unsub = None
         self._cancel_save_timer()
         self._cancel_edge()
+        self._leave_fuse()
         if self._task is not None and not self._task.done():
             self._task.cancel()
         await self._async_save_now()
@@ -340,6 +368,7 @@ class BattMindFlexibleLoad:
         self._account(now)
         running = self.running and self.running_since is not None
         return {
+            **({} if self.fuse is None else {"fuse": {**self.fuse.data(), "on": self.is_on(now)}}),
             "window_start": None if self._real_start is None else self._real_start.isoformat(),
             "done_seconds": round(self.done_seconds, 1),
             "starts_used": self.starts_used,
@@ -403,6 +432,8 @@ class BattMindFlexibleLoad:
         if self.settings is None:
             return
         start, end = window_instance(now, self.settings.window_start, self.settings.window_end, self.tz)
+        if self.fuse is not None:
+            self.fuse.restore(data.get("fuse"), _parse_utc(data.get("window_start")) == self._utc(start), now)
         if _parse_utc(data.get("window_start")) != self._utc(start):
             return  # another window instance: its run time does not count for this one
         self._set_window(start, end)
@@ -418,6 +449,8 @@ class BattMindFlexibleLoad:
             # was going on when it was saved
             self.running = True
             self.running_since = since
+            stored_fuse = data.get("fuse")
+            self._run_now = isinstance(stored_fuse, dict) and stored_fuse.get("on") is True
             counted = data.get("block_counted")
             self._block_counted = counted if isinstance(counted, bool) else False  # unknown: counted again (never a start too few)
             self.paused = True
@@ -444,6 +477,8 @@ class BattMindFlexibleLoad:
             if end > begin:
                 self.done_seconds += (end - begin).total_seconds()
                 self._count_block(begin)
+        if self.fuse is not None and self.fuse.holding and now > last:
+            self.fuse.held_seconds += (now - last).total_seconds()
         self._last = max(last, now)
 
     @callback
@@ -474,6 +509,8 @@ class BattMindFlexibleLoad:
             start, end = window_instance(now, self.settings.window_start, self.settings.window_end, self.tz)
             if self.window_start is not None and start <= self.window_start:
                 return self._count_block(now)
+            if self.fuse is not None and self.window_start is not None:
+                self.fuse.window_ended(self.need_seconds())  # what the last window lacks because of the fuse
             self._set_window(start, end)
             self.done_seconds = 0.0
             self.starts_used = 0
@@ -490,7 +527,7 @@ class BattMindFlexibleLoad:
             if state is None or state.state not in (STATE_ON, STATE_OFF):
                 return None
             return state.state == STATE_ON
-        return self.is_on_at(self._local(now))
+        return self.is_on(now)
 
     @callback
     def _sync_running(self, now: datetime.datetime) -> bool:
@@ -502,7 +539,7 @@ class BattMindFlexibleLoad:
                 return False
             self._account(now)
             self.running, self.running_since = False, None
-            self.paused, self._pause_kind, self._hold_until = False, None, None
+            self.paused, self._pause_kind, self._hold_until, self._resume_until = False, None, None, None
             self._block_counted = False
             return True
         observed = self._observed_running(now)
@@ -524,9 +561,12 @@ class BattMindFlexibleLoad:
             renewed = self._pause_kind == PAUSE_OFF
             if renewed:
                 self.running_since = now
-            self.paused, self._pause_kind = False, None
+            self.paused, self._pause_kind, self._resume_until = False, None, None
             self._count_block(now)
             return renewed  # a new lock: planned again with it
+        if not observed and self.running and self._fuse_holds_block(now):
+            self.paused, self._pause_kind = True, PAUSE_OFF
+            return False
         if (not observed and self.running and not self.running_entity_id and self._hold_until is not None
                 and now < self._hold_until):
             # no plan for a while and the binary sensor off (the lock is over): held, not ended. An OFF of a running entity is
@@ -538,7 +578,7 @@ class BattMindFlexibleLoad:
         self._account(now)
         self.running = observed
         self.paused, self._pause_kind = False, None
-        self._hold_until = None
+        self._hold_until = self._resume_until = None
         self._block_counted = False
         self.running_since = now if observed else None
         self._count_block(now)
@@ -550,8 +590,123 @@ class BattMindFlexibleLoad:
         return RunState(done_seconds=self.done_seconds, running_since=since, starts_used=self.starts_used)
 
     # ------------------------------------------------------------------ #
+    # The main fuse (coordinator/flexible_fuse.py; nothing here happens without the option)
+    # ------------------------------------------------------------------ #
+
+    @callback
+    def _leave_fuse(self) -> None:
+        if self._fuse_pool is not None:
+            pool, self._fuse_pool = self._fuse_pool, None
+            pool.remove(self)
+
+    def fuse_due(self, now: datetime.datetime) -> bool:
+        """The plan says run now. While the UTC offset has changed and the plan is not made again yet its wall-clock runs mean
+        something else: what it said before counts."""
+        if self.fuse is None:
+            return False
+        if self._plan_offset is None or now.astimezone(self.tz).utcoffset() == self._plan_offset:
+            self.fuse.due = self.planning and self.is_on_at(self._local(now))
+        return self.fuse.due
+
+    def spare_seconds(self, now: datetime.datetime) -> float:
+        """The time the load has to spare: what is left of the window less the run time still needed."""
+        need = self.need_seconds()
+        if need is None or self._real_end is None:
+            return math.inf
+        return (self._real_end - now).total_seconds() - need
+
+    def running_entity_on(self) -> bool | None:
+        """What the running entity says now; None without one, or while it can't be told."""
+        state = self.hass.states.get(self.running_entity_id) if self.running_entity_id else None
+        return state.state == STATE_ON if state is not None and state.state in (STATE_ON, STATE_OFF) else None
+
+    def _entity_reported(self) -> datetime.datetime | None:
+        """When the running entity last reported (also the same state again), UTC."""
+        state = self.hass.states.get(self.running_entity_id) if self.running_entity_id else None
+        return None if state is None else state.last_reported
+
+    def on_is_proof(self) -> bool:
+        """The running entity's state is from after Run now went off, with time for the automation and the device to follow. One that
+        is polled still says on for a while, and what it says first after a start (of Home Assistant or its integration) may be
+        a restored state."""
+        if self._off_since is None:
+            return True
+        reported = self._entity_reported()
+        if reported is None or reported < self._off_since + datetime.timedelta(seconds=OFF_SHOWN_SECONDS):
+            return False
+        return self._entity_back is None or reported > self._entity_back
+
+    def _note_run_now(self, now: datetime.datetime) -> None:
+        """Remember when Run now went off."""
+        on = self.is_on(now)
+        if self._run_now and not on:
+            self._off_since = now
+        self._run_now = on
+
+    def restored_lock(self, now: datetime.datetime) -> bool:
+        """A run from before a restart inside its min run time that has not been seen off since."""
+        if not self.running or self._pause_kind != PAUSE_RESTORED or self.running_since is None or self.settings is None:
+            return False
+        return now < self.running_since + datetime.timedelta(minutes=self.settings.min_run_minutes)
+
+    def not_seen_off(self) -> bool:
+        """The load runs, or did when its running entity was last known."""
+        return self.running and self._pause_kind in (None, PAUSE_UNKNOWN)
+
+    def on_since(self) -> datetime.datetime | None:
+        """Since when the load runs, None when that is not known without a break (a held block, or none)."""
+        return self.running_since if self.running and not self.paused else None
+
+    @callback
+    def fuse_count(self, now: datetime.datetime) -> None:
+        """Count up to now, before what the fuse allows changes."""
+        self._account(now)
+
+    @callback
+    def fuse_changed(self) -> None:
+        """The main fuse lets the load run, or no longer: follow it now."""
+        self._tick(recalculate_on_change=True)
+
+    @callback
+    def _follow_fuse(self) -> bool:
+        """Let the pool judge what is planned now. True when what it allows changed (to be written and planned at once)."""
+        if self.fuse is None:
+            return False
+        if self._fuse_pool is not None:
+            self._fuse_pool.evaluate(self)
+        changed, self.fuse.changed = self.fuse.changed, False
+        return changed
+
+    def _fuse_holds_block(self, now: datetime.datetime) -> bool:
+        """The running block is off because of the main fuse (see the module): held, not ended. Not when the running entity went off
+        by itself while Run now was on (a load taken over that is done, or was off after all): that run is over."""
+        if self.fuse is None:
+            return False
+        ended, self.fuse.ended = self.fuse.ended, False
+        if ended:
+            return False
+        if self.fuse.holding:
+            self._resume_until = now + HOLD_MAX_GAP if self.running_entity_id else None
+            return True
+        return self.paused and self._resume_until is not None and now < self._resume_until and self.is_on(now)
+
+    def fuse_late(self, now: datetime.datetime) -> bool | None:
+        """The load was kept off in this window and can't get its run time before the window ends."""
+        if self.fuse is None:
+            return None
+        if self.fuse.held_seconds < HELD_SHOWN_SECONDS or not self.need_seconds():
+            return False
+        return self.spare_seconds(now) < 0 or (self.plan is not None and self.plan.status == STATUS_INSUFFICIENT)
+
+    # ------------------------------------------------------------------ #
     # What the entities show
     # ------------------------------------------------------------------ #
+
+    def is_on(self, now: datetime.datetime | None = None) -> bool:
+        """The binary sensor: inside a planned run, and the main fuse has room for it (when the load waits for that)."""
+        if self.fuse is not None and not self.fuse.allows:
+            return False
+        return self.is_on_at(self._local(_utcnow() if now is None else now))
 
     def is_on_at(self, moment: datetime.datetime) -> bool:
         """Inside a planned run (naive local). The runs are bounded by the window and, but for the min run lock of a running
@@ -577,8 +732,8 @@ class BattMindFlexibleLoad:
 
     def next_change(self, moment: datetime.datetime) -> datetime.datetime | None:
         plan = self.plan
-        if plan is None:
-            return None
+        if plan is None or (self.fuse is not None and self.fuse.holding):
+            return None  # (nobody knows when the fuse has room)
         state = self.is_on_at(moment)
         edges = sorted({edge for run in plan.runs for edge in run if edge > moment} | ({plan.window_end} if plan.window_end > moment else set()))
         return next((edge for edge in edges if self.is_on_at(edge) != state), None)
@@ -682,7 +837,10 @@ class BattMindFlexibleLoad:
         self.request()
 
     @callback
-    def _running_changed(self, _event: Event) -> None:
+    def _running_changed(self, event: Event) -> None:
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if new is not None and (old is None or old.state not in (STATE_ON, STATE_OFF)):
+            self._entity_back = new.last_reported
         self._tick(recalculate_on_change=True)
 
     @callback
@@ -704,7 +862,9 @@ class BattMindFlexibleLoad:
             self._save(at_once)
             self.request()
             return
+        at_once = self._follow_fuse() or at_once
         at_once = self._sync_running(now) or at_once
+        self._note_run_now(now)
         self._save(at_once)
         self._schedule_edge(now)
         async_dispatcher_send(self.hass, self.signal)
@@ -804,10 +964,14 @@ class BattMindFlexibleLoad:
             self._show(None, reason, at_once)
             return
         slots = self.price_slots(provider)
+        planner = functools.partial(plan_flexible, tz=self.tz, window=(self.window_start, self.window_end))
+        if self.fuse is not None and (self.fuse.holding or self.fuse.held_seconds > 0):
+            # kept off by the main fuse in this window: the minutes that are lost are planned as minutes (slots_from_now())
+            whole, slots = slots, slots_from_now(slots, self._local(now), self.need_seconds() or 0.0)
+            planner = functools.partial(plan_held, planner, whole)
         before, generation = self._snapshot(), self._generation
         plan = await self.hass.async_add_executor_job(
-            functools.partial(plan_flexible, tz=self.tz, window=(self.window_start, self.window_end)),
-            now.astimezone(self.tz), slots, self.settings, self.run_state(),
+            planner, now.astimezone(self.tz), slots, self.settings, self.run_state(),
         )
         if self._stopped:
             return
@@ -863,7 +1027,9 @@ class BattMindFlexibleLoad:
             self.plan = None if reason == STATUS_PAUSED else self._placeholder(now)
         # the offset the plan was made with (its own moment, not the time it is shown: a change during the calculation counts)
         self._plan_offset = (now if made is None else made).astimezone(self.tz).utcoffset()
+        at_once = self._follow_fuse() or at_once
         changed = self._sync_running(now)
+        self._note_run_now(now)
         self._save(at_once or changed)
         self._schedule_edge(now)
         async_dispatcher_send(self.hass, self.signal)
@@ -896,6 +1062,8 @@ class BattMindFlexibleLoad:
             times.append(self._hold_until)
         if self.running and self._unknown_since is not None:
             times.append(self._unknown_since + HOLD_MAX_GAP)
+        if self.running and self.paused and self._resume_until is not None:
+            times.append(self._resume_until)
         times = [moment for moment in times if moment > now]
         if not times:
             return

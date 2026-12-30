@@ -105,6 +105,11 @@ class ReplayInputs:
     def full_charge_observe(self) -> None:
         """The replay doesn't register full charges (see full_charge_status)."""
 
+    def level_target_status(self) -> None:
+        # The battery level target is off in the replay: a scenario shows the cheapest use of the battery. (The settings copy the
+        # switch, and the replay's price list would make every day of the past a target.)
+        return None
+
     def reserve_setup(self, ctx) -> None:
         """The replay keeps the user's reserve: its empty databases would make the buffer the minimum, whatever the live ones measured."""
         self.reserve_state = None

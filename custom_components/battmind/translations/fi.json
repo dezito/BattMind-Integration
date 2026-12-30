@@ -15,7 +15,10 @@
           "contiguous": "Yhdessä jaksossa",
           "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä",
           "running_entity_id": "Käyntianturi (valinnainen)",
-          "power_kw": "Teho kW:na (valinnainen)"
+          "power_kw": "Teho kW:na (valinnainen)",
+          "fuse_limit": "Odota tilaa pääsulakkeelta",
+          "fuse_phases": "Kuorma on kytketty",
+          "fuse_pause": "Saa keskeyttää, kun pääsulake on ylikuormittunut"
         },
         "data_description": {
           "entity_prefix": "Esimerkiksi pool_pump tai water_heater. Ei saa olla toisen BattMind-merkinnän käytössä.",
@@ -28,7 +31,10 @@
           "contiguous": "Aja kaikki tunnit yhtenä jaksona.",
           "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä. 0 = ei rajaa.",
           "running_entity_id": "Kytkin, binäärianturi, input_boolean tai valo, joka on päällä kuorman käydessä: aika, jolloin se on päällä, lasketaan käyntiajaksi. Ilman sitä lasketaan aika, jolloin binäärianturi Käynnistä nyt on päällä.",
-          "power_kw": "Kuorman teho sen käydessä. Sen avulla BattMind näyttää jäljellä olevien käyntien suunnitellun kustannuksen ja energian. Suunnitelma ei muutu. Jätä tyhjäksi, jos ei ole."
+          "power_kw": "Kuorman teho sen käydessä. Sen avulla BattMind näyttää jäljellä olevien käyntien suunnitellun kustannuksen ja energian. Suunnitelma ei muutu. Jätä tyhjäksi, jos ei ole.",
+          "fuse_limit": "Binäärianturi ”Käynnistä nyt” kytkeytyy silloin päälle vain, kun vaihe-anturit näyttävät tilaa kuormalle, ja se näyttää, miksi kuorma odottaa. Suunnitelma tehdään kuten ennenkin, mutta aika, jonka kuormaa pidätetään, suunnitellaan myöhemmäksi, ehkä korkeampaan hintaan. Vaatii tehon, vaiheet ja BattMindin pääsulakkeen, jonka suojaus on päällä; ilman suojattua pääsulaketta kuorma käy suunnitelman mukaan.",
+          "fuse_phases": "Kolme vaihetta (sama virta jokaisessa) tai se yksi vaihe, jossa kuorma on. Tarvitaan, jotta kuorma voi odottaa tilaa pääsulakkeelta.",
+          "fuse_pause": "Päällä: ”Käynnistä nyt” sammuu vähintään 10 minuutiksi, kun pääsulake on ylikuormittunut eivätkä akut ja autot anna tarpeeksi periksi, tai kun vaihe-anturi ei anna mittausta. Pois, laitteelle jota ei saa keskeyttää (pesukone): alkanutta käyntiä ei pysäytetä ylikuormituksen takia. Valitse käyntianturi: muuten Home Assistantin uudelleenkäynnistys voi keskeyttää sen. BattMind sammuttaa vain anturin ”Käynnistä nyt”: automaatiosi on silloin sammutettava myös laite, muuten tauko ei suojaa mitään."
         }
       },
       "solar_forecast_source": {
@@ -619,6 +625,9 @@
       "invalid_min_run": "Käytä 0–720 minuuttia.",
       "invalid_power": "Käytä yli 0 ja enintään 100 kW.",
       "power_entities_exist": "Tämän etuliitteen suunnitellun kustannuksen ja energian entiteetit ovat jo olemassa jostain muusta. Nimeä tai poista ne ensin.",
+      "fuse_power_required": "Tilan odottaminen pääsulakkeelta vaatii kuorman tehon.",
+      "fuse_phases_required": "Tilan odottaminen pääsulakkeelta vaatii kuorman vaiheet.",
+      "fuse_too_small": "Kuorma tarvitsee käynnistyäkseen enemmän virtaa kuin pääsulake voi antaa sen vaiheilla, vaikka mikään muu ei olisi päällä, joten se ei koskaan kävisi. Tarkista teho ja vaiheet.",
       "invalid_max_starts": "Käytä 0–10 (0 = ei rajaa).",
       "window_too_short": "Aikaväli on lyhyempi kuin käyttöaika.",
       "price_sensor_required": "Valitse tämä anturi. Jos sinulla ei ole sitä, lähetä uudelleen ilman sitä palataksesi hintapalveluihin.",
@@ -676,7 +685,10 @@
           "contiguous": "Yhdessä jaksossa",
           "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä",
           "running_entity_id": "Käyntianturi (valinnainen)",
-          "power_kw": "Teho kW:na (valinnainen)"
+          "power_kw": "Teho kW:na (valinnainen)",
+          "fuse_limit": "Odota tilaa pääsulakkeelta",
+          "fuse_phases": "Kuorma on kytketty",
+          "fuse_pause": "Saa keskeyttää, kun pääsulake on ylikuormittunut"
         },
         "data_description": {
           "name": "Näkyy laitteen nimenä, esimerkiksi Poolpumppu.",
@@ -688,7 +700,10 @@
           "contiguous": "Aja kaikki tunnit yhtenä jaksona.",
           "max_starts": "Enimmäismäärä käynnistyksiä aikavälissä. 0 = ei rajaa.",
           "running_entity_id": "Kytkin, binäärianturi, input_boolean tai valo, joka on päällä kuorman käydessä: aika, jolloin se on päällä, lasketaan käyntiajaksi. Ilman sitä lasketaan aika, jolloin binäärianturi Käynnistä nyt on päällä.",
-          "power_kw": "Kuorman teho sen käydessä. Sen avulla BattMind näyttää jäljellä olevien käyntien suunnitellun kustannuksen ja energian. Suunnitelma ei muutu. Jätä tyhjäksi, jos ei ole."
+          "power_kw": "Kuorman teho sen käydessä. Sen avulla BattMind näyttää jäljellä olevien käyntien suunnitellun kustannuksen ja energian. Suunnitelma ei muutu. Jätä tyhjäksi, jos ei ole.",
+          "fuse_limit": "Binäärianturi ”Käynnistä nyt” kytkeytyy silloin päälle vain, kun vaihe-anturit näyttävät tilaa kuormalle, ja se näyttää, miksi kuorma odottaa. Suunnitelma tehdään kuten ennenkin, mutta aika, jonka kuormaa pidätetään, suunnitellaan myöhemmäksi, ehkä korkeampaan hintaan. Vaatii tehon, vaiheet ja BattMindin pääsulakkeen, jonka suojaus on päällä; ilman suojattua pääsulaketta kuorma käy suunnitelman mukaan.",
+          "fuse_phases": "Kolme vaihetta (sama virta jokaisessa) tai se yksi vaihe, jossa kuorma on. Tarvitaan, jotta kuorma voi odottaa tilaa pääsulakkeelta.",
+          "fuse_pause": "Päällä: ”Käynnistä nyt” sammuu vähintään 10 minuutiksi, kun pääsulake on ylikuormittunut eivätkä akut ja autot anna tarpeeksi periksi, tai kun vaihe-anturi ei anna mittausta. Pois, laitteelle jota ei saa keskeyttää (pesukone): alkanutta käyntiä ei pysäytetä ylikuormituksen takia. Valitse käyntianturi: muuten Home Assistantin uudelleenkäynnistys voi keskeyttää sen. BattMind sammuttaa vain anturin ”Käynnistä nyt”: automaatiosi on silloin sammutettava myös laite, muuten tauko ei suojaa mitään."
         }
       },
       "solar_forecast_source": {
@@ -1305,6 +1320,9 @@
       "invalid_min_run": "Käytä 0–720 minuuttia.",
       "invalid_power": "Käytä yli 0 ja enintään 100 kW.",
       "power_entities_exist": "Tämän etuliitteen suunnitellun kustannuksen ja energian entiteetit ovat jo olemassa jostain muusta. Nimeä tai poista ne ensin.",
+      "fuse_power_required": "Tilan odottaminen pääsulakkeelta vaatii kuorman tehon.",
+      "fuse_phases_required": "Tilan odottaminen pääsulakkeelta vaatii kuorman vaiheet.",
+      "fuse_too_small": "Kuorma tarvitsee käynnistyäkseen enemmän virtaa kuin pääsulake voi antaa sen vaiheilla, vaikka mikään muu ei olisi päällä, joten se ei koskaan kävisi. Tarkista teho ja vaiheet.",
       "invalid_max_starts": "Käytä 0–10 (0 = ei rajaa).",
       "window_too_short": "Aikaväli on lyhyempi kuin käyttöaika.",
       "price_sensor_required": "Valitse tämä anturi. Jos sinulla ei ole sitä, lähetä uudelleen ilman sitä palataksesi hintapalveluihin.",
@@ -1743,6 +1761,12 @@
       "flexible_planning": {
         "name": "Suunnittelu"
       },
+      "level_target": {
+        "name": "Akun tavoitetaso"
+      },
+      "holiday_mode": {
+        "name": "Lomatila"
+      },
       "export_stop_enabled": {
         "name": "Pysäytä vienti negatiivisilla myyntihinnoilla"
       },
@@ -1873,6 +1897,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Kotiakun kWh:n enimmäisikä tunneissa"
+      },
+      "level_target_percent": {
+        "name": "Tavoitetaso"
       },
       "full_charge_recommended": {
         "name": "Suositeltu täysi lataus joka"
@@ -2095,6 +2122,11 @@
           "on": "Päällä",
           "off": "Pois"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Valmis viimeistään"
       }
     },
     "datetime": {
@@ -2444,6 +2476,14 @@
     "consumption_frozen": {
       "title": "Talon kulutusanturi näyttää saman arvon ({prefix})",
       "description": "BattMind ({prefix}) käyttää talon kulutusanturia {entity} suunnitelmassa. Se on näyttänyt samaa arvoa, {value}, lähtien {since}. Kun kulutusanturi lakkaa muuttumasta, sen toimittava integraatio tai laite on yleensä jumissa, joten suunnitelma käyttää vanhaa arvoa talon kulutukselle.\n\nTarkista anturin toimittava integraatio tai laite ja käynnistä se tarvittaessa uudelleen. Aja sitten BattMindin koontinäkymässä *Testaa automaatio* varmistaaksesi, että akku yhä seuraa suunnitelmaa.\n\nTämä korjaus poistuu itsestään, kun anturi näyttää toisen arvon. Se ei muuta BattMindissä tai automaatioissasi mitään: ohita se, jos arvo todella on tasainen."
+    },
+    "holiday_forgotten": {
+      "title": "Näyttää siltä, että olet taas kotona ({prefix})",
+      "description": "Lomatila (`switch.{prefix}_holiday_mode`) on ollut päällä lähtien {since}, mutta talon kulutus on ollut suurempi lähtien {changed}. Näyttää siltä, että joku on taas kotona.\n\nJos olet kotona, sammuta lomatila: siitä lähtien tunnit lasketaan taas normaaliksi kulutukseksi. BattMind ei koskaan sammuta sitä itse, koska vieraat tai pidempi kylmä jakso voivat näyttää samalta, ja tyhjä talo opittaisiin silloin normaaliksi kulutukseksi.\n\nNäin se arvioidaan: jokaisen tunnin kulutusta verrataan tunnin normaaliin ennusteeseen, eikä ennusteen ylittävää kulutusta lasketa mukaan. Loman matalimpana vuorokautena talo käytti {level} ennusteesta. Korjauksen luomista edeltäneiden 24 tunnin aikana osuus oli {recent}, ja näistä tunneista {up} oli selvästi loman oman kulutuksen yläpuolella samaan vuorokaudenaikaan. Korjaus luodaan, kun kulutus on selvästi lähempänä normaalia kuin matalinta vuorokautta ja nousu on kestänyt noin vuorokauden, tai kun kulutus on ollut lähellä normaalia kolme vuorokautta peräkkäin. Yksi ilta tai yksi auton lataus ei riitä.\n\nKorjaus poistuu, kun lomatila sammutetaan tai kun kulutus on taas ollut matala yhdestä kahteen vuorokauteen. Tunteja, joilta puuttuu mittaus tai joilla on lisäkulutusta, ei arvioida."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "Lomatila on päällä, mutta kulutus näyttää normaalilta ({prefix})",
+      "description": "Lomatila (`switch.{prefix}_holiday_mode`) on ollut päällä lähtien {since}, mutta talon kulutus ei ole koskaan ollut selvästi matala. Jokaisena korjauksen luomista edeltäneenä kolmena vuorokautena se oli lähellä normaalia ennustetta tai sen yläpuolella.\n\nJos olet kotona, sammuta lomatila: siitä lähtien tunnit lasketaan taas normaaliksi kulutukseksi. BattMind ei koskaan sammuta sitä itse. Jos talo on todella tyhjillään, esim. koska lämmitys käy tavalliseen tapaan, voit ohittaa korjauksen.\n\nKorjaus poistuu, kun lomatila sammutetaan tai kun kulutus on ollut selvästi matala kokonaisen vuorokauden. Tunteja, joilta puuttuu mittaus tai joilla on lisäkulutusta, ei arvioida."
     },
     "plan_not_followed": {
       "title": "Akku ei noudata suunnitelmaa ({prefix})",

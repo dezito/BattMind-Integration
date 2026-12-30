@@ -24,6 +24,8 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.json import load_json
 
 from ..const import CONF_ENTITY_PREFIX, DOMAIN, OPTIONS_VERSION, default_options, is_battery_entry, strip_removed_options, upgrade_options
+from ..engine.holiday import DB_KEY, SWITCH_KEY, clean_periods, merge_periods, open_watch, store_periods
+from ..utils.codec import decode, encode
 from .storage import DB_NAMES, BattMindStorage
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,8 +42,11 @@ def backup_options(backup: dict) -> dict:
     version = backup.get("options_version")
     return upgrade_options(options, version if isinstance(version, int) and not isinstance(version, bool) else 1)
 # entities whose state is part of the backup: the settings and the accumulated solar kWh
-SETTINGS_PLATFORMS = ("number", "switch", "select", "text")
+SETTINGS_PLATFORMS = ("number", "switch", "select", "text", "time")
 EXTRA_SETTINGS = ("sensor.kwh_charged_by_solar",)
+# not a setting to keep but how things are now: the holiday switch stays as it is when a backup is restored (its periods are
+# in the analysis database, engine/holiday.py)
+NOT_RESTORED_SETTINGS = (f"switch.{SWITCH_KEY}",)
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.json$")
 
 
@@ -69,6 +74,8 @@ def _collect_settings(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
     for reg_entry in er.async_entries_for_config_entry(ent_reg, entry_id):
         key = f"{reg_entry.domain}.{reg_entry.unique_id.removeprefix(f'{entry_id}_')}"
         if reg_entry.domain not in SETTINGS_PLATFORMS and key not in EXTRA_SETTINGS:
+            continue
+        if key in NOT_RESTORED_SETTINGS:
             continue
         # the what-if inputs only feed a simulation, they are not settings of the planner; a period of extra consumption is
         # for one day or a few, never a setting to restore
@@ -177,11 +184,58 @@ def pending_restores(hass: HomeAssistant) -> dict[str, str]:
     return hass.data.setdefault(DOMAIN, {}).setdefault("pending_restore", {})
 
 
+def restored_settings(backup: dict[str, Any]) -> dict[str, str]:
+    """The settings of a backup the entities restore: never the ones that say how things are now (an older backup may hold them)."""
+    return {key: value for key, value in (backup.get("settings") or {}).items() if key not in NOT_RESTORED_SETTINGS}
+
+
+async def _async_with_holiday_periods(storage: BattMindStorage, raw: Any, created: Any) -> Any:
+    """The restored analysis database with the holiday periods of the current one merged in (merge_periods()): restoring an
+    older backup during a holiday must not lose the periods (the backfill would then write the holiday days as normal use), and
+    a period that was open in the backup must not make the days since then a holiday. Unchanged when the periods stay as the
+    backup has them. Damaged data is logged and never stops the setup: a damaged current database gives no periods, a damaged
+    backup is returned as it is."""
+    try:
+        current = (await storage.async_load_raw()).get("analysis")
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("The current holiday periods could not be read: only those of the backup are restored")
+        current = None
+
+    def merge() -> Any:
+        try:
+            current_data = decode(current)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The current holiday periods could not be read: only those of the backup are restored")
+            current_data = None
+        known = current_data.get(DB_KEY) if isinstance(current_data, dict) else None
+        try:
+            restored_data = decode(raw)
+            if not isinstance(restored_data, dict):
+                return raw
+            moment = dt_util.parse_datetime(created) if isinstance(created, str) else None
+            # the clock time as written: a backup gives the local time where it was made, the same clock as its periods (it may
+            # come from another time zone); never later than now (a clock that was wrong)
+            closed_at = min(moment.replace(tzinfo=None), dt_util.now().replace(tzinfo=None)).replace(microsecond=0) if moment else None
+            periods = merge_periods(clean_periods(known), clean_periods(restored_data.get(DB_KEY)), closed_at)
+            merged = store_periods(periods, open_watch(known))
+            if merged == (restored_data.get(DB_KEY) or []):
+                return raw
+            restored_data[DB_KEY] = merged
+            return encode(restored_data)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The holiday periods could not be merged: the analysis of the backup is restored as it is")
+            return raw
+
+    return await storage.hass.async_add_executor_job(merge)
+
+
 async def async_restore_databases(storage: BattMindStorage, backup: dict[str, Any]) -> list[str]:
     """Write the databases of the backup into the stores, returns the restored names."""
     restored = []
     for name, raw in (backup.get("databases") or {}).items():
         if name in DB_NAMES and raw is not None:
+            if name == "analysis":
+                raw = await _async_with_holiday_periods(storage, raw, backup.get("created"))
             await storage.async_save(name, raw)
             restored.append(name)
     return sorted(restored)

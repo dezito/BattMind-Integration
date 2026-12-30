@@ -29,14 +29,18 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── reserve.py                       The reserve for the house that follows the consumption forecast's error (switch `forecast_error_reserve`): the need of the next 12 hours, the level, `usage_reserve_level()`
 │   ├── solar_correction.py              The solar forecast correction (switch `solar_forecast_correction`, setup option `solar_export_limited`): the hourly measuring, the factor and what is published; the rules are in `utils/solar_correction.py`
 │   ├── full_charge.py                   Full charge: last full charge detection, due state and deadline, requirement for the rules and the optimiser
+│   ├── level_target.py                  Battery level target (switch `level_target`): the time of every day of the plan (clock changes, real prices), the plan without it for the extra cost, the rules' fix, the overview lines and the attribute `level_target`; the DP is `optimizer.py` `_optimize_targets()`, the rules' `enforce_level_target()`
 │   ├── extra_consumption.py             Extra consumption for a period (kW or % from/until): the extra per hour of the plan, the solar surplus it takes, the hours kept out of the history (`analysis_db["extra_consumption"]`), the price difference to the optimiser's plan for the normal use and the table of sensor `extra_consumption`; the fields are filled in and cleared in `coordinator/extra_consumption.py`
+│   ├── holiday.py                       Holiday mode: the periods of the switch (`analysis_db["holiday"]`), the hours they cover that are kept out of the learned consumption, the 48 hour correction (neutral while off), the home again judgment from the hours stored with the open period (its `watch`; `holiday_check` of the action sensor), the merge of the periods at a restore and the storm buffer's last measured days; `coordinator/holiday.py` runs the sync when the switch changes
 │   ├── diagnostics.py                   Engine debug information
 │   ├── energy/                          Price, solar, forecast, and energy inputs
 │   ├── history/                         Recorder queries and stored history
 │   ├── analysis/                        Results, recording, and published analysis
 │   │   ├── plan_check.py                Plan vs reality: observation only, stored in `analysis_db["plan_check"]`
-│   │   └── reasons.py                   The Reason column of the hindsight score: the dearest hours and what happened,
-│   │                                    calculated over the next day from `analysis_db["why_work"]`
+│   │   ├── reasons.py                   The Reason column of the hindsight score: the dearest hours and what happened,
+│   │   │                                calculated over the next day from `analysis_db["why_work"]`
+│   │   └── self_use.py                  Pure: a closed day against plain self-use on the rows of the score (`replay_day`), and the
+│   │                                    energy difference carried from day to day (`carried_value`); `day["self_use"]` / `day["no_self_use"]`
 │   ├── automation_test.py               Test of the user's automation: step verdicts, held action, markdown result
 │   │                                    (the runner is `coordinator/automation_test.py`; the held action ends in `planning.py`)
 │   ├── battery_hold.py                  Holds for another consumer (`battmind.hold_battery`): the published action while held, the reasons, the expiry (the job is `coordinator/battery_hold.py`)
@@ -73,6 +77,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 ├── sensor.py / number.py / switch.py    Main HA entity platforms
 ├── select.py / button.py / text.py      Other HA entity platforms
 ├── datetime.py                          The start and end of a period of extra consumption
+├── time.py                              The time of day of the battery level target
 ├── entity.py / repairs.py               Shared entity base and repair flows
 ├── translations/ texts/                 HA strings and user-facing descriptions
 ├── dashboard/ blueprints/               Bundled dashboard and automation blueprints (battery control, relay by price, solar surplus switch)
@@ -92,16 +97,19 @@ tests/                                   Pytest suite
 ├── test_eds_tariff_fallback.py / test_eds_tariff_schedule.py / test_eds_outage_readers.py  Energi Data Service reads without their tariffs: the judgement against the kept prices, the memory and its restart, the drop limit and the logs (fallback); the scheduled read and the price database (schedule); the separate and raw sell sensors and the export stop (outage readers)
 ├── test_discharge_taper.py              The discharging power at a low battery level: the EMA per band, the judgement, the trend below the measured bands, the energy of an hour, what teaches it (proven sale hours only), the switch, the plan (optimiser and the rules' cut pass)
 ├── test_extra_consumption.py            Extra consumption for a period: the period, the fields filled in, the plan, the solar surplus, the table, the price difference, the history, backfill, correction and forecast score left out, the entities, the end and the backup
+├── test_holiday.py / test_holiday_switch.py / test_holiday_home.py  Holiday mode: the periods, the hours kept out, the correction (neutral while off), the new-installation plan, the switch saved to the store and left out of a restore, the sync before the startup backfill, the home again judgment (a simulated house, hour by hour), the restore merge, the storm buffer and the retention
 ├── test_consumption_history.py          The weekday rows of the consumption forecast (shared with Cable Juice Planner); the plan, correction and solar surplus that read them are in test_engine.py, the 15 -> 56 days upgrade in test_backup.py
 ├── test_forecast_metrics.py             The measures and the backtest of the forecast: known numbers, skill and missing data, rows never in their own forecast, DST rows
 ├── test_forecast_backtest.py            The backtest in the analysis: once a day, published as the pure forecast, stored backups, the dashboard table
 ├── test_standby.py                      The standby use: windows at rest at the minimum level, gaps, sign, windows across an hour end, the day value and the EMA, the hour end and what is published
 ├── test_standby_drain.py                The standby use in the plan: the switch and its conditions, the drain in step_hour() (spare sun first, bought with a grid charge, from the battery, bought at the minimum; room left by a sale; skipped where a measured curve holds it; no top-up under 0.1 kWh), full charge still reached, the bill item and overview row, the optimiser's table read between its grid levels, the level forecast, the storm level, republish and replan, never in the what-if
+├── test_level_target.py / test_level_target_optimizer.py  Battery level target: the time (minutes, clock changes, passed), the whole plan and the battery run through a night on its actions, off is the same plan, the extra cost by hand, the entities; the optimiser against every possible plan
 ├── test_capacity.py                     Measured capacity bounds (runs, bounds, restart, jumps) and the size the plan counts on (switch, efficiency sources, floor, hash)
 ├── test_site_sensors.py                 The main fuse's own sensors: the pure values and statuses (house, island operation), the entities with and without batteries, missing/stale/wrong-unit phase sensors, the protection off, writes only on change, unload and reload, names and icons in every language
 ├── test_grid_limit.py                   The main fuse limit: phase units, room per phase, cut and raise rules, minimum hold, stale data, several batteries (`allocate()`, ticks simulated), the main fuse entry and the battery's page, the sensor, the held time for the plan check and the cars' share; the blueprint part is in test_blueprint_automation.py
 ├── test_notifier.py / test_push_sources.py  Push notifications: states, debounce, delivery, restart; the sources (engine, health checks, start, options)
 ├── test_analysis.py / test_debug_states.py      Analysis and published state
+├── test_self_use.py                                Savings against plain self-use: replay, carried level, days left out, months, card
 ├── test_hindsight_score.py                         Hindsight score: best plan, baseline, unscored days, real hourly prices
 ├── test_recorder_history.py             Recorder fallbacks for what-if data
 ├── test_recorder_attributes.py          Guard: every entity with extra state attributes has MATCH_ALL (or is listed as small), so the recorder never drops a state for its size
@@ -140,6 +148,12 @@ custom_components/battmind/utils/flexible_options.py  Pure: normalises and check
 custom_components/battmind/utils/flexible_power.py    Pure: the planned cost and energy of the remaining runs from the power, the prices and the real hours
 custom_components/battmind/utils/flexible_overview.py  The flexible loads' section of the battery overview: the marker the planner writes, the lines from the loads' entities (read on the event loop; the module imports the Home Assistant time helper, so it is not pure)
 custom_components/battmind/coordinator/flexible.py    `BattMindFlexibleLoad`: reads the battery entry's real prices, plans with `utils/flexible.py` in the executor, counts run time and keeps it in `.storage/battmind.<entry id>.flexible`
+custom_components/battmind/utils/flexible_fuse.py     Pure: the flexible loads under the main fuse (`FuseRules`): when a due load starts, when a running one is paused, what the batteries' starts and raises leave free (`reserved()`), and `slots_from_now()` (a load that was kept off is planned by the minute, not by the price period; `plan_held()` leaves that out where it would make the calculation too large)
+custom_components/battmind/coordinator/flexible_fuse.py  `FlexibleFusePool` (`hass.data`, there only while a load has the option on): reads the main fuse entry, the phase sensors, the batteries (`GridPool.for_loads()`) and Cable Juice Planner's cars, and decides at every phase report and every 10 s; `LoadFuse` is each load's status, shown by `run_now`; `GridPool` passes `reserved` to `allocate()`
+tests/test_flexible_fuse.py                       The rules: room, phases, one at a time, the reserve until the meter shows a load, overload order and times, no measurement, pause and claim
+tests/test_flexible_fuse_runtime.py               The same with entities: plan and pause, restart, protection on and off, battery and cars, an older Cable Juice Planner, late and missed hours, option off
+tests/test_flexible_fuse_simulation.py            Random houses in time (seeded): house, batteries, a car and loads, each sensor with its own delay, against the real pools; no start or raise beyond what was given, overloads over in time (`BATTMIND_SIM_SEEDS`: how many houses)
+tests/test_flexible_fuse_shown.py                 The form and its checks, the dashboard row, the overview line and the texts in every language
 tests/test_flexible_entry.py                      Menu, form, prefix rules, options flow, the CJP contract key
 custom_components/battmind/management/dashboard_build.py  Dashboard of a battery: the Lovelace YAML template and `render_dashboard()` (pure), the write of the dashboard file, `BattMindDashboard`, the reset and removal of the edited copy, the old-cards repair; the flexible loads' section of the settings view (`flexible_views()`: entity ids from the registry by unique id; `_flexible_entities()`: the tappable entity rows; `_flexible_content()`: the Markdown of the next run and the status), and the refresh when a flexible load is set up, unloaded, renamed or disabled (`async_refresh_flexible_dashboards()`, `async_listen_flexible_registry()`)
 tests/test_flexible_dashboard.py                      The flexible section: none, one and two loads, power rows, prefixes, ids from the registry, Template renders with real states, status and reason codes (read from the planner's source), Read more names, the refresh and the listener

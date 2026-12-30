@@ -90,7 +90,7 @@ chosen level*, *Not a storm warning*, *No start time (ignored)*, *Level or type 
 before start (ignored)*, *Starts after the plan*, *Coming* or *Active*.
 
 Attributes: `awareness_level`, `awareness_type`, `start`, `end` (with the time zone), `end_from` (`entity` or `hours`),
-`expected_use_kwh`, `buffer_percent`, `buffer_from` (`measured` or `default`), `needed_percent`, `needed_capped` (the need is
+`expected_use_kwh`, `buffer_percent`, `buffer_from` (`measured`, `measured_before_holiday` or `default`), `needed_percent`, `needed_capped` (the need is
 more than the battery holds above its minimum), `need_complete`, `keep_from`, `keep_percent`, `plan` (`optimal` or `rules`:
 what controls the battery) and `short_percent`.
 

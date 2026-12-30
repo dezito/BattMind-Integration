@@ -79,7 +79,7 @@ class StormPlan:
     window: StormWindow
     need_kwh: float = 0.0  # house consumption of the window (forecast, no solar), before the buffer and the loss
     buffer: float = 0.0  # part added for a forecast that is off
-    buffer_from: str = "default"  # "measured" (from the days of the analysis) or "default" (the minimum)
+    buffer_from: str = "default"  # "measured" (from the days of the analysis), "measured_before_holiday" (its last days before a holiday) or "default" (the minimum)
     need_percent: float = 0.0  # battery level needed at the start (buffer and loss included), before the cap
     capped: bool = False  # the need is more than the battery holds above its minimum
     complete: bool = True  # False: an hour of the window has no consumption forecast, so the need is at least this much

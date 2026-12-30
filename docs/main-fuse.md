@@ -229,6 +229,15 @@ With an older Cable Juice Planner that doesn't tell BattMind the cars' share, th
 that are charging. With several batteries the cars' share counts for each of them, and what they take of it together
 is at most 2 A per phase a minute.
 
+## Together with flexible loads
+
+A [flexible load](flexible-load.md) is not counted unless its **Wait for room under the main fuse** is on. Then it starts only
+when its phases have room, and it is the last to give way when a phase is overloaded: first the batteries' charging, then
+Cable Juice Planner's cars, then the loads. See [Under the main fuse](flexible-load.md#under-the-main-fuse).
+
+For the batteries it means that a start or a raise leaves room for a load that was just started or is paused for a moment. A
+limit a battery already has is not lowered for it: only what the meter shows does that. With no such load, nothing changes.
+
 ## Per inverter
 
 Use `{{ grid_charge_power }}` (W) where *Charge from grid* sets the charge power from the grid. The other actions

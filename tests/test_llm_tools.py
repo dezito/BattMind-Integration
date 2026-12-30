@@ -683,6 +683,25 @@ def test_savings_mark_the_partial_months_and_the_total_names_them() -> None:
     assert "savings_partial" not in result  # the flag is per month: the period's coverage is in period.months
 
 
+def test_savings_against_plain_self_use_are_an_estimate_with_its_days() -> None:
+    coordinator = fake_coordinator({})
+    coordinator.attributes["analysis"] = {"months": [
+        {"month": "2026-11", "savings": 1.0},  # from before the figure existed: unknown, not 0
+        {"month": "2026-12", "savings": 1.0, "saved_self_use": -4.0, "self_use_days": 28, "self_use_missing": 3},
+        {"month": "2027-01", "savings": 1.0, "saved_self_use": 6.504, "self_use_days": 9, "self_use_missing": 0},
+        {"month": "2027-02", "savings": 1.0, "saved_self_use": None, "self_use_days": 0, "self_use_missing": 1},
+    ]}
+    result = llm_tools._savings(coordinator, NOW, "DKK")
+    assert [(row["estimated_saved_vs_self_use"], row["vs_self_use_days"], row["vs_self_use_days_left_out"]) for row in result["months"]] == [
+        (None, None, None), (-4.0, 28, 3), (6.5, 9, 0), (None, 0, 1)]
+    assert result["total_estimated_saved_vs_self_use"] == 2.5
+    assert (result["total_vs_self_use_days"], result["total_vs_self_use_days_left_out"]) == (37, 4)
+    coordinator.attributes["analysis"] = {"months": [{"month": "2026-11", "savings": 1.0}]}
+    unknown = llm_tools._savings(coordinator, NOW, "DKK")
+    assert unknown["total_estimated_saved_vs_self_use"] is None
+    assert unknown["total_vs_self_use_days"] is None and unknown["total_vs_self_use_days_left_out"] is None
+
+
 def test_a_quarter_row_is_not_stretched_by_an_hour_filled_from_history() -> None:
     rows = chart((local(10), 1.0, False), (local(10, 15), 1.0, False), (local(11), 2.0, True))
     assert spans_of(llm_tools.periods_from_rows(rows)) == [("10:00", "10:15"), ("10:15", "10:30"), ("11:00", "12:00")]

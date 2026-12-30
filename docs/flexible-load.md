@@ -31,10 +31,15 @@ save, and the plan is made again.
 | Minimum run time | a run lasts at least this long once it has started (0 to 720 minutes, 0 = no minimum). It protects a device that must not start and stop often |
 | In one go | all the hours in one block: one start per window |
 | Most starts per window | at most this many runs per window (0 to 10, 0 = no limit). Ignored with *In one go* |
-| Power (kW, optional) | the power of the load, e.g. `1.5`: more than 0 and at most 100 kW. Leave it empty when it is not known; 0 is not accepted. It only adds the planned cost and energy sensors (see [Cost and energy](#cost-and-energy)) and does not change the plan |
+| Power (kW, optional) | the power of the load, e.g. `1.5`: more than 0 and at most 100 kW. Leave it empty when it is not known; 0 is not accepted. It only adds the planned cost and energy sensors (see [Cost and energy](#cost-and-energy)) and does not change the plan. [Under the main fuse](#under-the-main-fuse) needs it too |
+| Wait for room under the main fuse | off by default. On: *Run now* turns on only while the phase sensors show room for the load, and a load that runs is paused when the fuse is overloaded (see [Under the main fuse](#under-the-main-fuse)). Needs the power and the phases |
+| The load is on | three phases (the same current on each), or the one phase the load is on. Only used under the main fuse |
+| May be paused when the main fuse is overloaded | on by default. Your automation must turn the device off when *Run now* goes off, or a pause protects nothing. Off for a device that must not be interrupted, e.g. a washing machine: **a run that has started is then not stopped by an overload**. Choose a *Running sensor* for it: otherwise a restart can interrupt the run |
 | Running sensor (optional) | a switch, binary sensor, input boolean or light that is on while the load really runs. The time it is on counts as run time. Without it, the time the binary sensor *Run now* is on counts |
 
-The page refuses a window that is shorter than the run time.
+The page refuses a window that is shorter than the run time. With *Wait for room under the main fuse* on, it also refuses a
+missing power or phase, and a load that could never start: one that needs more current than the main fuse less its margin,
+even with nothing else on.
 
 ## How the plan is made
 
@@ -127,7 +132,19 @@ The binary sensor has these attributes:
 | `mandatory_only` | true while only the part that has to lie in the known prices is planned |
 | `known_until` | the end of the last known price in the window |
 | `resolution_minutes` | empty normally. A number when the plan was made on groups of neighbouring price periods of that many minutes instead of each period on its own (see [How the plan is made](#how-the-plan-is-made)) |
-| `next_change` | when the binary sensor changes next |
+| `next_change` | when the binary sensor changes next (empty while the main fuse keeps the load off) |
+
+Only with *Wait for room under the main fuse* on, it also has these (see [Under the main fuse](#under-the-main-fuse)):
+
+| Attribute | Content |
+|---|---|
+| `fuse_status`, `fuse_reason` | what the main fuse does with the load now, and why |
+| `fuse_since` | since when |
+| `fuse_retry_at` | the end of the shortest pause of a paused load |
+| `fuse_needed` | the free current a start needs on each of its phases (A) |
+| `fuse_held_hours` | how long the load was due and kept off in this window |
+| `fuse_late` | true when it can therefore not finish before the window ends |
+| `fuse_missed_hours` | the run time the last window lacked because of the main fuse (empty when it lacked none) |
 
 ## Cost and energy
 
@@ -173,7 +190,9 @@ All enabled loads of the battery share one section, *Runs and planned cost*. Eac
   `2026-12-20 01:00–04:00`; the end shows its date only when it is another day), the status and reason, the planned window
   and the hours done and planned. The next run's end is the `next_end` attribute of the next-start sensor, from the same run. With a
   power and known prices, the cost of that same run follows the start and end, for example `2026-12-20 01:00–04:00 · 1.20 DKK` (the
-  unit of the prices, two decimals). It is left out when the cost is unknown, never shown as 0.
+  unit of the prices, two decimals). It is left out when the cost is unknown, never shown as 0. A load that waits for room under
+  the main fuse also has the row *Main fuse*: whether it runs, waits or is paused, why, how long it was kept off, when a paused
+  load can start again, and whether it can't finish in time.
 
 Unknown or unavailable values show –. The Read more of the section explains each row and what the Markdown shows. The
 section is only there while an enabled flexible load uses that battery; with none, the group does not show. A load that is
@@ -187,6 +206,8 @@ the plan, written like the other overview sections: a centred block with the hea
 It has one line per enabled load of that battery. While the load runs it says until when (`running now until 16:00`); the
 next run is written as start and end, as on the dashboard, with its cost when it is known (`· 1.20 DKK`); `none planned` means a plan without a run; a load that waits, or
 has no prices yet, shows its status in short (a paused load shows `paused`); `unknown` means its plan is not known (for example no prices or no battery).
+A load that the main fuse keeps off says `Waits for room under the main fuse` or `Paused by the main fuse`, and one that therefore
+can't finish before its window ends says so at the end of its line.
 Without a flexible load the overview has no such section.
 
 The section is written from the entities of the loads on the event loop whenever a load changes, so it does not wait for the
@@ -295,7 +316,8 @@ When the cover closes during a run, the switch goes off and that run ends there 
   last 10 minutes at the most. A restored run counts run time only from when it is seen running again (the running
   sensor on, or without one the binary sensor on). If it is not known whether the start of that run was already
   counted, it is counted again: the number of starts is never too low. The run time is restored before the entities
-  are added, so the binary sensor's first state already shows a restored minimum run time.
+  are added, so the binary sensor's first state already shows a restored minimum run time (a load that waits for room under the
+  main fuse needs more for that, see [No measurement, or no grid](#no-measurement-or-no-grid)).
 - The state of the binary sensor itself is never restored: the plan is made again. The planning switch is kept in the same file, so it survives a restart and a reload, also while the settings are invalid (then only the switch is written, no run time). It is not in a backup: a load set up again after a restore starts with the switch on.
 - **A run is held, not ended, while there is no plan.** If the home battery is missing, not loaded (also while it
   reloads), has no prices yet, or the calculation fails (`reason` on the binary sensor says which), BattMind plans without
@@ -326,11 +348,158 @@ When the cover closes during a run, the switch goes off and that run ends there 
   automation's switch-off is not swallowed by the hold. Choose the running sensor when a switched-off device must count as
   stopped; without one, a run still going when there is no plan is held for up to 10 minutes.
 
+## Under the main fuse
+
+Turn on **Wait for room under the main fuse** for a load, and BattMind keeps it under the [main fuse](main-fuse.md) together
+with the batteries' grid charging and Cable Juice Planner's cars. It is off by default, and a load without it behaves as
+described above and is not counted.
+
+It needs the load's power, the phases it is on, and BattMind's **Main fuse** entry with *Protect the main fuse* on. Without a
+protected main fuse the load follows its plan alone, and `fuse_status` is `inactive` with the reason.
+
+**Only *Run now* is held back.** The prices are the same, and the plan is made as before. While a load is due but kept off, the
+plan is made again as usual, so the run time that is lost is planned later in the window when it still fits, maybe at a higher
+price.
+
+**The pause protects nothing unless your automation also turns the device off when *Run now* goes off.** BattMind only turns the
+binary sensor off. An automation that only turns the device on (as recommended for a washing machine) makes the load wait for
+room, but nothing stops it afterwards: turn *May be paused* off for it, so that BattMind does not count on it.
+
+### When a load may start
+
+- **Room on every phase it is on:** the fuse less the margin, less what the phase sensor shows, less what a battery, a car or
+  another load was just given and does not draw yet. The room must cover the load's current and a fifth more (at least 1 A, at
+  most 3 A) for its start. Example: 2.3 kW on one phase at 230 V is 10 A and needs 12 A. A motor's short start surge is
+  much higher; it lasts less than a second, and is not measured.
+- **At once** when there is room as it becomes due. A load that had to wait, or was paused, starts when the room has lasted for a
+  minute, so it does not follow every kettle. With Cable Juice Planner's grid connection there, every start waits that minute: the
+  cars ask for their current a moment after the same cheap hour begins.
+- **On a reading of the last minute.** An older one starts nothing (`no_measurement`), also while a running load still goes on with
+  it. A sensor that reports every two minutes works, but a start then waits for its next report. Some integrations write a value
+  only when it changes, so a phase that stands still looks old: it counts as measured while another of the three phase sensors of
+  the same device reports a number (one that goes unavailable is no sign of life). Phase sensors without a device in Home Assistant (e.g. from YAML templates) each need a report of
+  their own; a load then waits until the phase moves.
+- **One at a time:** at least 20 seconds between two starts. The load with the least time to spare in its window goes first; a
+  smaller one may pass one that does not fit.
+- **The same room is not given twice.** Until the meter shows a load that was started, its current is kept free (for at most
+  15 minutes; for a load that may not be paused as long as it runs, since nothing would stop it when it draws at last), also from
+  the batteries' starts and raises. When the meter shows it, it is not counted again. A battery's or a car's
+  own sensor and the meter seldom change in the same moment, so a load only counts as shown while they stand still and agree. With
+  a battery that follows the house all the time, or whose sensor reports less than every 20 seconds or so, that can take the whole
+  15 minutes (or the whole run of a load that may not be paused): another load may then wait although there is room.
+
+### When a load is paused
+
+When a phase is above the fuse less the margin:
+
+1. the batteries' charging from the grid gives way first, as it does without the loads,
+2. then Cable Juice Planner's cars,
+3. the flexible loads last: one that has just started, then the smallest one that is enough.
+
+A load is paused at once for the part that the batteries and the cars can't cover, and for all that is left after 20 seconds
+(batteries) and 40 seconds (cars). BattMind does not know what a load takes just then (a warm water heater takes nothing), so when
+the phase is still over 20 seconds after a pause, **every load on it that may be paused is paused**; so they are **at once when a
+phase is above 1.25 times the fuse**. BattMind looks at every report of a phase sensor and every 10 seconds, so with sensors that
+report, all of them are off after **at most 80 seconds**, at no more than 1.25 times the fuse. An overload is only over when the
+phase has been within its limit for **45 seconds without a break**. One that flickers is one overload: all the time it is over counts
+together, and it is over for at most 80 seconds in all before the loads are off. So beside a battery that charges up to the limit, a
+house that goes up and down much and often can pause a load although the battery gives way every time. If that happens often, choose a lower max
+charging power. To this comes the time your automation and the device take. How long this is safe depends on the fuse: a gG fuse of 16 to 63 A carries 1.25 times its current for at least an hour, a circuit breaker is only sure to carry 1.13
+times for that long, and trips earlier the more it is over.
+
+- **A pause lasts at least 10 minutes**, also over a restart. That goes for a phase sensor that drops out for a moment too: one
+  missing reading is a pause of 10 minutes. For 15 minutes from its start, the load's room is kept from the batteries' starts and
+  raises, so the two do not take turns.
+- **A pause is not a stop:** its time does not count as run time, and going on is not a new start. It does break *In one go* and
+  the minimum run time: the fuse comes first.
+- **A load that may not be paused** goes on whatever the phase carries, and `fuse_reason` says `overload`. Its start still waits
+  for room.
+
+### No measurement, or no grid
+
+A phase sensor on the load's phases without a number, in a unit that is no current or power, or without a report for 5
+minutes: nothing starts, and a load that may be paused is paused at once, as the batteries' grid charging stops then. The same
+holds while the *Grid available* sensor of the main fuse says off. A load that may not be paused goes on, with the reason
+shown.
+
+The same goes for the cars: while Cable Juice Planner can't tell what they draw and want (it needs all three phase sensors), nothing
+starts (`no_measurement`), also a load on another phase. What runs is on the meter and goes on, but in an overload the cars are
+not waited for. An older Cable Juice Planner that never tells it is left out, as before.
+
+**Only a *Running sensor* that says on lets a load go on without room.** That goes for every load: after a restart of Home
+Assistant or a reload, when the home battery had no plan for a while, and when *Protect the main fuse* is turned on during a
+run. Without a running sensor, or while it is unknown, nobody can tell whether the load is on (after a power cut its plug may be
+off), so it starts like any other: *Run now* goes off until there is room. If your automation turns the device off with *Run now*,
+**the run is then interrupted, also for a load that may not be paused.** Choose a running sensor for a washing machine to avoid
+it. When the sensor says off later, the run is over, as without the main fuse, and another one starts like any other.
+
+*On* must also be from after *Run now* last went off: the sensor has to report it at least 20 seconds later, since one that is asked
+once a minute still says on for a while after your automation turned the device off. After a restart of Home Assistant with *Run now*
+off, the first state does not count (it may be a restored one), only the next report. A run that was on when Home Assistant stopped,
+and is still inside its minimum run time, goes on when the sensor says on. A sensor that only reports changes gives no such report:
+the load then waits for room.
+
+**After a restart of Home Assistant** a load that may be paused is on again at once, for the rest of its minimum run time, only when
+its *Running sensor* says it is on and its phases have fresh readings within the limit; for one that may not be paused the sensor is
+enough. Otherwise (no running sensor, or the phase
+sensors are not there yet, as they often are not so early) *Run now* goes off and the load starts again when there is room: nobody
+can tell whether its current is already in the reading.
+
+No load starts while its phase sensors are gone, however long that is: `fuse_status` says `waiting` or `paused` with
+`no_measurement`, `fuse_held_hours` grows, and `fuse_late` tells when it can't finish in time.
+
+### What it says
+
+| `fuse_status` | Meaning |
+|---|---|
+| `inactive` | the main fuse does not count for this load: `no_main_fuse`, `protection_off`, or `not_set_up` (its power or phases are missing) |
+| `ready` | the load is not due now |
+| `waiting` | due, but kept off |
+| `running` | due and on. A reason here is a warning for a load that may not be paused |
+| `paused` | it ran and is kept off for at least 10 minutes |
+
+| `fuse_reason` | Meaning |
+|---|---|
+| `no_room` | too little room on one of its phases, or the room has not lasted for a minute yet |
+| `kept_for_car` | there would be room, but it is kept for a car of Cable Juice Planner that asks for current and does not draw it yet |
+| `one_at_a_time` | another load has just started |
+| `too_big` | the load needs more than the fuse less the margin: check the power, the phases and the fuse |
+| `no_measurement` | a phase sensor gives no fresh reading, for a start none of the last minute, or Cable Juice Planner can't tell what its cars draw |
+| `islanded` | the grid is gone |
+| `overload` | the phase was above the fuse less the margin |
+| `error` | the check failed: see the log. Nothing starts, and what may be paused is paused |
+
+### Limits
+
+- It is reactive: a load that comes on by itself is over the fuse until the next reading. Keep a margin, and use phase sensors
+  that report every few seconds. A sensor that goes silent keeps its last value for up to 5 minutes.
+- A waiting load does not take room from a battery that charges or from a car: it can wait for hours while they use it.
+  Then `fuse_late` says that it won't finish in time. Give the load a longer window, or choose a lower max charging power.
+- Room is also kept for a car that asks for current and is stopped, e.g. because there was no room for it: Cable Juice Planner
+  still wants to start it (`kept_for_car`). A car whose power sensor has no fresh number counts twice, with what the meter shows and
+  with all it asks for: give its charger a power sensor that reports.
+- Cable Juice Planner does not know what a load was just given. When a car takes the same room, the car is lowered when the
+  meter shows it. With an older Cable Juice Planner, or without one, only what the meter shows counts. A car that is not behind
+  the phase sensors gets its room kept only as far as Cable Juice Planner tells it.
+- Use the highest power the load takes. A load that may be paused and takes its power late (more than 15 minutes after its start),
+  and any load that takes it in turns (a thermostat), is only counted while the meter shows it.
+- The room of a load that may not be paused can be kept twice for its whole run, with what the meter shows and as kept free: when it
+  was taken over from its *Running sensor*, or when something else in the house went off just as it started. Other loads and the
+  batteries then get less.
+- Another device in the house can be taken for the load: while BattMind waits for the meter to show a load that was started (up to 15
+  minutes, for one that may not be paused as long as it runs), a device that takes about as much for more than 30 seconds, e.g. an oven,
+  looks like it. The load's room is then no longer kept, and a second load can take it when the device goes off. When the first load
+  draws at last, the phase is overloaded until the loads that may be paused are off; two that may not be paused are not stopped.
+- A load on two phases can't be chosen: use three phases with a power that gives the right current on the busiest one
+  (power = current × voltage × 3).
+- A phase sensor without a sign reads an export as an import, so with much solar power a load can wait although there is room.
+
 ## Several loads
 
 Add one entry per load, each with its own prefix. Each load is planned on its own: two loads can choose the same
-cheap periods. BattMind does not check that the loads fit under the main fuse together, and the home battery's plan
-does not know about them beyond the house consumption it measures.
+cheap periods. BattMind only checks that they fit under the main fuse together for the loads with
+[Wait for room under the main fuse](#under-the-main-fuse) on; the others are not counted beyond what the phase sensors
+show. The home battery's plan does not know about the loads beyond the house consumption it measures.
 
 ## Flexible load or cheap hours?
 
@@ -341,6 +510,9 @@ load when a device has to run a number of hours within its own window: it counts
 minimum run time and the number of starts, and uses the price interval of your prices.
 
 ## Troubleshooting
+
+**The plan says run, but the binary sensor is off.** With *Wait for room under the main fuse* on, look at `fuse_status` and
+`fuse_reason` (see [What it says](#what-it-says)).
 
 `status` on the binary sensor:
 
@@ -377,7 +549,8 @@ after the start, before the first calculation, and with invalid settings.
 
 **The binary sensor is off right after a restart.** It comes on again when the plan has been made and says the load
 should run now, which needs the home battery to be loaded and to have made its first calculation (usually within a few
-minutes). Only a restored run that is still inside its minimum run time keeps it on in between.
+minutes). Only a restored run that is still inside its minimum run time keeps it on in between (under the main fuse with conditions of
+its own, see [No measurement, or no grid](#no-measurement-or-no-grid)).
 
 **A battery action gives "is not a BattMind config entry".** The actions of the home battery, e.g.
 `battmind.enforce_planning`, work on home batteries only. A flexible load (like the main fuse) is not one: with its

@@ -90,6 +90,9 @@
     "blocked_solar_charge": {
       "description": "Blokkert solcellelading"
     },
+    "level_target": {
+      "description": "Ladet eller spart til ønsket batterinivå"
+    },
     "storm_warning": {
       "description": "Ladet eller holdt tilbake til et stormvarsel"
     }
@@ -252,7 +255,9 @@
       "heading": "Fleksible laster",
       "running_until": "Kjører nå til {end}",
       "none_planned": "Ingen planlagt",
-      "unknown": "Ukjent"
+      "unknown": "Ukjent",
+      "fuse_waiting": "Venter på plass under hovedsikringen",
+      "fuse_paused": "Pauset av hovedsikringen"
     },
     "set_default_entity_states": {
       "markdown_guide": "Bruk et Markdown-kort med: {{{{ states.sensor.{name}_overview.attributes.overview }}}}",
@@ -372,6 +377,18 @@
       "loading_db": "Laster databasene",
       "loading_history": "Laster ladehistorikk",
       "calc_charging_plan": "Beregner ladeplan"
+    },
+    "level_target": {
+      "active": "Ønsket batterinivå er slått på: minst {level} % innen kl. {time} hver dag.",
+      "limited": "{percent} % er over batteriets høyeste nivå, så det planlegges etter {level} %.",
+      "no_time": "Ønsket batterinivå er slått på, men tidspunktet mangler, så det endrer ingenting.",
+      "no_effect_minimum": "Ønsket batterinivå er slått på, men {level} % er ikke over batteriets laveste nivå, så det endrer ingenting.",
+      "short": "{level} % kan ikke nås innen {time}. Planen kommer så nær som mulig: omtrent {expected} %.",
+      "cost": "Det koster omtrent {cost} {valuta} ekstra frem til {until} sammenlignet med planen uten ønsket nivå. Tap, slitasje, salg og verdien av det som er igjen i batteriet, er regnet med.",
+      "cost_none": "Det koster så godt som ingenting ekstra akkurat nå.",
+      "cost_met": "Planen når nivået av seg selv, så det koster ingenting ekstra.",
+      "cost_unknown": "Det kan ikke beregnes akkurat nå hva det koster ekstra.",
+      "waiting": "{time} har ikke en ekte strømpris ennå, så nivået planlegges ikke den dagen før prisen er kjent."
     },
     "extra_consumption": {
       "none": "Det er ikke satt noe ekstra forbruk.",
@@ -595,6 +612,8 @@
         "sell_before_solar": "Selger før solen fyller batteriet",
         "sell_before_cheap_charge": "Selger før billig lading",
         "storm": "Stormvarsel",
+        "level_target": "Ønsket batterinivå",
+        "level_target_hold": "Spart til ønsket batterinivå",
         "storm_hold": "Holdes til stormvarselet"
       },
       "stopped_by": {
@@ -679,6 +698,7 @@
       "no_data": "Ingen data",
       "no_charging_history": "**Ingen ladehistorikk**",
       "full_charge_due": "Dager siden siste fulle lading",
+      "level_target_keep": "Batteriet må være på minst **{level}%** innen {time}",
       "storm_keep": "Holder minst **{level}%** for stormen fra {time}: forventet forbruk {kwh} kWh pluss en {buffer}% buffer",
       "taper_limited": "Begrenset til {kwh} kWh: batteriet lader saktere når det er nesten fullt",
       "discharge_taper_limited": "Begrenset til {kwh} kWh: batteriet lades ut saktere når det er nesten tomt",
@@ -710,7 +730,7 @@
     "flex_reason_window_too_short": "Vinduet er for kort",
     "flex_reason_error": "Beregningen feilet, se loggen",
     "flex_status_done": "Ferdig",
-    "help_flexible": "En fleksibel last er en enhet som må gå et antall timer i døgnet, men ikke på et fast tidspunkt, f.eks. en basseng-pumpe eller en vannvarmer. Hver har en egen BattMind-oppføring. BattMind planlegger kjøringene i den billigste delen av vinduet du satte, og slår binærsensoren **Kjør nå** på mens lasten bør gå. BattMind bytter aldri enheten: din egen automatisering følger **Kjør nå**.\n\nTrykk på en rad under navnet på lasten, bortsett fra Planlegging, for å åpne entiteten. Trykk på **Planlegging** for å slå planleggingen av eller på. De andre radene åpner entiteten: **Kjør nå**, **Neste start**, **Gjenstående driftstid** og, bare med en effekt i kW, **Planlagt kostnad for de gjenstående kjøringene** og **Planlagt energi for de gjenstående kjøringene**. Uten priser viser planlagt kostnad og energi Ukjent, aldri 0. En rad utelates når entiteten mangler eller er deaktivert.\n\nTeksten under radene viser det radene ikke viser:\n\n* **Neste start**: neste kjøring med start og slutt, for eksempel 2026-12-20 01:00–04:00. Sluttid viser bare dato når det er en annen dag, for eksempel 2026-12-20 23:00–2026-12-21 02:00. – når det ikke finnes en neste kjøring. Med en effekt i kW vises kostnaden for den samme kjøringen også, for eksempel 2026-12-20 01:00–04:00 · 1,20 DKK. Det er en beregning fra prisene, ikke en måling, og den utelates når en pris for kjøringen mangler eller er ukjent.\n* **Status** og **Årsak**: hva planen sier og hvorfor. Ukjente eller utilgjengelige verdier viser –. Under en pause viser status *Pauset*, og neste start, planlagt kostnad og energi er ukjente.\n* **Planlagt vindu** og **Timer gjennomført / planlagt**: vinduet, timene som allerede er kjørt, og timene som fortsatt er planlagt.\n\nPlanen kan endres når nye priser kommer, så kjøringer og kostnad kan flytte seg. Ved skifte til vintertid teller den planlagte kostnaden begge gangene av den gjentatte timen (se docs/flexible-load.md). Denne delen vises bare mens en aktiv fleksibel last bruker dette hjemmebatteriet for prisene sine.\n\n**Planlegging**: bryteren for lasten. På (standard) lar BattMind planlegge kjøringene. Av pauser lasten: ingenting planlegges, en kjøring som er på stopper, og status er *Pauset*. En pause midt i en kjøring avslutter den; når planleggingen er på igjen, er resten en ny start. Det teller mot starterne, og minimumskjøretiden gjelder ikke over pausen. Med *I ett strekk* eller ved den siste tillatte starten kan resten av vinduet derfor ikke kjøre. Bryteren beholdes gjennom omstarter, og en automatisering kan slå den av eller på, for eksempel bare på mens bestemte vilkår gjelder.",
+    "help_flexible": "En fleksibel last er en enhet som må gå et antall timer i døgnet, men ikke på et fast tidspunkt, f.eks. en basseng-pumpe eller en vannvarmer. Hver har en egen BattMind-oppføring. BattMind planlegger kjøringene i den billigste delen av vinduet du satte, og slår binærsensoren **Kjør nå** på mens lasten bør gå. BattMind bytter aldri enheten: din egen automatisering følger **Kjør nå**.\n\nTrykk på en rad under navnet på lasten, bortsett fra Planlegging, for å åpne entiteten. Trykk på **Planlegging** for å slå planleggingen av eller på. De andre radene åpner entiteten: **Kjør nå**, **Neste start**, **Gjenstående driftstid** og, bare med en effekt i kW, **Planlagt kostnad for de gjenstående kjøringene** og **Planlagt energi for de gjenstående kjøringene**. Uten priser viser planlagt kostnad og energi Ukjent, aldri 0. En rad utelates når entiteten mangler eller er deaktivert.\n\nTeksten under radene viser det radene ikke viser:\n\n* **Neste start**: neste kjøring med start og slutt, for eksempel 2026-12-20 01:00–04:00. Sluttid viser bare dato når det er en annen dag, for eksempel 2026-12-20 23:00–2026-12-21 02:00. – når det ikke finnes en neste kjøring. Med en effekt i kW vises kostnaden for den samme kjøringen også, for eksempel 2026-12-20 01:00–04:00 · 1,20 DKK. Det er en beregning fra prisene, ikke en måling, og den utelates når en pris for kjøringen mangler eller er ukjent.\n* **Status** og **Årsak**: hva planen sier og hvorfor. Ukjente eller utilgjengelige verdier viser –. Under en pause viser status *Pauset*, og neste start, planlagt kostnad og energi er ukjente.\n* **Planlagt vindu** og **Timer gjennomført / planlagt**: vinduet, timene som allerede er kjørt, og timene som fortsatt er planlagt.\n* **Hovedsikring**: bare for en last som venter på plass under hovedsikringen (et valg under **Konfigurer** for lasten). Den viser om lasten går, venter eller er pauset og hvorfor, hvor lenge den er holdt tilbake i dette vinduet, og om den derfor ikke rekker å bli ferdig. En last som har ventet, starter når fasene har hatt plass i et minutt. Når sikringen er overbelastet, viker hjemmebatteriet først, så bilene og lasten sist; den pauses da i minst 10 minutter. En last som ikke kan pauses, stoppes ikke av en overbelastning. Velg en driftssensor for den: ellers kan en omstart av Home Assistant avbryte den. Planen lages som før, men tiden lasten holdes tilbake, planlegges senere, kanskje til en høyere pris. BattMind slår bare av «Kjør nå»: automatiseringen din må da også slå av apparatet, ellers beskytter ikke pausen noe. *Ikke aktiv* betyr at lasten går som planlagt, uansett hva hovedsikringen bærer; årsaken står ved siden av.\n\nPlanen kan endres når nye priser kommer, så kjøringer og kostnad kan flytte seg. Ved skifte til vintertid teller den planlagte kostnaden begge gangene av den gjentatte timen (se docs/flexible-load.md). Denne delen vises bare mens en aktiv fleksibel last bruker dette hjemmebatteriet for prisene sine.\n\n**Planlegging**: bryteren for lasten. På (standard) lar BattMind planlegge kjøringene. Av pauser lasten: ingenting planlegges, en kjøring som er på stopper, og status er *Pauset*. En pause midt i en kjøring avslutter den; når planleggingen er på igjen, er resten en ny start. Det teller mot starterne, og minimumskjøretiden gjelder ikke over pausen. Med *I ett strekk* eller ved den siste tillatte starten kan resten av vinduet derfor ikke kjøre. Bryteren beholdes gjennom omstarter, og en automatisering kan slå den av eller på, for eksempel bare på mens bestemte vilkår gjelder.",
     "flex_status_insufficient_window": "Vinduet er for kort",
     "flex_reason_no_starts_left": "Ingen starter igjen i vinduet",
     "flex_label_run_now": "Kjør nå",
@@ -728,6 +748,27 @@
     "flex_reason_waiting_for_prices_constraints": "Venter på priser (begrensninger)",
     "flex_reason_continue_running_block": "Kjøringen som pågår, tar resten",
     "flex_label_planned_cost": "Planlagt kostnad for de gjenstående kjøringene",
+    "flex_label_fuse": "Hovedsikring",
+    "flex_fuse_status_inactive": "Ikke aktiv",
+    "flex_fuse_status_ready": "Skal ikke gå nå",
+    "flex_fuse_status_waiting": "Venter",
+    "flex_fuse_status_running": "Går",
+    "flex_fuse_status_paused": "Pauset",
+    "flex_fuse_reason_no_room": "for lite plass på fasene, eller ikke i et minutt ennå",
+    "flex_fuse_reason_kept_for_car": "plassen holdes av til en bil",
+    "flex_fuse_reason_no_measurement": "en fasesensor gir ingen fersk måling, eller Cable Juice Planner kjenner ikke strømmen til bilene",
+    "flex_fuse_reason_islanded": "strømnettet er borte",
+    "flex_fuse_reason_too_big": "den trenger mer strøm enn hovedsikringen kan gi",
+    "flex_fuse_reason_one_at_a_time": "en annen last har nettopp startet",
+    "flex_fuse_reason_overload": "hovedsikringen var overbelastet",
+    "flex_fuse_reason_error": "kontrollen mislyktes, se loggen",
+    "flex_fuse_reason_no_main_fuse": "ingen hovedsikring er lagt til",
+    "flex_fuse_reason_protection_off": "beskyttelsen av hovedsikringen er av",
+    "flex_fuse_reason_not_set_up": "effekten eller fasene mangler",
+    "flex_fuse_held": "timer holdt tilbake i dette vinduet",
+    "flex_fuse_retry": "kan tidligst starte igjen kl.",
+    "flex_fuse_late": "rekker ikke å bli ferdig før vinduet slutter på grunn av hovedsikringen",
+    "flex_fuse_missed": "timer manglet i forrige vindu på grunn av hovedsikringen",
     "axis_price": "Pris",
     "axis_consumption": "Forbruk",
     "axis_total": "Totalt",
@@ -918,6 +959,7 @@
     "section_profit": "Krav til fortjeneste (alle regler)",
     "section_charging": "Lading: billigste timer",
     "section_charging_other": "Lading: øvrige regler",
+    "section_level_target": "Lading: ønsket batterinivå",
     "section_full_charge": "Lading: full lading",
     "section_discharging": "Utlading",
     "section_selling": "Salg",
@@ -929,6 +971,8 @@
     "help_profit": "Fortjenestegrenser avgjør når batteriet lades ut og når det selger.\n\n* **Min. fortjeneste per kWh**: hver kWh ut av batteriet (brukt i huset eller solgt) må gi minst dette per kWh etter ladetap og slitasje. Lading fra nettet planlegges bare når den utladingen lønner seg.\n* **Min. total fortjeneste**: et salg til nettet må gi minst dette totalt (per time; brukes ikke for lading eller husets eget forbruk).\n* **Min. overskudd kWh for eksport**: minste mengde som selges om gangen.\n* **Utelat salgstimer**: timer (f.eks. 17,18,19) der ingenting selges.\n* **Reserve for huset**: batteriprosenten som beholdes for husets eget forbruk og ikke selges.\n* **Større reserve når prognosen ofte er feil**: når den er på, vokser reserven for huset med hvor langt forbruksprognosen vanligvis har vært feil, for de neste 12 timene med husbruk. Den holder bare tilbake salg: batteriet kjøper aldri strøm for å fylle den, og huset kan alltid bruke energien. What-if-simulatoren og poengsummen bruker bare din egen reserve.",
     "help_charging": "Soloverskudd lader alltid først; lading fra nettet presser aldri ut sol som ville blitt solgt for mindre enn kWh-kostnaden fra nettet.\n\n* **Billigste timer**: fyll batteriet i de billigste timene for dagens forbruk (*fyll opp*: til maks).\n  * **Billige prisperioder**: antall lokale lavprisperioder som finnes per dag.\n  * **Prisøkning for billig periode**: hvor mye prisen kan stige over en periodes laveste pris før perioden slutter.\n  * **Prisøkning for billigste pris**: hvor mye en time kan ligge over døgnets laveste pris og fortsatt kvalifisere for denne regelen.",
     "help_charging_other": "* **Dyreste timer**: lad for de dyreste timene batteriet ikke dekker.\n* **Behov før maksnivå**: lad det lille som mangler før solen fyller batteriet.\n* **Negative priser**: fyll batteriet når lading lønner seg selv om energien aldri brukes.",
+    "warning_level_target": "BattMind finner selv den billigste planen. Denne innstillingen tvinger planen og gjør den normalt dyrere. Bruk den bare hvis du trenger strøm på batteriet til et bestemt tidspunkt.",
+    "help_level_target": "BattMind finner selv den billigste planen. Et ønsket nivå tvinger planen og gjør den normalt dyrere. Planoversikten viser hva det koster ekstra.\n\n* **Ønsket batterinivå**: når den er slått på, er batteriet hver dag på minst det valgte nivået til det valgte tidspunktet. Etterpå brukes batteriet fritt igjen. Når den er slått av, endrer den ingenting.\n* **Ønsket nivå**: nivået i prosent. Er det over batteriets høyeste nivå, brukes det høyeste. Er det ikke over det laveste nivået, eller er det under reserven til huset, endrer det ingenting.\n* **Klar innen**: tidspunktet nivået må være nådd.\n\nNivået nås så billig som mulig: først med solen hvis den er nok, ellers i de billigste timene før tidspunktet. Batteriet kan fortsatt brukes eller selge tidligere på dagen når det lønner seg og nivået likevel nås. Kan nivået ikke nås, kommer planen så nær som mulig, og oversikten viser hva du kan forvente. En dag kommer først med når tidspunktet har en ekte strømpris. What-if regner uten ønsket nivå.",
     "help_full_charge": "* **Anbefalt full lading hver**: noen LFP-batterier trenger en full lading nå og da, så batteristyringen kan kalibrere. Når flere dager enn dette har gått siden batteriet sist nådde maksnivået (minus 1 %), lader BattMind det fra nettet opp mot det nivået i de billigste timene før slutten av i morgen (før slutten av i dag når det er en dag forsinket, også når ingen full lading er registrert og ingen finnes i historikken). Den venter til prisene fram til fristen er kjent, ignorerer *Min. fortjeneste per kWh* og lar solen lade først. Hvis batteriet ikke kan nå dit i tide, sier planen det og dropper ladingen. Med *Dager å planlegge* på 1 planlegges bare en forfalt full lading. 0 = av.\n* **Siste fulle lading**: når batteriet sist nådde maksnivået (minus 1 %); registreres også mens tallet er 0.",
     "help_discharging": "* **Kun fortjeneste**: blokker utlading i timer der batteriets kWh-kostnad (inkl. tap og slitasje) er høyere enn prisen.\n* **Prioriter dyre timer**: spar batteriet til de dyreste timene til det er ladet igjen.\n* **Før solen**: bruk/selg batteriet før solen når det uansett blir fullt av sol og overskuddet selges billig.\n* **Maks. timer gammel kWh**: energi som er eldre enn dette, brukes selv uten fortjeneste, og selges når det lønner seg mer.",
     "help_selling": "* **Maksimer fortjeneste**: selg i de dyreste periodene når det lønner seg mer enn å bruke energien selv.\n* **Selg overskudd-kWh**: selg energien som ikke brukes før batteriet er tomt eller fullt igjen.\n* **Kjøp for å selge**: lad billig fra nettet bare for å selge kWh-ene igjen når det lønner seg etter tap og slitasje.\n* **Bruk midnattsnivå for batteriet**: se bare til midnatt i stedet for hele prognoseperioden.",
@@ -996,6 +1040,18 @@
     "savings_total_estimated": "≈ Et anslag: måneden ble ikke registrert time for time med priser, så tallet regnes ut fra månedens forbruk (uten de ignorerte forbrukerne) til gjennomsnittlig kjøpspris, husets eget solforbruk til samme pris (ingen salg), og batteriets besparelse pluss slitasje.",
     "savings_total_title": "Besparelse per måned: sol og batteri",
     "savings_total_explain": "Hva huset betalte nettet per måned i tre tilfeller, fra timene BattMind registrerte med reelle priser. En kjøpt kWh verdsettes til kjøpsprisen, en solgt til salgsprisen.\n\n* **Uten sol og batteri**: husets forbruk kjøpt fra nettet (husmåleren uten de ignorerte forbrukerne, for eksempel en bil).\n* **Kun sol**: det samme huset med solcellene sine, men uten batteri: solen dekker forbruket først, overskuddet selges.\n* **Sol og batteri**: hva nettregningen faktisk ble, med batteriets lading og utlading.\n* **☀️ Solceller sparer** = uten sol og batteri − bare sol. **🔋 Batteri sparer** = bare sol − sol og batteri: som rene penger, tap inkludert, men slitasje ikke trukket fra, så det er ikke samme tall som **Besparelse** i *Økonomi per måned*, som verdsetter energien etter hva den kostet i batteriet og er etter slitasje. Batteriets besparelse kan være negativ i en måned der det ble ladet fra nettet og energien ikke er brukt ennå. **Spart totalt** = de to sammen = uten sol og batteri − sol og batteri.\n\nOver tabellen: totalt spart for månedene som vises (høyst 13). Nederste rad, **Totalt**, legger sammen hver kolonne for månedene som vises; har en av dem * eller ≈, har summen det også. Søylene viser ☀️ og 🔋 per måned oppå hverandre: en flis for hver viser siste hele måned og endringen fra måneden før, et klikk på en søyle viser begge tallene for den måneden og summen deres, og en stiplet kontur viser samme måned et år tidligere når det finnes.\n\nSol og forbruk nettes per time (per prisintervall), som ellers i BattMind. En måned merket * er en del av måneden: dager fra før dette ble telt, timer som aldri ble registrert, og timer uten reell pris eller med en tapt hus- eller batterisensor, er utelatt, aldri telt som 0. Bare med en sensor for solproduksjon. En ≈ foran et tall er et anslag (se merknaden under tabellen). Søylene tegner også de anslåtte månedene. Som i de andre diagrammene viser en linje snittet, og den beste måneden lyser.",
+    "section_self_use": "Besparelse mot vanlig egenbruk (anslag)",
+    "self_use_intro": "Spart mot vekselretterens egen styring, anslått:",
+    "self_use_cost": "Vanlig egenbruk",
+    "self_use_actual": "Som det ble",
+    "self_use_energy": "Energi igjen",
+    "self_use_saved": "Spart (anslag)",
+    "self_use_days": "Dager talt med",
+    "self_use_left_out": "Utelatte dager",
+    "self_use_missing_intro": "Utelatte dager de siste 30 dagene:",
+    "self_use_no_sun": "solproduksjon kan ha blitt strupet (eksportstopp eller eksportgrense)",
+    "self_use_no_batteries": "flere BattMind-batterier på samme hus",
+    "self_use_explain": "Et anslag over hva BattMind har spart mot vanlig egenbruk, styringen de fleste vekselrettere har selv: soloverskuddet går til batteriet, og batteriet dekker huset, uten lading fra nettet og uten planlagt salg. Etter hver dag regnes dagen gjennom på den måten med det målte forbruket og den målte solen, de reelle prisene og det samme batteriet (størrelse, laveste og høyeste nivå, effekt, tap og slitasje).\n\n* **Vanlig egenbruk**: hva dagen ville ha kostet: nettregningen pluss batteriets slitasje.\n* **Som det ble**: hva dagen kostet, regnet på samme måte.\n* **Energi igjen**: de to batteriene slutter sjelden dagen med like mye energi. Dette er hva forskjellen steg eller falt i verdi i løpet av dagen. En kWh mer i batteriet regnes til dagens gjennomsnittlige kjøpspris minus utladingstapet. Forskjellen føres videre til neste dag, så feil i verdien opphever hverandre over dager på rad. Etter en utelatt dag starter begge batteriene likt igjen, så hver utelatte dag etterlater ett anslag i summen.\n* **Spart (anslag)** = vanlig egenbruk − som det ble + energi igjen. En dag der BattMind gjorde det dårligere enn vanlig egenbruk er negativ, og den teller med i måneden.\n* **Dager talt med** og **Utelatte dager**: en dag utelates når en time, en sensor, en reell pris eller batterinivået mangler, eller når sammenligningen ikke er til å stole på. Den telles aldri som 0. Linjen nederst viser årsakene for de siste 30 dagene.\n\nAlt batteriet gjorde teller med, også det som koster penger med vilje: et stormvarsel, målet for batterinivå, en full lading eller en tid der du styrte batteriet selv.\n\nHva tallet ikke vet: vekselretterens egen modus kan ha et annet laveste nivå eller en annen effekt, eller virke annerledes. Forbruket er kjent per time, så korte topper over batteriets effekt ses ikke. Ignorerte forbrukere (for eksempel en bil) er utelatt, selv om en vekselretter ofte ville dekket dem fra batteriet også. Et batteri som er tomt i beregningen, betaler ikke for standbyforbruket sitt. En dag der solproduksjon kan ha blitt strupet, en dag på 25 timer og et hus med flere BattMind-batterier sammenlignes ikke.",
     "section_rules": "Per regel (12 måneder)",
     "rules_charging": "Lading",
     "rules_discharging": "Utlading",
@@ -1244,6 +1300,8 @@
     "what_if_reason_internal_error": "Simuleringen feilet; se Home Assistant-loggen.",
     "section_storm": "Stormvarsel",
     "help_storm": "BattMind holder batteriet ladet for et stormvarsel fra entiteten du valgte i innstillingene (MeteoAlarm). Bare varsler om vind, snø/is eller tordenvær på eller over valgt nivå teller, og bare varsler som har et starttidspunkt: uten ett planlegges ingenting, og statusen sier det.\n\n* **Stormvarsel**: statusen for varselet. *Kommer* eller *Aktivt* betyr at planen holder et batterinivå for det. Under den: når varselet starter og slutter, nivået batteriet holdes på, forventet husforbruk uten sol og bufferen som legges til for en prognose som er feil (det prognosen bommet med over de siste 30 dagene, minst 20 %). Med *Medregn standbyforbruk i planen* på, er batterisystemets standbyforbruk en del av det forventede forbruket.\n* **Hvor mange timer et stormvarsel uten sluttid dekker**: hvor lenge et varsel telles når det har et starttidspunkt, men ingen sluttid.\n\nNivået som skal holdes, synker time for time etter hvert som stormen fortsetter, og ingenting selges under det. Lading legges i de billigste timene før nivået trengs; hvis batteriet ikke kan nå dit i tide, lades det så høyt det kan. Uten en reservestrømforsyning kan et fullt batteri ikke drive huset under et strømbrudd.",
+    "section_holiday_mode": "Ferimodus",
+    "help_holiday_mode": "Slå på når huset står tomt, f.eks. på ferie. Timene den er på, er ikke vanlig forbruk: de tas for alltid ut av det lærte forbruket, også etter en omstart, slik at prognosen for vanlige dager ikke senkes av dem. Korrigeringen av prognosen for de siste 48 timene følger det lave forbruket mens bryteren er på, så prognosen for ferien synker. Når bryteren er av, tas ferietimene også ut av korrigeringen, slik at de første dagene hjemme starter fra det vanlige lærte forbruket. En ferietime brukes ikke til å vurdere hvor godt prognosen treffer. Kostnader, besparelser og historikk regner fortsatt med feriedagene. Periodene lagres bare så lenge forbruksloggen har dagene deres.\n\nBattMind slår aldri av ferimodusen selv. Når forbruket har vært høyere igjen i omtrent et døgn, eller har ligget nær det normale i tre døgn, viser BattMind bare en reparasjon som foreslår å slå den av.",
     "section_extra_consumption": "Ekstra forbruk",
     "help_extra_consumption": "Si fra til BattMind når huset vil bruke mer enn vanlig, f.eks. en badstue, gjester eller en varmepumpe på høy. Planen legger det til prognosen for forbruket i timene i perioden og lader for det bare der det lønner seg (med pris, tap, slitasje og minimumsfortjeneste tatt med); ellers kjøper huset strømmen fra nettet i perioden. Hvis solprognosen har et overskudd i en time i perioden, bruker det ekstra forbruket det først.\n\n* **Ekstra forbruk (kW)**: en fast ekstra effekt i perioden, f.eks. 5 kW er 5 kWh mer i hver hel time.\n* **Ekstra forbruk (%)**: eller en andel mer enn prognosen, f.eks. 50 %. Å sette den ene setter den andre til 0.\n* **Ekstra forbruk fra / til**: perioden. En verdi uten start starter nå og slutter ved midnatt (i dag); en start uten slutt slutter ved neste midnatt; en start i fortiden blir nå; en slutt uten start starter nå; en slutt før starten flytter starten en time før den (ikke før nå); en slutt i fortiden tømmer perioden.\n* **Nullstill ekstra forbruk**: tømmer perioden. Den tømmes av seg selv når slutten har passert.\n* **Ekstra forbruk** (status): ingen periode, planlagt eller aktiv. Mens en periode er planlagt eller aktiv, vises under den en tabell over gjenstående timer: den normale prognosen, prognosen med det ekstra og hva planen gjør i timen (batteri, nett, lading fra nettet, salg eller sol), og om batteriet brukes i perioden i det hele tatt. Over tabellen står også hvor fullt planen har batteriet når perioden starter, og om det er nok for hele perioden. Til slutt prisforskjellen: hva planen ville kostet hvis den var laget for normalt forbruk, mens det ekstra brukes likevel (bare når optimeringen styrer batteriet). Det er et anslag: BattMind planlegger om hele tiden.\n\nTimene i perioden holdes utenfor forbrukshistorikken, soloverskuddshistorikken og korreksjonen av prognosen, slik at prognosen er normal igjen etterpå. What-if-simulatoren bruker ikke perioden.",
     "section_other_consumers": "Effekt til andre forbrukere",

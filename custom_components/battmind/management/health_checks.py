@@ -13,6 +13,7 @@ no service and switches nothing. Its repairs are:
 - export_stop_not_working: the export stop is on, but the user's power sensor still shows an export above the limit for GRACE (management/export_watch.py): the stop does not work. Information only, and it changes nothing
 - blueprint_automation_lost: the automation made from the BattMind blueprint was switched on, and is now off or deleted
 - plan_not_followed: the battery did not do what the published action asked (engine/analysis/plan_check.py)
+- holiday_forgotten: the holiday mode is still on, but the use of the house looks as if somebody is home (engine/holiday.py)
 - consumption_frozen: the house consumption sensor has shown the same value for FROZEN_AFTER or longer (only that sensor:
   the plan uses it, and a frozen value is not an error the other sensors show). Nothing is deleted or replaced during the
   CONSUMPTION_GRACE after a start.
@@ -49,6 +50,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
 from ..const.settings import EXPORT_STOP_KEY
+from ..engine.holiday import KIND_NORMAL as HOLIDAY_KIND_NORMAL
 from ..prices.spread import is_near_buy
 from ..utils.power import power_unit_known, unique_entity_ids
 from .automation_inputs import blueprint_automation_ids, export_stop_measurements
@@ -60,6 +62,7 @@ from .dependency_checks import (
     ISSUE_ENTITY_UNITS,
     ISSUE_EXPORT_STOP_NOT_WORKING,
     ISSUE_PLAN_NOT_FOLLOWED,
+    ISSUE_HOLIDAY_FORGOTTEN,
     ISSUE_POWER_WITHOUT_UNIT,
     ISSUE_PRICE_UNIT,
     ISSUE_SELL_NEAR_BUY,
@@ -116,6 +119,8 @@ PLAN_MIN_CHECKED_HOURS = 24
 PLAN_MIN_MISMATCHES = 6
 # ... and fewer than this share (percent) of the judged hours may match; above it the battery follows the plan well enough
 PLAN_MAX_MATCH_PERCENT = 80
+# holiday_forgotten: the text (translation key) when the use of the house has never been clearly low
+TEXT_HOLIDAY_NEVER_LOW = "holiday_forgotten_never_low"
 # a sensor in one of these states is not judged: it keeps its previous verdict
 UNJUDGED_STATES = ("unavailable", "unknown")
 # the battery level is read as a percentage; a unit set to anything else is not read the way BattMind needs
@@ -450,9 +455,9 @@ class HealthWatcher:
 
     @callback
     def _action_changed(self, event: Event) -> None:
-        """Only when the plan check was published again: the other attributes change with every calculation."""
+        """Only when the plan check or the holiday check was published again: the other attributes change with every calculation."""
         old, new = event.data.get("old_state"), event.data.get("new_state")
-        if new is not None and (old is None or old.attributes.get("plan_check") != new.attributes.get("plan_check")):
+        if new is not None and (old is None or any(old.attributes.get(key) != new.attributes.get(key) for key in ("plan_check", "holiday_check"))):
             self._schedule()
 
     @callback
@@ -491,6 +496,7 @@ class HealthWatcher:
             ("sell_price_near_buy", self._check_sell_near_buy),
             ("export_stop_not_working", self._check_export_stop),
             ("plan_not_followed", self._check_plan),
+            ("holiday_forgotten", self._check_holiday),
             ("consumption_frozen", self._check_consumption_frozen),
             ("sensors_unavailable", self._check_unavailable),
         )
@@ -897,6 +903,35 @@ class HealthWatcher:
             },
         )
 
+    async def _check_holiday(self) -> None:
+        """holiday_forgotten: judged on holiday_check, published on the action sensor by the engine (engine/holiday.py). It only
+        tells, the switch is never changed. Raised on True, deleted on False (the use is really low again, or no holiday is on);
+        None (cannot tell) and a missing or malformed check keep the repair as it is. A use that has never been clearly low has a
+        text of its own: there is no level and no time it changed."""
+        state = self.hass.states.get(self.action_sensor)
+        if state is None or state.state in UNJUDGED_STATES:
+            return
+        verdict = state.attributes.get("holiday_check")
+        if not isinstance(verdict, dict) or verdict.get("found") not in (True, False):
+            return
+        if not verdict["found"]:
+            self._delete(ISSUE_HOLIDAY_FORGOTTEN)
+            return
+        since = str(verdict["since"]).replace("T", " ")
+        if verdict.get("kind") == HOLIDAY_KIND_NORMAL:
+            self._create(ISSUE_HOLIDAY_FORGOTTEN, {"since": since}, TEXT_HOLIDAY_NEVER_LOW)
+            return
+        self._create(
+            ISSUE_HOLIDAY_FORGOTTEN,
+            {
+                "since": since,
+                "changed": str(verdict["changed"]).replace("T", " "),
+                "level": f"{float(verdict['level']) * 100:.0f} %",
+                "recent": f"{float(verdict['recent']) * 100:.0f} %",
+                "up": str(verdict["up"]),
+            },
+        )
+
     def _action_text(self, action: str) -> str:
         """The name of the action in the language of the entry (texts/<language>.json); the key itself when there is none."""
         return self._text(f"ui.automation_test.action.{action}", action)
@@ -1093,7 +1128,8 @@ class HealthWatcher:
         else:
             self._notifier.report(kind, True, **placeholders)
 
-    def _create(self, issue: str, placeholders: dict[str, str]) -> None:
+    def _create(self, issue: str, placeholders: dict[str, str], text: str | None = None) -> None:
+        """Raise the repair. text: the translation key when it is not the name of the repair."""
         self._push(issue, True, placeholders)
         ir.async_create_issue(
             self.hass,
@@ -1102,7 +1138,7 @@ class HealthWatcher:
             config_entry_id=self.entry.entry_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key=issue,
+            translation_key=text or issue,
             translation_placeholders={"prefix": self.prefix, **placeholders},
         )
 

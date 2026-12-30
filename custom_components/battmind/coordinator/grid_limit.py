@@ -45,6 +45,8 @@ PUBLISH_STEP_W = 200
 HELD_KEEP_HOURS = 3
 # hass.data[DOMAIN]: the shared calculation of the batteries behind the main fuse
 POOL_KEY = "grid_pool"
+# hass.data[DOMAIN]: the flexible loads behind the same fuse (coordinator/flexible_fuse.py), there only while one opted in
+LOADS_KEY = "flexible_fuse"
 SOURCE_SITE = "site"
 # with several batteries, how long a battery's power sensor without a number counts with its last number (see battery())
 POWER_HOLD_SECONDS = 60
@@ -138,6 +140,14 @@ class GridPool:
         else:
             self.evaluate()  # what it was given is free again
 
+    def for_loads(
+        self, fuses: tuple[float, float, float], margin: float, voltage: float, entities: tuple[str, str, str], now_ts: float
+    ) -> tuple[list[Battery], float]:
+        """The batteries as they are now, for the flexible loads behind the fuse (coordinator/flexible_fuse.py), and the clock
+        their times are on."""
+        shared = len(self.limiters) > 1
+        return [limiter.battery(fuses, margin, voltage, entities, now_ts, shared) for limiter in self.limiters], self.clock()
+
     @callback
     def evaluate(self) -> None:
         """Calculate every battery's limit now (see _calculate), then tell the site's entities (coordinator/site.py) that
@@ -164,7 +174,9 @@ class GridPool:
             share = cjp_battery_share(self.hass, site["home_battery_priority"]) or [0.0, 0.0, 0.0]
             shared = len(limiters) > 1
             batteries = [limiter.battery(fuses, margin, voltage, entities, now_ts, shared) for limiter in limiters]
-            results = allocate(batteries, readings, share, self.clock(), ages)
+            # what the flexible loads behind the fuse were just given (None: there are none)
+            reserved = getattr(self.hass.data.get(DOMAIN, {}).get(LOADS_KEY), "reserved", None)
+            results = allocate(batteries, readings, share, self.clock(), ages, reserved)
         except Exception:  # noqa: BLE001
             for limiter in limiters:
                 limiter.publish_error()

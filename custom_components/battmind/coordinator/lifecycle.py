@@ -28,7 +28,7 @@ from ..prices.spread import FLOOR_KR as SPREAD_FLOOR_KR
 from ..utils.cjp import CJP_DOMAIN, cjp_charger_power_entities
 from ..utils.solcast import solcast_endings_for_days
 from ..utils.formatting import load_texts
-from ..management.backup import async_load_backup, async_restore_databases, pending_restores
+from ..management.backup import async_load_backup, async_restore_databases, pending_restores, restored_settings
 from ..management.storage import DB_NAMES, load_legacy_databases
 from .grid_limit import GridChargeLimiter
 
@@ -179,7 +179,7 @@ class CoordinatorLifecycle:
             _LOGGER.error("Could not restore the BattMind backup: %s", err)
             return
         restored = await async_restore_databases(self.storage, backup)
-        self.restore_settings = dict(backup.get("settings") or {})
+        self.restore_settings = restored_settings(backup)
         _LOGGER.info(
             "Restored backup %s: databases %s, %s settings", name, ", ".join(restored) or "none", len(self.restore_settings)
         )
@@ -314,6 +314,9 @@ class CoordinatorLifecycle:
             ]
             self.set_charging_rule(f"📟{t('ui.startup.calc_charging_plan')}")
             # before the first plan, so a new installation plans with its consumption right away
+            # the holiday periods first: the switch may be on since before a restart or a restore, and the backfill must not write
+            # its hours as normal use (engine/holiday.py)
+            await self.async_run_job("sync_holiday_mode")
             await self._async_power_values_backfill()
 
             self._register_triggers()

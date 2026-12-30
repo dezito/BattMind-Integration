@@ -15,7 +15,10 @@
           "contiguous": "D’un seul tenant",
           "max_starts": "Nombre max. de démarrages par fenêtre",
           "running_entity_id": "Capteur de fonctionnement (facultatif)",
-          "power_kw": "Puissance en kW (facultatif)"
+          "power_kw": "Puissance en kW (facultatif)",
+          "fuse_limit": "Attendre de la place sous le fusible principal",
+          "fuse_phases": "La charge est sur",
+          "fuse_pause": "Peut être mise en pause quand le fusible principal est surchargé"
         },
         "data_description": {
           "entity_prefix": "Par exemple pool_pump ou water_heater.",
@@ -28,7 +31,10 @@
           "contiguous": "Faire fonctionner toutes les heures d’un seul tenant.",
           "max_starts": "Nombre maximal de démarrages par fenêtre. 0 = pas de limite.",
           "running_entity_id": "Un interrupteur, un capteur binaire, un booléen d’entrée ou une lumière qui est activé pendant que la charge tourne: le temps où il est activé compte comme durée de fonctionnement. Sans lui, c’est le temps où le capteur binaire Lancer maintenant est activé qui compte.",
-          "power_kw": "La puissance de la charge pendant qu’elle tourne. Avec elle, BattMind affiche le coût et l’énergie prévus des marches restantes. Le plan ne change pas. Laissez vide pour aucune."
+          "power_kw": "La puissance de la charge pendant qu’elle tourne. Avec elle, BattMind affiche le coût et l’énergie prévus des marches restantes. Le plan ne change pas. Laissez vide pour aucune.",
+          "fuse_limit": "Le capteur binaire « Lancer maintenant » ne s’active alors que tant que les capteurs de phase montrent de la place pour la charge, et il indique pourquoi la charge attend. Le plan est fait comme avant, mais le temps où la charge est retenue est planifié plus tard, peut-être à un prix plus élevé. Il faut la puissance, les phases et un fusible principal dans BattMind avec la protection activée; sans fusible principal protégé, la charge tourne comme prévu.",
+          "fuse_phases": "Trois phases (le même courant sur chacune), ou la seule phase où se trouve la charge. Nécessaire pour attendre de la place sous le fusible principal.",
+          "fuse_pause": "Activé: « Lancer maintenant » s’éteint pendant au moins 10 minutes quand le fusible principal est surchargé et que les batteries et les voitures ne cèdent pas assez, ou quand un capteur de phase ne donne pas de mesure. Désactivé, pour un appareil qui ne doit pas être interrompu (un lave-linge): un fonctionnement commencé n’est pas arrêté par une surcharge. Choisissez un capteur de fonctionnement: sinon, un redémarrage de Home Assistant peut l’interrompre. BattMind n’éteint que « Lancer maintenant »: votre automatisation doit alors aussi éteindre l’appareil, sinon la pause ne protège rien."
         }
       },
       "solar_forecast_source": {
@@ -619,6 +625,9 @@
       "invalid_min_run": "Utilisez de 0 à 720 minutes.",
       "invalid_power": "Utilisez une valeur supérieure à 0 et au maximum 100 kW.",
       "power_entities_exist": "Les entités de coût et d’énergie planifiés de ce préfixe existent déjà, venant d’ailleurs. Renommez-les ou supprimez-les d’abord.",
+      "fuse_power_required": "Pour attendre de la place sous le fusible principal, il faut la puissance de la charge.",
+      "fuse_phases_required": "Pour attendre de la place sous le fusible principal, il faut les phases de la charge.",
+      "fuse_too_small": "Pour démarrer, la charge a besoin de plus de courant que le fusible principal ne peut en donner sur ses phases, même sans rien d’autre en marche; elle ne tournerait donc jamais. Vérifiez la puissance et les phases.",
       "invalid_max_starts": "Utilisez de 0 à 10 (0 = pas de limite).",
       "window_too_short": "La fenêtre est plus courte que la durée de fonctionnement.",
       "price_sensor_required": "Choisissez ce capteur. Si vous ne l’avez pas, envoyez à nouveau sans lui pour revenir aux fournisseurs de prix.",
@@ -676,7 +685,10 @@
           "contiguous": "D’un seul tenant",
           "max_starts": "Nombre max. de démarrages par fenêtre",
           "running_entity_id": "Capteur de fonctionnement (facultatif)",
-          "power_kw": "Puissance en kW (facultatif)"
+          "power_kw": "Puissance en kW (facultatif)",
+          "fuse_limit": "Attendre de la place sous le fusible principal",
+          "fuse_phases": "La charge est sur",
+          "fuse_pause": "Peut être mise en pause quand le fusible principal est surchargé"
         },
         "data_description": {
           "name": "Affiché comme nom de l’appareil, par exemple Pompe de piscine.",
@@ -688,7 +700,10 @@
           "contiguous": "Faire fonctionner toutes les heures d’un seul tenant.",
           "max_starts": "Nombre maximal de démarrages par fenêtre. 0 = pas de limite.",
           "running_entity_id": "Un interrupteur, un capteur binaire, un booléen d’entrée ou une lumière qui est activé pendant que la charge tourne: le temps où il est activé compte comme durée de fonctionnement. Sans lui, c’est le temps où le capteur binaire Lancer maintenant est activé qui compte.",
-          "power_kw": "La puissance de la charge pendant qu’elle tourne. Avec elle, BattMind affiche le coût et l’énergie prévus des marches restantes. Le plan ne change pas. Laissez vide pour aucune."
+          "power_kw": "La puissance de la charge pendant qu’elle tourne. Avec elle, BattMind affiche le coût et l’énergie prévus des marches restantes. Le plan ne change pas. Laissez vide pour aucune.",
+          "fuse_limit": "Le capteur binaire « Lancer maintenant » ne s’active alors que tant que les capteurs de phase montrent de la place pour la charge, et il indique pourquoi la charge attend. Le plan est fait comme avant, mais le temps où la charge est retenue est planifié plus tard, peut-être à un prix plus élevé. Il faut la puissance, les phases et un fusible principal dans BattMind avec la protection activée; sans fusible principal protégé, la charge tourne comme prévu.",
+          "fuse_phases": "Trois phases (le même courant sur chacune), ou la seule phase où se trouve la charge. Nécessaire pour attendre de la place sous le fusible principal.",
+          "fuse_pause": "Activé: « Lancer maintenant » s’éteint pendant au moins 10 minutes quand le fusible principal est surchargé et que les batteries et les voitures ne cèdent pas assez, ou quand un capteur de phase ne donne pas de mesure. Désactivé, pour un appareil qui ne doit pas être interrompu (un lave-linge): un fonctionnement commencé n’est pas arrêté par une surcharge. Choisissez un capteur de fonctionnement: sinon, un redémarrage de Home Assistant peut l’interrompre. BattMind n’éteint que « Lancer maintenant »: votre automatisation doit alors aussi éteindre l’appareil, sinon la pause ne protège rien."
         }
       },
       "solar_forecast_source": {
@@ -1305,6 +1320,9 @@
       "invalid_min_run": "Utilisez de 0 à 720 minutes.",
       "invalid_power": "Utilisez une valeur supérieure à 0 et au maximum 100 kW.",
       "power_entities_exist": "Les entités de coût et d’énergie planifiés de ce préfixe existent déjà, venant d’ailleurs. Renommez-les ou supprimez-les d’abord.",
+      "fuse_power_required": "Pour attendre de la place sous le fusible principal, il faut la puissance de la charge.",
+      "fuse_phases_required": "Pour attendre de la place sous le fusible principal, il faut les phases de la charge.",
+      "fuse_too_small": "Pour démarrer, la charge a besoin de plus de courant que le fusible principal ne peut en donner sur ses phases, même sans rien d’autre en marche; elle ne tournerait donc jamais. Vérifiez la puissance et les phases.",
       "invalid_max_starts": "Utilisez de 0 à 10 (0 = pas de limite).",
       "window_too_short": "La fenêtre est plus courte que la durée de fonctionnement.",
       "price_sensor_required": "Choisissez ce capteur. Si vous ne l’avez pas, envoyez à nouveau sans lui pour revenir aux fournisseurs de prix.",
@@ -1743,6 +1761,12 @@
       "flexible_planning": {
         "name": "Planification"
       },
+      "level_target": {
+        "name": "Niveau de batterie souhaité"
+      },
+      "holiday_mode": {
+        "name": "Mode vacances"
+      },
       "export_stop_enabled": {
         "name": "Arrêter l’export aux prix de vente négatifs"
       },
@@ -1873,6 +1897,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Âge max. des kWh dans la batterie domestique"
+      },
+      "level_target_percent": {
+        "name": "Niveau souhaité"
       },
       "full_charge_recommended": {
         "name": "Recharge complète recommandée tous les"
@@ -2095,6 +2122,11 @@
           "on": "Activé",
           "off": "Désactivé"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Prêt avant"
       }
     },
     "datetime": {
@@ -2444,6 +2476,14 @@
     "consumption_frozen": {
       "title": "Le capteur de consommation de la maison affiche toujours la même valeur ({prefix})",
       "description": "BattMind ({prefix}) utilise le capteur de consommation de la maison {entity} pour le plan. Il affiche la même valeur, {value}, depuis {since}. Lorsqu’un capteur de consommation cesse de changer, l’intégration ou l’appareil qui le fournit est généralement bloqué, si bien que le plan utilise une ancienne valeur pour la consommation de la maison.\n\nVérifiez l’intégration ou l’appareil qui fournit ce capteur, et redémarrez-le si besoin. Lancez ensuite *Tester mon automatisation* sur le tableau de bord BattMind pour vérifier que la batterie suit encore le plan.\n\nCette réparation disparaît d’elle-même lorsque le capteur indique une autre valeur. Elle ne modifie rien dans BattMind ni dans vos automatisations: ignorez-la si la valeur est vraiment stable."
+    },
+    "holiday_forgotten": {
+      "title": "Vous semblez être de retour à la maison ({prefix})",
+      "description": "Le mode vacances (`switch.{prefix}_holiday_mode`) est activé depuis {since}, mais la consommation de la maison est plus élevée depuis {changed}. Il semble que quelqu'un soit de retour à la maison.\n\nSi vous êtes chez vous, désactivez le mode vacances : à partir de là, les heures comptent à nouveau comme consommation normale. BattMind ne le désactive jamais lui-même, car des invités ou une longue vague de froid peuvent donner la même image, et une maison vide serait alors apprise comme consommation normale.\n\nComment c'est jugé : la consommation de chaque heure est comparée à la prévision normale de cette heure, et ce qui dépasse la prévision n'est pas compté. Le jour le plus bas des vacances, la maison a consommé {level} de la prévision. Dans les 24 heures avant l'apparition de cette réparation, c'était {recent}, et {up} de ces heures étaient nettement au-dessus de la consommation des vacances au même moment de la journée. La réparation apparaît quand la consommation est devenue nettement plus proche de la normale que du jour le plus bas et que la hausse a duré environ un jour, ou quand elle a été proche de la normale trois jours de suite. Une seule soirée ou une seule recharge de voiture ne suffit pas.\n\nLa réparation disparaît quand le mode vacances est désactivé ou quand la consommation a de nouveau été basse pendant un à deux jours. Les heures sans mesure ou avec une consommation supplémentaire ne sont pas jugées."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "Le mode vacances est activé, mais la consommation semble normale ({prefix})",
+      "description": "Le mode vacances (`switch.{prefix}_holiday_mode`) est activé depuis {since}, mais la consommation de la maison n'a jamais été nettement basse. Chacun des trois jours avant l'apparition de cette réparation, elle était proche de la prévision normale ou au-dessus.\n\nSi vous êtes chez vous, désactivez le mode vacances : à partir de là, les heures comptent à nouveau comme consommation normale. BattMind ne le désactive jamais lui-même. Si la maison est vraiment vide, par exemple parce que le chauffage fonctionne comme d'habitude, vous pouvez ignorer cette réparation.\n\nLa réparation disparaît quand le mode vacances est désactivé ou quand la consommation a été nettement basse pendant une journée entière. Les heures sans mesure ou avec une consommation supplémentaire ne sont pas jugées."
     },
     "plan_not_followed": {
       "title": "La batterie ne suit pas le plan ({prefix})",

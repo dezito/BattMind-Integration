@@ -35,6 +35,7 @@ from custom_components.battmind.const import (
     SENSOR_KEYS,
     SWITCH_SETTINGS,
     TEXT_SETTINGS,
+    TIME_SETTINGS,
     WHAT_IF_NUMBERS,
     WHAT_IF_SWITCHES,
     WHAT_IF_TEXTS,
@@ -241,6 +242,7 @@ async def test_setup_creates_entities(hass: HomeAssistant, loaded_entry) -> None
         *(f"number.{PREFIX}_{key}" for key in NUMBER_SETTINGS),
         *(f"select.{PREFIX}_{key}" for key in SELECT_SETTINGS),
         *(f"text.{PREFIX}_{key}" for key in TEXT_SETTINGS),
+        *(f"time.{PREFIX}_{key}" for key in TIME_SETTINGS),
     ]
     missing = [entity_id for entity_id in expected if ent_reg.async_get(entity_id) is None]
     assert not missing
