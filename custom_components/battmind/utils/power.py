@@ -22,6 +22,8 @@ import datetime
 import math
 from typing import Any, Iterable
 
+from .level_guard import scan_levels
+
 NUM_POINTS = 100
 
 _POWER_FACTORS_TO_W = {
@@ -209,21 +211,47 @@ class WindowCalculator:
             return error_state
         return sum(values) / len(values)
 
-    def last_numeric(self, entity_id: str, not_lost_before: datetime.datetime | None = None):
-        """The last finite number recorded for the entity.
-
-        not_lost_before: the number only counts if the sensor stopped giving numbers at or after this time (the next
-        row after it, e.g. "unavailable"). A level that never changed has an old row but is still the level."""
+    def level_scan(self, entity_id: str, limits):
+        """(levels, state) of level_guard.scan_levels for the buffer of a battery level sensor: the believed level after each
+        row, and the state at the end. Kept until the buffer changes (buffers are replaced by merge_rows, never edited in
+        place, so the same list with the same length and last row is the same buffer)."""
         rows = self.buffers.get(entity_id) or []
+        memo = self.__dict__.setdefault("_level_memo", {})
+        last = rows[-1] if rows else None
+        hit = memo.get((entity_id, limits))
+        # the list itself is kept in the memo, so its id cannot be reused by another buffer
+        if hit is None or hit[0] is not rows or hit[1] != len(rows) or hit[2] != last:
+            hit = (rows, len(rows), last, *scan_levels(rows, limits))
+            memo[(entity_id, limits)] = hit
+        return hit[3], hit[4]
+
+    def last_numeric(self, entity_id: str, not_lost_before: datetime.datetime | None = None, limits=None):
+        """The last finite number recorded for the entity (with limits: the believed battery level, see level_guard).
+
+        not_lost_before: the number only counts if the sensor stopped giving numbers at or after this time (the first row
+        without a number after it, e.g. "unavailable"). A level that never changed has an old row but is still the level."""
+        rows = self.buffers.get(entity_id) or []
+        if limits is not None:
+            _levels, state = self.level_scan(entity_id, limits)
+            if state.value is None:
+                return None
+            base = state.lost_ts if state.lost_ts is not None else state.ts
+            if not_lost_before is not None and base < self._ts(not_lost_before):
+                return None
+            return state.value
+        found = None
         for index in range(len(rows) - 1, -1, -1):
-            ts, value = rows[index]
-            if isinstance(value, (int, float)) and math.isfinite(value):
-                if not_lost_before is not None:
-                    lost_ts = rows[index + 1][0] if index + 1 < len(rows) else ts
-                    if lost_ts < self._ts(not_lost_before):
-                        return None
-                return value
-        return None
+            value = rows[index][1]
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                found = index
+                break
+        if found is None:
+            return None
+        if not_lost_before is not None:
+            lost_ts = rows[found + 1][0] if found + 1 < len(rows) else rows[found][0]
+            if lost_ts < self._ts(not_lost_before):
+                return None
+        return rows[found][1]
 
 
 def merge_rows(existing: list, new_rows: Iterable) -> list:

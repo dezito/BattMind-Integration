@@ -101,9 +101,11 @@ def _set_grid_tariff(hass: HomeAssistant, grid: float) -> None:
     hass.states.async_set(PRICE, "1.2", attributes)
 
 
-def _drop_tariffs(hass: HomeAssistant) -> None:
+def _lose_tariffs(hass: HomeAssistant) -> None:
+    """The tariffs are there but incomplete (Energi Data Service after a failed tariff read): no grid tariff, no additional ones."""
     current = hass.states.get(PRICE)
-    attributes = {key: value for key, value in current.attributes.items() if key != "tariffs"}
+    attributes = dict(current.attributes)
+    attributes["tariffs"] = {"additional_tariffs": {}, "tariffs": {}}
     hass.states.async_set(PRICE, "1.2", attributes)
 
 
@@ -438,9 +440,12 @@ async def test_a_tariff_change_that_changes_the_sell_price_leads_to_one_plan(has
     assert len(plans) == 1
 
 
-async def test_tariffs_that_go_missing_while_the_check_waits_for_the_lock_are_not_stored(hass: HomeAssistant, loaded_entry, monkeypatch) -> None:
-    """The check is due with the tariffs there; they go missing while it waits for the job lock. Usable is asked again under the
-    lock, so the snapshot taken then (without tariffs) is neither judged nor stored, and nothing is planned."""
+async def test_tariffs_that_go_incomplete_while_the_check_waits_for_the_lock_are_judged_not_refused(
+    hass: HomeAssistant, loaded_entry, monkeypatch
+) -> None:
+    """The check is due with the tariffs there; they go incomplete while it waits for the job lock. The snapshot taken under the lock
+    is judged, not refused (usable() no longer stops a check for a lost tariff). The prices of the hours that were stored with their
+    tariffs are kept (prices/energidataservice.py), so this read changes nothing and makes no plan."""
     coordinator = loaded_entry.runtime_data
     tomorrow = _today() + datetime.timedelta(days=1)
     monkeypatch.setattr(coordinator, "_start_price_update", lambda: None)
@@ -449,18 +454,29 @@ async def test_tariffs_that_go_missing_while_the_check_waits_for_the_lock_are_no
     await hass.async_block_till_done(wait_background_tasks=True)
     before = _engine_state(coordinator)
     plans = _count_plans(coordinator, monkeypatch)
+    checks = _count_checks(coordinator, monkeypatch)
 
     await coordinator._job_lock.acquire()
     _set_prices(hass, price_rows(_today(), 1.0), price_rows(tomorrow, 0.5))  # a change: the check is due
-    # the interval since the last check has to pass first: the check fires while the tariffs are there, and waits for the lock
+    # the interval since the last check has to pass first: the check fires while the tariffs are complete, and waits for the lock
     await async_advance(hass, PRICE_CHECK_MIN_INTERVAL_SECONDS + PRICE_CHECK_DEBOUNCE_SECONDS + 1)
-    _drop_tariffs(hass)  # the tariffs go missing meanwhile
+    _lose_tariffs(hass)  # the tariffs go incomplete meanwhile, and the forecast days lose them too (0.3 + 0.1 + 0.05 + 0.9)
+    current = dict(hass.states.get(PRICE).attributes)
+    current["forecast"] = [{**row, "price": row["price"] - 1.35} for row in current["forecast"]]
+    hass.states.async_set(PRICE, "1.2", current)
     await asyncio.sleep(0.05)
     coordinator._job_lock.release()
     await hass.async_block_till_done(wait_background_tasks=True)
 
-    assert _engine_state(coordinator) == before
+    assert len(checks) == 1  # judged once, under the lock
+    # the hours that a good read gave keep the price they were made with: tomorrow's 18:00 (2.48, made with its tariffs) and today's
+    # 03:00 (as before); the lost read has no tariffs, so it changes no kept hour
     assert plans == []
+    prices = coordinator.price_provider.get_buy_prices()
+    tomorrow_18 = datetime.datetime.combine(tomorrow, datetime.time(18))
+    assert prices[tomorrow_18] == pytest.approx(2.48, abs=0.011)
+    today_3 = datetime.datetime.combine(_today(), datetime.time(3))
+    assert prices[today_3] == before[0][0][today_3]
 
 
 async def test_a_sell_sensor_without_a_state_at_the_last_read_is_stored_and_planned_without_an_error(

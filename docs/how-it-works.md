@@ -18,8 +18,7 @@ or the planned prices have: partial data is kept out. When the stored prices dif
 At most one check runs every 5 minutes, counted from the end of the previous check, and that includes a check that found nothing: prices
 that arrive within 5 minutes after a harmless check are checked when the 5 minutes are over, so they can wait up to 5 minutes. A tick of
 the current hour alone does nothing, and an unrelated attribute gives no plan. While a price sensor that gave prices at the last stored
-read is unavailable, a selected tariff has no number, or a tariff that the sell prices were read from has gone missing or broken,
-nothing is checked; the scheduled reads work as before. A price sensor that gave no prices at the last read (a dead backup, say) does
+read is unavailable or a selected tariff has no number, nothing is checked; the scheduled reads work as before (an Energi Data Service read without its tariffs is checked, see Prices). A price sensor that gave no prices at the last read (a dead backup, say) does
 not stop the others.
 Missing or unavailable prices never trigger a plan, and the price change check does not read a price sensor that is unavailable (the scheduled read is unchanged). Every provider takes its
 prices from Home Assistant sensors, so every provider benefits; BattMind makes no request of its own.
@@ -220,6 +219,35 @@ In an hour with solar surplus the sun covers the house, so the battery isn't pla
 Buy and sell prices per hour (or per 15 minutes) from Energi Data Service, Strømligning, Energy Price
 Forecast and/or a spot forecast integration, incl. tariffs and sell fee (what you buy is valued less the *Refund*). Energy Price Forecast has no tariffs in its prices: the sell price is
 the price of its sell sensor (the wholesale price, required: the retail price is higher than what a sale pays) less the sell fee.
+
+**Energi Data Service without its tariffs.** When Energi Data Service cannot fetch its tariffs, its prices come without them, and while
+it is fetching, the tariffs can look complete although the prices lack them. BattMind therefore compares today's and tomorrow's prices
+with the last good ones it has:
+
+- An hour that already has a good price keeps it.
+- Other hours get the missing tariffs from the last complete read, for up to 31 days. Such a price is marked `:corrected`. It is used for
+  the plan and the export stop, but it is never stored as a published price.
+- Without a good price or known tariffs, the hour has no price from Energi Data Service. The price history or another provider fills it.
+- When the tariffs are back, the new prices are used at once.
+
+How the read is judged:
+
+- No grid tariffs shown: Energi Data Service has added no tariffs at all.
+- Otherwise the prices lack the grid tariff, the additional tariffs or both when the difference to the good prices is that amount in at
+  least 4 hours and three quarters of the hours compared. The tolerance follows the decimals you chose in Energi Data Service.
+- Grid tariffs shown, additional tariffs missing and too few good prices to compare with: only the hours with a good price have one.
+- Tariffs that look complete while the prices lack them for more than 24 hours: the prices are taken as they are.
+- No tariffs shown at all (turned off in Energi Data Service): the prices are taken as they are.
+
+A separate sell sensor is judged on its own. The good prices and the last tariffs are kept over a restart, and the start and the end of
+such a period are logged.
+
+Limits:
+
+- On a day when the tariffs change (1 January, for example), a fetch that fails can go unnoticed, because the new prices are compared with
+  the old tariffs. The too low prices are then used until the tariffs are back.
+- An own cost template in Energi Data Service that uses the tariffs can hide the difference in the same way.
+- Home Assistant's history keeps the sensor's own prices without the tariffs. The what-if and the analysis are less accurate for those hours.
 
 **Spot forecast integrations** (Spot Forecast, Elprisprognos, Wattcast) give a wholesale price: the buy price is the spot price ×
 (1 + VAT) + surcharge, both from the fee page with no default (without them there are no prices), and the sell price is the
@@ -494,3 +522,22 @@ What each action should make the inverter do is described under [Actions](action
   the house use the stored energy too. After 3 failures in a row the integration is reloaded.
 - **The battery level is lost** (no number for 2 hours): the plan counts on 100 %, and nothing is sold from the
   battery.
+- **The battery level is not possible:** a reading the battery cannot have reached is not believed. The rules, in order:
+  - A reading up to 2 points outside 0–100 % is set to 0 or 100 %. Further out is no level at all.
+  - An exact 0 % reading from a believed level above 5 % is held, whatever the time since that level, the power and the
+    battery size. A battery does not empty in the time a sensor takes to report.
+  - After a believed 0 % any reading is believed at once, so a real recovery is followed straight away.
+  - Any other reading is believed when the battery size and its maximum charge or discharge power allow the change since the
+    believed level's row, or since the level was lost when a gap came between. The allowance has a margin of 20 %, 2 points and
+    15 minutes for a sensor's lag. A slow sensor is judged by what the battery could do between its readings.
+  - BattMind waits until the sensor has shown the new level for 10 minutes in total; time without a reading does not count.
+    The count goes on over all held readings, whatever their values, except that a change between exact 0 % and any other
+    level starts it again. A real level that keeps moving is therefore believed at the latest after 10 minutes, and a flapping
+    0 % and other value keeps the last believed level until it settles.
+  - If the last believed level was lost more than 2 hours ago, a held reading counts as no level, so a sale does not rest on it.
+
+  While a reading is held, the plan uses the last believed level, and the battery level measurement shows no number, as for a
+  lost sensor. The plan follows the level at the next planning run after the 10 minutes (the default interval is 5 minutes,
+  up to 30); nothing extra is scheduled at the end of the hold.
+
+  During a hold the automation test does not start: its level step is not tested until the level is believed.

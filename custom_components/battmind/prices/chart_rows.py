@@ -47,9 +47,9 @@ def price_chart_rows(
 
     These are the prices the plan is made on, real and forecast in one list. A period without a buy price in its hour is not drawn
     (the plan does not buy there). sell is None in a period without a sell price (the plan has none either: a sell price from the price
-    history is one, and is drawn). forecast is True when the buy price of the period is not a real one (a forecast, the price history or
-    the offline prices), after the planner's own source texts ("<provider>:real" is the only real one); a price without a source text
-    is not claimed to be a forecast.
+    history is one, and is drawn). forecast is True when the buy price of the period is a forecast ("<provider>:forecast"), or not a
+    live price: the price history ("database") and the offline prices ("offline"). A corrected price ("<provider>:corrected", made with
+    kept tariffs) is drawn as a real one; a price without a source text is not claimed to be a forecast.
     """
     first = _naive(first)
     end = first + datetime.timedelta(days=days)
@@ -67,7 +67,7 @@ def price_chart_rows(
                 "time": timestamp.isoformat(),
                 "buy": round(buy.prices[buy_key], decimals),
                 "sell": None if sell_key is None else round(sell.prices[sell_key], decimals),
-                "forecast": buy_key in sources and not sources[buy_key].endswith(":real"),
+                "forecast": buy_key in sources and (sources[buy_key].endswith(":forecast") or sources[buy_key] in ("database", "offline")),
             }
         )
     return rows

@@ -9,8 +9,10 @@ nothing is judged twice and nothing is stored that was not judged.
 
 At most one check runs at a time, and at most one per PRICE_CHECK_MIN_INTERVAL_SECONDS: the first change after a quiet time runs
 after the debounce, a change during a check or inside the interval runs when the interval is over (the last change is never lost).
-No check runs while a price sensor that gave prices at the last stored read is unavailable, or a tariff is missing (a sensor that
-gave no prices then does not count), and a check that gives the same entity snapshot as the last one judged is not repeated.
+No check runs while a price sensor that gave prices at the last stored read is unavailable, or a selected tariff sensor is unknown (a
+sensor that gave no prices then does not count), and a check that gives the same entity snapshot as the last one judged is not
+repeated. A read of Energi Data Service that lacks tariffs is not refused here: it is completed with the last known tariffs, or its
+hours are left out, in the read itself (prices/energidataservice.py), and judge() stores it only when no hour is lost.
 
 Accepted: at midnight the forecast adder moves by one day, so the prices change and one extra plan can follow. The cron plans
 every few minutes anyway (the cron interval setting, 1 to 30 minutes), so this costs one extra run a day.

@@ -424,7 +424,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         ])
 
         # the level the plan's battery level starts from, as measured now (for the AI tools, llm_tools.py): percent None when the
-        # sensor shows no number; the plan then starts from the fail-safe level, which is no measurement
+        # sensor shows no number; the plan then starts from the fail-safe level, which is no measurement. While a reading is held
+        # (the battery cannot have reached it) it is no measurement either: the plan starts from the believed level instead
         measured = self.get_battery_level_or_none(stale_ok=False)
         measured_at = self.now()
         if self._snap is not None and self._snap.tz is not None:

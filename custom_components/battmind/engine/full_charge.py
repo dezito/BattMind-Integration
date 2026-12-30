@@ -5,8 +5,9 @@ full at powerwall_battery_level_max - FULL_CHARGE_MARGIN; the moment it gets the
 analysis_db["full_charge"]["last"] (timezone aware, also while the number is 0) and published as
 sensor.<prefix>_last_full_charge.
 
-Detection reads the real battery level only: every finite row of the battery level buffer since the previous check and
-the current state, never the 100 % fail-safe of get_battery_level(). A short peak between two jobs is found in the buffer
+Detection reads the real battery level only: every row of the battery level buffer since the previous check that has a
+believed level (utils/level_guard.py: a held reading counts as the level it was held at) and the current guarded level,
+never the 100 % fail-safe of get_battery_level(). A short peak between two jobs is found in the buffer
 rows. There is no hold time: the plan often discharges right after the maximum, so only reaching it counts. Without a
 stored time the buffer (HISTORY_BUFFER_HOURS, the battery level has no long-term statistics) is the lookback; nothing
 found means due, never "just charged". After a restart the first sample only sets where the battery is when a time is
@@ -24,10 +25,9 @@ from __future__ import annotations
 
 import datetime
 import logging
-import math
 
 from ..const import FULL_CHARGE_MARGIN
-from ..utils.helpers import days_between, float_or_none, reset_time_to_hour, start_of_day
+from ..utils.helpers import days_between, reset_time_to_hour, start_of_day
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,11 +36,6 @@ FULL_CHARGE_DB_KEY = "full_charge"
 FULL_CHARGE_OFF = {"days": 0.0, "last": None, "elapsed_days": None, "due": False, "overdue": False, "deadline": None, "active": False}
 # seconds a stored last full charge may be after now (a job's time and the buffer rows) before it counts as wrong
 FULL_CHARGE_FUTURE_TOLERANCE = 300.0
-
-
-def _finite(value) -> float | None:
-    number = float_or_none(value)
-    return number if number is not None and math.isfinite(number) else None
 
 
 class FullCharge:
@@ -110,11 +105,15 @@ class FullCharge:
         threshold = self.full_charge_level() - 1e-9
         now_ts = self._full_charge_now().timestamp()
         since = getattr(self, "_full_charge_scanned", None)
+        # the believed levels of the history (a reading the battery cannot have reached is not believed, so a false 100 or 150
+        # never registers a full charge) and the current level: none while a reading is held or the sensor has no number
+        rows = self._wc.buffers.get(entity_id) or []
+        levels = self._wc.level_scan(entity_id, self.level_limits())[0] if rows else []
         observations = [
-            (float(ts), value) for ts, value in self._snap.buffers.get(entity_id) or []
-            if (since is None or ts > since) and ts <= now_ts and _finite(value) is not None
+            (float(ts), level) for (ts, _raw), level in zip(rows, levels)
+            if level is not None and (since is None or ts > since) and ts <= now_ts
         ]
-        current = _finite(self.entity_state(entity_id))  # the real state: an unavailable sensor is no full battery
+        current = self.get_battery_level_or_none(stale_ok=False)
         if current is not None:
             observations.append((now_ts, current))
         reached_at = None

@@ -160,6 +160,9 @@ class BasePriceProvider:
         self.buy_forecast_prices: dict = {}
         self.sell_real_prices: dict = {}
         self.sell_forecast_prices: dict = {}
+        # real-day hours whose price a read completed with the tariffs it lacked ("<provider>:corrected", not a real price)
+        self.buy_corrected_prices: dict = {}
+        self.sell_corrected_prices: dict = {}
 
     def update(self, price_data: dict, now: datetime.datetime, tz: datetime.tzinfo | None = None) -> None:
         """Recalculate all prices. On error the previous prices are kept.
@@ -173,8 +176,10 @@ class BasePriceProvider:
         buy_forecast = self._load_buy_forecast_prices()
         sell_real = {ts: self.calculate_sell_price(ts, p) for ts, p in self._load_sell_real_prices().items()}
         sell_forecast = {ts: self.calculate_sell_price(ts, p) for ts, p in self._load_sell_forecast_prices().items()}
-        self.buy_real_prices, self.buy_forecast_prices = buy_real, buy_forecast
-        self.sell_real_prices, self.sell_forecast_prices = sell_real, sell_forecast
+        buy_corrected = self._load_buy_corrected_prices()
+        sell_corrected = {ts: self.calculate_sell_price(ts, p) for ts, p in self._load_sell_corrected_prices().items()}
+        self.buy_real_prices, self.buy_forecast_prices, self.buy_corrected_prices = buy_real, buy_forecast, buy_corrected
+        self.sell_real_prices, self.sell_forecast_prices, self.sell_corrected_prices = sell_real, sell_forecast, sell_corrected
 
     def _attr(self, entity_id: str) -> dict:
         if not entity_id or entity_id not in self.attributes:
@@ -233,11 +238,6 @@ class BasePriceProvider:
         """The tariffs included in the sell price."""
         return dict(_ZERO_TARIFFS)
 
-    def tariffs_lost(self, get_state: GetState) -> bool:
-        """True when a tariff attribute the sell prices were read from has gone missing or broken since the last update
-        (the scheduled read then makes the sell prices from zero tariffs; the price change trigger waits for it to come back)."""
-        return False
-
     def get_sell_costs(self, timestamp: datetime.datetime) -> dict | None:
         """Net and system tariff paid when selling, None = those of get_tariffs()."""
         return None
@@ -252,6 +252,12 @@ class BasePriceProvider:
         raise NotImplementedError
 
     def _load_sell_forecast_prices(self) -> dict:
+        return {}
+
+    def _load_buy_corrected_prices(self) -> dict:
+        return {}
+
+    def _load_sell_corrected_prices(self) -> dict:
         return {}
 
 
@@ -364,22 +370,44 @@ class CombinedPriceProvider:
         return bool(entity_id) and entity_id in {self.entity_ids.get(key) for key in TARIFF_STATE_KEYS}
 
     def usable(self, get_state: GetState) -> bool:
-        """Every price entity that gave prices at the last stored read has a state, no selected tariff is unknown, and no tariff the
-        sell prices need has gone missing or broken since the last stored read: the prices can be read without partial data (the
-        price change trigger checks only then). An entity that gave no prices at the last read does not count."""
+        """Every price entity that gave prices at the last stored read has a state, and no selected tariff is unknown: the prices can
+        be read without partial data (the price change trigger checks only then). An entity that gave no prices at the last read
+        does not count. A tariff that went missing from Energi Data Service does not block: its prices are then completed or left
+        out in the read itself (prices/energidataservice.py), and the check judges the result (a lost hour is not stored)."""
         for entity_id in self.price_entity_ids():
             if entity_id in self.unavailable:
                 continue  # it gave no price at the last stored read (a dead backup sensor): it does not block the others
             state = get_state(entity_id)
             if state is None or getattr(state, "state", None) in ("unavailable", "unknown"):
                 return False  # a sensor that gave prices at the last read has become worse
-        if self.tariffs_lost(get_state):
-            return False
         return not self.has_unknown_tariff(get_state)
 
-    def tariffs_lost(self, get_state: GetState) -> bool:
-        """True when a tariff the sell prices were read from has gone missing or broken since the last update (see the providers)."""
-        return any(provider.tariffs_lost(get_state) for provider in self.providers)
+    def tariff_memory_for_store(self) -> dict | None:
+        """The tariffs Energi Data Service last read completely, for the price database (None when there are none)."""
+        for provider in self.providers:
+            if hasattr(provider, "tariff_memory_for_store"):
+                memory = provider.tariff_memory_for_store()
+                if memory is not None:
+                    return memory
+        return None
+
+    def load_tariff_memory(self, data) -> None:
+        """Give the providers the tariffs stored in the price database (see tariff_memory_for_store)."""
+        for provider in self.providers:
+            if hasattr(provider, "load_tariff_memory"):
+                provider.load_tariff_memory(data)
+
+    def kept_prices_for_store(self) -> dict:
+        """The kept prices of Energi Data Service (today and tomorrow) for the price database."""
+        for provider in self.providers:
+            if hasattr(provider, "kept_prices_for_store"):
+                return provider.kept_prices_for_store()
+        return {}
+
+    def load_kept_prices(self, data) -> None:
+        for provider in self.providers:
+            if hasattr(provider, "load_kept_prices"):
+                provider.load_kept_prices(data)
 
     def price_unit_divisors(self, get_state: GetState) -> dict[str, float | None]:
         """{entity_id: divisor} of the Energy Price Forecast, Energi Data Service, EPEX Spot, GE-Spot and Nord Pool sensors whose recorded history (the statistics
@@ -482,24 +510,27 @@ class CombinedPriceProvider:
         for provider in self.providers:
             entries: dict = {}
             real_starts: set = set()
-            for label in ("forecast", "real"):
-                for timestamp, price in getattr(provider, f"{kind}_{label}_prices").items():
+            corrected_starts: set = set()
+            for label in ("forecast", "real", "corrected"):
+                for timestamp, price in getattr(provider, f"{kind}_{label}_prices", {}).items():
                     if label == "real" and not is_number(price) and is_number(entries.get(timestamp)):
                         continue  # a real price that is no number leaves the provider's forecast for it, as before
                     entries[timestamp] = price
                     if label == "real":
                         real_starts.add(timestamp)
+                    if label == "corrected":
+                        corrected_starts.add(timestamp)
             try:
-                layers.append((provider, provider_intervals(entries), real_starts))
+                layers.append((provider, provider_intervals(entries), real_starts, corrected_starts))
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Can't read the %s prices of %s: %s %s", kind, provider.source_name, err, type(err))
-        grid = common_interval_minutes(end - start for _provider, intervals, _real in layers for start, end, _price in intervals)
+        grid = common_interval_minutes(end - start for _provider, intervals, _real, _corrected in layers for start, end, _price in intervals)
         for want_real in (True, False):
-            label = "real" if want_real else "forecast"
-            for provider, intervals, real_starts in layers:
+            for provider, intervals, real_starts, corrected_starts in layers:
                 for start, end, price in intervals:
                     if (start in real_starts) != want_real:
                         continue
+                    label = "real" if want_real else ("corrected" if start in corrected_starts else "forecast")
                     if not is_number(price):
                         # e.g. NaN from a broken tariff: no price is better than one that makes the plan NaN. The slots are
                         # filled from the price history (or the next provider), never invented

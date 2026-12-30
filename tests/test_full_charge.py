@@ -260,6 +260,59 @@ def test_a_battery_level_that_is_no_number_never_registers_a_full_charge(state: 
     assert engine.last_full_charge() is None
 
 
+@pytest.mark.parametrize("reading", ["100", "150"])
+def test_a_false_100_or_150_reading_the_battery_cannot_have_reached_never_registers_a_full_charge(reading: str) -> None:
+    """A level the battery cannot have reached (50 % a minute before, 100 or 150 now) is held: no full charge (level_guard)."""
+    # started two hours earlier: the startup job sets the scan cursor, and rows at the cursor itself are not scanned again
+    engine = started_engine(NOW - datetime.timedelta(hours=2), 50)
+    snap = snapshot(NOW, reading, {})
+    snap.buffers = {"sensor.battery_level": [(_ts(NOW - datetime.timedelta(minutes=1)), 50.0), (_ts(NOW), float(reading))]}
+    _run(engine, snap, engine.charge_if_needed, True)
+    _run(engine, snap, engine.hour_end, NOW.replace(minute=0))
+    assert engine.last_full_charge() is None
+
+
+def test_a_false_100_or_150_only_in_the_buffer_never_registers_while_the_live_state_is_back_at_50() -> None:
+    """The live state is 50 % again: the false reading exists only in the history. The buffer path must hold it too."""
+    engine = started_engine(NOW - datetime.timedelta(hours=2), 50)
+    for false_reading in (100.0, 150.0):
+        snap = snapshot(NOW, "50", {})
+        snap.buffers = {"sensor.battery_level": [(_ts(NOW - datetime.timedelta(minutes=2)), 50.0),
+                                                 (_ts(NOW - datetime.timedelta(minutes=1)), false_reading),
+                                                 (_ts(NOW), 50.0)]}
+        _run(engine, snap, engine.charge_if_needed, True)
+        _run(engine, snap, engine.hour_end, NOW.replace(minute=0))
+        assert engine.last_full_charge() is None, false_reading
+
+
+def test_a_real_full_charge_in_the_buffer_is_registered_at_the_time_it_was_reached() -> None:
+    engine = started_engine(NOW - datetime.timedelta(hours=2), 50)
+    snap = snapshot(NOW, "100", {})
+    snap.buffers = {"sensor.battery_level": [(_ts(NOW - datetime.timedelta(minutes=30)), 80.0),
+                                             (_ts(NOW - datetime.timedelta(minutes=15)), 90.0),
+                                             (_ts(NOW - datetime.timedelta(minutes=10)), 95.0),
+                                             (_ts(NOW - datetime.timedelta(minutes=5)), 100.0)]}
+    _run(engine, snap, engine.charge_if_needed, True)
+    _run(engine, snap, engine.hour_end, NOW.replace(minute=0))
+    assert engine.last_full_charge() == _aware(NOW - datetime.timedelta(minutes=5))
+
+
+def test_a_held_100_that_stays_is_registered_after_the_hold_and_not_during_it() -> None:
+    engine = started_engine(NOW - datetime.timedelta(hours=2), 50)
+    rows = [(_ts(NOW - datetime.timedelta(minutes=30)), 50.0), (_ts(NOW - datetime.timedelta(minutes=10)), 100.0)]  # 50 points in 20 min: held
+    # 5 minutes into the hold (shown for 5 minutes): not full yet
+    snap = snapshot(NOW - datetime.timedelta(minutes=5), "100", {})
+    snap.buffers = {"sensor.battery_level": rows}
+    _run(engine, snap, engine.charge_if_needed, True)
+    assert engine.last_full_charge() is None
+    # 10 minutes shown: believed, so the full charge is registered at this job
+    snap = snapshot(NOW, "100", {})
+    snap.buffers = {"sensor.battery_level": rows}
+    _run(engine, snap, engine.charge_if_needed, True)
+    _run(engine, snap, engine.hour_end, NOW.replace(minute=0))
+    assert engine.last_full_charge() == _aware(NOW)
+
+
 def test_a_short_peak_between_two_jobs_is_found_in_the_buffer() -> None:
     engine = started_engine(NOW, 50)
     peak = NOW + datetime.timedelta(minutes=2)

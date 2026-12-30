@@ -71,6 +71,10 @@ using it now wouldn't pay for what it cost. The reason is in the plan (⏳ or �
 - In the first days the consumption and solar history is thin. Without long-term statistics for the house
   consumption (`state_class: measurement`) the consumption history starts from the installation. See
   [Forecast accuracy](dashboard-analysis.md#forecast-accuracy) after a week.
+- **The battery level shows 0 % or another number the battery cannot have reached** (for example after the inverter
+  integration reconnects): BattMind keeps the last believed level until the sensor has shown the new level for 10 minutes in
+  total; time without a reading does not count. A reading more than 2 points outside 0–100 % is no level. See
+  [how it works](how-it-works.md#when-something-goes-wrong).
 
 ## The measured loss is much higher or lower than expected
 

@@ -17,10 +17,8 @@ from __future__ import annotations
 
 import datetime
 import logging
-import math
 from typing import Callable
 
-from ..utils.helpers import float_or_none
 from ..utils.power import unique_entity_ids
 from .analysis.plan_check import level_margin
 from .energy.energy import derive_power_values
@@ -204,9 +202,9 @@ class AutomationTest:
         return {"ok": True, "reason": None, "unsupported": unsupported, "temperature_sensor": temperature_sensor}
 
     def _automation_level(self) -> float | None:
-        """The level of the battery sensor now. Unlike get_battery_level() a lost sensor is not read as 100 %."""
-        value = float_or_none(self.entity_state(self.config["home"]["entity_ids"]["powerwall_battery_level_entity_id"]))
-        return value if value is not None and math.isfinite(value) else None
+        """The level of the battery sensor now. Unlike get_battery_level() a lost sensor is not read as 100 %, and a reading the
+        battery cannot have reached is no level (get_battery_level_or_none(stale_ok=False))."""
+        return self.get_battery_level_or_none(stale_ok=False)
 
     def automation_test_hold(self, action: str, seconds: float) -> str:
         """Publish action as BattMind's action for the next seconds (the plan is calculated as usual, only the published
