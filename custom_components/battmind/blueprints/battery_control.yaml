@@ -56,6 +56,16 @@ blueprint:
     has an action again.
 
 
+    **Home Assistant shuts down:** when Home Assistant stops in an orderly way
+    (a restart or a shutdown) while a forced mode is on, "Discharge allowed" is
+    run once, so the inverter is not left in that mode while Home Assistant is
+    down ("Stop battery" is kept). Home Assistant gives this about 20 seconds, so
+    a long delay in those steps can be cut off. A crash or a power cut does not
+    run it. Nothing is started: after the restart BattMind's own action takes over.
+    Limit: a run that starts while Home Assistant is stopping (another trigger, such as a change of the inverter's
+    mode) can replace this one in restart mode, and then sends its own action, which may be a forced mode again.
+
+
     If **BattMind is not loaded** after a Home Assistant start, "Discharge
     allowed" is run after the same wait. What the inverter
     was last sent is unknown then, so this **can also lift a "Stop battery"**.
@@ -350,6 +360,11 @@ triggers:
     alias: Automations reloaded
     trigger: event
     event_type: automation_reloaded
+  # an orderly stop of Home Assistant: Home Assistant runs shutdown jobs first (about 20 seconds), then stops the integrations
+  - id: shutdown
+    alias: Home Assistant shuts down
+    trigger: homeassistant
+    event: shutdown
   - triggers: !input extra_triggers
 
 trigger_variables:
@@ -422,8 +437,25 @@ conditions:
   - alias: Discharging into the car changed - only matters while the car is charging
     condition: template
     value_template: "{{ trigger.id != 'ev_discharge' or car_charging }}"
+  # a Home Assistant stop only puts a forced mode back to normal operation: never a "Stop battery", never a start
+  - alias: Home Assistant shuts down - only while the fail-safe is on and a forced mode is on
+    condition: template
+    value_template: >-
+      {{ trigger.id | default('') != 'shutdown'
+         or (fail_safe and action in battmind_actions and action not in ['battery_stopped', 'discharge_allowed']) }}
 
 actions:
+  # a Home Assistant stop: a forced mode goes back to normal operation, the same choice as the fail-safe makes; then the run
+  # ends (no repeat, no waiting: Home Assistant stops after about 20 seconds)
+  - alias: Home Assistant shuts down - a forced mode is put back to normal operation
+    if: "{{ trigger.id | default('') == 'shutdown' }}"
+    then:
+      - choose:
+          - alias: Car is charging (and discharging into it is not allowed)
+            conditions: "{{ car_charging and not ev_discharge_ok }}"
+            sequence: !input ev_charging
+        default: !input discharge_allowed
+      - stop: Home Assistant is shutting down
   # only a Home Assistant start gets here without BattMind (see the conditions); a manual run has no trigger id
   - alias: Fail-safe - BattMind is not loaded after a start
     if: "{{ fail_safe and not_loaded and trigger is defined and trigger.id | default('') == 'start' }}"

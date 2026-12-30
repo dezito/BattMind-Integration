@@ -8,6 +8,7 @@ are not found, and the test then does not know: it never reads that as "no steps
 from __future__ import annotations
 
 import logging
+import math
 import os
 
 from homeassistant.exceptions import HomeAssistantError
@@ -81,3 +82,44 @@ def actions_without_steps(inputs: list[dict], actions: tuple[str, ...]) -> set[s
     if not inputs:
         return set()
     return {action for action in actions if not any(automation.get(action) for automation in inputs)}
+
+
+EXPORT_STOP_BLUEPRINT_PATH = "battmind/export_stop.yaml"
+EXPORT_LIMIT_DEFAULT = 50  # W, the default of the blueprint's export_limit input
+
+
+def export_stop_measurements(path: str, stop_entity: str) -> list[dict] | None:
+    """The export measurements of the export stop automations in the file at path that stop stop_entity.
+
+    One dict per automation that names a power sensor: {"power": entity, "limit": W, "sign": "positive" or "negative"}. An
+    automation without a power sensor, or with a limit that is not a number, is not measured. Blocking file I/O, for the
+    executor. [] when the file is missing or holds no such automation; None when the file exists but can't be read or
+    parsed (then nothing is known)."""
+    if not os.path.isfile(path):
+        return []
+    try:
+        automations = yaml_util.load_yaml(path)
+    except (HomeAssistantError, OSError, ValueError) as err:  # ValueError: not UTF-8
+        _LOGGER.debug("Could not read %s to see whether the export stop is measured: %s", path, err)
+        return None
+    if automations is None:
+        return []
+    if not isinstance(automations, list):
+        return None
+    found: list[dict] = []
+    for automation in automations:
+        blueprint = automation.get("use_blueprint") if isinstance(automation, dict) else None
+        if not isinstance(blueprint, dict) or blueprint.get("path") != EXPORT_STOP_BLUEPRINT_PATH:
+            continue
+        inputs = blueprint.get("input")
+        if not isinstance(inputs, dict) or inputs.get("export_stop") != stop_entity:
+            continue
+        power = inputs.get("export_power")
+        if not isinstance(power, str) or not power.strip():
+            continue
+        limit = inputs.get("export_limit", EXPORT_LIMIT_DEFAULT)
+        if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not math.isfinite(limit):
+            continue
+        sign = "positive" if inputs.get("export_sign", "positive") == "positive" else "negative"
+        found.append({"power": power.strip(), "limit": float(limit), "sign": sign})
+    return found

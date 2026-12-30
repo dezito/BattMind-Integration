@@ -1481,6 +1481,28 @@
         }
       }
     },
+    "cheapest_start": {
+      "name": "Cheapest start time",
+      "description": "Finds the cheapest unbroken run of the given hours in the buy prices BattMind knows, and compares it with starting now. Answers with the start, the finish and the cost per kW for each battery. Read only: it changes nothing.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Battery",
+          "description": "The battery to ask. Leave out for all batteries."
+        },
+        "run_hours": {
+          "name": "Run for",
+          "description": "How many hours the run lasts, e.g. 2.5 for a dishwasher."
+        },
+        "within_hours": {
+          "name": "Finish within",
+          "description": "The run must finish within this many hours from now. Give this or latest finish, not both."
+        },
+        "latest_finish": {
+          "name": "Latest finish",
+          "description": "The run must finish before this time. Give this or finish within, not both."
+        }
+      }
+    },
     "what_if": {
       "name": "What-if simulator",
       "description": "Replays the BattMind planner on up to one year of hourly history. Current is an estimate assuming the current configuration throughout the period, not the actual historical result. Focus on the difference between current and scenario; it is also an estimate. The latest result is saved; the active plan and settings are not changed.",
@@ -2142,6 +2164,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "Run for must be between 0.25 and 24 hours."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Give either finish within or latest finish, not both."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Finish within must be between 0.25 and 168 hours."
+    },
+    "cheapest_start_no_battery": {
+      "message": "There is no loaded battery to ask. Set up a battery first, or wait until it has loaded."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "Latest finish must be a date and time."
+    },
     "action_failed": {
       "message": "The action failed: {error}"
     },
@@ -2245,6 +2282,14 @@
     "price_unit_scale": {
       "title": "Price sensors in a subunit, per MWh or per Wh ({prefix})",
       "description": "BattMind ({prefix}) reads prices from these sensors, but they are in a unit BattMind does not convert:\n{entities}\n\nThe prices are in a subunit of the currency (øre or cent), per MWh or per Wh (Energy Price Forecast converts a price per MWh itself), so they are 100 times too large (subunit), 1000 times too large (per MWh) or 1000 times too small (per Wh). BattMind does not use the prices of such a sensor from Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot or Nord Pool: the next provider’s prices or the stored prices are used instead. A Strømligning sensor, an Octopus Energy sensor or a tariff sensor is read as it is, so for those the plan and the savings calculation are wrong.\n\nFix it at the source: in Energi Data Service turn off **Show prices in cent** and set **Price calculated in** to kWh in the integration's options. Or select a sensor with the currency per kWh (e.g. kr/kWh) under **Configure** in the BattMind integration. Then run *Test my automation* on the BattMind dashboard to check that the battery still follows the plan.\n\nIf the prices really are in the currency per kWh, ignore this repair. It disappears by itself when no price sensor is in a subunit, per MWh or per Wh.\n\nWattcast’s price sensor must give ct/kWh; any other unit is wrong for it."
+    },
+    "sell_price_near_buy": {
+      "title": "The sell price is almost the buy price ({prefix})",
+      "description": "In {near} of the {judged} real hours today BattMind read a sell price of at least 95 % of the buy price in the same hour. The sell price is usually much lower than the buy price, because tariffs, taxes and fees are paid on the buy side only. A sell price this close usually means the wrong sensor is chosen as the sell price, or the buy price lacks its tariffs and taxes.\n\nCheck the price sensors under **Configure** in the BattMind integration: the buy price must include what you pay, and the sell price must be what you are paid. Then check the prices in the plan on the dashboard.\n\nIf they really are this close (net metering, fixed equal tariffs, or almost the same price every hour), ignore this repair: it changes nothing in the plan. It disappears by itself when the sell price is clearly below the buy price."
+    },
+    "export_stop_not_working": {
+      "title": "The export stop does not work ({prefix})",
+      "description": "BattMind has the export stop on, but the power sensor {power} still shows an export above {limit} W for 15 minutes or more. The automation may not reach the inverter, may have stopped working, or the sensor may show the wrong direction.\n\nCheck the export stop automation under **Settings → Automations** (its blueprint is BattMind - export stop) and the inverter's own export limit. BattMind does not change the inverter: this repair only reports it.\n\nThe repair disappears by itself when the export is at or below the limit for 15 minutes while the stop is on. A stop that is off for a short time, such as at a change of price period, changes nothing."
     },
     "consumption_frozen": {
       "title": "House consumption sensor shows the same value ({prefix})",

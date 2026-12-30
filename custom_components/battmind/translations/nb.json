@@ -1481,6 +1481,28 @@
         }
       }
     },
+    "cheapest_start": {
+      "name": "Billigste starttid",
+      "description": "Finner den billigste sammenhengende kjøringen på oppgitt antall timer i kjøpsprisene BattMind kjenner, og sammenligner med å starte nå. Svarer med start, slutt og kostnad per kW for hvert batteri. Kun lesing: endrer ingenting.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Batteri",
+          "description": "Batteriet som spørres. La stå tomt for alle batterier."
+        },
+        "run_hours": {
+          "name": "Kjøretid",
+          "description": "Hvor mange timer kjøringen varer, f.eks. 2,5 for en oppvaskmaskin."
+        },
+        "within_hours": {
+          "name": "Ferdig innen",
+          "description": "Kjøringen må være ferdig innen så mange timer fra nå. Oppgi enten dette eller senest ferdig, ikke begge."
+        },
+        "latest_finish": {
+          "name": "Senest ferdig",
+          "description": "Kjøringen må være ferdig før dette tidspunktet. Oppgi enten dette eller Ferdig innen, ikke begge."
+        }
+      }
+    },
     "what_if": {
       "name": "What-if-simulator",
       "description": "Spiller av BattMind-planleggeren over inntil ett års timehistorikk. «Nåværende» er et anslag som forutsetter gjeldende konfigurasjon gjennom hele perioden, ikke det faktiske historiske resultatet. Fokuser på forskjellen mellom «Nåværende» og scenariet; også den er et anslag. Det siste resultatet lagres; den aktive planen og innstillingene endres ikke.",
@@ -2292,6 +2314,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "Kjøretid må være mellom 0,25 og 24 timer."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Oppgi enten ferdig innen eller senest ferdig, ikke begge."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Ferdig innen må være mellom 0,25 og 168 timer."
+    },
+    "cheapest_start_no_battery": {
+      "message": "Det finnes ingen innlastet batteri å spørre. Sett opp et batteri først, eller vent til det er lastet."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "Senest ferdig må være en dato og et klokkeslett."
+    },
     "action_failed": {
       "message": "Handlingen mislyktes: {error}"
     },
@@ -2395,6 +2432,14 @@
     "price_unit_scale": {
       "title": "Prissensorer i en underenhet, per MWh eller per Wh ({prefix})",
       "description": "BattMind ({prefix}) leser priser fra disse sensorene, men de er i en enhet BattMind ikke konverterer:\n{entities}\n\nPrisene er i en underenhet av valutaen (øre eller cent), per MWh eller per Wh (Energy Price Forecast konverterer selv en pris per MWh), så de er 100 ganger for store (underenhet), 1000 ganger for store (per MWh) eller 1000 ganger for små (per Wh). BattMind bruker ikke prisene til en slik sensor fra Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot eller Nord Pool: neste leverandørs priser eller de lagrede prisene brukes i stedet. En Strømligning-sensor, en Octopus Energy-sensor eller en tariffsensor leses slik den er, så for dem er planen og besparelsesberegningen feil.\n\nRett det ved kilden: i Energi Data Service slå av **Show prices in cent** og sett **Price calculated in** til kWh i integrasjonens innstillinger. Eller velg en sensor med valutaen per kWh (f.eks. kr/kWh) under **Konfigurer** i BattMind-integrasjonen. Kjør deretter *Test min automatisering* på BattMind-dashbordet for å kontrollere at batteriet fortsatt følger planen.\n\nHvis prisene virkelig er i valutaen per kWh, ignorer denne reparasjonen. Den forsvinner av seg selv når ingen prissensor er i en underenhet, per MWh eller per Wh.\n\nWattcasts prissensor må gi ct/kWh; enhver annen enhet er feil for den."
+    },
+    "sell_price_near_buy": {
+      "title": "Salgsprisen er nesten kjøpsprisen ({prefix})",
+      "description": "I {near} av de {judged} reelle timene i dag leste BattMind en salgspris på minst 95 % av kjøpsprisen i samme time. Salgsprisen er vanligvis langt lavere enn kjøpsprisen, fordi avgifter, moms og tariffer bare betales på kjøpssiden. Så nær en salgspris betyr vanligvis at feil sensor er valgt som salgspris, eller at kjøpsprisen mangler tariffer og avgifter.\n\nSjekk prissensorene under **Konfigurer** i BattMind-integrasjonen: kjøpsprisen skal omfatte det du betaler, og salgsprisen det du får. Kontroller deretter prisene i planen på dashbordet.\n\nHvis de virkelig er så nære (nettoavregning, faste like tariffer eller nesten samme pris hver time), kan du ignorere denne reparasjonen: den endrer ingenting i planen. Den forsvinner av seg selv når salgsprisen klart ligger under kjøpsprisen."
+    },
+    "export_stop_not_working": {
+      "title": "Eksportstoppen virker ikke ({prefix})",
+      "description": "Eksportstoppen er på, men effektsensoren {power} viser fortsatt eksport over {limit} W i minst 15 minutter. Automatiseringen når kanskje ikke omformeren, har sluttet å virke, eller sensoren viser feil retning.\n\nSjekk eksportstopp-automatiseringen under **Innstillinger → Automatiseringer** (blueprinten er BattMind - export stop) og omformerens egen eksportgrense. BattMind endrer ikke omformeren; denne reparasjonen melder bare fra.\n\nReparasjonen forsvinner av seg selv når eksporten har vært på eller under grensen i 15 minutter, mens eksportstoppen er på. Et kort av-øyeblikk, f.eks. ved skifte av prisperiode, endrer ingenting."
     },
     "consumption_frozen": {
       "title": "Husets forbruksensor viser samme verdi ({prefix})",

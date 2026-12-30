@@ -489,6 +489,9 @@
     "hold_battery": {
       "service": "mdi:battery-lock"
     },
+    "cheapest_start": {
+      "service": "mdi:clock-start"
+    },
     "what_if": {
       "service": "mdi:flask-outline"
     },

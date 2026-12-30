@@ -500,6 +500,10 @@ STEP_RESULTS = (
        for side in ("full", "empty")]
     + [{"action": "discharge_allowed", "status": "fail", "reason": None, "detail": "export", "seconds": 300, "charge": 0,
         "discharge": 4000, "deficit": 650, "surplus": 0}]
+    + [{"action": "grid_charging", "status": "fail", "reason": None, "detail": "opposite", "seconds": 40, "charge": 0,
+        "discharge": 3000, "deficit": 650, "surplus": 0},
+       {"action": "force_discharge", "status": "fail", "reason": None, "detail": "opposite", "seconds": 40, "charge": 3000,
+        "discharge": 0, "deficit": 650, "surplus": 0}]
     + [{"action": "battery_stopped", "status": "skip", "reason": "no_steps", "temperature_sensor": flag, "seconds": 0}
        for flag in (True, False)]
 )
@@ -1212,3 +1216,94 @@ async def test_an_automation_that_does_not_end_the_forced_discharge_fails_discha
     # the result survives a restart with its text
     coordinator.async_restore_automation_test(dict(state.attributes))
     assert "tvungne afladning blev ikke stoppet" in coordinator.automation_test_state["markdown"]
+
+
+def test_grid_charging_that_the_battery_discharges_clearly_is_the_other_way_round() -> None:
+    """3 kW out while the house uses 500 W: normal operation could not do that, so the sign or the steps are the cause."""
+    verdict = _judge("grid_charging", _sample(discharge=3000.0, load=500.0))
+    assert verdict["verdict"] == "fail" and verdict["detail"] == "opposite"
+
+
+def test_grid_charging_that_the_house_load_explains_is_only_a_plain_fail() -> None:
+    # the house uses 1.2 kW, so 1 kW out is normal operation, and it is not charging
+    verdict = _judge("grid_charging", _sample(discharge=1000.0, load=1200.0))
+    assert verdict["verdict"] == "fail" and "detail" not in verdict
+    assert "detail" not in _judge("grid_charging", _sample(discharge=MOVE_W - 1, load=0.0))
+
+
+def test_forced_discharge_that_the_battery_charges_clearly_is_the_other_way_round() -> None:
+    verdict = _judge("force_discharge", _sample(charge=3000.0, load=800.0))
+    assert verdict["verdict"] == "fail" and verdict["detail"] == "opposite"
+    # the sun gives the same charge: normal operation charges that, so it is no sign of a swap
+    assert "detail" not in _judge("force_discharge", _sample(charge=2000.0, load=500.0, solar=2500.0))
+
+
+async def test_an_opposite_movement_is_a_failed_step_only_when_it_lasts(hass, loaded_entry, fast_runner) -> None:
+    coordinator = loaded_entry.runtime_data
+    with patch.object(type(coordinator.engine), "automation_test_sample", _battery({"grid_charging": {"discharge": 3000.0}})):
+        await _start(hass, loaded_entry)
+    step = next(step for step in _sensor(hass).attributes["steps"] if step["action"] == "grid_charging")
+    assert step["status"] == "fail" and step["detail"] == "opposite"
+    # the result says it (the first sentence of the text, in the test language)
+    assert TEXTS["ui.automation_test.fail.grid_charging_opposite"].split(":")[0] in _sensor(hass).attributes["markdown"]
+
+
+def _sequence(samples: list, before: dict | None = None):
+    """A stand-in for automation_test_sample that gives the measurements of one step in order (the last one again at the end)."""
+    queue = list(samples)
+    base = {"charge": 0.0, "discharge": 0.0, "load": 650.0, "use": 650.0, "ignored": 0.0, "solar": 0.0, "level": 50.0}
+
+    def sample(self, held: bool = True) -> dict:
+        out = {"held": self._automation_hold is not None, "abort": self._automation_abort, "sample": None, "why": None}
+        if not held:
+            out["sample"] = {**base, **(before or {})}  # what the battery does before the step is published
+            return out
+        if self._automation_hold is None:
+            return out
+        out["sample"] = {**base, **(queue.pop(0) if len(queue) > 1 else queue[0])}
+        return out
+
+    return sample
+
+
+OPPOSITE_W = {"discharge": 3000.0}
+AS_ASKED_W = {"charge": 3000.0}
+
+
+async def test_a_short_swing_the_other_way_is_not_the_opposite_label(hass, loaded_entry, fast_runner) -> None:
+    # two measurements the other way (a house load or a noisy sensor), then the battery charges as asked: the step is ok
+    coordinator = loaded_entry.runtime_data
+    with patch.object(type(coordinator.engine), "automation_test_sample", _sequence([OPPOSITE_W, OPPOSITE_W, AS_ASKED_W])):
+        await _start(hass, loaded_entry)
+    step = next(step for step in _sensor(hass).attributes["steps"] if step["action"] == "grid_charging")
+    assert step["status"] == "ok" and "detail" not in step
+
+
+async def test_the_other_way_that_was_there_before_the_step_is_no_opposite_label(hass, loaded_entry, fast_runner) -> None:
+    # the battery already discharged before the command: the movement is not the command's, so it is a plain fail
+    coordinator = loaded_entry.runtime_data
+    with patch.object(type(coordinator.engine), "automation_test_sample", _sequence([OPPOSITE_W], before=OPPOSITE_W)):
+        await _start(hass, loaded_entry)
+    step = next(step for step in _sensor(hass).attributes["steps"] if step["action"] == "grid_charging")
+    assert step["status"] == "fail" and "detail" not in step
+
+
+def test_a_slow_movement_the_house_load_explains_is_no_opposite_label() -> None:
+    # the house takes 1 kW: 1.1 kW out is normal operation, so only a plain fail
+    verdict = _judge("grid_charging", _sample(discharge=1100.0, load=1000.0))
+    assert verdict["verdict"] == "fail" and "detail" not in verdict
+    # the battery moves the other way clearly more than the house load: that is the opposite
+    assert _judge("grid_charging", _sample(discharge=1500.0, load=1000.0))["detail"] == "opposite"
+
+
+def test_the_other_way_is_no_opposite_label_when_it_was_there_before() -> None:
+    verdict = _judge("grid_charging", _sample(discharge=3000.0, load=500.0), before={"discharge": 3000.0})
+    assert verdict["verdict"] == "fail" and "detail" not in verdict
+
+
+def test_the_other_way_must_have_grown_by_a_move_against_before() -> None:
+    # the battery already moved 2.9 kW the other way before the step: 0.1 kW more is no movement of the step
+    assert "detail" not in _judge("grid_charging", _sample(discharge=3000.0, load=500.0), before={"discharge": 2900.0})
+    # from 1 kW to 3 kW: 2 kW of movement that began in the step
+    assert _judge("grid_charging", _sample(discharge=3000.0, load=500.0), before={"discharge": 1000.0})["detail"] == "opposite"
+    assert "detail" not in _judge("force_discharge", _sample(charge=3000.0, load=500.0), before={"charge": 2950.0})

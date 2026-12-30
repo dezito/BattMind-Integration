@@ -1923,6 +1923,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "Czas pracy musi wynosić od 0,25 do 24 godzin."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Podaj albo zakończy się w ciągu, albo najpóźniejszy koniec, nie oba."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Zakończy się w ciągu musi wynosić od 0,25 do 168 godzin."
+    },
+    "cheapest_start_no_battery": {
+      "message": "Brak załadowanej baterii, o którą można zapytać. Najpierw skonfiguruj baterię albo poczekaj, aż się załaduje."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "Najpóźniejszy koniec musi być datą i godziną."
+    },
     "action_failed": {
       "message": "Akcja nie powiodła się: {error}"
     },
@@ -2027,6 +2042,14 @@
       "title": "Czujniki cen w podjednostce, za MWh lub za Wh ({prefix})",
       "description": "BattMind ({prefix}) odczytuje ceny z tych czujników, ale są one w jednostce, której BattMind nie przelicza:\n{entities}\n\nCeny są w podjednostce waluty (øre lub cent), za MWh albo za Wh (Energy Price Forecast sam przelicza cenę za MWh), więc są 100 razy za duże (podjednostka), 1000 razy za duże (za MWh) albo 1000 razy za małe (za Wh). BattMind nie używa cen z takiego czujnika Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot i Nord Pool: zamiast nich używa cen następnego dostawcy lub zapisanych cen. Czujnik Strømligning, czujnik Octopus Energy lub czujnik taryfy jest czytany taki, jaki jest, więc dla nich plan i wyliczenie oszczędności są błędne.\n\nNapraw to u źródła: w Energi Data Service wyłącz „Show prices in cent” i ustaw „Price calculated in” na kWh w opcjach integracji (Energi Data Service nie ma polskiego tłumaczenia, opcje mają nazwy angielskie), albo wybierz w ustawieniach **Konfiguruj** integracji BattMind czujnik z ceną za kWh w walucie (np. kr/kWh). Następnie uruchom *Przetestuj moją automatyzację* na pulpicie BattMind, aby sprawdzić, czy bateria nadal podąża za planem.\n\nJeśli ceny naprawdę są w walucie za kWh, możesz zignorować tę naprawę. Zniknie sama, gdy żaden czujnik cen nie będzie w podjednostce, za MWh ani za Wh.\n\nCzujnik ceny Wattcast musi podawać ct/kWh; każda inna jednostka jest dla niego błędna."
     },
+    "sell_price_near_buy": {
+      "title": "Cena sprzedaży jest prawie równa cenie zakupu ({prefix})",
+      "description": "W {near} z {judged} rzeczywistych godzin dzisiaj BattMind odczytał cenę sprzedaży co najmniej 95 % ceny zakupu w tej samej godzinie. Cena sprzedaży jest zwykle dużo niższa od ceny zakupu, bo taryfy, podatki i opłaty naliczane są tylko po stronie zakupu. Tak bliska cena zwykle oznacza, że wybrano niewłaściwy czujnik jako cenę sprzedaży albo cena zakupu nie zawiera taryf i podatków.\n\nSprawdź czujniki cen w **Konfiguracja** integracji BattMind: cena zakupu ma obejmować to, co płacisz, a cena sprzedaży to, co dostajesz. Następnie sprawdź ceny w planie na pulpicie.\n\nJeśli rzeczywiście są tak bliskie (rozliczenie netto, stałe równe taryfy lub prawie ta sama cena co godzinę), ignoruj tę naprawę: nie zmienia ona planu. Znika sama, gdy cena sprzedaży jest wyraźnie niższa od ceny zakupu."
+    },
+    "export_stop_not_working": {
+      "title": "Blokada eksportu nie działa ({prefix})",
+      "description": "Blokada eksportu jest włączona, ale czujnik mocy {power} nadal pokazuje eksport powyżej {limit} W przez co najmniej 15 minut. Automatyzacja może nie docierać do falownika, mogła przestać działać albo czujnik pokazuje zły kierunek.\n\nSprawdź automatyzację blokady eksportu w **Ustawienia → Automatyzacje** (jej blueprint to BattMind - export stop) oraz własne ograniczenie eksportu falownika. BattMind nie zmienia falownika; ta naprawa tylko informuje.\n\nNaprawa znika sama, gdy eksport przez 15 minut jest na poziomie granicy lub poniżej, a blokada eksportu jest włączona. Krótkie wyłączenie, np. przy zmianie okresu cenowego, nic nie zmienia."
+    },
     "consumption_frozen": {
       "title": "Czujnik zużycia domu pokazuje cały czas tę samą wartość ({prefix})",
       "description": "BattMind ({prefix}) używa czujnika zużycia domu {entity} w planie. Od {since} pokazuje tę samą wartość, {value}. Gdy czujnik zużycia przestaje się zmieniać, zwykle zawiesiła się integracja albo urządzenie, które go dostarcza, a plan używa starej wartości zużycia domu.\n\nSprawdź integrację lub urządzenie dostarczające ten czujnik i w razie potrzeby je zrestartuj. Następnie uruchom *Przetestuj moją automatyzację* na pulpicie BattMind, aby sprawdzić, czy bateria nadal podąża za planem.\n\nTa naprawa znika sama, gdy czujnik pokaże inną wartość. Nie zmienia niczego w BattMind ani w twoich automatyzacjach: zignoruj ją, jeśli wartość naprawdę jest stała."
@@ -2112,6 +2135,28 @@
     }
   },
   "services": {
+    "cheapest_start": {
+      "name": "Najtańszy czas startu",
+      "description": "Szuka najtańszego nieprzerwanego przebiegu o podanej długości w cenach zakupu znanych BattMind i porównuje go ze startem teraz. Odpowiada startem, końcem i kosztem za kW dla każdej baterii. Tylko odczyt: niczego nie zmienia.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Bateria",
+          "description": "Bateria, o którą pytamy. Zostaw puste dla wszystkich baterii."
+        },
+        "run_hours": {
+          "name": "Czas pracy",
+          "description": "Ile godzin trwa przebieg, np. 2,5 dla zmywarki."
+        },
+        "within_hours": {
+          "name": "Zakończy się w ciągu",
+          "description": "Przebieg musi się zakończyć w ciągu tylu godzin od teraz. Podaj to albo najpóźniejszy koniec, nie oba."
+        },
+        "latest_finish": {
+          "name": "Najpóźniejszy koniec",
+          "description": "Przebieg musi się zakończyć przed tą godziną. Podaj to albo Zakończy się w ciągu, nie oba."
+        }
+      }
+    },
     "what_if": {
       "name": "Symulator what-if",
       "description": "Odtwarza planowanie BattMind na maksymalnie rocznej historii godzinowej. Wynik bieżący jest oszacowaniem zakładającym obecną konfigurację przez cały okres, a nie rzeczywistym wynikiem historycznym. Skup się na różnicy między wynikiem bieżącym a scenariuszem; ona również jest oszacowaniem. Ostatni wynik jest zapisywany; aktywny plan i ustawienia nie są zmieniane.",

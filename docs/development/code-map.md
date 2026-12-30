@@ -43,6 +43,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── control_state.py                 coordinator/control_state.py: the state of the changing AI tools: pending previews (single use, 5 minutes), the rate limit (10 applied changes per hour), the per-battery lock and the change log (in memory, the last 50); no import of llm_control, so the coordinator never needs it
 │   └── battery.py / state.py            Battery model and planning state
 ├── prices/                              Price providers; CombinedPriceProvider is the only entry point
+│   ├── spread.py                        Pure: the sell price against the buy price over today's real hours (`sell_price_near_buy`): near-buy verdict with hysteresis (20 hours, clear at 50 %)
 │   ├── energypriceforecast.py           Energy Price Forecast: buy = its retail sensor, sell = its wholesale sensor
 │   ├── spotprices.py                    Spot Forecast, Elprisprognos, Wattcast: wholesale prices, buy = spot × (1 + VAT) + surcharge
 │   ├── spot_rows.py                     Pure row parsers of the three (the same file in both repositories)
@@ -53,6 +54,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   └── chart_rows.py                    The prices of the plan per price period for the price chart of every provider (the same file in both repositories)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
 │   ├── health_checks.py                 HealthWatcher: the health repairs of an entry (sensors, units, value scale, prices, plan, frozen consumption)
+│   ├── export_watch.py                  Pure: the timing of `export_stop_not_working` (raise after 15 minutes above the limit, clear after 15 minutes at or below it with the stop on; a stop off up to 3 minutes keeps the timing)
 │   ├── frontend.py                      The dashboard cards: served from a static path, one extra module URL for all entries (hash in the URL), removed with the last entry
 │   ├── value_checks.py                  Pure checks of sensor values in the wrong scale (shared with Cable Juice Planner)
 │   ├── action_store.py                  The last published action, kept over restarts so a forced mode can still be ended (own store `.action`)

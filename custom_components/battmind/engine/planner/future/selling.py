@@ -8,6 +8,11 @@ from ....const import MIN_GAIN_PER_KWH, price_decimals, scaled
 from ....utils.formatting import emoji_parse
 from ....utils.helpers import days_between, hour_in, hours_between, reset_time_to_hour, round_up
 
+
+def _when(moment: datetime.datetime) -> str:
+    """A time with its date, for an hour that is not on the day the reason is about."""
+    return moment.strftime("%d/%m %H:%M")
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -185,6 +190,27 @@ class FutureSelling:
                 ),
             }
 
+    def best_hour_reason(self, ctx, day, best):
+        """Why nothing is sold on a day, from the best hour the battery could sell in (the numbers the rule checked there):
+        the price against what the energy costs with loss and wear, the minimum profit per kWh, and the one limit that stopped
+        the hour (best["stop"]: the reserve, the minimum kWh, the minimum profit per kWh or the minimum total profit)."""
+        min_profit = ctx.get_min_profit_per_kwh()
+        stop_text = f"{ctx.r('stopped_by.' + best['stop'])}<br>" if best.get("stop") else ""
+        same_day = best["timestamp"].date() == ctx.charging_plan[day]["start_of_day"].date()
+        return (
+            f"<details><summary>⚠️{ctx.r('title.no_good_sell_time')} ({best['profit']:.2f})</summary>"
+            f"{ctx.r('at_time', time=_when(best['timestamp']) if not same_day else best['timestamp'].strftime('%H:%M'))}<br>"
+            f"{ctx.r('grid_sell_price')}: <b>{best['price']:.2f} {ctx.valuta_kwh}</b><br>"
+            f"{ctx.r('battery_cost_basis')}: <b>{best['raw']:.2f} {ctx.valuta_kwh}</b><br>"
+            f"{ctx.r('loss_cost')}: <b>{best['loss']:.2f} {ctx.valuta_kwh}</b><br>"
+            f"{ctx.r('wear_cost')}: <b>{abs(ctx.config['solar']['powerwall_wear_cost_per_kwh']):.{price_decimals(ctx.config)}f} {ctx.valuta_kwh}</b><br>"
+            f"<b>{ctx.r('battery_cost_total')}: {best['cost']:.2f} {ctx.valuta_kwh}</b><br>"
+            f"{ctx.r('min_profit_per_kwh')}: <b>{min_profit:.2f} {ctx.valuta_kwh}</b><br>"
+            f"{ctx.r('profit_per_kwh')}: <b>{best['profit']:.2f} {ctx.valuta_kwh}</b><br>"
+            f"{stop_text}"
+            "</details>"
+        )
+
     def usable_until_sold(self, ctx, timestamp, usage_minimum, sold_here, until):
         """kWh (AC) a sale at timestamp can take above the reserve: the battery ends every hour from its own to the last sale
         it would take lower above usage_minimum. Those are the sales placed in this pass (sold_here, sold dearest first, so
@@ -219,10 +245,10 @@ class FutureSelling:
         if excess_kwh_available < min_sell_kwh or excess_kwh_available <= 0.0:
             ctx.charging_plan[day]["force_discharge_timestamps_empty"] = (
                 f"<details><summary>⚠️ {ctx.r('title.no_excess')}</summary>"
-                f"{ctx.r('lowest_level_time')}: **{lowest_timestamp}**<br>"
-                f"{ctx.r('lowest_level')}: **{lowest_battery_level:.1f}%**<br>"
-                f"{ctx.r('kwh_available_to_sell')}: **{excess_kwh_available:.2f} kWh**<br>"
-                f"{ctx.r('min_kwh_to_sell')}: **{min_sell_kwh:.2f} kWh**<br>"
+                f"{ctx.r('lowest_level_time')}: <b>{lowest_timestamp.strftime('%d/%m %H:%M')}</b><br>"
+                f"{ctx.r('lowest_level')}: <b>{lowest_battery_level:.1f}%</b><br>"
+                f"{ctx.r('kwh_available_to_sell')}: <b>{excess_kwh_available:.2f} kWh</b><br>"
+                f"{ctx.r('min_kwh_to_sell')}: <b>{min_sell_kwh:.2f} kWh</b><br>"
                 "</details>"
             )
             return
@@ -241,6 +267,9 @@ class FutureSelling:
         # is checked against them (sold_here) and against every hour up to the last of them (usable_until_sold), as against the
         # sales already in the plan before the lowest point
         sold_here: dict[datetime.datetime, float] = {}
+        # the hour the battery could sell in with the best profit per kWh: the numbers of the decision below, for the reason shown
+        # when nothing is sold (the hour's own cost, as the rule checks it)
+        best_candidate = None
 
         for _ in range(discharge_hours_needed):
             if round(excess_kwh_available, 1) <= 0.0:
@@ -268,9 +297,9 @@ class FutureSelling:
                 loop_raw, loop_loss_cost, loop_battery_kwh_cost = self._get_predicted_battery_cost(ctx, what_day, timestamp.hour)
                 periods_in_hour = self.price_provider.sell_periods_in_hour(timestamp)
                 usable_kwh = self.usable_until_sold(ctx, timestamp, usage_minimum, sold_here, lowest_timestamp)
-                excess_current = min(excess_kwh_available, self.discharge_rate_at(ctx.charging_plan, ctx.current_hour, timestamp, ctx.max_kwh_discharging) / periods_in_hour, usable_kwh)
-                if excess_current < self.number("min_sell_kwh") / periods_in_hour:
-                    continue
+                rate_here = self.discharge_rate_at(ctx.charging_plan, ctx.current_hour, timestamp, ctx.max_kwh_discharging) / periods_in_hour
+                excess_current = min(excess_kwh_available, rate_here, usable_kwh)
+                min_sell_here = self.number("min_sell_kwh") / periods_in_hour
                 excess_profit = excess_current * price - excess_current * loop_battery_kwh_cost
                 kwh_profit = price - loop_battery_kwh_cost
                 min_total_profit = self.get_min_total_profit() / periods_in_hour
@@ -281,15 +310,27 @@ class FutureSelling:
                     and hours_between(ctx.now, timestamp) == 0
                     and excess_profit > 0.0
                 )
-                if not already_planned_now:
-                    if kwh_profit < ctx.get_min_profit_per_kwh():
-                        continue
-                    if excess_profit < min_total_profit:
-                        _LOGGER.debug(
-                            "Sell excess: day %s %s profit too low (%.2f < %.2f)",
-                            day, timestamp, excess_profit, min_total_profit,
-                        )
-                        continue
+                # the one limit that stops this hour, the first that does in this order: the reserve, the minimum kWh, the minimum
+                # profit per kWh, the minimum total profit. None when the hour sells.
+                stop = None
+                if excess_current < min_sell_here:
+                    stop = "reserve" if usable_kwh <= min(excess_kwh_available, rate_here) else "min_sell_kwh"
+                elif not already_planned_now and kwh_profit < ctx.get_min_profit_per_kwh():
+                    stop = "min_profit_per_kwh"
+                elif not already_planned_now and excess_profit < min_total_profit:
+                    stop = "min_total_profit"
+                if best_candidate is None or kwh_profit > best_candidate["profit"]:
+                    best_candidate = {
+                        "profit": kwh_profit, "timestamp": timestamp, "price": price, "raw": loop_raw,
+                        "loss": loop_loss_cost, "cost": loop_battery_kwh_cost, "stop": stop,
+                    }
+                if stop == "min_total_profit":
+                    _LOGGER.debug(
+                        "Sell excess: day %s %s profit too low (%.2f < %.2f)",
+                        day, timestamp, excess_profit, min_total_profit,
+                    )
+                if stop is not None:
+                    continue
                 _LOGGER.debug(
                     "Sell excess: day %s selling %.2f kWh at %s (profit %.2f, min %.2f)",
                     day, excess_current, timestamp, excess_profit, min_total_profit,
@@ -326,7 +367,12 @@ class FutureSelling:
                     ),
                 }
 
-        if len(ctx.charging_plan[day]["force_discharge_timestamps"]) == 0:
+        later_sales = sorted(ts for ts in sold_here if ts.date() != ctx.charging_plan[day]["start_of_day"].date())
+        if len(ctx.charging_plan[day]["force_discharge_timestamps"]) == 0 and later_sales:
+            ctx.charging_plan[day]["force_discharge_timestamps_empty"] = ctx.r("sold_on_other_day", when=_when(later_sales[0]))
+        elif len(ctx.charging_plan[day]["force_discharge_timestamps"]) == 0 and best_candidate is not None:
+            ctx.charging_plan[day]["force_discharge_timestamps_empty"] = self.best_hour_reason(ctx, day, best_candidate)
+        elif len(ctx.charging_plan[day]["force_discharge_timestamps"]) == 0:
             raw, loss_cost, battery_kwh_cost = self._get_predicted_battery_cost(ctx, day)
             sorted_sell = sorted(grid_sell_prices_for_day.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)
             max_price_timestamp = sorted_sell[0][0] if sorted_sell else None

@@ -54,6 +54,8 @@ ISSUE_PLAN_NOT_FOLLOWED = "plan_not_followed"
 ISSUE_POWER_WITHOUT_UNIT = "power_without_unit"
 ISSUE_BATTERY_FRACTION = "battery_level_fraction"
 ISSUE_PRICE_UNIT = "price_unit_scale"
+ISSUE_SELL_NEAR_BUY = "sell_price_near_buy"
+ISSUE_EXPORT_STOP_NOT_WORKING = "export_stop_not_working"
 ISSUE_CONSUMPTION_FROZEN = "consumption_frozen"
 # the saved copy of the sidebar dashboard still names old cards (dashboard_build.py)
 ISSUE_OLD_CARDS = "dashboard_old_cards"
@@ -65,6 +67,8 @@ HEALTH_ISSUES = (
     ISSUE_POWER_WITHOUT_UNIT,
     ISSUE_BATTERY_FRACTION,
     ISSUE_PRICE_UNIT,
+    ISSUE_SELL_NEAR_BUY,
+    ISSUE_EXPORT_STOP_NOT_WORKING,
     ISSUE_CONSUMPTION_FROZEN,
 )
 # Home Assistant reloads an integration about 30 seconds after one of its entities was enabled or disabled

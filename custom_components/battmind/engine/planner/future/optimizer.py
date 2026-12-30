@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from ...optimizer import (
     MIN_GRID_CHARGE_KWH,
+    RULE_SWITCHES,
     OptimizerConfig,
     OptimizerHour,
     breakdown,
@@ -30,6 +31,8 @@ from ....utils.helpers import average, days_between, float_or_none, reset_time_t
 from .._helpers import _running_battery_price
 
 _LOGGER = logging.getLogger(__name__)
+# the rules that let the optimiser sell from the battery (engine/optimizer.py RULE_SWITCHES): with all of them off it never sells
+SALE_RULES = tuple(dict.fromkeys((*RULE_SWITCHES["most_profit"], *RULE_SWITCHES["discharge_before_solar"], *RULE_SWITCHES["grid_charge_to_sell"])))
 
 
 class FutureOptimizer:
@@ -322,6 +325,42 @@ class FutureOptimizer:
         raw = _running_battery_price(start_kwh, unit, steps[: index + 1])
         return raw + ctx.calc_battery_loss_cost(raw) + abs(ctx.config["solar"]["powerwall_wear_cost_per_kwh"])
 
+    def has_sell_price(self, ctx, timestamp) -> bool:
+        """True when the hour has a sell price of its own (a sell period); the solar price fallback of sell_price_in_hour is not one."""
+        prices, _, _ = self.sell_prices_for_window(ctx, timestamp, timestamp + datetime.timedelta(hours=1))
+        return bool(prices)
+
+    def optimal_no_sale_reason(self, ctx, hours, optimal, steps, day: int) -> str:
+        """Why the optimal plan sells nothing on day (0 = today): its best sell price of the hours it may sell in against what
+        the energy in the battery costs at that hour, with loss and wear (optimal_battery_kwh_cost). "" when the reason does not
+        apply: no sale rule on, a sale the battery can not make, no hour that may be sold in, or no hour with a sell price.
+
+        For today only the rest of the day is judged, and the texts say so and do not claim that nothing was sold today.
+        Only the two comparisons the optimiser makes are stated: a sell price below the cost of the energy, or a price above it
+        that the optimiser's plan still did not sell at. Nothing else (the rules' limits do not apply to this plan)."""
+        if not any(self.enabled(rule) for rule in SALE_RULES) or self.supported_action("force_discharge") != "force_discharge":
+            return ""
+        today = day == 0
+        indices = [
+            i for i, hour in enumerate(hours)
+            if days_between(ctx.current_hour, hour.timestamp) == day and (not today or hour.timestamp >= ctx.current_hour)
+        ]
+        candidates = [i for i in indices if hours[i].can_sell and self.has_sell_price(ctx, hours[i].timestamp)]
+        if not candidates:
+            return ""
+        best = max(candidates, key=lambda i: (hours[i].sell, -i))
+        sell = hours[best].sell
+        keep = self.optimal_battery_kwh_cost(ctx, steps, best)
+        decimals = price_decimals(self.config)  # per kWh: 3 decimals in a currency like the euro
+        sell_text, keep_text = f"{sell:.{decimals}f}", f"{keep:.{decimals}f}"
+        if sell_text == keep_text:
+            # two equal figures would read "0.50 is below 0.50": show more decimals
+            sell_text, keep_text = f"{sell:.{decimals + 2}f}", f"{keep:.{decimals + 2}f}"
+        figures = {"sell": sell_text, "keep": keep_text, "valuta": ctx.valuta_kwh}
+        if sell <= keep:
+            return ctx.r("rest_of_day_keeps_energy" if today else "optimizer_keeps_energy", **figures)
+        return ctx.r("rest_of_day_no_sale" if today else "optimizer_no_sale", **figures)
+
     def old_energy_entry(self, ctx, buy: float, old: float, level_text: str = "") -> dict:
         """The plan entry of an hour that uses energy older than the max. age (old: % level)."""
         battery_cost = ctx.battery_expenses.get("unit_with_loss_and_wear")
@@ -553,9 +592,22 @@ class FutureOptimizer:
                 # like the rule: the battery is used in the hours where it holds energy older than the max. age
                 plan_day["force_powerwall_max_hours_old_discharge_timestamps"][timestamp] = self.old_energy_entry(ctx, hour.buy, old, level_text)
 
+        # the reasons are built before anything is swapped: a failing text leaves the plan without that reason, never half swapped
+        no_sale_reasons = {}
+        try:
+            for day in days:
+                if not new_plan[day]["force_discharge_timestamps"]:
+                    no_sale_reasons[day] = self.optimal_no_sale_reason(ctx, hours, optimal, battery_steps, day)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The reason for no sale of the optimiser could not be written")
+            no_sale_reasons = {}
         ctx.charge_hours.clear()
         ctx.charge_hours.update(new_charge_hours)
         for day in days:
+            # the reason for no sale comes from the optimiser's own numbers (optimal_no_sale_reason), never the rules' one
+            ctx.charging_plan[day].pop("force_discharge_timestamps_empty", None)
+            if no_sale_reasons.get(day):
+                new_plan[day]["force_discharge_timestamps_empty"] = no_sale_reasons[day]
             ctx.charging_plan[day].update(new_plan[day])
             ctx.charging_plan[day]["total_cost"] = sum(
                 session["Cost"] for ts, session in new_charge_hours.items() if days_between(ctx.current_hour, ts) == day

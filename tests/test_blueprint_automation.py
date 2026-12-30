@@ -966,3 +966,67 @@ async def test_a_reload_without_a_repeat_follows_the_limit_again_at_once(
     await _settle()
     assert powers == [1000, 1500]
     await _stop(hass)
+
+
+async def _home_assistant_stops(hass: HomeAssistant) -> None:
+    """Stage 1 of Home Assistant's stop: the shutdown jobs run and are awaited (they get about 20 seconds)."""
+    tasks = [hass.async_run_hass_job(job.job, *job.args) for job in list(hass._shutdown_jobs)]
+    await asyncio.gather(*[task for task in tasks if task])
+
+
+@pytest.mark.parametrize("action", ["grid_charging", "force_discharge", "force_solar_only_charging", "blocked_solar_charge"])
+async def test_a_shutdown_puts_a_forced_mode_back_to_normal_operation(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], action: str
+) -> None:
+    await _setup(hass, freezer, default_repeat=True)
+    hass.states.async_set(ACTION_SENSOR, action)
+    await _settle()
+    assert ran == [action]
+    await _home_assistant_stops(hass)
+    assert ran == [action, "discharge_allowed"]
+    await _wait(hass, freezer, 15 * 60, step=30)  # the repeat is over: nothing is sent again
+    assert ran == [action, "discharge_allowed"]
+
+
+@pytest.mark.parametrize(("action", "sent"), [("battery_stopped", ["battery_stopped"]), ("discharge_allowed", [])])
+async def test_a_shutdown_never_lifts_a_stop_and_starts_nothing(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], action: str, sent: list[str]
+) -> None:
+    await _setup(hass, freezer)
+    hass.states.async_set(ACTION_SENSOR, action)
+    await _settle()
+    assert ran == sent
+    await _home_assistant_stops(hass)
+    assert ran == sent  # the stop is kept, and nothing new is sent
+
+
+@pytest.mark.parametrize("state", ["unavailable", "unknown"])
+async def test_a_shutdown_without_a_known_action_does_nothing(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str], state: str
+) -> None:
+    await _setup(hass, freezer)
+    hass.states.async_set(ACTION_SENSOR, state)
+    await _settle()
+    await _home_assistant_stops(hass)
+    assert ran == []
+
+
+async def test_a_shutdown_with_the_fail_safe_off_changes_nothing(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    await _setup(hass, freezer, fail_safe=False)
+    hass.states.async_set(ACTION_SENSOR, "grid_charging")
+    await _settle()
+    await _home_assistant_stops(hass)
+    assert ran == ["grid_charging"]
+
+
+async def test_a_shutdown_puts_the_car_action_back_while_the_car_charges(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, ran: list[str]
+) -> None:
+    hass.states.async_set(EV_POWER, "7000")
+    await _setup(hass, freezer, **EV_INPUTS)
+    hass.states.async_set(ACTION_SENSOR, "force_discharge")
+    await _settle()
+    await _home_assistant_stops(hass)
+    assert ran == ["force_discharge", "ev_charging"]

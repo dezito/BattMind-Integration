@@ -21,6 +21,7 @@ from ..engine.automation_test import (
     AUTOMATION_TEST_ACTIONS,
     HOLD_MARGIN_SECONDS,
     MOVE_W,
+    OPPOSITE_PASSES,
     PASSES_NEEDED,
     PRECHECK_SKIPS,
     SAMPLE_SECONDS,
@@ -238,6 +239,7 @@ class CoordinatorAutomationTest:
             return self._step(action, "skip", "not_published", 0, None, None), "internal_error"
         started = time.monotonic()
         passes = 0
+        opposite = 0  # measurements in a row that show the battery moving the other way
         last: dict[str, Any] | None = None  # the last measurement that had numbers, with its verdict
         while time.monotonic() - started < STEP_TIMEOUT:
             await asyncio.sleep(SAMPLE_SECONDS)
@@ -250,22 +252,29 @@ class CoordinatorAutomationTest:
             sample = seen["sample"]
             if sample is None:
                 if seen["why"] == "no_data":
-                    last, passes = None, 0  # a sensor lost its numbers: what was seen before does not count
+                    last, passes, opposite = None, 0, 0  # a sensor lost its numbers: what was seen before does not count
                 continue
             check = judge_step(action, sample, *args, before, limits["discharge_limit_w"])
             if check["verdict"] == "skip" and check["reason"] == "limit":
                 # the battery got to a limit while it was forced: stop forcing at once, not at the end of the step
                 await self._async_automation_test_release()
                 return self._step(action, "skip", "limit", time.monotonic() - started, check, sample), None
+            # the step runs its full time when the battery moves the other way: a short swing (a house load, a noisy sensor)
+            # does not decide the step, and the label comes at the end only if the last measurements all showed it
+            opposite = opposite + 1 if check.get("detail") == "opposite" else 0
             last = {**check, "sample": sample}
             passes = passes + 1 if check["verdict"] == "ok" else 0
             if passes >= PASSES_NEEDED:
                 break
         seconds = time.monotonic() - started
+        if last is not None and opposite < OPPOSITE_PASSES and last.get("detail") == "opposite":
+            last = {key: value for key, value in last.items() if key != "detail"}  # a short swing is not the label
         if last is None:
             return self._step(action, "skip", "no_data", seconds, None, None), None
         if passes >= PASSES_NEEDED:
             return self._step(action, "ok", None, seconds, last, last["sample"]), None
+        if opposite >= OPPOSITE_PASSES:
+            return self._step(action, "fail", None, seconds, last, last["sample"]), None
         if last["verdict"] == "skip":
             return self._step(action, "skip", last["reason"], seconds, last, last["sample"]), None
         return self._step(action, "fail", None, seconds, last, last["sample"]), None

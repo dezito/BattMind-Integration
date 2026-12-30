@@ -658,7 +658,7 @@
     "abort": {
       "no_battery": "Tilføj først et husbatteri: en fleksibel forbruger planlægges ud fra elpriserne fra et BattMind-husbatteri.",
       "already_configured": "Allerede konfigureret",
-      "site_exists": "Hovedsikringen er allerede tilføjet: ret den under dens egen Konfigurer."
+      "site_exists": "Hovedsikringen er allerede tilføjet: ret den under dens egen Konfigurér."
     }
   },
   "options": {
@@ -1481,6 +1481,28 @@
         }
       }
     },
+    "cheapest_start": {
+      "name": "Billigste starttid",
+      "description": "Finder den billigste sammenhængende kørsel på de angivne timer i de købspriser, BattMind kender, og sammenligner med at starte nu. Svarer med start, slut og pris pr. kW for hvert batteri. Kun læsning: ændrer intet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Batteri",
+          "description": "Batteriet der spørges. Lad feltet være tomt for alle batterier."
+        },
+        "run_hours": {
+          "name": "Køretid",
+          "description": "Hvor mange timer kørslen varer, f.eks. 2,5 til en opvaskemaskine."
+        },
+        "within_hours": {
+          "name": "Færdig inden for",
+          "description": "Kørslen skal være færdig inden for så mange timer fra nu. Angiv enten dette eller senest færdig, ikke begge."
+        },
+        "latest_finish": {
+          "name": "Senest færdig",
+          "description": "Kørslen skal være færdig før dette tidspunkt. Angiv enten dette eller Færdig inden for, ikke begge."
+        }
+      }
+    },
     "what_if": {
       "name": "What-if-simulator",
       "description": "Genafspiller BattMinds planlægning på op til et års timehistorik. Nuværende er et estimat, som antager den nuværende opsætning gennem hele perioden, ikke det faktiske historiske resultat. Fokusér på forskellen mellem nuværende og scenariet; også forskellen er et estimat. Det seneste resultat gemmes; den aktive plan og indstillingerne ændres ikke.",
@@ -2142,6 +2164,21 @@
     }
   },
   "exceptions": {
+    "cheapest_start_run_hours": {
+      "message": "Køretid skal være mellem 0,25 og 24 timer."
+    },
+    "cheapest_start_both_limits": {
+      "message": "Angiv enten færdig inden for eller senest færdig, ikke begge."
+    },
+    "cheapest_start_within_hours": {
+      "message": "Færdig inden for skal være mellem 0,25 og 168 timer."
+    },
+    "cheapest_start_no_battery": {
+      "message": "Der er ingen indlæst batteri at spørge. Opsæt et batteri først, eller vent til det er indlæst."
+    },
+    "cheapest_start_latest_finish": {
+      "message": "Senest færdig skal være en dato og et klokkeslæt."
+    },
     "action_failed": {
       "message": "Handlingen mislykkedes: {error}"
     },
@@ -2224,11 +2261,11 @@
     },
     "entities_missing": {
       "title": "Sensorer BattMind bruger er deaktiveret eller mangler ({prefix})",
-      "description": "BattMind ({prefix}) bruger sensorer, der er deaktiveret i Home Assistant, eller som ikke findes længere, fordi de er slettet eller omdøbt. Planen regner så med manglende værdier, og batteriet følger måske ikke planen.\n\nDeaktiveret (aktivér dem under **Indstillinger → Enheder og tjenester → Entiteter**, med *Vis deaktiverede entiteter*):\n{disabled}\n\nMangler (vælg sensoren igen under **Konfigurer** i BattMind-integrationen, eller giv den dens gamle navn tilbage):\n{missing}\n\nFor at kontrollere at batteriet stadig følger planen, kør *Test min automation* på BattMind-dashboardet.\n\nDenne reparation forsvinder af sig selv, når alle sensorerne er aktiveret og fundet igen."
+      "description": "BattMind ({prefix}) bruger sensorer, der er deaktiveret i Home Assistant, eller som ikke findes længere, fordi de er slettet eller omdøbt. Planen regner så med manglende værdier, og batteriet følger måske ikke planen.\n\nDeaktiveret (aktivér dem under **Indstillinger → Enheder og tjenester → Entiteter**, med *Vis deaktiverede entiteter*):\n{disabled}\n\nMangler (vælg sensoren igen under **Konfigurér** i BattMind-integrationen, eller giv den dens gamle navn tilbage):\n{missing}\n\nFor at kontrollere at batteriet stadig følger planen, kør *Test min automation* på BattMind-dashboardet.\n\nDenne reparation forsvinder af sig selv, når alle sensorerne er aktiveret og fundet igen."
     },
     "entity_units": {
       "title": "Sensorenheder BattMind ikke kan læse ({prefix})",
-      "description": "BattMind ({prefix}) læser effektsensorer i mW, W, kW, MW eller GW (en enhed med h, fx Wh eller kWh, læses som enheden uden h), og batteriniveauet i %. Disse sensorer rapporterer en anden enhed, så deres værdier læses i en forkert størrelse, og planen er forkert:\n{entities}\n\nSkift enheden i integrationen, der opretter sensoren, eller vælg under **Konfigurer** i BattMind-integrationen en sensor, der rapporterer effekt eller batteriniveau i disse enheder. Kør derefter *Test min automation* på BattMind-dashboardet for at kontrollere, at batteriet stadig følger planen.\n\nDenne reparation forsvinder af sig selv, når alle sensorerne rapporterer en enhed, BattMind kan læse."
+      "description": "BattMind ({prefix}) læser effektsensorer i mW, W, kW, MW eller GW (en enhed med h, fx Wh eller kWh, læses som enheden uden h), og batteriniveauet i %. Disse sensorer rapporterer en anden enhed, så deres værdier læses i en forkert størrelse, og planen er forkert:\n{entities}\n\nSkift enheden i integrationen, der opretter sensoren, eller vælg under **Konfigurér** i BattMind-integrationen en sensor, der rapporterer effekt eller batteriniveau i disse enheder. Kør derefter *Test min automation* på BattMind-dashboardet for at kontrollere, at batteriet stadig følger planen.\n\nDenne reparation forsvinder af sig selv, når alle sensorerne rapporterer en enhed, BattMind kan læse."
     },
     "blueprint_automation_lost": {
       "title": "Automationen lavet af BattMind-blueprintet er slået fra ({prefix})",
@@ -2240,11 +2277,19 @@
     },
     "battery_level_fraction": {
       "title": "Batteriniveauet ligner en andel, ikke en procent ({prefix})",
-      "description": "BattMind ({prefix}) læser batteriniveau-sensoren som procent (%). Tallet efter ≤ er den højeste værdi, der er set (uden fortegn):\n{entities}\n\nI de seneste {days} dage lå alle værdierne mellem 0 og 1, så den ligner en andel (0,85 = 85 %). Læst som procent bliver 0,85 til 0,85 % i stedet for 85 %.\n\nRet det ved kilden: lad sensoren vise 0 til 100, fx ved at gange med 100 i en template-sensor, og vælg den sensor under **Konfigurer** i BattMind-integrationen. Kør derefter *Test min automation* på BattMind-dashboardet for at kontrollere, at batteriet stadig følger planen.\n\nHvis batteriniveauet virkelig ligger under 1 % hele tiden, kan du ignorere reparationen. Den forsvinder af sig selv, når sensoren viser værdier over 1."
+      "description": "BattMind ({prefix}) læser batteriniveau-sensoren som procent (%). Tallet efter ≤ er den højeste værdi, der er set (uden fortegn):\n{entities}\n\nI de seneste {days} dage lå alle værdierne mellem 0 og 1, så den ligner en andel (0,85 = 85 %). Læst som procent bliver 0,85 til 0,85 % i stedet for 85 %.\n\nRet det ved kilden: lad sensoren vise 0 til 100, fx ved at gange med 100 i en template-sensor, og vælg den sensor under **Konfigurér** i BattMind-integrationen. Kør derefter *Test min automation* på BattMind-dashboardet for at kontrollere, at batteriet stadig følger planen.\n\nHvis batteriniveauet virkelig ligger under 1 % hele tiden, kan du ignorere reparationen. Den forsvinder af sig selv, når sensoren viser værdier over 1."
     },
     "price_unit_scale": {
       "title": "Prissensorer i underenhed, pr. MWh eller pr. Wh ({prefix})",
-      "description": "BattMind ({prefix}) læser priser fra disse sensorer, men de er i en enhed, BattMind ikke omregner:\n{entities}\n\nPriserne er i en underenhed af valutaen (øre eller cent), pr. MWh eller pr. Wh (Energy Price Forecast omregner selv en pris pr. MWh), så de er 100 gange for store (underenhed), 1000 gange for store (pr. MWh) eller 1000 gange for små (pr. Wh). BattMind bruger ikke priserne fra en sådan sensor hos Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot og Nord Pool: i stedet bruges den næste udbyders priser eller de gemte priser. En Strømligning-sensor, en Octopus Energy-sensor eller en tarifsensor læses, som den er, så for dem er planen og besparelsesberegningen forkerte.\n\nRet det ved kilden: i Energi Data Service slår du **Vis priser i øre** fra og sætter **Pris beregnes i** til kWh i integrationens indstillinger. Ellers vælger du en sensor med valutaen pr. kWh (fx kr/kWh) under **Konfigurer** i BattMind-integrationen. Kør derefter *Test min automation* på BattMind-dashboardet for at kontrollere, at batteriet stadig følger planen.\n\nHvis priserne virkelig er i valutaen pr. kWh, kan du ignorere reparationen. Den forsvinder af sig selv, når ingen prissensor er i en underenhed, pr. MWh eller pr. Wh.\n\nWattcasts prissensor skal give ct/kWh; en anden enhed er forkert for den."
+      "description": "BattMind ({prefix}) læser priser fra disse sensorer, men de er i en enhed, BattMind ikke omregner:\n{entities}\n\nPriserne er i en underenhed af valutaen (øre eller cent), pr. MWh eller pr. Wh (Energy Price Forecast omregner selv en pris pr. MWh), så de er 100 gange for store (underenhed), 1000 gange for store (pr. MWh) eller 1000 gange for små (pr. Wh). BattMind bruger ikke priserne fra en sådan sensor hos Energi Data Service, Energy Price Forecast, Spot Forecast, Elprisprognos, Wattcast, EPEX Spot, GE-Spot og Nord Pool: i stedet bruges den næste udbyders priser eller de gemte priser. En Strømligning-sensor, en Octopus Energy-sensor eller en tarifsensor læses, som den er, så for dem er planen og besparelsesberegningen forkerte.\n\nRet det ved kilden: i Energi Data Service slår du **Vis priser i øre** fra og sætter **Pris beregnes i** til kWh i integrationens indstillinger. Ellers vælger du en sensor med valutaen pr. kWh (fx kr/kWh) under **Konfigurér** i BattMind-integrationen. Kør derefter *Test min automation* på BattMind-dashboardet for at kontrollere, at batteriet stadig følger planen.\n\nHvis priserne virkelig er i valutaen pr. kWh, kan du ignorere reparationen. Den forsvinder af sig selv, når ingen prissensor er i en underenhed, pr. MWh eller pr. Wh.\n\nWattcasts prissensor skal give ct/kWh; en anden enhed er forkert for den."
+    },
+    "sell_price_near_buy": {
+      "title": "Salgsprisen er næsten købsprisen ({prefix})",
+      "description": "I {near} af de {judged} reelle timer i dag læste BattMind en salgspris på mindst 95 % af købsprisen i samme time. Salgsprisen er normalt langt lavere end købsprisen, fordi afgifter, moms og tariffer kun betales på købssiden. Så tæt en salgspris betyder typisk, at forkert sensor er valgt som salgspris, eller at købsprisen mangler tariffer og afgifter.\n\nTjek prissensorerne under **Konfigurér** i BattMind-integrationen: købsprisen skal omfatte det, du betaler, og salgsprisen det, du får. Kontrollér derefter priserne i planen på dashboardet.\n\nHvis de virkelig er så tætte (nettoafregning, faste lige tariffer eller næsten samme pris hver time), kan du ignorere denne reparation: den ændrer intet i planen. Den forsvinder af sig selv, når salgsprisen klart ligger under købsprisen."
+    },
+    "export_stop_not_working": {
+      "title": "Eksportstoppet virker ikke ({prefix})",
+      "description": "BattMind har eksportstoppet tændt, men målesensoren {power} viser stadig en eksport over {limit} W i mindst 15 minutter. Automatiseringen når måske ikke vekselrettereren, er holdt op med at virke, eller målesensoren viser den forkerte retning.\n\nKontrollér eksportstop-automatiseringen under **Indstillinger → Automatiseringer** (blueprint'en er BattMind - export stop) og vekselretterens egen eksportgrænse. BattMind ændrer ikke vekselretteren: denne reparation melder kun.\n\nReparationen forsvinner af sig selv, når eksporten har været på eller under grænsen i 15 minutter, mens eksportstoppet er tændt. Et kort slukket øjeblik, fx ved skift af prisperiode, ændrer ikke noget."
     },
     "consumption_frozen": {
       "title": "Husets forbrugssensor viser den samme værdi ({prefix})",

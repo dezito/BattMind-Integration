@@ -99,6 +99,8 @@ EXPECTED_PLACEHOLDERS = {
     "price_unit_scale": {"prefix", "entities"},
     "plan_not_followed": {"prefix", "days", "checked", "mismatches", "percent", "min_checked", "min_mismatches", "max_percent", "latest"},
     "consumption_frozen": {"prefix", "entity", "value", "since"},
+    "sell_price_near_buy": {"prefix", "judged", "near"},
+    "export_stop_not_working": {"prefix", "power", "limit"},
 }
 # hours the hourly check fires at, always later than the one before (async_fire_time_changed moves the clock forward)
 _HOURS = itertools.count(1)
@@ -134,11 +136,12 @@ async def entry(hass: HomeAssistant) -> MockConfigEntry:
 
 async def start_watcher(
     hass: HomeAssistant, entry: MockConfigEntry, *, covered: set[str] = frozenset(), entities: list[str] = CONFIGURED,
-    config: dict[str, Any] | None = None, price_units: Any = None,
+    config: dict[str, Any] | None = None, price_units: Any = None, sell_near_buy: Any = None,
 ) -> HealthWatcher:
     """A started watcher, like the coordinator starts it (its first check has run when this returns)."""
     watcher = HealthWatcher(
-        hass, entry, PREFIX, build_config(config or MOCK_OPTIONS), entities, lambda: set(covered), _da, price_units=price_units
+        hass, entry, PREFIX, build_config(config or MOCK_OPTIONS), entities, lambda: set(covered), _da, price_units=price_units,
+        sell_near_buy=sell_near_buy,
     )
     await watcher.async_load()
     watcher.start()
@@ -1011,12 +1014,18 @@ async def test_every_repair_passes_the_placeholders_its_texts_use(hass: HomeAssi
     hass.states.async_set(BATTERY_FLOW, "0", {"unit_of_measurement": "kVA"})
     hass.states.async_set(PRODUCTION, "1.5")
     hass.states.async_set(BATTERY_LEVEL, "0.6", {"unit_of_measurement": "%"})
-    write_automations(config_dir, BLUEPRINT_AUTOMATION)
+    write_automations(config_dir, BLUEPRINT_AUTOMATION + EXPORT_AUTOMATION)
+    _register_stop(hass, entry)
     register_automation(hass, "on")
     show_plan(hass, plan(30, 20))
+    hass.states.async_set(STOP, "on")
+    _meter(hass, "500")
     with patch(f"{HEALTH}.async_recorded_numbers", recorded({PRODUCTION: KW_HISTORY, BATTERY_LEVEL: SHARE_HISTORY})):
-        await start_watcher(hass, entry, price_units=lambda: ([(PRICE, "øre/kWh")], True))
+        await start_watcher(hass, entry, price_units=lambda: ([(PRICE, "øre/kWh")], True), sell_near_buy=lambda: (24, 23))
         hass.states.async_set(AUTOMATION, "off", {"friendly_name": "Battery control"})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        clock[0] += datetime.timedelta(minutes=16)  # the export has been above the limit for the grace
+        _meter(hass, "501")
         await hass.async_block_till_done(wait_background_tasks=True)
 
     for key, placeholders in EXPECTED_PLACEHOLDERS.items():
@@ -2359,3 +2368,202 @@ async def test_a_removal_that_completes_forgets_the_saves_of_the_entry(hass: Hom
     assert entry.entry_id in hass.data[SAVES_KEY]
     await async_remove_health_store(hass, entry.entry_id)
     assert entry.entry_id not in hass.data[SAVES_KEY]
+
+
+# --- sell_price_near_buy ------------------------------------------------------------------------------------------------
+
+
+async def test_a_sell_price_near_the_buy_price_is_a_repair_that_clears_itself(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    verdict: dict[str, Any] = {"value": (24, 23)}
+    await start_watcher(hass, entry, sell_near_buy=lambda: verdict["value"])
+    found = issue(hass, entry, "sell_price_near_buy")
+    assert found is not None and found.translation_placeholders["judged"] == "24"
+    assert found.translation_placeholders["near"] == "23"
+    # the sell price is clearly below the buy price now: the repair is gone
+    verdict["value"] = (24, 2)
+    await hourly_check(hass)
+    assert issue(hass, entry, "sell_price_near_buy") is None
+    # not enough real hours yet is no verdict: a repair that is there stays, and one that is not is not raised
+    verdict["value"] = (24, 23)
+    await hourly_check(hass)
+    verdict["value"] = None
+    await hourly_check(hass)
+    assert issue(hass, entry, "sell_price_near_buy") is not None
+
+
+async def test_a_fixed_solar_sell_price_or_no_sell_sensor_is_never_the_repair(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    await start_watcher(hass, entry, sell_near_buy=lambda: (0, 0))  # judged nothing: nothing is raised, nothing kept
+    assert issue(hass, entry, "sell_price_near_buy") is None
+
+
+async def test_a_sell_price_that_is_mostly_below_the_buy_price_is_not_a_repair(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    verdict: dict[str, Any] = {"value": (24, 23)}
+    await start_watcher(hass, entry, sell_near_buy=lambda: verdict["value"])
+    assert issue(hass, entry, "sell_price_near_buy") is not None
+    # 83 %: between the two shares, no clear answer: the repair stays as it is (hysteresis)
+    verdict["value"] = (24, 20)
+    await hourly_check(hass)
+    assert issue(hass, entry, "sell_price_near_buy") is not None
+    # under half of the hours near the buy price: a clear answer, the repair goes
+    verdict["value"] = (24, 10)
+    await hourly_check(hass)
+    assert issue(hass, entry, "sell_price_near_buy") is None
+
+
+# --- export_stop_not_working (management/export_watch.py, management/automation_inputs.py) ----------------------------------
+
+STOP = f"binary_sensor.{PREFIX}_export_stop"
+METER = "sensor.export_meter_test"
+EXPORT_AUTOMATION = f"""- id: exp1
+  alias: export stop
+  use_blueprint:
+    path: battmind/export_stop.yaml
+    input:
+      export_stop: {STOP}
+      export_power: {METER}
+      export_limit: 50
+      export_sign: positive
+"""
+
+
+@pytest.fixture
+def export_clock() -> Iterator[dict[str, datetime.datetime]]:
+    """The time the export judgement reads (it is the clock of the states, so a test can age them)."""
+    clock = {"now": dt_util.utcnow()}
+    with patch("custom_components.battmind.management.health_checks._utcnow", side_effect=lambda: clock["now"]):
+        yield clock
+
+
+def _register_stop(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """The export stop sensor as the registry has it: found by its unique id, as management/health_checks.py does."""
+    er.async_get(hass).async_get_or_create("binary_sensor", DOMAIN, f"{entry.entry_id}_export_stop", suggested_object_id=f"{PREFIX}_export_stop")
+
+
+def _meter(hass: HomeAssistant, value: str, unit: str | None = "W") -> None:
+    hass.states.async_set(METER, value, {"unit_of_measurement": unit} if unit else {})
+
+
+def _export_repair(hass: HomeAssistant, entry: MockConfigEntry):
+    return issue(hass, entry, "export_stop_not_working")
+
+
+async def test_an_export_above_the_limit_while_the_stop_is_on_is_a_repair_after_the_grace(
+    hass: HomeAssistant, entry: MockConfigEntry, config_dir: Path, export_clock: dict
+) -> None:
+    write_automations(config_dir, EXPORT_AUTOMATION)
+    _register_stop(hass, entry)
+    hass.states.async_set(STOP, "on")
+    _meter(hass, "500")
+    await start_watcher(hass, entry)
+    assert _export_repair(hass, entry) is None  # the time has only just begun
+    export_clock["now"] += datetime.timedelta(minutes=14)
+    _meter(hass, "480")
+    await hass.async_block_till_done()
+    assert _export_repair(hass, entry) is None
+    export_clock["now"] += datetime.timedelta(minutes=2)
+    _meter(hass, "470")
+    await hass.async_block_till_done()
+    found = _export_repair(hass, entry)
+    assert found is not None
+    assert found.translation_placeholders["power"] == METER
+    assert found.translation_placeholders["limit"] == "50"
+    # the stop works: the export is at the limit, and the repair goes only after the grace with the stop on
+    _meter(hass, "50")
+    await hass.async_block_till_done()
+    assert _export_repair(hass, entry) is not None
+    export_clock["now"] += datetime.timedelta(minutes=16)
+    _meter(hass, "49")
+    await hass.async_block_till_done()
+    assert _export_repair(hass, entry) is None
+
+
+async def test_the_repair_comes_when_the_grace_has_passed_even_if_the_meter_does_not_change(
+    hass: HomeAssistant, entry: MockConfigEntry, config_dir: Path, export_clock: dict
+) -> None:
+    write_automations(config_dir, EXPORT_AUTOMATION)
+    _register_stop(hass, entry)
+    hass.states.async_set(STOP, "on")
+    _meter(hass, "500")
+    await start_watcher(hass, entry)
+    export_clock["now"] += datetime.timedelta(minutes=16)
+    async_fire_time_changed(hass, export_clock["now"])  # the timer that judges again after the grace
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _export_repair(hass, entry) is not None
+
+
+async def test_a_stop_that_is_off_an_unknown_meter_or_no_automation_never_raises_the_repair(
+    hass: HomeAssistant, entry: MockConfigEntry, config_dir: Path, export_clock: dict
+) -> None:
+    write_automations(config_dir, EXPORT_AUTOMATION)
+    _register_stop(hass, entry)
+    hass.states.async_set(STOP, "off")
+    _meter(hass, "500")
+    await start_watcher(hass, entry)
+    export_clock["now"] += datetime.timedelta(minutes=30)
+    _meter(hass, "510")
+    await hass.async_block_till_done()
+    assert _export_repair(hass, entry) is None  # the stop is off: nothing to check
+    hass.states.async_set(STOP, "on")
+    _meter(hass, "unavailable")
+    await hass.async_block_till_done()
+    export_clock["now"] += datetime.timedelta(minutes=30)
+    _meter(hass, "unavailable")
+    await hass.async_block_till_done()
+    assert _export_repair(hass, entry) is None  # an unknown meter is not an export
+    # no automation in the file: nothing is measured, and a repair that was there is deleted
+    _meter(hass, "500")
+    write_automations(config_dir, "[]\n")
+    await hourly_check(hass)
+    assert _export_repair(hass, entry) is None
+
+
+async def test_a_kilowatt_meter_is_read_in_watts(hass: HomeAssistant, entry: MockConfigEntry, config_dir: Path, export_clock: dict) -> None:
+    write_automations(config_dir, EXPORT_AUTOMATION)
+    _register_stop(hass, entry)
+    hass.states.async_set(STOP, "on")
+    _meter(hass, "0.5", "kW")  # 500 W
+    await start_watcher(hass, entry)
+    export_clock["now"] += datetime.timedelta(minutes=16)
+    _meter(hass, "0.6", "kW")  # a new state: the listener judges again
+    await hass.async_block_till_done()
+    assert _export_repair(hass, entry) is not None
+
+
+async def test_one_automation_that_does_not_stop_the_export_is_the_repair_even_when_another_stops_it(
+    hass: HomeAssistant, entry: MockConfigEntry, config_dir: Path, export_clock: dict
+) -> None:
+    """Two export stop automations on the same stop: the one that works does not hide the one that does not."""
+    other = "sensor.second_meter"
+    write_automations(config_dir, EXPORT_AUTOMATION + f"""- id: exp2
+  alias: second export stop
+  use_blueprint:
+    path: battmind/export_stop.yaml
+    input:
+      export_stop: {STOP}
+      export_power: {other}
+      export_limit: 50
+      export_sign: positive
+""")
+    _register_stop(hass, entry)
+    hass.states.async_set(STOP, "on")
+    _meter(hass, "40")  # the working one: at the limit
+    hass.states.async_set(other, "500", {"unit_of_measurement": "W"})  # the one that does not stop the export
+    await start_watcher(hass, entry)
+    # a state is only sent when it changes: the value of the second sensor changes at each step
+    for minutes, value in ((14, "500"), (2, "501")):
+        export_clock["now"] += datetime.timedelta(minutes=minutes)
+        _meter(hass, "40")
+        hass.states.async_set(other, value, {"unit_of_measurement": "W"})
+        await hass.async_block_till_done()
+    found = _export_repair(hass, entry)
+    assert found is not None
+    assert found.translation_placeholders["power"] == other
+
+
+async def test_a_removed_sell_sensor_clears_the_near_buy_repair(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    verdict: dict[str, Any] = {"value": (24, 23)}
+    await start_watcher(hass, entry, sell_near_buy=lambda: verdict["value"])
+    assert issue(hass, entry, "sell_price_near_buy") is not None
+    verdict["value"] = (0, 0)  # the wrong sensor is removed: nothing to judge by the configuration
+    await hourly_check(hass)
+    assert issue(hass, entry, "sell_price_near_buy") is None

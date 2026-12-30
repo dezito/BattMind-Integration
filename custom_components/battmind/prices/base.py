@@ -335,6 +335,19 @@ class CombinedPriceProvider:
                 problems.append((entity_id, unit))
         return problems, judged
 
+    def sell_price_judged(self, now: datetime.datetime, floor: float) -> tuple[int, int] | None:
+        """(judged hours, near hours) of today's real sell prices against the buy prices (prices/spread.py), for the repair
+        sell_price_near_buy. (0, 0) when nothing is judged: a provider that sells nothing, or no sell sensor chosen (the sell
+        price is then derived by BattMind). None while the real hours of today are too few: no verdict then."""
+        from .spread import near_buy_hours  # noqa: PLC0415 (spread.py has no import of this module)
+        from .verification import sensor_keys  # noqa: PLC0415 (verification.py imports this module's helpers)
+
+        if any(getattr(p, "sells_nothing", False) for p in self.providers):
+            return 0, 0
+        if not any(self.entity_ids.get(sensor_keys(p.source_name, p.buy_key)[1]) for p in self.providers):
+            return 0, 0
+        return near_buy_hours(self.buy_real_prices, self.sell_real_prices, self.buy_price_sources, self.sell_price_sources, now, floor)
+
     def buy_price_entity_ids(self) -> list[str]:
         """The buy price entities of the providers, in priority order."""
         return [entity_id for entity_id in (p.buy_price_entity_id() for p in self.providers if p.records_history) if entity_id]

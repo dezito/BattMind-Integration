@@ -188,9 +188,19 @@ unavailable, no temperature is watched either, so the battery stays stopped unti
 > it sent before, so **Discharge allowed** can also lift a **Stop battery**. Your battery's own protection (BMS) is
 > not affected. Turn **Fail-safe** off if the stop must never be lifted; then no forced mode is ended either.
 
+**Home Assistant stops in an orderly way** (a restart or a shutdown) while a forced mode is on: the blueprint runs
+**Discharge allowed** once, so the inverter is not left in that mode while Home Assistant is down (while the car
+charges: *While the car is charging*, as above). It is not run for **Stop battery**, when the action is unknown or
+unavailable, or with **Fail-safe** off. It starts nothing: after the restart BattMind's own action takes over. Home
+Assistant gives this step about 20 seconds, so a long delay in its steps can be cut off. It covers an orderly stop
+only: after a crash or a power cut the inverter keeps its last mode until its own time limit (see the tips above)
+or until Home Assistant runs again.
+
+**Limit of the shutdown step.** The blueprint runs in restart mode. A run that starts while Home Assistant is stopping (another trigger of the blueprint, for example a change of an inverter entity that you add) can replace the shutdown run, and then sends its own action, which may be a forced mode again. Home Assistant gives no state that says it is stopping, so the blueprint can not prevent this; keep the extra triggers you add to a minimum.
+
 The fail-safe is part of the automation. It does nothing
 
-- while Home Assistant is down
+- while Home Assistant is down (the shutdown step above runs when Home Assistant is stopped, not while it is down)
 - after one of your steps has failed: the error ends the run until the action changes or something else
   starts it again. For a step that may fail now and then (e.g. a cloud command), set `continue_on_error:
   true` on it in the YAML editor
@@ -338,6 +348,13 @@ can't prove a stop, so the stopping steps are then not tested.
   *While the car is charging* instead when a car is charging. *Discharge allowed* that kept selling after
   *Forced discharge* means that your steps for it do not end the forced discharge (e.g. a missing
   `stop_forcible_charge` or a forced mode that runs for a set time).
+- ❌ **The battery moved the other way:** for *Charge from grid* the battery discharged, or for *Forced discharge* it
+  charged, clearly more than the house load and the sun explain, in three measurements in a row, 10 seconds apart (each one the
+  mean of the last 30 seconds). Two causes fit: the battery power sensor has the wrong sign (turn on *Invert power flow* in the battery's
+  settings, or check the sensor), or the steps of the automation are swapped (the charge steps are in the discharge
+  action, or the other way round). A short swing, such as a house load that starts or stops, is not enough for it. The step runs its full time when the battery moves the other way, and the label comes at the end only when the last measurements all showed it. A movement that was already there before the step was published is not the step's, so it is no ❌ label.
+
+**Limit:** the battery's power sign is taken as it is. When *Home consumption* already includes the battery's charging or discharging, the house load is too high or too low by that power, so the test can call a movement normal or the other way round by mistake. Check that the house consumption sensor excludes the battery (see *The battery level forecast is wrong* in the [FAQ](faq-troubleshooting.md)).
 - 🔧 **Not tested:** the step could not prove anything right now, and the reason is shown. The solar actions need
   sun and a house load: *Solar charging blocked* can only be tested while the solar production is above the house's
   use, and *Solar charging only* and *Discharge allowed* while the house uses more than the sun gives. BattMind
@@ -574,6 +591,45 @@ are not repeated; without a number from it they are. Choose whether exporting re
 W and kW are read from the sensor's unit. The blueprint's fail-safe is the restore on *unavailable*: when BattMind does
 not run or does not calculate, the export is restored rather than left stopped. A restore that fails (the inverter does
 not answer) is not tried again by the blueprint.
+
+**The export stop does not work (repair).** When the blueprint has an *Export power* sensor, BattMind reads the same two states as the blueprint: while the export stop sensor is on, the export must stay above *Export that counts as stopped* for 15 minutes in a row. Then the repair *The export stop does not work* is shown under *Settings → Repairs*, with the power sensor and the limit. It is information only: BattMind does not change the inverter, and the stop may be fine while the meter shows a delayed or wrong reading. The repair is not raised without the blueprint or without an *Export power* sensor, and it disappears by itself when the export is at or below the limit for 15 minutes while the stop is on. The export at or below the limit only proves the stop when the sun could give more than the limit (BattMind reads the solar production sensor); at night or in a dull hour the repair is not deleted. Without a solar production sensor this check is left out. The stop is switched off for seconds at each change of price period, and at hourly prices too: a stop that is off for up to 3 minutes keeps the timing, and while it is off no conclusion is drawn. Any other state of the stop sensor (unavailable, unknown), or an export that is unknown, is no conclusion either, and the same rule applies: a gap of more than 3 minutes starts the 15 minutes again. After a restart the 15 minutes start again.
+
+
+## Cheapest start time for a run (read only)
+
+The action **Cheapest start time** (`battmind.cheapest_start`) finds when a run of some hours is cheapest in the buy
+prices of the plan, and compares it with starting now. It is the same answer as the AI tool `battmind_cheapest_start`. It
+changes nothing, and it answers with a response, so use it with `response_variable` in an automation or in a script.
+
+| Field | What it does |
+|---|---|
+| `run_hours` (required) | How many hours the run lasts, 0.25 to 24 |
+| `within_hours` (optional) | The run must finish within this many hours from now, 0.25 to 168 |
+| `latest_finish` (optional) | The run must finish before this date and time |
+| `config_entry_id` (optional) | The battery to ask. Leave it out for all batteries |
+
+Give `within_hours` or `latest_finish`, not both. Only the prices the plan knows are used: a run that would end after the
+known prices is not placed, and the answer says why (`prices_not_known_far_enough`). Each battery answers with `available`,
+and when it is available with `start`, `finish`, `cost_for_1_kw`, `started_now` (the same run starting now) and
+`saving_for_1_kw_vs_now`. `uses_forecast_prices` says whether a forecast price is in the run.
+
+```yaml
+action: battmind.cheapest_start
+data:
+  run_hours: 2.5
+  within_hours: 12
+response_variable: cheap
+```
+
+A notification with the answer, in an automation:
+
+```yaml
+- action: notify.mobile_app_phone
+  data:
+    message: >-
+      {% set b = cheap.batteries[0] %}
+      {% if b.available %}Start the dishwasher at {{ b.start }}, {{ b.saving_for_1_kw_vs_now }} per kW cheaper than now.{% else %}No cheap start found ({{ b.reason }}).{% endif %}
+```
 
 ## Sensors and attributes
 
