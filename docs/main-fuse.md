@@ -100,8 +100,9 @@ Planner uses its own phase sensors and island fields, so its numbers can then di
 - **Lower at once:** when a phase goes above the fuse minus the margin, the limit goes down by the excess right away.
   A cut that the meter does not show yet (within 20 seconds, until the battery's power shows it) is not counted twice.
   The limit reacts to what the meter shows: a load that comes on is over the fuse until the next reading.
-- **Higher slowly:** at most 2 A per phase, once a minute, and only while the battery really charges with at least
-  90 % of the limit. A battery that charges with less (full, warm, held back by the inverter) does not make the limit
+- **Higher slowly:** at most 2 A per phase, once a minute, on a phase reading taken at least 20 seconds after the last
+  change (phase sensors that report less than every 40 seconds or so make it slower), and only while the battery really
+  charges with at least 90 % of the limit. A battery that charges with less (full, warm, held back by the inverter) does not make the limit
   climb without end.
 - **Below the least charging power** the limit is 0. While BattMind's action is *Charge from grid*, it starts again
   only a minute after the last change, so the battery does not start and stop every few seconds.
@@ -120,7 +121,10 @@ Planner uses its own phase sensors and island fields, so its numbers can then di
   follows it then), a fall always is. A discharging battery hides part of the house's consumption from the meter, so its
   discharge is subtracted (the max discharge power while the battery's power sensor has no reading). This needs the
   battery power's sign to be right (*Invert power flow* in the setup): a wrong sign makes the first limit too high by the
-  discharge, until the first cut.
+  discharge, until the first cut. A discharge that just ended (or fell) by the battery's power sensor is subtracted too,
+  until a phase reading taken 20 seconds later: the phase sensors may not show the house without it yet. A start at that
+  moment therefore begins lower and rises 2 A a minute. If less than the least charging power is left, the battery starts
+  as soon as that reading shows the room, not first a minute later.
 
 | Attribute | Content |
 |---|---|
@@ -161,6 +165,11 @@ every phase:
   readings (its inverter lowers on its own) frees room the others may get at once, and if it takes more again before its
   next reading the main fuse can be exceeded, by up to what it had stopped taking, until the meter shows it and every
   battery is lowered. Use a power sensor that reports at least every few seconds, not one polled minutes apart.
+- **When a battery's power sensor and the phase sensors are out of step,** the start or raise of another battery counts on
+  the least room of the two: a battery that charges from the grid with more, or no longer discharges, by its own sensor
+  counts as load until a phase reading taken 20 seconds later (not what a battery takes from the sun: the meter never shows
+  that as load). One that was lowered and did not take all of its limit counts with at least
+  what it left unused before, until its sensor has reported 20 seconds after that (at most two minutes).
 - **A limit at its part stays** while the part moves less than 0.5 A (the house's small changes don't move it).
 - **When the parts are below the least charging powers,** the battery that needs the most current for its least
   charging power waits (of batteries alike, the smallest) and the others share the room. So does a battery that starts
@@ -171,7 +180,7 @@ every phase:
   per phase; while a battery starts, the 2 A are its own (the others don't raise meanwhile), so it can start with the
   cars' current.
 
-With one battery nothing of this applies: its limit is calculated as described above.
+With one battery nothing of this section applies: its limit is calculated as described above.
 
 ### In the blueprint
 
@@ -188,6 +197,13 @@ Other actions don't use the limit, and nothing is sent again for them when it ch
 
 - It is reactive: it lowers the power when the meter shows a phase over the fuse minus the margin, it does not foresee
   a load. Keep a margin that covers the largest load that comes on at once for the few seconds until the next reading.
+- What only the meter shows can't be told from the house. A battery that begins to discharge between two reports of its
+  power sensor looks like a house that takes less, and so does a car that draws less for a moment before its charger's sensor
+  shows it: the room is given to another battery, and when the discharge ends or the car takes its current back, the phase is
+  over the fuse until the next reading. Use power sensors that report at least every few seconds.
+- A phase sensor that reports only when its value changes looks old while it stands still. What a battery or a car began to
+  take then counts as not shown until it moves (at most 5 minutes, then it is no measurement): a battery may start lower or
+  later, never higher.
 - A raise needs the battery to take about what it was given. A hybrid inverter whose battery sensor also counts the
   solar charging passes that check while it takes less from the grid, so the limit can climb, and when a cloud comes the
   phase is over the fuse until the next cut. If that is your setup, keep the margin larger, or the max charging power
@@ -221,6 +237,35 @@ current first:
   the battery gets none of the other cars' current).
 - **Cars first:** the battery gets only what is left, and leaves room for what a car's plan asks for but does not
   draw yet (also a car that was stopped for lack of room).
+
+No battery takes more of the cars' current while a phase is above the fuse less the margin: Cable Juice Planner has not
+limited the car for the last raise yet. What another battery discharges is not counted there (the phase sensors show less for
+as long as it lasts), unless that battery is told to charge or its power is not known. When such a discharge stops at once, the
+phase is over the fuse less the margin by as much, until the next reading lowers the battery and the car.
+
+The charger's own power sensor often shows a car before the phase sensors do. What a car began to draw therefore counts as
+load for the batteries' starts and raises until a phase reading taken 20 seconds later, whatever the priority. A limit a battery
+already has is not lowered for it: only what the meter shows does that. After a restart of Home Assistant or a reload of BattMind
+nobody knows what the cars drew a moment before, so with Cable Juice Planner no battery starts until a reading taken 20 seconds
+later. Nor does BattMind then see a discharge of the battery itself that ended just before the restart: for the few seconds until the
+phase sensors show it, the battery can start with that much too much.
+
+While Cable Juice Planner's grid connection or one of its cars is loaded, reloaded or tried again after a failed start, and while
+Home Assistant itself starts, no battery starts or raises its limit, and not until a reading taken 20 seconds after its share came
+back. This lasts at most 5 minutes from when it began (as long as Home Assistant's own start waits for an integration), also when
+it is tried again and again (each reload that you start yourself begins it anew): after that BattMind goes by the phase sensors alone, as without Cable Juice Planner. An entry that
+is disabled or whose start failed for good holds nothing back.
+
+Cable Juice Planner gives no share while any of the phase sensors has no reading, also one the battery is not on. When the share
+comes back, a battery only starts or raises at once if Cable Juice Planner told what each car draws all the while, and
+neither the cars nor what they are given changed. In that case the room that a car ahead of the battery waits for is
+kept free as well while the share is gone, for at most 5 minutes. Otherwise (always with an older Cable Juice Planner) it waits for a reading
+taken 20 seconds after the share came back. A phase sensor that drops out more often than about every half minute can then keep a
+battery from starting or raising at all: repair the sensor.
+
+An older Cable Juice Planner does not tell what each car draws, and a newer one leaves out a car whose draw is not known
+(its charger's power sensor is unavailable). Its share for the batteries is used then: a car whose draw goes up and down counts
+with its largest rise of the last moments, and one car that stops can hide another that begins.
 
 A car only counts with a fresh reading of its own charging power sensor. A car outside Cable Juice Planner's phase
 sensors is not in what BattMind measures, so room for it is kept: all it wants when it is ahead of the battery, what

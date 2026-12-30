@@ -26,8 +26,20 @@ from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN, SIGNAL_SITE_REFRESH, SIGNAL_SITE_UPDATE
 from ..engine.analysis.plan_check import hour_key
-from ..utils.cjp import cjp_battery_share
-from ..utils.grid_limit import BATTERY_PHASES, Battery, FuseSettings, LimitState, allocate, fresh, phase_amps
+from ..utils.cjp import CJP_SIGNAL_SITE_UPDATE, cjp_battery_share, cjp_cars_allocated, cjp_cars_draw, cjp_loading
+from ..utils.grid_limit import (
+    BATTERY_PHASES,
+    SETTLE_SECONDS,
+    STALE_SECONDS,
+    Battery,
+    FuseSettings,
+    LimitState,
+    allocate,
+    cars_unshown,
+    fresh,
+    phase_amps,
+    share_unshown,
+)
 from ..utils.power import power_unit_known, unit_factor_to_w
 from ..utils.site import protected_site
 
@@ -50,6 +62,9 @@ LOADS_KEY = "flexible_fuse"
 SOURCE_SITE = "site"
 # with several batteries, how long a battery's power sensor without a number counts with its last number (see battery())
 POWER_HOLD_SECONDS = 60
+# how long starts and raises wait for a Cable Juice Planner that is loaded (or tried again, or never comes): as long as Home
+# Assistant's own start waits for an integration. After it the meter is all there is, as without Cable Juice Planner
+CARS_LOADING_SECONDS = 300
 
 
 def battery_charge_watt(state: State | None, positive_is_charging: bool, now_ts: float) -> float | None:
@@ -71,6 +86,14 @@ def battery_charge_watt(state: State | None, positive_is_charging: bool, now_ts:
 
 def _reported(state: State) -> float:
     return (getattr(state, "last_reported", None) or state.last_updated).timestamp()
+
+
+def _keep(history: list[tuple[float, Any]], at: float, value: Any, now: float) -> None:
+    """Add a value that changed to a history, and drop what is older than any phase reading that still counts."""
+    if not history or history[-1][1] != value:
+        history.append((at, value))
+    while len(history) > 1 and history[1][0] < now - STALE_SECONDS - SETTLE_SECONDS:
+        del history[0]
 
 
 def _site_values(site: dict[str, Any]) -> tuple[tuple[float, float, float], float, float, tuple[str, str, str]]:
@@ -111,7 +134,15 @@ class GridPool:
         self.limiters: list[GridChargeLimiter] = []
         # monotonic seconds; the tests give their own clock
         self.clock: Callable[[], float] = time.monotonic
-        self._unsub: CALLBACK_TYPE | None = None
+        self._unsubs: list[CALLBACK_TYPE] = []
+        # Cable Juice Planner's cars lately: when it changed (the clock) and what each drew (cars_unshown), and the share for the
+        # batteries (share_unshown); None: it gave none
+        self._draws: list[tuple[float, dict[str, list[float]] | None]] = []
+        self._shares: list[tuple[float, list[float] | None]] = []
+        # the cars whose draw was known and what all cars were given (W) when the last share came
+        self._shared_by: tuple[set[str], int | None] | None = None
+        self._shared_at = -math.inf  # when it came (the clock)
+        self._loading: dict[str, float] = {}  # since when each entry of Cable Juice Planner is still to come (the clock)
 
     @staticmethod
     def of(hass: HomeAssistant) -> GridPool:
@@ -123,17 +154,18 @@ class GridPool:
     def add(self, limiter: GridChargeLimiter) -> None:
         if limiter not in self.limiters:
             self.limiters.append(limiter)
-        if self._unsub is None:
+        if not self._unsubs:
             # the site's options changed, or it was added, removed or disabled: at once, not at the next timer
-            self._unsub = async_dispatcher_connect(self.hass, SIGNAL_SITE_UPDATE, self.evaluate)
+            self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_SITE_UPDATE, self.evaluate))
+            self._unsubs.append(async_dispatcher_connect(self.hass, CJP_SIGNAL_SITE_UPDATE, self._cars_changed))
 
     def remove(self, limiter: GridChargeLimiter) -> None:
         if limiter in self.limiters:
             self.limiters.remove(limiter)
         if not self.limiters:
-            if self._unsub is not None:
-                self._unsub()
-                self._unsub = None
+            for unsub in self._unsubs:
+                unsub()
+            self._unsubs.clear()
             if self.hass.data.get(DOMAIN, {}).get(POOL_KEY) is self:
                 del self.hass.data[DOMAIN][POOL_KEY]
             async_dispatcher_send(self.hass, SIGNAL_SITE_REFRESH)  # no battery is behind the fuse now
@@ -147,6 +179,52 @@ class GridPool:
         their times are on."""
         shared = len(self.limiters) > 1
         return [limiter.battery(fuses, margin, voltage, entities, now_ts, shared) for limiter in self.limiters], self.clock()
+
+    @callback
+    def _cars_changed(self) -> None:
+        """Cable Juice Planner has new numbers of its cars. Only noted: between two calculations a car may both ask for more and
+        begin to draw it, and the share is then the same as before. A limit is not cut for it, so nothing is calculated."""
+        try:
+            if (site := protected_site(self.hass)) is not None:
+                self._note_cars(site, self.clock())
+        except Exception:  # noqa: BLE001 - it is called in Cable Juice Planner's own update, and the next calculation notes it too
+            _LOGGER.debug("Cable Juice Planner's cars could not be noted", exc_info=True)
+
+    def _note_cars(self, site: dict[str, Any], now: float) -> tuple[list[float] | None, dict[str, list[float]] | None]:
+        """Read the cars' share and what each draws, and keep them in the histories. Without a share for a moment (any phase sensor
+        that drops out) the last one stays in the history while what each car draws tells the rest: the same cars, given the same
+        current. Else the gap is kept, and nothing starts or rises until a reading from after it (share_unshown): a car that was
+        stopped and given its current again meanwhile may draw it before its own sensor shows that it stopped."""
+        share, draws = cjp_battery_share(self.hass, site["home_battery_priority"]), cjp_cars_draw(self.hass)
+        told = None if draws is None or (given := cjp_cars_allocated(self.hass)) is None else (set(draws), given)
+        if share is not None:
+            self._shared_by, self._shared_at = told, now
+        elif told is None or told != self._shared_by:
+            self._shared_by = None
+        if share is not None or self._shared_by is None:
+            _keep(self._shares, now, share, now)
+        _keep(self._draws, now, draws, now)
+        if share is None and self._shared_by is not None and self._shares and now - self._shared_at <= STALE_SECONDS:
+            # what the cars ahead of the batteries waited for is still kept free; what they handed over is not given on
+            share = [min(value, 0.0) for value in self._shares[-1][1] or (0.0, 0.0, 0.0)]
+        return share, draws
+
+    def _cars_loading(self, now: float) -> bool:
+        """Cable Juice Planner is loaded now, so what its cars draw is not known: for at most CARS_LOADING_SECONDS from when it began,
+        also when it is tried again and again."""
+        self._loading = {entry_id: self._loading.get(entry_id, now) for entry_id in cjp_loading(self.hass)}
+        return any(now - since < CARS_LOADING_SECONDS for since in self._loading.values())
+
+    def _cars_unshown(self, draws: dict[str, list[float]] | None, fuses: tuple[float, float, float], ages: list[float | None], now: float) -> list[float]:
+        """What the cars began to draw that the phase readings may not show yet: at most the fuse (what they drew before is not known).
+        A car that was in the cars' table and is not now draws something nobody knows, never nothing: the share alone tells of it."""
+        if self._cars_loading(now):
+            return list(fuses)
+        each_car = draws is not None and all(car in draws for _at, then in self._draws for car in then or ())
+        rises = share_unshown(self._shares, ages, now, each_car)
+        if draws is not None:
+            rises = [max(rise, drawn) for rise, drawn in zip(rises, cars_unshown(self._draws, ages, now))]
+        return [min(rise, fuse) for rise, fuse in zip(rises, fuses)]
 
     @callback
     def evaluate(self) -> None:
@@ -164,6 +242,10 @@ class GridPool:
             return
         site = protected_site(self.hass)
         if site is None:
+            self._draws.clear()  # not followed meanwhile: what the cars drew then is not known
+            self._shares.clear()
+            self._shared_by = None
+            self._loading.clear()
             for limiter in limiters:
                 limiter.publish_off()
             return
@@ -171,12 +253,14 @@ class GridPool:
             fuses, margin, voltage, entities = _site_values(site)
             now_ts = dt_util.utcnow().timestamp()
             readings, ages = read_phases(self.hass, entities, voltage, now_ts)
-            share = cjp_battery_share(self.hass, site["home_battery_priority"]) or [0.0, 0.0, 0.0]
+            now = self.clock()
+            noted, draws = self._note_cars(site, now)
+            share = noted or [0.0, 0.0, 0.0]
             shared = len(limiters) > 1
             batteries = [limiter.battery(fuses, margin, voltage, entities, now_ts, shared) for limiter in limiters]
             # what the flexible loads behind the fuse were just given (None: there are none)
             reserved = getattr(self.hass.data.get(DOMAIN, {}).get(LOADS_KEY), "reserved", None)
-            results = allocate(batteries, readings, share, self.clock(), ages, reserved)
+            results = allocate(batteries, readings, share, now, ages, reserved, self._cars_unshown(draws, fuses, ages, now))
         except Exception:  # noqa: BLE001
             for limiter in limiters:
                 limiter.publish_error()
@@ -200,6 +284,9 @@ class GridChargeLimiter:
         self._pool: GridPool | None = None
         # the battery's last power number (W), when it was last seen and when it was taken (wall-clock seconds)
         self._last_power: tuple[float, float, float] | None = None
+        # its power numbers of the last minutes: when each came (the clock) and the number (W)
+        self._powers: list[tuple[float, float]] = []
+        self._told_at: float | None = None  # since when the action is grid charging (the clock; None: it is not)
         # the plan check (engine/analysis/plan_check.py): seconds per hour (hour_key, local time) in which BattMind's action was
         # grid charging and the limit was 0 for lack of room (not for a missing measurement or an error), and since when it is so now (local time, None: not now). Only on the event loop;
         # the engine gets a copy in its snapshot (held_seconds)
@@ -295,11 +382,16 @@ class GridChargeLimiter:
         power_state = self.hass.states.get(battery_id) if battery_id else None
         battery_w = battery_charge_watt(power_state, bool(config["home"]["invert_powerwall_watt_flow_entity_id"]), now_ts)
         grid_charging = self.coordinator.data.get("powerwall_action") == "grid_charging"
+        if not grid_charging:
+            self._told_at = None
+        elif self._told_at is None:
+            self._told_at = self.clock()
         settings = self.settings(fuses, margin, voltage)
         held = False
         if battery_w is not None and power_state is not None:
             # the number, when it was last seen (the hold runs from there) and when it was taken (its age)
             self._last_power = (battery_w, now_ts, _reported(power_state))
+            _keep(self._powers, self.clock() - max(now_ts - _reported(power_state), 0.0), battery_w, self.clock())
         elif (
             shared
             and grid_charging
@@ -313,7 +405,9 @@ class GridChargeLimiter:
             battery_w, held = self._last_power[0], True
         # how old the number is: a start or a raise counts as taken until the power sensor can show it (allocate)
         age = max(now_ts - self._last_power[2], 0.0) if battery_w is not None and self._last_power is not None else None
-        return Battery(settings, self.state, battery_w, grid_charging, power_held=held, power_age=age)
+        return Battery(
+            settings, self.state, battery_w, grid_charging, power_held=held, power_age=age, powers=tuple(self._powers), told_at=self._told_at,
+        )
 
     def _track(self, entities: tuple[str, ...]) -> None:
         """Follow the phase sensors and the battery power (again when the site changed them)."""
