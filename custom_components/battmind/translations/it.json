@@ -15,7 +15,10 @@
           "contiguous": "In un unico blocco",
           "max_starts": "Numero massimo di avvii per finestra",
           "running_entity_id": "Sensore di funzionamento (facoltativo)",
-          "power_kw": "Potenza in kW (facoltativa)"
+          "power_kw": "Potenza in kW (facoltativa)",
+          "fuse_limit": "Attendi che ci sia posto sotto il fusibile principale",
+          "fuse_phases": "Il carico è su",
+          "fuse_pause": "Può essere messo in pausa quando il fusibile principale è sovraccarico"
         },
         "data_description": {
           "entity_prefix": "Ad esempio pool_pump o water_heater. Non usato da un’altra istanza di BattMind.",
@@ -28,7 +31,10 @@
           "contiguous": "Fai funzionare tutte le ore in un unico blocco.",
           "max_starts": "Il massimo di esecuzioni per finestra. 0 = nessun limite.",
           "running_entity_id": "Un interruttore, sensore binario, input booleano o luce che è accesa mentre il carico funziona: il tempo in cui è accesa conta come tempo di funzionamento. Senza di esso, conta il tempo in cui è accesa il sensore binario Avvia ora.",
-          "power_kw": "La potenza del carico mentre funziona. Con essa BattMind mostra il costo e l’energia previsti dei funzionamenti rimanenti. Il piano non cambia. Lascia vuoto per nessuna."
+          "power_kw": "La potenza del carico mentre funziona. Con essa BattMind mostra il costo e l’energia previsti dei funzionamenti rimanenti. Il piano non cambia. Lascia vuoto per nessuna.",
+          "fuse_limit": "Il sensore binario «Avvia ora» si accende allora solo finché i sensori di fase mostrano posto per il carico, e mostra perché il carico attende. Il piano viene fatto come prima, ma il tempo in cui il carico è trattenuto viene pianificato più tardi, forse a un prezzo più alto. Servono la potenza, le fasi e un fusibile principale in BattMind con la protezione attiva; senza un fusibile principale protetto il carico funziona come pianificato.",
+          "fuse_phases": "Tre fasi (la stessa corrente su ciascuna), o l’unica fase su cui si trova il carico. Necessario per attendere posto sotto il fusibile principale.",
+          "fuse_pause": "Attivo: «Avvia ora» si spegne per almeno 10 minuti quando il fusibile principale è sovraccarico e le batterie e le auto non cedono abbastanza, o quando un sensore di fase non dà una misura. Disattivato, per un apparecchio che non va interrotto (una lavatrice): un funzionamento già iniziato non viene fermato da un sovraccarico. Scegli un sensore di funzionamento: altrimenti un riavvio di Home Assistant può interromperlo. BattMind spegne solo «Avvia ora»: la tua automazione deve allora spegnere anche l’apparecchio, altrimenti la pausa non protegge nulla."
         }
       },
       "solar_forecast_source": {
@@ -619,6 +625,9 @@
       "invalid_min_run": "Usa da 0 a 720 minuti.",
       "invalid_power": "Usa più di 0 e al massimo 100 kW.",
       "power_entities_exist": "Le entità di costo e di energia pianificate con questo prefisso esistono già per altro. Rinominale o rimuovile prima.",
+      "fuse_power_required": "Per attendere posto sotto il fusibile principale serve la potenza del carico.",
+      "fuse_phases_required": "Per attendere posto sotto il fusibile principale servono le fasi del carico.",
+      "fuse_too_small": "Per avviarsi il carico ha bisogno di più corrente di quanta il fusibile principale possa dare sulle sue fasi, anche con tutto il resto spento, quindi non funzionerebbe mai. Controlla la potenza e le fasi.",
       "invalid_max_starts": "Usa da 0 a 10 (0 = nessun limite).",
       "window_too_short": "La finestra è più corta della durata di funzionamento.",
       "price_sensor_required": "Scegli questo sensore. Se non ce l’hai, invia di nuovo senza per tornare ai fornitori di prezzi.",
@@ -676,7 +685,10 @@
           "contiguous": "In un unico blocco",
           "max_starts": "Numero massimo di avvii per finestra",
           "running_entity_id": "Sensore di funzionamento (facoltativo)",
-          "power_kw": "Potenza in kW (facoltativa)"
+          "power_kw": "Potenza in kW (facoltativa)",
+          "fuse_limit": "Attendi che ci sia posto sotto il fusibile principale",
+          "fuse_phases": "Il carico è su",
+          "fuse_pause": "Può essere messo in pausa quando il fusibile principale è sovraccarico"
         },
         "data_description": {
           "name": "Mostrato come nome del dispositivo, ad esempio Pompa piscina.",
@@ -688,7 +700,10 @@
           "contiguous": "Fai funzionare tutte le ore in un unico blocco.",
           "max_starts": "Il massimo di esecuzioni per finestra. 0 = nessun limite.",
           "running_entity_id": "Un interruttore, sensore binario, input booleano o luce che è accesa mentre il carico funziona: il tempo in cui è accesa conta come tempo di funzionamento. Senza di esso, conta il tempo in cui è accesa il sensore binario Avvia ora.",
-          "power_kw": "La potenza del carico mentre funziona. Con essa BattMind mostra il costo e l’energia previsti dei funzionamenti rimanenti. Il piano non cambia. Lascia vuoto per nessuna."
+          "power_kw": "La potenza del carico mentre funziona. Con essa BattMind mostra il costo e l’energia previsti dei funzionamenti rimanenti. Il piano non cambia. Lascia vuoto per nessuna.",
+          "fuse_limit": "Il sensore binario «Avvia ora» si accende allora solo finché i sensori di fase mostrano posto per il carico, e mostra perché il carico attende. Il piano viene fatto come prima, ma il tempo in cui il carico è trattenuto viene pianificato più tardi, forse a un prezzo più alto. Servono la potenza, le fasi e un fusibile principale in BattMind con la protezione attiva; senza un fusibile principale protetto il carico funziona come pianificato.",
+          "fuse_phases": "Tre fasi (la stessa corrente su ciascuna), o l’unica fase su cui si trova il carico. Necessario per attendere posto sotto il fusibile principale.",
+          "fuse_pause": "Attivo: «Avvia ora» si spegne per almeno 10 minuti quando il fusibile principale è sovraccarico e le batterie e le auto non cedono abbastanza, o quando un sensore di fase non dà una misura. Disattivato, per un apparecchio che non va interrotto (una lavatrice): un funzionamento già iniziato non viene fermato da un sovraccarico. Scegli un sensore di funzionamento: altrimenti un riavvio di Home Assistant può interromperlo. BattMind spegne solo «Avvia ora»: la tua automazione deve allora spegnere anche l’apparecchio, altrimenti la pausa non protegge nulla."
         }
       },
       "solar_forecast_source": {
@@ -1305,6 +1320,9 @@
       "invalid_min_run": "Usa da 0 a 720 minuti.",
       "invalid_power": "Usa più di 0 e al massimo 100 kW.",
       "power_entities_exist": "Le entità di costo e di energia pianificate con questo prefisso esistono già per altro. Rinominale o rimuovile prima.",
+      "fuse_power_required": "Per attendere posto sotto il fusibile principale serve la potenza del carico.",
+      "fuse_phases_required": "Per attendere posto sotto il fusibile principale servono le fasi del carico.",
+      "fuse_too_small": "Per avviarsi il carico ha bisogno di più corrente di quanta il fusibile principale possa dare sulle sue fasi, anche con tutto il resto spento, quindi non funzionerebbe mai. Controlla la potenza e le fasi.",
       "invalid_max_starts": "Usa da 0 a 10 (0 = nessun limite).",
       "window_too_short": "La finestra è più corta della durata di funzionamento.",
       "price_sensor_required": "Scegli questo sensore. Se non ce l’hai, invia di nuovo senza per tornare ai fornitori di prezzi.",
@@ -1743,6 +1761,12 @@
       "flexible_planning": {
         "name": "Pianificazione"
       },
+      "level_target": {
+        "name": "Livello della batteria desiderato"
+      },
+      "holiday_mode": {
+        "name": "Modalità vacanza"
+      },
       "export_stop_enabled": {
         "name": "Ferma l’esportazione con prezzi di vendita negativi"
       },
@@ -1873,6 +1897,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Età massima dei kWh nella batteria domestica"
+      },
+      "level_target_percent": {
+        "name": "Livello desiderato"
       },
       "full_charge_recommended": {
         "name": "Ricarica completa consigliata ogni"
@@ -2095,6 +2122,11 @@
           "on": "Acceso",
           "off": "Spento"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Pronta entro"
       }
     },
     "datetime": {
@@ -2444,6 +2476,14 @@
     "consumption_frozen": {
       "title": "Il sensore del consumo della casa mostra lo stesso valore ({prefix})",
       "description": "BattMind ({prefix}) usa il sensore di consumo della casa {entity} per il piano. Mostra lo stesso valore, {value}, da {since}. Quando un sensore di consumo smette di cambiare, di solito l’integrazione o il dispositivo che lo fornisce è bloccato, quindi il piano usa un valore vecchio per il consumo della casa.\n\nControlla l’integrazione o il dispositivo che fornisce questo sensore, e riavvialo se serve. Poi esegui *Testa la mia automazione* nella dashboard di BattMind per verificare che la batteria segua ancora il piano.\n\nQuesta riparazione sparisce da sola quando il sensore mostra un altro valore. Non cambia nulla in BattMind o nelle tue automazioni: ignorala se il valore è davvero costante."
+    },
+    "holiday_forgotten": {
+      "title": "Sembra che tu sia di nuovo a casa ({prefix})",
+      "description": "La modalità vacanza (`switch.{prefix}_holiday_mode`) è accesa da {since}, ma il consumo della casa è più alto da {changed}. Sembra che ci sia di nuovo qualcuno in casa.\n\nSe sei a casa, spegni la modalità vacanza: da quel momento le ore contano di nuovo come consumo normale. BattMind non la spegne mai da solo, perché degli ospiti o una lunga ondata di freddo possono sembrare la stessa cosa, e una casa vuota verrebbe allora appresa come consumo normale.\n\nCome si valuta: il consumo di ogni ora viene confrontato con la previsione normale di quell'ora, e ciò che supera la previsione non viene contato. Nel giorno più basso della vacanza la casa ha consumato {level} della previsione. Nelle 24 ore prima che comparisse questa riparazione era {recent}, e {up} di quelle ore erano chiaramente sopra il consumo della vacanza in quel momento della giornata. La riparazione compare quando il consumo è chiaramente più vicino al normale che al giorno più basso e l'aumento dura da circa un giorno, oppure quando è stato vicino al normale per tre giorni di fila. Una sola serata o una sola ricarica dell'auto non basta.\n\nLa riparazione scompare quando la modalità vacanza viene spenta o quando il consumo è stato di nuovo basso per uno o due giorni. Le ore senza misura o con consumo extra non vengono valutate."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "La modalità vacanza è accesa, ma il consumo sembra normale ({prefix})",
+      "description": "La modalità vacanza (`switch.{prefix}_holiday_mode`) è accesa da {since}, ma il consumo della casa non è mai stato chiaramente basso. In ognuno dei tre giorni prima che comparisse questa riparazione era vicino alla previsione normale o sopra.\n\nSe sei a casa, spegni la modalità vacanza: da quel momento le ore contano di nuovo come consumo normale. BattMind non la spegne mai da solo. Se la casa è davvero vuota, per esempio perché il riscaldamento funziona come al solito, puoi ignorare questa riparazione.\n\nLa riparazione scompare quando la modalità vacanza viene spenta o quando il consumo è stato chiaramente basso per un giorno intero. Le ore senza misura o con consumo extra non vengono valutate."
     },
     "plan_not_followed": {
       "title": "La batteria non segue il piano ({prefix})",

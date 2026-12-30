@@ -15,7 +15,10 @@
           "contiguous": "I ét stræk",
           "max_starts": "Maks. antal starter pr. vindue",
           "running_entity_id": "Driftsensor (valgfri)",
-          "power_kw": "Effekt i kW (valgfri)"
+          "power_kw": "Effekt i kW (valgfri)",
+          "fuse_limit": "Vent på plads under hovedsikringen",
+          "fuse_phases": "Forbrugeren sidder på",
+          "fuse_pause": "Må pauses, når hovedsikringen er overbelastet"
         },
         "data_description": {
           "entity_prefix": "F.eks. pool_pump eller water_heater. Må ikke bruges af en anden BattMind-instans.",
@@ -28,7 +31,10 @@
           "contiguous": "Kør alle timerne i ét stræk.",
           "max_starts": "Højst så mange kørsler pr. vindue. 0 = ingen grænse.",
           "running_entity_id": "En kontakt, binary sensor, input boolean eller lampe, der er tændt, mens forbrugeren kører: den tid, den er tændt, tæller som driftstid. Uden den tæller den tid, binary sensoren “Kør nu” er tændt.",
-          "power_kw": "Forbrugerens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
+          "power_kw": "Forbrugerens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant.",
+          "fuse_limit": "Den binære sensor “Kør nu” tændes så kun, mens fasesensorerne viser plads til forbrugeren, og den viser, hvorfor forbrugeren venter. Planen lægges som før, men den tid, forbrugeren holdes tilbage, planlægges senere, måske til en højere pris. Kræver effekten, faserne og en hovedsikring i BattMind med beskyttelsen slået til; uden en beskyttet hovedsikring kører forbrugeren som planlagt.",
+          "fuse_phases": "Tre faser (samme strøm på hver), eller den ene fase, forbrugeren sidder på. Skal udfyldes for at vente på plads under hovedsikringen.",
+          "fuse_pause": "Til: “Kør nu” slukkes i mindst 10 minutter, når hovedsikringen er overbelastet og batterierne og bilerne ikke viger nok, eller når en fasesensor ikke giver en måling. Fra, til et apparat der ikke må afbrydes (en vaskemaskine): en kørsel, der er startet, stoppes ikke af en overbelastning. Vælg en driftsensor: ellers kan en genstart af Home Assistant afbryde den. BattMind slukker kun “Kør nu”: din automatisering skal så også slukke apparatet, ellers beskytter pausen intet."
         }
       },
       "solar_forecast_source": {
@@ -619,6 +625,9 @@
       "invalid_min_run": "Brug 0 til 720 minutter.",
       "invalid_power": "Brug mere end 0 og højst 100 kW.",
       "power_entities_exist": "Entiteterne for planlagt pris og energi med dette prefix findes allerede fra noget andet. Omdøb eller fjern dem først.",
+      "fuse_power_required": "For at vente på plads under hovedsikringen skal forbrugerens effekt udfyldes.",
+      "fuse_phases_required": "For at vente på plads under hovedsikringen skal forbrugerens faser vælges.",
+      "fuse_too_small": "Forbrugeren skal bruge mere strøm for at starte, end hovedsikringen kan give på dens faser, også når intet andet er tændt, så den ville aldrig køre. Kontrollér effekten og faserne.",
       "invalid_max_starts": "Brug 0 til 10 (0 = ingen grænse).",
       "window_too_short": "Vinduet er kortere end driftstiden.",
       "price_sensor_required": "Vælg denne sensor. Har du den ikke, så send igen uden den for at gå tilbage til prisudbyderne.",
@@ -676,7 +685,10 @@
           "contiguous": "I ét stræk",
           "max_starts": "Maks. antal starter pr. vindue",
           "running_entity_id": "Driftsensor (valgfri)",
-          "power_kw": "Effekt i kW (valgfri)"
+          "power_kw": "Effekt i kW (valgfri)",
+          "fuse_limit": "Vent på plads under hovedsikringen",
+          "fuse_phases": "Forbrugeren sidder på",
+          "fuse_pause": "Må pauses, når hovedsikringen er overbelastet"
         },
         "data_description": {
           "name": "Vises som enhedens navn, f.eks. Poolpumpe.",
@@ -688,7 +700,10 @@
           "contiguous": "Kør alle timerne i ét stræk.",
           "max_starts": "Højst så mange kørsler pr. vindue. 0 = ingen grænse.",
           "running_entity_id": "En kontakt, binary sensor, input boolean eller lampe, der er tændt, mens forbrugeren kører: den tid, den er tændt, tæller som driftstid. Uden den tæller den tid, binary sensoren “Kør nu” er tændt.",
-          "power_kw": "Forbrugerens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant."
+          "power_kw": "Forbrugerens effekt, mens den kører. Med den viser BattMind de planlagte omkostninger og energien for de resterende kørsler. Planen ændres ikke. Lad feltet stå tomt, hvis det ikke er relevant.",
+          "fuse_limit": "Den binære sensor “Kør nu” tændes så kun, mens fasesensorerne viser plads til forbrugeren, og den viser, hvorfor forbrugeren venter. Planen lægges som før, men den tid, forbrugeren holdes tilbage, planlægges senere, måske til en højere pris. Kræver effekten, faserne og en hovedsikring i BattMind med beskyttelsen slået til; uden en beskyttet hovedsikring kører forbrugeren som planlagt.",
+          "fuse_phases": "Tre faser (samme strøm på hver), eller den ene fase, forbrugeren sidder på. Skal udfyldes for at vente på plads under hovedsikringen.",
+          "fuse_pause": "Til: “Kør nu” slukkes i mindst 10 minutter, når hovedsikringen er overbelastet og batterierne og bilerne ikke viger nok, eller når en fasesensor ikke giver en måling. Fra, til et apparat der ikke må afbrydes (en vaskemaskine): en kørsel, der er startet, stoppes ikke af en overbelastning. Vælg en driftsensor: ellers kan en genstart af Home Assistant afbryde den. BattMind slukker kun “Kør nu”: din automatisering skal så også slukke apparatet, ellers beskytter pausen intet."
         }
       },
       "solar_forecast_source": {
@@ -1305,6 +1320,9 @@
       "invalid_min_run": "Brug 0 til 720 minutter.",
       "invalid_power": "Brug mere end 0 og højst 100 kW.",
       "power_entities_exist": "Entiteterne for planlagt pris og energi med dette prefix findes allerede fra noget andet. Omdøb eller fjern dem først.",
+      "fuse_power_required": "For at vente på plads under hovedsikringen skal forbrugerens effekt udfyldes.",
+      "fuse_phases_required": "For at vente på plads under hovedsikringen skal forbrugerens faser vælges.",
+      "fuse_too_small": "Forbrugeren skal bruge mere strøm for at starte, end hovedsikringen kan give på dens faser, også når intet andet er tændt, så den ville aldrig køre. Kontrollér effekten og faserne.",
       "invalid_max_starts": "Brug 0 til 10 (0 = ingen grænse).",
       "window_too_short": "Vinduet er kortere end driftstiden.",
       "price_sensor_required": "Vælg denne sensor. Har du den ikke, så send igen uden den for at gå tilbage til prisudbyderne.",
@@ -1593,6 +1611,12 @@
       "flexible_planning": {
         "name": "Planlægning"
       },
+      "level_target": {
+        "name": "Ønsket batteriniveau"
+      },
+      "holiday_mode": {
+        "name": "Ferietilstand"
+      },
       "export_stop_enabled": {
         "name": "Stop eksport ved negative salgspriser"
       },
@@ -1723,6 +1747,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Maks. timer gamle kWh i husbatteri"
+      },
+      "level_target_percent": {
+        "name": "Ønsket niveau"
       },
       "full_charge_recommended": {
         "name": "Anbefalet fuld ladning hver"
@@ -1945,6 +1972,11 @@
           "on": "Til",
           "off": "Fra"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Klar senest"
       }
     },
     "datetime": {
@@ -2294,6 +2326,14 @@
     "consumption_frozen": {
       "title": "Husets forbrugssensor viser den samme værdi ({prefix})",
       "description": "BattMind ({prefix}) bruger forbrugssensoren {entity} til planen. Den har vist den samme værdi, {value}, siden {since}. Når en forbrugssensor holder op med at ændre sig, er integrationen eller enheden, der leverer den, typisk gået i stå, så planen bruger en gammel værdi for husets forbrug.\n\nTjek integrationen eller enheden, der leverer sensoren, og genstart den om nødvendigt. Kør derefter *Test min automation* på BattMind-dashboardet for at kontrollere, at batteriet stadig følger planen.\n\nReparationen forsvinder af sig selv, når sensoren viser en anden værdi. Den ændrer intet i BattMind eller dine automationer: ignorér den, hvis værdien virkelig er stabil."
+    },
+    "holiday_forgotten": {
+      "title": "Det ser ud til, at du er hjemme igen ({prefix})",
+      "description": "Ferietilstanden (`switch.{prefix}_holiday_mode`) har været tændt siden {since}, men husets forbrug har været højere siden {changed}. Det ser ud til, at der er nogen hjemme igen.\n\nEr du hjemme, så sluk for ferietilstanden: fra da af tæller timerne igen som normalt forbrug. BattMind slukker den aldrig selv, for gæster eller en længere kold periode kan se ens ud, og så ville et tomt hus blive lært som normalt forbrug.\n\nSådan vurderes det: forbruget i hver time sammenlignes med den normale prognose for timen, og forbrug over prognosen tælles ikke med. På feriens laveste døgn brugte huset {level} af prognosen. I de 24 timer, før reparationen blev oprettet, var det {recent}, og {up} af de timer lå tydeligt over feriens eget forbrug på det tidspunkt af dagen. Reparationen oprettes, når forbruget er kommet tydeligt tættere på det normale end på det laveste døgn, og stigningen har varet omkring et døgn, eller når det har ligget tæt på det normale tre døgn i træk. En enkelt aften eller en enkelt opladning af elbilen er ikke nok.\n\nReparationen forsvinder, når ferietilstanden slukkes, eller når forbruget igen har været lavt i et til to døgn. Timer uden måling eller med ekstra forbrug vurderes ikke."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "Ferietilstanden er tændt, men forbruget ligner det normale ({prefix})",
+      "description": "Ferietilstanden (`switch.{prefix}_holiday_mode`) har været tændt siden {since}, men husets forbrug har aldrig været tydeligt lavt. I hvert af de tre døgn, før reparationen blev oprettet, lå det tæt på den normale prognose eller over den.\n\nEr du hjemme, så sluk for ferietilstanden: fra da af tæller timerne igen som normalt forbrug. BattMind slukker den aldrig selv. Er huset virkelig tomt, fx fordi varmen kører som normalt, kan du ignorere reparationen.\n\nReparationen forsvinder, når ferietilstanden slukkes, eller når forbruget har været tydeligt lavt i et helt døgn. Timer uden måling eller med ekstra forbrug vurderes ikke."
     },
     "plan_not_followed": {
       "title": "Batteriet følger ikke planen ({prefix})",

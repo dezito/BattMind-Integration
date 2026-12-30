@@ -57,6 +57,12 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # export_stop (engine/export_stop.py): the binary sensor asks to stop the export while the real sell price is below the threshold.
     # On by default, also for an entry, a backup or a PyScript import from before it (a missing setting is its default)
     "export_stop_enabled": {"default": True},
+    # holiday mode (engine/holiday.py): the house is empty, so its hours are kept out of the learned consumption while the switch is on
+    # and the period is kept; the 48 hour correction follows the low use only while it is on. Off by default: nothing changes
+    "holiday_mode": {"default": False},
+    # the battery has at least level_target_percent at level_target_time every day (engine/level_target.py). Off by default: it forces
+    # the plan and normally makes it dearer. Not a what-if setting: the simulator has the target off
+    "level_target": {"default": False},
 }
 
 # the most cheap or dear hours a day (number price_hours_per_day): 11 of each never meet in the 23 hours of the shortest day
@@ -148,6 +154,15 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
         "unit": "d",
         "default": 0,
     },
+    # the battery level (%) to have at the time level_target_time (switch level_target, engine/level_target.py)
+    "level_target_percent": {
+        "min": 1,
+        "max": 100,
+        "step": 1,
+        "mode": "slider",
+        "unit": "%",
+        "default": 80,
+    },
     # the export is stopped while the real sell price of the period is below this (binary sensor export_stop, engine/export_stop.py).
     # The user's own amount in the price currency: never scaled with price_scale (flow/entry.py _scale_money_defaults leaves it)
     "export_stop_threshold": {
@@ -173,6 +188,12 @@ TEXT_SETTINGS: dict[str, dict[str, Any]] = {
         "pattern": r"^(unknown|unavailable|([0-9]|1[0-9]|2[0-3])(,([0-9]|1[0-9]|2[0-3]))*)?$",
         "default": "",
     },
+}
+
+# a time of day, kept as "HH:MM" (time.py)
+TIME_SETTINGS: dict[str, dict[str, Any]] = {
+    # when the battery has level_target_percent (switch level_target)
+    "level_target_time": {"default": "07:00"},
 }
 
 # Settings the what-if simulator can change for its scenario (the rest is planning only:

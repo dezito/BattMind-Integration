@@ -90,6 +90,9 @@
     "blocked_solar_charge": {
       "description": "Blocked solar charging"
     },
+    "level_target": {
+      "description": "Charged or held for the battery level target"
+    },
     "storm_warning": {
       "description": "Charged or held for a storm warning"
     }
@@ -252,7 +255,9 @@
       "heading": "Flexible loads",
       "running_until": "Running now until {end}",
       "none_planned": "None planned",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "fuse_waiting": "Waits for room under the main fuse",
+      "fuse_paused": "Paused by the main fuse"
     },
     "set_default_entity_states": {
       "markdown_guide": "Use a Markdown card with: {{{{ states.sensor.{name}_overview.attributes.overview }}}}",
@@ -372,6 +377,18 @@
       "loading_db": "Loading databases",
       "loading_history": "Loading charging history",
       "calc_charging_plan": "Calculating charging plan"
+    },
+    "level_target": {
+      "active": "Battery level target is on: at least {level} % by {time} every day.",
+      "limited": "{percent} % is above the battery's maximum level, so the plan aims at {level} %.",
+      "no_time": "Battery level target is on, but the time is missing, so it changes nothing.",
+      "no_effect_minimum": "Battery level target is on, but {level} % is not above the battery's minimum level, so it changes nothing.",
+      "short": "{level} % can't be reached by {time}. The plan comes as close as it can: about {expected} %.",
+      "cost": "It costs about {cost} {valuta} extra until {until} compared with the plan without the target. Losses, wear, sales and the value of what is left in the battery are included.",
+      "cost_none": "It costs next to nothing extra right now.",
+      "cost_met": "The plan reaches the level by itself, so it costs nothing extra.",
+      "cost_unknown": "What it costs extra can't be calculated right now.",
+      "waiting": "{time} has no real electricity price yet, so the target is not planned for that day until the price is known."
     },
     "extra_consumption": {
       "none": "No extra consumption is set.",
@@ -595,6 +612,8 @@
         "sell_before_solar": "Selling before the sun fills the battery",
         "sell_before_cheap_charge": "Selling before cheap charging",
         "storm": "Storm warning",
+        "level_target": "Battery level target",
+        "level_target_hold": "Held for the battery level target",
         "storm_hold": "Kept for the storm warning"
       },
       "stopped_by": {
@@ -679,6 +698,7 @@
       "no_data": "No data",
       "no_charging_history": "**No charging history**",
       "full_charge_due": "Days since the last full charge",
+      "level_target_keep": "The battery has to be at **{level}%** or more by {time}",
       "storm_keep": "Keeps at least **{level}%** for the storm from {time}: expected use {kwh} kWh plus a {buffer}% buffer",
       "taper_limited": "Limited to {kwh} kWh: the battery charges more slowly when it is nearly full",
       "discharge_taper_limited": "Limited to {kwh} kWh: the battery discharges more slowly when it is nearly empty",
@@ -710,7 +730,7 @@
     "flex_reason_window_too_short": "The window is too short",
     "flex_reason_error": "Calculation failed, see the log",
     "flex_status_done": "Done",
-    "help_flexible": "A flexible load is a device that has to run a number of hours a day, but not at a fixed time, e.g. a pool pump or a water heater. Each one is a BattMind entry of its own. BattMind plans its runs in the cheapest part of the window you set and turns the binary sensor **Run now** on while the load should run. BattMind never switches the device: your own automation follows **Run now**.\n\nTapping a row under the name of the load, except Planning, opens its entity. Tapping **Planning** turns the planning on or off. The other rows open their entity: **Run now**, **Next start**, **Run time left** and, only with a power in kW, **Planned cost of the remaining runs** and **Planned energy of the remaining runs**. Without prices the planned cost and energy show Unknown, never 0. A row is left out when its entity is missing or disabled.\n\nThe text under the rows shows what the rows do not:\n\n* **Next start**: the next run with its start and end, for example 2026-12-20 01:00–04:00. The end shows its date only when it is another day, for example 2026-12-20 23:00–2026-12-21 02:00. – when there is no next run. With a power in kW the cost of that same run is shown too, for example 2026-12-20 01:00–04:00 · 1.20 DKK. It is a calculation from the prices, not a measurement, and it is left out when a price of the run is missing or unknown.\n* **Status** and **Reason**: what the plan says and why. Unknown or unavailable values show –. Under a pause the status shows *Paused*, and the next start, planned cost and energy are unknown.\n* **Planned window** and **Hours done / planned**: the window, the hours already run and the hours still planned.\n\nThe plan can change when new prices arrive, so runs and cost can move. At the autumn change the planned cost counts both passes of the repeated hour (see docs/flexible-load.md). This section is shown only while an enabled flexible load uses this home battery for its prices.\n\n**Planning**: the switch of the load. On (the default) lets BattMind plan its runs. Off pauses the load: nothing is planned, a run that is on stops, and the status is *Paused*. A pause in the middle of a run ends it; when planning is on again, the rest is a new start. It counts toward the starts, and the minimum run time does not hold across the pause. With *In one go* or on the last allowed start, the rest of the window may therefore not run. The switch is kept across restarts, and an automation can switch it, for example on only while certain conditions hold.",
+    "help_flexible": "A flexible load is a device that has to run a number of hours a day, but not at a fixed time, e.g. a pool pump or a water heater. Each one is a BattMind entry of its own. BattMind plans its runs in the cheapest part of the window you set and turns the binary sensor **Run now** on while the load should run. BattMind never switches the device: your own automation follows **Run now**.\n\nTapping a row under the name of the load, except Planning, opens its entity. Tapping **Planning** turns the planning on or off. The other rows open their entity: **Run now**, **Next start**, **Run time left** and, only with a power in kW, **Planned cost of the remaining runs** and **Planned energy of the remaining runs**. Without prices the planned cost and energy show Unknown, never 0. A row is left out when its entity is missing or disabled.\n\nThe text under the rows shows what the rows do not:\n\n* **Next start**: the next run with its start and end, for example 2026-12-20 01:00–04:00. The end shows its date only when it is another day, for example 2026-12-20 23:00–2026-12-21 02:00. – when there is no next run. With a power in kW the cost of that same run is shown too, for example 2026-12-20 01:00–04:00 · 1.20 DKK. It is a calculation from the prices, not a measurement, and it is left out when a price of the run is missing or unknown.\n* **Status** and **Reason**: what the plan says and why. Unknown or unavailable values show –. Under a pause the status shows *Paused*, and the next start, planned cost and energy are unknown.\n* **Planned window** and **Hours done / planned**: the window, the hours already run and the hours still planned.\n* **Main fuse**: only for a load that waits for room under the main fuse (a choice under the load’s **Configure**). It shows whether the load runs, waits or is paused, and why, how long it was kept off in this window, and whether it therefore cannot finish in time. A load that waited starts when its phases have had room for a minute. When the fuse is overloaded, the home battery gives way first, then the cars, and the load last; it is then paused for at least 10 minutes. A load that may not be paused is not stopped by an overload. Choose a Running sensor for it: otherwise a restart of Home Assistant can interrupt it. The plan is made as before, but the time the load is kept off is planned later, maybe at a higher price. BattMind only turns Run now off: your automation must then turn the device off too, or the pause protects nothing. *Not active* means that the load runs as planned, whatever the main fuse carries; the reason stands beside it.\n\nThe plan can change when new prices arrive, so runs and cost can move. At the autumn change the planned cost counts both passes of the repeated hour (see docs/flexible-load.md). This section is shown only while an enabled flexible load uses this home battery for its prices.\n\n**Planning**: the switch of the load. On (the default) lets BattMind plan its runs. Off pauses the load: nothing is planned, a run that is on stops, and the status is *Paused*. A pause in the middle of a run ends it; when planning is on again, the rest is a new start. It counts toward the starts, and the minimum run time does not hold across the pause. With *In one go* or on the last allowed start, the rest of the window may therefore not run. The switch is kept across restarts, and an automation can switch it, for example on only while certain conditions hold.",
     "flex_status_insufficient_window": "Window too short",
     "flex_reason_no_starts_left": "No starts left in the window",
     "flex_label_run_now": "Run now",
@@ -728,6 +748,27 @@
     "flex_reason_waiting_for_prices_constraints": "Waiting for prices (constraints)",
     "flex_reason_continue_running_block": "The run going on carries the rest",
     "flex_label_planned_cost": "Planned cost of the remaining runs",
+    "flex_label_fuse": "Main fuse",
+    "flex_fuse_status_inactive": "Not active",
+    "flex_fuse_status_ready": "Not due now",
+    "flex_fuse_status_waiting": "Waits",
+    "flex_fuse_status_running": "Runs",
+    "flex_fuse_status_paused": "Paused",
+    "flex_fuse_reason_no_room": "too little room on its phases, or not yet for a minute",
+    "flex_fuse_reason_kept_for_car": "the room is kept for a car",
+    "flex_fuse_reason_no_measurement": "a phase sensor gives no fresh reading, or Cable Juice Planner does not know the cars’ current",
+    "flex_fuse_reason_islanded": "the grid is gone",
+    "flex_fuse_reason_too_big": "it needs more current than the main fuse can give",
+    "flex_fuse_reason_one_at_a_time": "another load has just started",
+    "flex_fuse_reason_overload": "the main fuse was overloaded",
+    "flex_fuse_reason_error": "the check failed, see the log",
+    "flex_fuse_reason_no_main_fuse": "no main fuse is added",
+    "flex_fuse_reason_protection_off": "the protection of the main fuse is off",
+    "flex_fuse_reason_not_set_up": "its power or phases are missing",
+    "flex_fuse_held": "hours kept off in this window",
+    "flex_fuse_retry": "can start again at the earliest at",
+    "flex_fuse_late": "cannot finish before the window ends because of the main fuse",
+    "flex_fuse_missed": "hours missing in the last window because of the main fuse",
     "axis_price": "Price",
     "axis_consumption": "Usage",
     "axis_total": "Total",
@@ -918,6 +959,7 @@
     "section_profit": "Profit requirements (all rules)",
     "section_charging": "Charging: cheapest hours",
     "section_charging_other": "Charging: other rules",
+    "section_level_target": "Charging: battery level target",
     "section_full_charge": "Charging: full charge",
     "section_discharging": "Discharging",
     "section_selling": "Selling",
@@ -929,6 +971,8 @@
     "help_profit": "Profit thresholds decide when the battery is discharged and when it sells.\n\n* **Min. profit per kWh**: every kWh out of the battery (used in the house or sold) has to earn at least this per kWh after charging loss and wear. Grid charging is only planned when that discharge pays.\n* **Min. total profit**: a sale to the grid has to earn at least this in total (per hour; not used for charging or the home's own consumption).\n* **Min. excess kWh for export**: smallest amount sold at a time.\n* **Exclude sell hours**: hours (e.g. 17,18,19) where nothing is sold.\n* **Reserve for the house**: the battery percentage kept for the home's own consumption and not sold.\n* **Larger reserve when the forecast is often off**: when on, the reserve for the house grows by how far the consumption forecast has usually been off, for the next 12 hours of house use. It only holds back sales: the battery never buys power to fill it, and the house may always use the energy. The what-if simulator and the score use only your own reserve.",
     "help_charging": "Solar surplus always charges first; grid charging never pushes out solar that would be sold for less than the grid kWh cost.\n\n* **Cheapest hours**: fill the battery in the cheapest hours for the day's consumption (*fill up*: to max).\n  * **Cheap price periods**: number of local low-price periods identified per day.\n  * **Cheap-period price increase**: how much the price can rise above a period's lowest price before the period ends.\n  * **Cheapest-price increase**: how much an hour can be above the day's lowest price and still qualify for this rule.",
     "help_charging_other": "* **Most expensive hours**: charge for the most expensive hours the battery doesn't cover.\n* **Needed before max level**: charge the little that is missing before the sun fills the battery.\n* **Negative prices**: fill the battery when charging pays even if the energy is never used.",
+    "warning_level_target": "BattMind finds the cheapest plan by itself. This setting forces the plan and normally makes it more expensive. Only use it if you need energy in the battery at a certain time.",
+    "help_level_target": "BattMind finds the cheapest plan by itself. A target forces the plan and normally makes it more expensive. The plan overview shows what it costs extra.\n\n* **Battery level target**: while it is on, the battery is at the chosen level or higher at the chosen time every day. After that the battery is used freely again. While it is off, it changes nothing.\n* **Target level**: the level in percent. If it is above the battery's maximum level, the maximum is used. If it is not above the minimum level, or is below the reserve for the house, it changes nothing.\n* **Ready by**: the time the level has to be reached by.\n\nThe level is reached as cheaply as possible: with the sun first when it is enough, otherwise in the cheapest hours before the time. The battery may still be used or sell earlier in the day when that pays and the level is still reached. If the level can't be reached, the plan comes as close as it can and the overview shows what to expect. A day is only included once the time has a real electricity price. What-if calculates without the target.",
     "help_full_charge": "* **Recommended full charge every**: some LFP batteries need a full charge now and then so the battery management system can calibrate. When more days than this have passed since the battery last reached its maximum level (minus 1 %), BattMind charges it from the grid up towards that level in the cheapest hours before the end of tomorrow (before the end of today once it is a day overdue, also when no full charge is recorded and none is found in the history). It waits until the prices up to that deadline are known, ignores *Min. profit per kWh* and lets the sun charge first. If the battery cannot get there in time, the plan says so and drops the charge. With *Days to plan* of 1 only an overdue full charge is planned. 0 = off.\n* **Last full charge**: when the battery last reached its maximum level (minus 1 %); recorded also while the number is 0.",
     "help_discharging": "* **Profit only**: block discharging in hours where the battery's kWh cost (incl. loss and wear) is higher than the price.\n* **Prioritise expensive hours**: save the battery for the most expensive hours until it is charged again.\n* **Before the sun**: use/sell the battery before the sun when it gets full of solar anyway and the surplus is sold cheaply.\n* **Max. hours old kWh**: energy older than this is used even without profit, and sold when that pays more.",
     "help_selling": "* **Maximise profit**: sell in the most expensive periods when that pays more than using the energy yourself.\n* **Sell excess kWh**: sell the energy that isn't used before the battery is empty or full again.\n* **Buy to sell**: charge cheaply from the grid only to sell the kWh again when it pays after loss and wear.\n* **Use midnight battery level**: only look until midnight instead of the whole forecast period.",
@@ -996,6 +1040,18 @@
     "savings_total_estimated": "≈ An estimate: the month was not recorded hour by hour with prices, so the figure is worked out from the month's use (without the ignored consumers) at its average buy price, the sun's own use in the house at the same price (no sales) and the battery's savings plus wear.",
     "savings_total_title": "Savings per month: solar and battery",
     "savings_total_explain": "What the house paid the grid per month in three cases, from the hours BattMind recorded with real prices. A bought kWh is valued at the buy price, a sold one at the sell price.\n\n* **Without solar and battery**: the house's use bought from the grid (the house meter without the ignored consumers, for example a car).\n* **Solar only**: the same house with its solar panels but no battery: the sun covers the use first, the surplus is sold.\n* **Solar and battery**: what the grid bill really was, with the battery's charging and discharging.\n* **☀️ Solar saves** = without solar and battery − solar only. **🔋 Battery saves** = solar only − solar and battery: as plain money, loss included but wear not deducted, so it is not the same figure as **Savings** in *Economy per month*, which values the energy by what it cost in the battery and is after wear. The battery's saving can be negative in a month where it was charged from the grid and the energy is not used yet. **Saved in total** = the two together = without solar and battery − solar and battery.\n\nAbove the table: the total saved for the months shown (at most 13). The bottom row, **Total**, adds up each column for the months shown; if one of them has * or ≈, so does the total. The columns show ☀️ and 🔋 per month on top of each other: a tile for each shows the last full month and its change from the month before, a click on a column shows both figures of that month and their sum, and a dashed outline shows the same month a year earlier when there is one.\n\nThe sun and the use are netted per hour (per price interval), as in the rest of BattMind. A month marked * is a part of the month: days from before this was counted, hours that were never recorded, and hours without a real price or with a lost house or battery sensor, are left out, never counted as 0. Only with a solar production sensor. A ≈ in front of a figure is an estimate (see the note below the table). The columns also draw the estimated months. As in the other charts, a line shows the average and the best month glows.",
+    "section_self_use": "Savings against plain self-use (estimate)",
+    "self_use_intro": "Saved against the inverter's own control, estimated:",
+    "self_use_cost": "Plain self-use",
+    "self_use_actual": "As it was",
+    "self_use_energy": "Energy left",
+    "self_use_saved": "Saved (estimate)",
+    "self_use_days": "Days counted",
+    "self_use_left_out": "Days left out",
+    "self_use_missing_intro": "Days left out in the last 30 days:",
+    "self_use_no_sun": "sun may have been cut (export stop or export limit)",
+    "self_use_no_batteries": "several BattMind batteries on the same house",
+    "self_use_explain": "An estimate of what BattMind saved compared with plain self-use, the control most inverters have themselves: the solar surplus goes into the battery and the battery covers the house, without charging from the grid and without planned sales. After each day the day is replayed that way with the measured consumption and sun, the real prices and the same battery (size, minimum and maximum level, power, loss and wear).\n\n* **Plain self-use**: what the day would have cost: the grid bill plus the battery's wear.\n* **As it was**: what the day cost, counted in the same way.\n* **Energy left**: the two batteries seldom end the day with the same energy. This is what the difference gained or lost in value during the day. A kWh more in the battery counts at the day's average buy price less the discharging loss. The difference is carried over to the next day, so errors in the value cancel out over days in a row. After a left-out day both batteries start equal again, so each left-out day leaves one estimate in the sum.\n* **Saved (estimate)** = plain self-use − as it was + energy left. A day where BattMind did worse than plain self-use is negative, and it counts in the month.\n* **Days counted** and **Days left out**: a day is left out when an hour, a sensor, a real price or the battery level is missing, or when the comparison can not be trusted. It is never counted as 0. The line at the bottom gives the reasons for the last 30 days.\n\nEverything the battery did counts, also what costs money on purpose: a storm warning, the battery level target, a full charge, or a time where you controlled the battery yourself.\n\nWhat the figure does not know: the inverter's own mode may have another minimum level or power, or work in another way. Consumption is known per hour, so short peaks above the battery's power are not seen. Ignored consumers (for example a car) are left out, though an inverter would often cover them from the battery too. A battery that is empty in the replay is not charged for its standby use. A day where sun may have been cut, a day of 25 hours, and a house with several BattMind batteries are not compared.",
     "section_rules": "Per rule (12 months)",
     "rules_charging": "Charging",
     "rules_discharging": "Discharging",
@@ -1244,6 +1300,8 @@
     "what_if_reason_internal_error": "The simulation failed; see the Home Assistant log.",
     "section_storm": "Storm warning",
     "help_storm": "BattMind keeps the battery charged for a storm warning from the entity chosen in the settings (MeteoAlarm). Only warnings of wind, snow/ice or thunderstorms at or above the chosen level count, and only warnings that have a start time: without one nothing is planned and the status says so.\n\n* **Storm warning**: the status of the warning. *Coming* or *Active* means the plan keeps a battery level for it. Below it: when the warning starts and ends, the level the battery is kept at, the expected house use with no solar and the buffer added for a forecast that is off (what the forecast missed by over the last 30 days, at least 20 %). With *Count standby use in the plan* on, the battery system's standby use is part of the expected use.\n* **Hours a storm warning without an end time covers**: how long a warning is counted when it has a start time but no end time.\n\nThe level to keep falls hour by hour as the storm goes on, and nothing is sold under it. Charging is placed in the cheapest hours before the level is needed; if the battery cannot get there in time it is charged as high as it can. Without a backup power supply a full battery does not run the house in a power cut.",
+    "section_holiday_mode": "Holiday mode",
+    "help_holiday_mode": "Turn this on while the house is empty, e.g. on holiday. The hours while it is on are not normal use: they are left out of the learned consumption for good, also after a restart, so the forecast of normal days is not lowered by them. The 48 hour correction of the forecast follows the low use while the switch is on, so the forecast of the holiday comes down. When the switch is off, the holiday hours are left out of the correction too, so the first days at home start from the normal learned use. A holiday hour is not used to judge how well the forecast hits. Costs, savings and the history still include the holiday days. The periods are kept only as long as the consumption history keeps their days.\n\nBattMind never turns the holiday mode off by itself. When the use has been up again for about a day, or has stayed near normal for three days, BattMind only shows a repair that suggests turning it off.",
     "section_extra_consumption": "Extra consumption",
     "help_extra_consumption": "Tell BattMind when the house will use more than usual, e.g. a sauna, guests or a heat pump on high. The plan adds it to the consumption forecast of the hours in the period and charges for it only where that pays off (the price, the losses, the wear and the minimum profit included); otherwise the house buys the power from the grid in the period. If the solar forecast has a surplus in an hour of the period, the extra uses it first.\n\n* **Extra consumption (kW)**: a constant extra power in the period, e.g. 5 kW is 5 kWh more in each full hour.\n* **Extra consumption (%)**: or a share more than the forecast, e.g. 50 %. Setting one sets the other to 0.\n* **Extra consumption from / until**: the period. A value without a start starts now and ends at midnight (today); a start without an end ends at the following midnight; a start in the past becomes now; an end without a start starts now; an end before the start moves the start to an hour before it (not before now); an end in the past clears the period.\n* **Reset extra consumption**: clears the period. It is cleared by itself once the end has passed.\n* **Extra consumption** (status): no period, planned or active. While a period is planned or active, below it is a table of the hours left: the normal forecast, the forecast with the extra and what the plan does in the hour (battery, grid, grid charging, sale or sun), and whether the battery is used for the period at all. Above the table it also says how full the plan has the battery when the period starts, and whether that is enough for the whole period. Last, the price difference: what the plan would cost if it had been made for the normal consumption while the extra is used anyway (only when the optimiser controls the battery). It is an estimate: BattMind replans all the time.\n\nThe hours of the period are kept out of the consumption history, the solar surplus history and the correction of the forecast, so the forecast is normal again afterwards. The what-if simulator does not use the period.",
     "section_other_consumers": "Power for other consumers",

@@ -439,6 +439,32 @@ def _recent_changes(coordinator: Any) -> list[dict[str, Any]]:
     return [dict(item) for item in log[-10:]] if isinstance(log, list) else []
 
 
+def _level_target(attributes: dict[str, Any], tz: datetime.tzinfo, decimals: int) -> dict[str, Any] | None:
+    """The battery level target of the plan (engine/level_target.py level_target_summary()), None while it is off. An extra cost
+    that is not known is null, never 0."""
+    target = attributes.get("level_target")
+    if not isinstance(target, dict):
+        return None
+
+    def local(value: Any) -> str | None:
+        naive = _as_naive(value)
+        return _local_iso(naive, tz) if naive is not None else None
+
+    return {
+        "level_percent": target.get("level"),
+        "ready_by": target.get("time"),
+        "changes_nothing_because": target.get("no_effect"),
+        "days": [
+            {"ready_by": local(item.get("at")), "expected_percent": item.get("expected_percent"), "reached": item.get("reached")}
+            for item in target.get("targets") or [] if isinstance(item, dict)
+        ],
+        "waiting_for_prices_from": local(target.get("waiting_for_prices")),
+        "extra_cost": _round(target.get("extra_cost"), decimals),
+        "extra_cost_until": local(target.get("until")),
+        "reached_without_target": target.get("met_without"),
+    }
+
+
 def _status(coordinator: Any, now: datetime.datetime, tz: datetime.tzinfo, currency: str | None) -> dict[str, Any]:
     state, attributes = _plan_state(coordinator, now, tz)
     result: dict[str, Any] = {**state, "currency": currency, "recent_changes": _recent_changes(coordinator)}
@@ -473,6 +499,7 @@ def _status(coordinator: Any, now: datetime.datetime, tz: datetime.tzinfo, curre
             "held_until": _iso(held_until, tz) if held_until is not None else None,
             "next_charge_period": _next_charge_period(attributes, now, tz),
             "battery_level": _battery_level(coordinator, tz),
+            "level_target": _level_target(attributes, tz, decimals),
             "price_now": price_now,
             "sell_forecast_marked": False,  # the price chart marks only the buy price as a forecast
         }
@@ -570,6 +597,9 @@ def _savings(coordinator: Any, now: datetime.datetime, currency: str | None) -> 
     if not months:
         return {"available": False, "reason": "no_months_published", "currency": currency}
 
+    def count(value: Any) -> int | None:
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
     def figure(row: dict[str, Any]) -> dict[str, Any]:
         return {
             "month": row["month"],
@@ -581,16 +611,29 @@ def _savings(coordinator: Any, now: datetime.datetime, currency: str | None) -> 
             "saved_estimated": row.get("savings_estimated") is True,
             # part of the month is unrecorded or has no real prices (publishing.py): its saved figures cover that part only
             "saved_partial": row.get("savings_partial") if isinstance(row.get("savings_partial"), bool) else None,
+            # against the inverter's own control (plain self-use), always an estimate: the days that could be compared, and the others
+            "estimated_saved_vs_self_use": _round(_finite(row.get("saved_self_use")), 2),
+            "vs_self_use_days": count(row.get("self_use_days")),
+            "vs_self_use_days_left_out": count(row.get("self_use_missing")),
         }
 
     rows = [figure(row) for row in months]
+
+    def total_count(key: str) -> int | None:
+        known = [row[key] for row in rows if row[key] is not None]
+        return sum(known) if known else None
+
     this_key = now.strftime("%Y-%m")
     values = [row["savings_after_wear"] for row in rows if row["savings_after_wear"] is not None]
+    self_use = [row["estimated_saved_vs_self_use"] for row in rows if row["estimated_saved_vs_self_use"] is not None]
     return {
         "available": True,
         "currency": currency,
         "period": {"from": rows[0]["month"], "to": rows[-1]["month"], "months": len(rows)},
         "total_savings_after_wear": round(sum(values), 2) if values else None,
+        "total_estimated_saved_vs_self_use": round(sum(self_use), 2) if self_use else None,
+        "total_vs_self_use_days": total_count("vs_self_use_days"),
+        "total_vs_self_use_days_left_out": total_count("vs_self_use_days_left_out"),
         # the months whose figures cover only part of the month: the total includes them as they are
         "partial_months": [row["month"] for row in rows if row["saved_partial"] is True],
         "this_month": next((row for row in rows if row["month"] == this_key), {"month": this_key, "reason": "not_published"}),
@@ -720,7 +763,8 @@ def _tool_specs() -> list[tuple[str, str, Any, Handler]]:
         (
             "battmind_status",
             "Use for questions about what the home battery is doing now and why: the action now, the rules behind it, whether the "
-            "battery is held, the battery level as measured at the last calculation, and the price now. Read only.",
+            "battery is held, the battery level as measured at the last calculation, the battery level target the user has set and "
+            "what it costs extra, and the price now. Read only.",
             _schema.Schema(name_field),
             _status_tool,
         ),

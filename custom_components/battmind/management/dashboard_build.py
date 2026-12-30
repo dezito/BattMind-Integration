@@ -64,7 +64,8 @@ from ..const import (
     unsupported_actions,
     unsupported_switches,
 )
-from ..utils.flexible_options import flexible_power
+from ..utils.flexible_fuse import FUSE_REASONS, FUSE_STATUSES
+from ..utils.flexible_options import flexible_fuse, flexible_power
 from ..utils.formatting import load_texts
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..prices import price_chart_provider_name, price_dashboard_entities
@@ -92,7 +93,7 @@ FLEXIBLE_ROWS = (FLEXIBLE_PLANNING_KEY, FLEXIBLE_RUN_NOW_KEY, FLEXIBLE_NEXT_STAR
 DEBUG_VIEW = {"title": "Effekter", "path": "effekter", "icon": "mdi:creation", "strategy": {"type": "custom:battmind-effects"}}
 
 _INCLUDE = re.compile(r"^(?P<indent> *)# @include (?P<name>\S+) *$", re.MULTILINE)
-_OWN_ENTITY = re.compile(r"\b(sensor|binary_sensor|switch|number|select|text|button|datetime)\.battmind_")
+_OWN_ENTITY = re.compile(r"\b(sensor|binary_sensor|switch|number|select|text|button|datetime|time)\.battmind_")
 _PLACEHOLDER = re.compile(r"@@(\w+)@@")
 _SOLCAST_DAYS = ("tomorrow", "day_3", "day_4", "day_5", "day_6", "day_7")
 _DROP = object()
@@ -440,11 +441,13 @@ _Dumper.add_representer(str, _represent_str)
 @dataclass(frozen=True)
 class FlexibleView:
     """One flexible load of a battery, as the dashboard needs it: its title, the entity id of each shown key (a key that is
-    missing or disabled is not in ids), and whether it has a power (the planned cost and energy are shown only then)."""
+    missing or disabled is not in ids), whether it has a power (the planned cost and energy are shown only then), and whether it waits
+    for room under the main fuse (its row is shown only then)."""
 
     title: str
     ids: Mapping[str, str]
     power: bool
+    fuse: bool = False
 
 
 def _flexible_token(index: int, key: str) -> str:
@@ -461,6 +464,30 @@ def _flexible_entities(index: int, view: FlexibleView, texts: dict[str, str]) ->
         if key in view.ids
     ]
     return {"type": "entities", "title": view.title, "entities": rows}
+
+
+def _fuse_row(run: str, texts: dict[str, str]) -> str:
+    """What the main fuse does with a load that waits for room under it: the status and why, how long the load was kept off in
+    this window, when a paused load can start again, and whether it can't finish in time or missed hours in the last window."""
+
+    def attr(name: str) -> str:
+        return f"state_attr('{run}', 'fuse_{name}')"
+
+    def words(kind: str, codes: Sequence[str]) -> str:
+        return "{" + ", ".join(f"'{code}': '{texts[f'dashboard.flex_fuse_{kind}_{code}']}'" for code in codes) + "}"
+
+    def text(key: str) -> str:
+        return texts[f"dashboard.flex_fuse_{key}"]
+
+    parts = [
+        f"{words('status', FUSE_STATUSES)}.get({attr('status')}, {attr('status')} or '–')",
+        f"(' (' ~ {words('reason', FUSE_REASONS)}.get({attr('reason')}, {attr('reason')}) ~ ')' if {attr('reason')} else '')",
+        f"(' · ' ~ {attr('held_hours')} | round(1) ~ ' {text('held')}' if {attr('held_hours')} is number and {attr('held_hours')} >= 0.1 else '')",
+        f"(' · {text('retry')} ' ~ as_local(as_datetime({attr('retry_at')})).strftime('%H:%M') if {attr('retry_at')} else '')",
+        f"(' · {text('late')}' if {attr('late')} else '')",
+        f"(' · ' ~ {attr('missed_hours')} ~ ' {text('missed')}' if {attr('missed_hours')} else '')",
+    ]
+    return f"- **{texts['dashboard.flex_label_fuse']}:** " + "{{ " + " ~ ".join(parts) + " }}"
 
 
 def _flexible_content(index: int, view: FlexibleView, texts: dict[str, str]) -> str:
@@ -511,6 +538,8 @@ def _flexible_content(index: int, view: FlexibleView, texts: dict[str, str]) -> 
         )
     )
     rows.append(f"- **{label('hours')}:** " + jinja(" ~ ' / ' ~ ".join(hours(name) for name in ("done_hours", "planned_hours"))))
+    if view.fuse:
+        rows.append(_fuse_row(run, texts))
     return "\n".join(rows)
 
 
@@ -563,7 +592,7 @@ def flexible_views(hass: HomeAssistant, battery_entry_id: str, exclude_entry_id:
             if registered is not None and not registered.disabled:
                 ids[key] = entity_id
         # the load's own name: on the battery's dashboard and overview the prefix of the entry title ("BattMind – ") is redundant
-        views.append(FlexibleView(str(options.get("name") or "").strip() or entry.title, ids, power))
+        views.append(FlexibleView(str(options.get("name") or "").strip() or entry.title, ids, power, flexible_fuse(options)))
     return views
 
 

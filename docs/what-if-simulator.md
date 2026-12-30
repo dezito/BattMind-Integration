@@ -40,6 +40,7 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
 - **Corrected solar forecast:** the [correction of the solar forecast](how-it-works.md#solar-forecast) is not simulated: the simulator has no measurements of its own.
 - **Larger reserve when the forecast is often off:** the [switch](rules/selling.md#profit-requirements) is not simulated: the simulator keeps your own **Reserve for the house**.
 - **Full charge:** the [periodic full charge](rules/charging.md#-full-charge) is not simulated; it is off in the simulator.
+- **Battery level target:** the [battery level target](rules/charging.md#-battery-level-target) is not simulated; the simulator shows the plan without it.
 - **Controller:** with **optimizer_control** on, the hours are executed with the whole period
   optimisation, otherwise with the rule plan, both converted to battery actions the same way as the live
   battery control. The rules can only use what they are allowed to by the rule switches.

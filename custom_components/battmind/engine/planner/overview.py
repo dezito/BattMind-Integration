@@ -125,6 +125,8 @@ class Overview:
                 # the level the plan aims at (max - FULL_CHARGE_MARGIN): 99, or 94.5 for a max. level of 95.5 (not rounded away)
                 level_text = f"{round(full_charge['full_level'], 1):g}"
                 overview.append(f"\n💯 {t(f'{prefix}.full_charge_dropped', level=level_text)}\n")
+            # ⏰ the battery level target: that it is on, what to expect and what it costs extra
+            overview.extend(f"\n{line}\n" for line in self.level_target_lines())
             level_key = "battery_level" if shadow.get("controls") else "rules_battery_level"  # the plan that controls the battery
             levels = {_naive(hour["hour"]): hour.get(level_key) for hour in shadow.get("hours", []) if isinstance(hour, dict) and hour.get("hour")}
             body: list[str] = []

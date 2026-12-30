@@ -49,6 +49,7 @@ from ..prices import CombinedPriceProvider
 from .data import CoordinatorData
 from .events import CoordinatorEvents
 from .extra_consumption import CoordinatorExtraConsumption
+from .holiday import CoordinatorHoliday
 from .lifecycle import CoordinatorLifecycle
 from .automation_test import CoordinatorAutomationTest
 from .battery_hold import CoordinatorBatteryHold
@@ -58,7 +59,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class BattMindCoordinator(
-    CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorWhatIf, CoordinatorAutomationTest, CoordinatorExtraConsumption,
+    CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorWhatIf, CoordinatorAutomationTest, CoordinatorExtraConsumption, CoordinatorHoliday,
     CoordinatorBatteryHold,
 ):
     """Owns the engine, the worker thread (and the what-if thread) and all scheduling for one config entry."""

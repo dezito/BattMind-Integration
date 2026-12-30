@@ -150,17 +150,29 @@ class ChargingHours:
         solar = self._solar_per_period_hour(self.solar_kwh_in_hour(ctx.charging_plan, ctx.current_hour, ctx.max_kwh_charging, hour), hour)
         capacity = max(rate - solar, 0.0) / count
         capacities = {period: capacity * self.period_share_left(period) for period in periods}
+        slots = [(period, capacities[period]) for period in periods]
+        # the time of a battery level target inside the hour: what the target needs goes in the periods before it (cheapest first),
+        # the rest in the cheapest of what is left. A rest too small for a charge of its own is charged before the time too
+        until, needed = self.level_target_split(hour) or (None, 0.0)
+        if until is not None:
+            first = []
+            missing = needed if kwh - needed >= SPLIT_MIN_KWH else kwh
+            for period in periods:
+                part = min(capacities[period] * self._share_before(period, until), missing)
+                first.append((period, part))
+                missing -= part
+            slots = first + [(period, capacities[period] - part) for period, part in first]
         parts: dict = {}
         left = kwh
-        for period in periods:
+        for period, room in slots:
             if left <= 1e-9:
                 break
-            if capacities[period] <= 0.0:
+            if room <= (0.0 if until is None else 1e-9):
                 continue
-            part = min(capacities[period], left)
-            if part < SPLIT_MIN_KWH and part < capacities[period] - 1e-9 and parts:
+            part = min(room, left)
+            if part < SPLIT_MIN_KWH and part < room - 1e-9 and parts and until is None:
                 break  # the remainder goes to the period before it
-            parts[period] = part
+            parts[period] = parts.get(period, 0.0) + part
             left -= part
         if left > 1e-9:
             if parts and left < SPLIT_MIN_KWH:
@@ -172,6 +184,12 @@ class ChargingHours:
                     share = capacities[period] / total if total > 0.0 else 1.0 / len(periods)
                     parts[period] = parts.get(period, 0.0) + left * share
         return [(period, part, ctx.grid_prices[period]) for period, part in sorted(parts.items())]
+
+    def _share_before(self, period, until) -> float:
+        """The part of what is left of a price period that comes before a time."""
+        start = max(period, self.now().replace(tzinfo=None))
+        end = self.price_provider.buy_period_end(period) if self.price_provider else period + datetime.timedelta(hours=1)
+        return min(max((until - start) / (end - start), 0.0), 1.0) if end > start else 0.0
 
     def charge_periods_in_hour(self, timestamp) -> int:
         """Price periods in the hour of timestamp (4 with 15 min prices): each takes its share of the charge power."""

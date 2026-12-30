@@ -9,7 +9,8 @@ charging history:
   what went in and out of the battery (measured round trip loss), the error of each
   consumption forecast type, the most expensive hours with an empty battery and, when the
   day is over, the hindsight score: the saving reached compared with the best possible
-  use of the battery with that day's consumption, solar and prices.
+  use of the battery with that day's consumption, solar and prices, and what the day saved
+  against plain self-use, the inverter's own control (engine/analysis/self_use.py; an estimate).
 - plans: every evening the grid charging, sale and solar surplus planned for tomorrow.
 - rule_days: charged/discharged kWh, cost and savings per charging rule, from the hourly
   entries of the charging history (the history combines old hours per day and loses the
@@ -52,6 +53,7 @@ from ...utils.consumption_history import weekday_rows
 from ...utils.forecast_metrics import BASELINE_DAYS, backtest as forecast_backtest
 from ...utils.helpers import average, calculate_ema, calculate_trend
 from ..extra_consumption import DB_KEY as EXTRA_CONSUMPTION_KEY, clean_hours as clean_extra_consumption_hours
+from ..holiday import DB_KEY as HOLIDAY_KEY, clean_periods as clean_holiday_periods, open_watch as open_holiday_watch, store_periods as store_holiday_periods
 from ..export_stop import DB_KEY as EXPORT_STOP_KEY, clean_export_stop
 from ...utils.standby import clean_standby
 from ...utils.power import unique_entity_ids, unit_factor_to_w
@@ -121,6 +123,9 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         db["solar_correction"] = clean_solar_correction(db.get("solar_correction"), forecast_solar_keys_by_start())
         # the hours with extra consumption kept out of the consumption history (engine/extra_consumption.py); an old backup has none
         db[EXTRA_CONSUMPTION_KEY] = clean_extra_consumption_hours(db.get(EXTRA_CONSUMPTION_KEY))
+        # the holiday periods (engine/holiday.py); an old backup has none, a malformed entry is dropped
+        if HOLIDAY_KEY in db:
+            db[HOLIDAY_KEY] = store_holiday_periods(clean_holiday_periods(db[HOLIDAY_KEY]), open_holiday_watch(db[HOLIDAY_KEY]))
         # the hours with a stop (engine/export_stop.py); an old backup has none, or the count of a day's stops that is not kept any more
         if EXPORT_STOP_KEY in db:
             db[EXPORT_STOP_KEY] = clean_export_stop(db[EXPORT_STOP_KEY])
@@ -189,7 +194,7 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         known = self.analysis_db.get("forecast_backtest")
         if isinstance(known, dict) and known.get("date") == today:
             return
-        rows_by_hour = {hour: (self.power_values_db.get(hour) or {}).get(CONSUMPTION_KEY) or [] for hour in range(24)}
+        rows_by_hour = {hour: self.holiday_rows((self.power_values_db.get(hour) or {}).get(CONSUMPTION_KEY) or []) for hour in range(24)}
         self.analysis_db["forecast_backtest"] = {"date": today, "result": forecast_backtest(rows_by_hour, FORECASTERS, weekday_rows)}
         self.mark_dirty("analysis")
 
@@ -344,6 +349,8 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
             for key in DAY_SUMS:
                 day[key] = fresh[key]
             day.pop("money", None)  # the money was made from the hours as recorded, which the new sums no longer match
+            if day.pop("self_use", None) is not None:
+                day["no_self_use"] = "history"
             if day.pop("score", None) is not None:
                 day["no_score"] = "history"
         day["flows"] = FLOWS_VERSION

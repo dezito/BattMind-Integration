@@ -94,6 +94,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Charging: cheapest hours | [cheapest periods, fill up, cheap price periods and their price increases](rules/charging.md) |
 |  | Charging: other rules | [most expensive periods, required before max level, negative prices](rules/charging.md) |
 |  | Charging: full charge | [recommended full charge every, last full charge](rules/charging.md) |
+|  | Charging: battery level target | [battery level target, target level, ready by](rules/charging.md#-battery-level-target), with a warning that it normally makes the plan more expensive |
 |  | Discharging | [profit only, prioritise by energy cost, before the sun, max. age of kWh](rules/discharging.md) |
 |  | Selling | [maximise profit, sell excess kWh, buy to sell, use midnight battery level](rules/selling.md) |
 |  | Solar | [solar surplus charging, optimise solar charging](rules/solar.md) |
@@ -317,6 +318,78 @@ price, without sales, and the battery's savings plus the wear of what it dischar
 price is not weighted by the use. The sensor `sensor.<prefix>_analysis` holds the figures per month (`bill_without_all`,
 `bill_solar_only`, `bill_actual`, `saved_solar`, `saved_battery`, `saved_total`, `savings_partial`) and their sums in `total`
 (the three bills and the three savings); a month without them has none (`null`), not 0.
+
+### Savings against plain self-use
+
+An **estimate** of what BattMind saved compared with plain self-use, the control most inverters have themselves: the solar surplus
+goes into the battery, the battery covers the house, nothing is charged from the grid and nothing is sold from the battery on
+purpose. The section is shown with and without solar panels.
+
+After each day the day is replayed that way, on the same rows as the [hindsight score](#hindsight-score): the measured consumption,
+sun and battery, the real prices per price interval, and BattMind's battery with its size, minimum and maximum level, power, losses
+and wear. Surplus that does not fit is sold at the sell price (which can be negative); what the battery cannot cover is bought.
+
+*Saved = plain self-use − as it was + energy left*
+
+| Column | Meaning |
+|---|---|
+| Plain self-use | the grid bill of the house plus the battery's wear, replayed |
+| As it was | the same for the day as it was (the `actual` of the score) |
+| Energy left | the change during the day in the value of the energy the real battery has more (or less) than the replayed one |
+| Saved (estimate) | the sum. Negative when BattMind did worse than plain self-use: it is shown and counted as it is |
+
+**Example.** A battery of 10 kWh, used between 1 and 9 kWh, with 10 % loss each way and a wear of 0.10 per charged kWh. It starts at
+1 kWh. BattMind buys 3 kWh at 1.00 in the night, stores 2 kWh of sun and covers 3 kWh of house in the evening at 3.00. It cost
+3 × 1.00 + 5 × 0.10 = **3.50**. Plain self-use only has the sun: 2 kWh give 1.62 kWh in the evening, and the other 1.38 kWh are
+bought: 1.38 × 3.00 + 2 × 0.10 = **4.34**. BattMind also ends the day with 1.17 kWh more in the battery. At the day's average buy
+price of 2.04 less 10 % they are worth **2.14**. Saved: 4.34 − 3.50 + 2.14 = **2.98**.
+
+**The energy left.** The replayed battery is not set equal to the real one every morning. The difference is carried to the next day and
+used there, so energy bought tonight for tomorrow shows its real gain tomorrow. What is added to the difference is valued at the
+day's average buy price less the discharging loss, and what remains of it keeps its value when the prices change. Over **days in
+a row** the errors in the values cancel out: only the value of the last difference is an estimate, at most one battery's content.
+After a day that was left out both batteries start equal again, because what happened in between is not known. The value of the
+difference before the break is then never settled against what the energy really saved, so **each left-out day leaves one estimate in
+the sum** (days left out in a row leave one together). A month with many days left out is therefore less certain than its number
+of counted days suggests.
+
+**Counted in**, also when it costs money on purpose: storm warnings, the battery level target, a full charge, extra consumption,
+holidays, and the time the battery was controlled by hand. The figure is what the battery really did.
+
+**Days left out** are never 0. They are counted per month, and the line under the table gives the reasons for the last 30 days:
+an hour that was not recorded (also the 25-hour day), a lost sensor (the solar sensor too, in the middle of the day, but not in
+the polar night, where there is no sun to miss), no real
+price, no measured battery level, energy that did not add up (for example a calibration), and
+
+- *sun may have been cut*: the export was stopped or is limited, the real battery could take no more and the replayed one still
+  had room. How much sun plain self-use would have stored is not known then. When the replayed battery had no room the day counts, and
+  the replay is given the same stop or limit: what it would export beyond the measured export counts as cut and costs nothing at a
+  negative sell price. What the export stop itself saved is therefore not in the figure. An ignored
+  consumer that took the sun (a car at midday) does not show that nothing was cut, because it may have run for only a part of the hour:
+  with a stop or a limit such a day is left out too when the replayed battery had room.
+- *several BattMind batteries on the same house*: the consumption cannot be shared between them.
+
+A day from before this figure existed is left out too.
+
+**How wrong it can be**
+
+- The inverter's own mode may have another minimum level or power, or behave in another way. BattMind cannot know it.
+- The consumption and sun are sums per hour (or price interval). In a simulation of batteries that ran plain self-use themselves,
+  where the figure should be 0, a month was within about 0.1 % of what the house's consumption costs without a battery, and 95 % of the
+  days within 0.5 %. Short peaks above the battery's power are not seen: the replay covers them, which makes the saving too low.
+  With about an hour a day of 4 kW peaks and a 3 kW battery it was 1–2 % of that cost too low over a month.
+- Ignored consumers and chargers on their own meter are left out, as in the score. An inverter would often have covered them from
+  the battery too.
+- In an hour (or price interval) with both charging and discharging, no more charged than the sun gave counts as passing clouds, and the
+  replay gets the same loss and wear. If it was really charged from the grid, the saving is a little too high.
+- With an export stop or limit, an hour in which the house used more than the sun gave counts as an hour without cut sun. If the house
+  used it in a short peak, sun may have been cut in the rest of the hour, and the saving is then too high.
+- The replayed battery loses the same standby energy as the real one, but not while it is empty. The saving is then too low by at
+  most the standby use of those hours.
+
+The sensor `sensor.<prefix>_analysis` has the last 30 days in `self_use` (`date`, `saved`, `cost`, `actual`) and the reasons in
+`self_use_missing`. Each month, and `total`, has `saved_self_use`, `self_use_days` and `self_use_missing`; a month without a day that
+counts has `null` in `saved_self_use`, not 0.
 
 ### Cycles and wear
 

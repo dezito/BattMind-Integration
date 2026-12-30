@@ -13,6 +13,7 @@ from ...utils.taper import add_taper_measurement
 from .plan_check import hour_key
 from ...utils.helpers import days_between, reset_time_to_hour
 from ...utils.power import unique_entity_ids, unit_factor_to_w
+from .self_use import previous_state, replay_day
 from .helpers import ANALYSIS_DAYS, FLOWS_VERSION, FORECAST_TYPES, PRICE_FORECAST_DAYS, PRICE_HOURS_DAYS, SCORE_GAP_MIN_POINTS, SCORE_VERSION, _is_num, _num, _r, day_money, day_score, evaluate_price_day, hourly_prices, rules_of_entries, summarize_day
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,10 +91,12 @@ class AnalysisRecording:
             row["slots"] = slots
         if self._analysis_gap(start, end):
             row["gap"] = True  # the hour is a measurement of 0 W where a sensor was lost: a day with it is not scored
+        if self.is_solar_configured():
+            row["sun"] = self._analysis_sun_known(start, end)  # (for the replay of plain self-use only: no sun is not a lost sensor)
         today = self._plan_today()
         # an hour of extra consumption (engine/extra_consumption.py) was forecast with the extra the user set: it says nothing
         # about how well the forecast of the normal use hits
-        normal_hour = not self.extra_consumption_hour(start)
+        normal_hour = not self.extra_consumption_hour(start) and not self.holiday_hour(start)
         predictions = today.get("hour_cost_prediction", {}) if start.date() == self.now().date() and normal_hour else {}
         row["pred"] = {
             kind: round(predictions[kind][start.hour]["kwh"], 3)
@@ -155,6 +158,7 @@ class AnalysisRecording:
                 day["score"] = score
             else:
                 day["no_score"] = reason  # why, published as the days without a score
+            self._analysis_self_use_day(key, keys, rows, day, previous)
         self.analysis_db["days"][key] = day
 
     def _analysis_slots(self, start: datetime.datetime) -> list[dict] | None:
@@ -198,11 +202,64 @@ class AnalysisRecording:
                 return True
         return False
 
-    def _analysis_score(self, date: datetime.date, present: set[str], rows: list[dict], day: dict, previous: dict,
-                        details: dict | None = None) -> tuple[dict | None, str | None]:
-        """The day's grid cost: actual, without the battery and with the best possible battery use (helpers.day_score), or why
-        there is no score. A day is only scored when every hour of the local day was recorded from sensors that gave
-        numbers, with real prices, and the battery level at both ends is a real measurement."""
+    def _analysis_sun_known(self, start: datetime.datetime, end: datetime.datetime) -> bool:
+        """The solar sensor gave numbers in the hour, or it is not the middle of the day (from 2 hours after sunrise until 2 hours
+        before sunset): many inverters are unavailable in the dark, where there is no sun to miss."""
+        if self._wc is None or (self._snap is not None and start.date() in self._snap.polar_night):
+            return True
+        sun = self.get_sun_events(start)
+        margin = datetime.timedelta(hours=2)
+        if start < sun["sunrise"] + margin or end > sun["sunset"] - margin:
+            return True
+        entity_id = self.config["solar"]["entity_ids"]["production_entity_id"]
+        rows = self._wc.buffers.get(entity_id)
+        # (a buffer that starts inside the hour: see _analysis_gap)
+        return bool(rows) and rows[0][0] <= start.replace(tzinfo=self._wc.tz).timestamp() and len(self._wc.short_values(entity_id, start, end)) >= SCORE_GAP_MIN_POINTS
+
+    def _analysis_self_use_day(self, key: str, keys: list[str], rows: list[dict], day: dict, previous: dict) -> None:
+        """What a closed day saved against plain self-use, the inverter's own control (self_use.py): day["self_use"], or why it is
+        not known in day["no_self_use"]. Never fails the day."""
+        try:
+            figures, reason = self._analysis_self_use(datetime.date.fromisoformat(key), keys, rows, day, previous)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The day %s could not be compared with plain self-use", key)
+            figures, reason = None, "battery"
+        known = self.analysis_db["days"].get(key, {}).get("self_use")
+        if figures is None and reason == "version" and isinstance(known, dict):
+            figures = known  # hours of an older version can not be replayed again: what was known is kept
+        if figures is not None:
+            day["self_use"] = figures
+        else:
+            day["no_self_use"] = reason
+
+    def _analysis_self_use(self, date: datetime.date, keys: list[str], rows: list[dict], day: dict, previous: dict) -> tuple[dict | None, str | None]:
+        """The day replayed as plain self-use on the rows of the score (self_use.replay_day), or why it can not be."""
+        solar = self.config["solar"]
+        hours, reason = self._analysis_hours(date, set(keys), rows, day, previous)
+        if hours is None:
+            return None, reason
+        if self._snap is not None and self._snap.other_batteries:
+            return None, "batteries"
+        if self.is_solar_configured():
+            if any("sun" not in row for row in rows):
+                return None, "version"  # recorded before a lost solar sensor was noted
+            if not all(row["sun"] is True for row in rows):
+                return None, "gap"
+            # an hour whose sun may have been cut on purpose: what plain self-use would have stored is not known then
+            limited = "limit" if solar.get("export_limited") else None
+            stops = {int(hour[-2:]) for hour in keys if self.export_stop_hour(datetime.datetime.strptime(hour, "%Y-%m-%dT%H"))}
+            for hour in hours:
+                hour["cut"] = limited or ("stop" if hour["at"] in stops else None)
+        ahead, value = previous_state(previous.get("self_use"))
+        return replay_day(
+            hours, *self._analysis_levels(rows, day), self.max_kwh_charging, abs(self.max_kwh_discharging), self.charging_efficiency,
+            self.discharging_efficiency, abs(solar["powerwall_wear_cost_per_kwh"]), ahead, value,
+        )
+
+    def _analysis_hours(self, date: datetime.date, present: set[str], rows: list[dict], day: dict, previous: dict) -> tuple[list[dict] | None, str | None]:
+        """The rows of a closed day for day_score() and replay_day(), or why the day can not be trusted. Only a day where every hour of the
+        local day was recorded from sensors that gave numbers, with real prices, and the battery level at both ends is a real
+        measurement."""
         tz = self._wc.tz if self._wc is not None else None
         key = date.isoformat()
         # an hour recorded before this model (prices of the :00 slot of any source, the fail-safe level, no gap flag) is not trusted
@@ -221,9 +278,8 @@ class AnalysisRecording:
             or previous.get("soc_exact") is not True or not _is_num(rows[-1].get("soc"))
         ):
             return None, "soc"
-        solar = self.config["solar"]
         # the hours store the published prices: a sale is worth sell_value() of it, a purchase buy_value()
-        hours = [
+        return [
             {
                 "use": max(_num(part["home"]) - _num(part.get("ignored")), 0.0),
                 "solar": _num(part["solar"]),
@@ -237,17 +293,33 @@ class AnalysisRecording:
             }
             for hour, row in zip(sorted(present), rows)
             for part in row.get("slots") or [row]  # an hour with differing prices interval by interval
-        ]
+        ], None
+
+    def _analysis_levels(self, rows: list[dict], day: dict) -> tuple[float, float, float, float, list[float]]:
+        """(start, end, configured minimum, configured maximum, every level measured in the day) of the battery in kWh."""
+        solar = self.config["solar"]
         # (kept to 0..100 %: a sensor value outside that gives the best plan no room the battery doesn't have)
         levels = [self.percentage_to_kwh(min(max(level, 0.0), 100.0))
                   for level in (day["soc_start"], day["soc_end"], *(row["soc"] for row in rows if _is_num(row.get("soc"))))]
-        return day_score(
-            hours,
+        return (
             self.percentage_to_kwh(day["soc_start"]),
             self.percentage_to_kwh(day["soc_end"]),
             self.percentage_to_kwh(solar["powerwall_battery_level_min"]),
             self.percentage_to_kwh(solar["powerwall_battery_level_max"]),
             levels,
+        )
+
+    def _analysis_score(self, date: datetime.date, present: set[str], rows: list[dict], day: dict, previous: dict,
+                        details: dict | None = None) -> tuple[dict | None, str | None]:
+        """The day's grid cost: actual, without the battery and with the best possible battery use (helpers.day_score), or why
+        there is no score (_analysis_hours())."""
+        hours, reason = self._analysis_hours(date, present, rows, day, previous)
+        if hours is None:
+            return None, reason
+        solar = self.config["solar"]
+        return day_score(
+            hours,
+            *self._analysis_levels(rows, day),
             self.max_kwh_charging,
             self.max_kwh_discharging,
             # the optimiser's efficiency at the hour's power and its profit requirements

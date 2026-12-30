@@ -54,6 +54,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
 
         # the reserve for the house (engine/reserve.py): before the rules, which all read it through usage_reserve_level()
         self.reserve_setup(ctx)
+        self.level_target_setup()  # ⏰ battery level target (engine/level_target.py)
 
         # 💯 full charge (engine/full_charge.py): due and its deadline priced, else None (also in the what-if replay)
         requirement = self.full_charge_requirement()
@@ -130,6 +131,8 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         self.shadow_plan_actions = None
         self.rule_old_energy = {}
         self.rule_storm = {}
+        self.rule_storm_old = set()
+        self.rule_target = {}
         self.rule_taper = {}
         self.rule_discharge_taper = {}
         self.storm_state = None
@@ -143,20 +146,21 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
                 for day in days:
                     self.discharge_amount(ctx, day)
             elif (
-                self.apply_max_age_to_rules(ctx) | self.apply_storm_to_rules(ctx) | self.apply_taper_to_rules(ctx)
-                | self.apply_discharge_taper_to_rules(ctx)
+                self.apply_max_age_to_rules(ctx) | self.apply_storm_to_rules(ctx) | self.apply_level_target_to_rules(ctx)
+                | self.apply_taper_to_rules(ctx) | self.apply_discharge_taper_to_rules(ctx)
             ):
                 # the rules control the battery: they may not hold back energy older than the max. age either, they keep the
-                # level of a storm warning and they plan no more charge than the battery takes (all looked for with the
-                # optimiser's plan next to them)
+                # level of a storm warning, they have the battery level target in time and they plan no more charge than the battery
+                # takes (all looked for with the optimiser's plan next to them)
                 self.battery_level_flow_prediction_recalc(amount_of_days, charging_plan, config, current_hour, efficiency, forecast_type, get_battery_level, kwh_to_percentage, max_kwh_charging, max_kwh_discharging, now, final_recalc=True)
                 for day in days:
                     self.discharge_amount(ctx, day)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Whole period optimisation failed, the rules control the battery")
             try:
-                # the rules keep the storm level and the pace of the battery
-                if self.apply_storm_to_rules(ctx) | self.apply_taper_to_rules(ctx) | self.apply_discharge_taper_to_rules(ctx):
+                self.level_target_controls(False)  # the overview says what the rules' plan has, not the plan that is not used
+                # the rules keep the storm level, the battery level target and the pace of the battery
+                if self.apply_storm_to_rules(ctx) | self.apply_level_target_to_rules(ctx) | self.apply_taper_to_rules(ctx) | self.apply_discharge_taper_to_rules(ctx):
                     self.battery_level_flow_prediction_recalc(amount_of_days, charging_plan, config, current_hour, efficiency, forecast_type, get_battery_level, kwh_to_percentage, max_kwh_charging, max_kwh_discharging, now, final_recalc=True)
                     for day in days:
                         self.discharge_amount(ctx, day)

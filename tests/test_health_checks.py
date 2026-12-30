@@ -101,7 +101,10 @@ EXPECTED_PLACEHOLDERS = {
     "consumption_frozen": {"prefix", "entity", "value", "since"},
     "sell_price_near_buy": {"prefix", "judged", "near"},
     "export_stop_not_working": {"prefix", "power", "limit"},
+    "holiday_forgotten": {"prefix", "since", "changed", "level", "recent", "up"},
 }
+# the texts a repair above can have instead of its own
+TEXT_PLACEHOLDERS = {"holiday_forgotten_never_low": {"prefix", "since"}}
 # hours the hourly check fires at, always later than the one before (async_fire_time_changed moves the clock forward)
 _HOURS = itertools.count(1)
 
@@ -601,6 +604,60 @@ async def test_an_ignored_automation_repair_stays_ignored(hass: HomeAssistant, e
     assert found is not None and found.dismissed_version is not None
 
 
+# --- holiday_forgotten ----------------------------------------------------------------------------------------------
+
+def show_holiday(hass: HomeAssistant, verdict: Any) -> None:
+    state = hass.states.get(ACTION)
+    attributes = dict(state.attributes) if state else {}  # the plan check stays on the same sensor
+    hass.states.async_set(ACTION, state.state if state else "grid_charging", {**attributes, "holiday_check": verdict})
+
+
+RAISED = {"found": True, "kind": "level", "since": "2026-12-25T00:00", "changed": "2026-12-30T06:00", "level": 0.1, "recent": 0.9, "up": 8}
+NEVER_LOW = {**RAISED, "kind": "normal", "changed": None, "level": 0.85, "up": 0}
+
+
+async def test_a_home_again_verdict_is_a_repair_with_the_times(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    set_source_states(hass)
+    show_holiday(hass, RAISED)
+    await start_watcher(hass, entry)
+    found = issue(hass, entry, "holiday_forgotten")
+    assert found is not None and not found.is_fixable and found.translation_key == "holiday_forgotten"
+    assert found.translation_placeholders["since"] == "2026-12-25 00:00"
+    assert found.translation_placeholders["changed"] == "2026-12-30 06:00"
+    assert found.translation_placeholders["level"] == "10 %" and found.translation_placeholders["up"] == "8"
+
+
+async def test_the_repair_clears_when_the_verdict_says_so_and_never_on_unknown(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    set_source_states(hass)
+    show_holiday(hass, RAISED)
+    await start_watcher(hass, entry)
+    assert issue(hass, entry, "holiday_forgotten") is not None
+    show_holiday(hass, {**RAISED, "found": None})  # unclear: the repair stays as it is
+    await hourly_check(hass)
+    assert issue(hass, entry, "holiday_forgotten") is not None
+    show_holiday(hass, {**RAISED, "found": False})  # switch off, or the use low again
+    await hass.async_block_till_done(wait_background_tasks=True)  # judged when it is published, not at the next hour
+    assert issue(hass, entry, "holiday_forgotten") is None
+
+
+async def test_a_use_that_never_fell_has_its_own_text_without_a_level_or_a_time(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    set_source_states(hass)
+    show_holiday(hass, NEVER_LOW)
+    await start_watcher(hass, entry)
+    found = issue(hass, entry, "holiday_forgotten")
+    assert found is not None and found.translation_key == "holiday_forgotten_never_low"
+    assert set(found.translation_placeholders) == TEXT_PLACEHOLDERS["holiday_forgotten_never_low"]
+    assert found.translation_placeholders["since"] == "2026-12-25 00:00"
+
+
+async def test_without_the_attribute_nothing_is_judged(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """An action sensor without holiday_check (before the first analysis) neither raises nor clears the repair."""
+    set_source_states(hass)
+    show_holiday(hass, None)
+    await start_watcher(hass, entry)
+    assert issue(hass, entry, "holiday_forgotten") is None
+
+
 # --- plan_not_followed ----------------------------------------------------------------------------------------------
 
 
@@ -990,7 +1047,7 @@ def test_the_repair_texts_are_in_every_language_with_the_same_placeholders() -> 
     assert len(sources) == 13
     for path in sources:
         issues = json.loads(path.read_text(encoding="utf-8"))["issues"]
-        for key, placeholders in EXPECTED_PLACEHOLDERS.items():
+        for key, placeholders in {**EXPECTED_PLACEHOLDERS, **TEXT_PLACEHOLDERS}.items():
             entry = issues[key]
             assert entry["title"] and entry["description"], (path.name, key)
             assert set(re.findall(r"\{(\w+)\}", entry["title"] + entry["description"])) == placeholders, (path.name, key)
@@ -1019,6 +1076,7 @@ async def test_every_repair_passes_the_placeholders_its_texts_use(hass: HomeAssi
     register_automation(hass, "on")
     show_plan(hass, plan(30, 20))
     hass.states.async_set(STOP, "on")
+    show_holiday(hass, RAISED)
     _meter(hass, "500")
     with patch(f"{HEALTH}.async_recorded_numbers", recorded({PRODUCTION: KW_HISTORY, BATTERY_LEVEL: SHARE_HISTORY})):
         await start_watcher(hass, entry, price_units=lambda: ([(PRICE, "øre/kWh")], True), sell_near_buy=lambda: (24, 23))

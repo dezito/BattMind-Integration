@@ -225,6 +225,12 @@
       "solar_forecast_correction": {
         "default": "mdi:solar-power-variant"
       },
+      "level_target": {
+        "default": "mdi:battery-clock"
+      },
+      "holiday_mode": {
+        "default": "mdi:beach"
+      },
       "export_stop_enabled": {
         "default": "mdi:transmission-tower-off"
       },
@@ -256,6 +262,9 @@
       },
       "powerwall_max_hours_old": {
         "default": "mdi:clock-time-four-outline"
+      },
+      "level_target_percent": {
+        "default": "mdi:battery-high"
       },
       "full_charge_recommended": {
         "default": "mdi:battery-heart-variant"
@@ -427,6 +436,11 @@
       },
       "extra_consumption_reset": {
         "default": "mdi:home-remove-outline"
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "default": "mdi:clock-check-outline"
       }
     },
     "datetime": {

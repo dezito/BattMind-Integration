@@ -62,7 +62,21 @@ class StormWarning:
         today = self.now().date()
         first = (today - datetime.timedelta(days=FORECAST_AUTO_DAYS)).isoformat()
         days = [day for date, day in self.analysis_db["days"].items() if first <= date < today.isoformat() and isinstance(day, dict)]
-        return forecast_buffer(forecast_errors(days), self.forecast_type, FORECAST_AUTO_MIN_DAYS)
+        buffer, source = forecast_buffer(forecast_errors(days), self.forecast_type, FORECAST_AUTO_MIN_DAYS)
+        periods = self.holiday_periods()
+        if source == "default" and periods:
+            # no measured days in the window because a holiday has no normal hours to score: the last measured days before the
+            # latest holiday keep the buffer (a long holiday must not drop it to the minimum)
+            since = max(start for start, _ in periods).date().isoformat()
+            # only days with a recorded forecast: with two holidays close together the first one's days would fill the window
+            before = [
+                day for date, day in sorted(self.analysis_db["days"].items())
+                if date < since and isinstance(day, dict) and isinstance(day.get("forecast"), dict) and day["forecast"].get("hours")
+            ]
+            buffer, source = forecast_buffer(forecast_errors(before[-FORECAST_AUTO_DAYS:]), self.forecast_type, FORECAST_AUTO_MIN_DAYS)
+            if source == "measured":
+                source = "measured_before_holiday"
+        return buffer, source
 
     def storm_setup(self, hours: list, gross_kwh: dict, efficiency: float, step: float) -> StormPlan | None:
         """Give the plan hours the level to keep (floor, floor_ahead) and publish the status. None without the option.
@@ -200,17 +214,29 @@ class StormWarning:
     def apply_storm_to_rules(self, ctx) -> bool:
         """The rules control the battery: the hours enforce_storm_floor() changed in the rules' plan are changed in the plan.
 
+        Returns True when the plan changed.
+        """
+        state = getattr(self, "storm_state", None)
+        if not state:
+            return False
+        return self.apply_level_changes(
+            ctx, getattr(self, "rule_storm", None) or {}, STORM_RULE, "title.storm", "title.storm_hold",
+            lambda timestamp: self.storm_reason(ctx, state["plan"], timestamp), getattr(self, "rule_storm_old", None) or (),
+        )
+
+    def apply_level_changes(self, ctx, changes: dict, rule: str, title: str, hold_title: str, reason_of, use_old=()) -> bool:
+        """Change the hours of the rules' plan that a level to keep needs ({hour: (before, after, kWh, price)}).
+
         A charge becomes a charge session (the same entry the optimiser plan makes), a cancelled sale is dropped and the
-        hour holds (or runs normally). Returns True when the plan changed.
+        hour holds (or runs normally). Also used by the battery level target (engine/level_target.py), with its own rule, titles
+        and reason. use_old: the held hours that may still use energy older than the max. age. Returns True when the plan changed.
         """
         changed = False
-        state = getattr(self, "storm_state", None)
-        for timestamp, (before, after, kwh, price) in sorted((getattr(self, "rule_storm", None) or {}).items()):
+        for timestamp, (before, after, kwh, price) in sorted(changes.items()):
             plan_day = ctx.charging_plan.get(days_between(ctx.current_hour, timestamp))
-            if plan_day is None or not state:
+            if plan_day is None:
                 continue
-            plan = state["plan"]
-            reason = self.storm_reason(ctx, plan, timestamp)
+            reason = reason_of(timestamp)
             if after == "grid_charging" and kwh >= 0.1:  # a few Wh is not worth a charge hour
                 decimals = price_decimals(self.config)
                 for period in [ts for ts in plan_day["force_discharge_timestamps"] if reset_time_to_hour(ts) == timestamp]:
@@ -232,7 +258,7 @@ class StormWarning:
                     percentage = ctx.kwh_to_percentage(period_kwh) * ctx.efficiency
                     session = {
                         "Cost": round(period_kwh * period_price, decimals), "kWh": round(period_kwh, 2),
-                        "battery_level": round(percentage, 2), "Price": round(period_price, decimals), STORM_RULE: True,
+                        "battery_level": round(percentage, 2), "Price": round(period_price, decimals), rule: True,
                     }
                     ctx.charge_hours[period] = session
                     cost += session["Cost"]
@@ -242,7 +268,7 @@ class StormWarning:
                         period,
                         days_between(ctx.current_hour, period),
                         reason=(
-                            f"<details><summary>{emoji_parse({STORM_RULE: True})}{ctx.r('title.storm')} ({period_price:.2f}/{percentage:.0f}%)</summary>"
+                            f"<details><summary>{emoji_parse({rule: True})}{ctx.r(title)} ({period_price:.2f}/{percentage:.0f}%)</summary>"
                             f"{ctx.r('charging_at', kwh=f'{period_kwh:.2f} kWh', price=f'{period_price:.2f} {ctx.valuta_kwh}')}<br>{reason}"
                             "</details>"
                         ),
@@ -260,6 +286,12 @@ class StormWarning:
                         entry["profit"] *= kwh / total
                         entry["kwh"] *= kwh / total
                     changed = True
+            elif before == "blocked_solar_charge":
+                # the sun of the hour is stored instead of sold: the battery level target asks for it, or a charge for the storm was
+                # planned in the hour and the sun gives (nearly) all of it, so there is nothing left to buy
+                for period in [ts for ts in plan_day["blocked_solar_charge_timestamps"] if reset_time_to_hour(ts) == timestamp]:
+                    del plan_day["blocked_solar_charge_timestamps"][period]
+                changed = True
             elif before in ("force_discharge", "discharge_allowed"):
                 for period in [ts for ts in plan_day["force_discharge_timestamps"] if reset_time_to_hour(ts) == timestamp]:
                     del plan_day["force_discharge_timestamps"][period]
@@ -269,8 +301,11 @@ class StormWarning:
                 else:
                     if timestamp in plan_day["discharge_timestamps"]:
                         plan_day["discharge_timestamps"].remove(timestamp)
+                    if timestamp not in use_old:
+                        # held although the energy is old: the max. age entry would use the battery in the hour after all
+                        plan_day["force_powerwall_max_hours_old_discharge_timestamps"].pop(timestamp, None)
                     plan_day["blocked_discharge_timestamps"][timestamp] = (
-                        f"<details><summary>{emoji_parse({STORM_RULE: True})}{ctx.r('title.storm_hold')}</summary>{reason}</details>"
+                        f"<details><summary>{emoji_parse({rule: True})}{ctx.r(hold_title)}</summary>{reason}</details>"
                     )
                 changed = True
         return changed

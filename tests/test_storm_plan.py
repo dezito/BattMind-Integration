@@ -254,6 +254,110 @@ def test_the_rules_keep_the_level_when_the_optimiser_fails() -> None:
     assert storm_sessions(engine)
 
 
+def _rules_with_old_energy(level: float, hour: int = 17, extra: dict | None = None, days: int | None = None) -> tuple:
+    """17:30 (`hour`), all energy in the battery is 4 days old (max. age 24 h), the evening is dearer than now, a storm from 22:00, and a
+    battery that can't charge from the grid or sell: only holding the energy keeps the storm level. The rules control."""
+    now = datetime.datetime.combine(DAY, datetime.time(hour, 30))
+
+    def price(ts: datetime.datetime) -> float:
+        return 1.0 if ts.date() != DAY else 3.0 if ts.hour >= 20 else 1.0 + ts.hour / 100
+
+    options = {
+        **OPTIONS, "energidataservice_sell_entity_id": "sensor.sell", "storm_warning_entity_id": ENTITY,
+        "unsupported_actions": ["grid_charging", "force_discharge"], **({"days_to_predict": days} if days else {}),
+    }
+    engine = BattMindEngine(build_config(options), "test", TEXTS)
+    assert engine.run_job(realistic_snapshot(now, level, price_fn=price), engine.startup, {"power_values": _power_values_db()}).error is None
+    engine.charging_history_db[now.replace(minute=0) - datetime.timedelta(days=4)] = {
+        "charged": {"percentage": 90.0, "kWh": 9.0, "kWh_from_grid": 9.0, "kWh_from_local_energy": 0.0, "cost": 7.0, "price": 0.8}
+    }
+    settings = {
+        "optimizer_control": False, "force_powerwall_max_hours_old_discharge": True, "powerwall_max_hours_old": 24,
+        "only_discharge_on_profit": True, "prioritize_discharge_hours_by_energy_cost": True, **(extra or {}),
+    }
+
+    def run(when: datetime.datetime, force: bool):
+        snap = realistic_snapshot(when, level, settings, price_fn=price)
+        snap.storm_alert = {"entity_id": ENTITY, "state": "on", "attributes": meteoalarm(at(22), at(3, 1), tz=snap.tz)}
+        result = engine.run_job(snap, engine.charge_if_needed, force)
+        assert result.error is None, result.error
+        return result
+
+    run(now, True)
+    return engine, run
+
+
+def test_an_hour_the_rules_hold_for_the_storm_does_not_use_old_energy_after_all() -> None:
+    """The max. age rule had listed the hour, the storm needs it held: the action is a hold, not the entry that was left behind."""
+    engine, run = _rules_with_old_energy(80.0)
+    held = {ts for ts, (_, after, *_rest) in engine.rule_storm.items() if after == "force_solar_only_charging"}
+    assert at(18) in held and at(18) not in engine.rule_storm_old
+    assert not held & set(engine.plan[0]["force_powerwall_max_hours_old_discharge_timestamps"])
+    with patch.object(BattMindEngine, "cheap_grid_charge_hours", lambda self, **kwargs: None):  # the hour comes before a new plan
+        result = run(datetime.datetime.combine(DAY, datetime.time(18, 5)), False)
+    assert result.states["powerwall_action"] == "force_solar_only_charging"
+
+
+def test_old_energy_is_still_used_in_an_hour_the_storm_does_not_need_held() -> None:
+    """Decided with the user: the storm goes before the max. age only where it needs the energy. A hold that later holds made
+    needless, and a small sale that was dropped above the level, leave the old energy to be used."""
+    from custom_components.battmind.engine.optimizer import OptimizerConfig, OptimizerHour, enforce_storm_floor, storm_holds_not_needed
+
+    cfg = OptimizerConfig(battery_size=10.0, level_min=10.0, level_max=100.0, max_charge=5.0, max_discharge=5.0, efficiency=1.0, wear=0.0, min_sell_kwh=1.0)
+    hours = [OptimizerHour(at(hour), 1.0, 2.0, 0.5, 0.0) for hour in (17, 18)]
+    hours[1].floor = hours[0].floor_ahead = hours[1].floor_ahead = 50.0
+    # 62 %: after the house's 5 % the sale of the second hour could be 0.2 kWh, under min. kWh per sale: dropped, and the hour held
+    actions, limits, changed = enforce_storm_floor(hours, 62.0, cfg, ["discharge_allowed", "force_discharge"], [None, 1.0])
+    assert actions[1] == "force_solar_only_charging"
+    assert storm_holds_not_needed(hours, 62.0, cfg, actions, limits, changed) == {1}
+    # 57 %: one of the hours may use the battery, not both
+    actions, limits = ["force_solar_only_charging"] * 2, [None, None]
+    assert storm_holds_not_needed(hours, 57.0, cfg, actions, limits, {0: (), 1: ()}) == {0}
+    assert storm_holds_not_needed(hours, 52.0, cfg, actions, limits, {0: (), 1: ()}) == set()
+
+    # in the plan: the entry of the max. age stays in the hour that need not be held, and goes from the one that must
+    engine, _ = planned(storm_snapshot({"optimizer_control": False}))
+
+    def job() -> dict:
+        from types import SimpleNamespace
+
+        day = {
+            "force_discharge_timestamps": {}, "blocked_solar_charge_timestamps": {}, "discharge_timestamps": [at(17), at(18)],
+            "blocked_discharge_timestamps": {}, "force_powerwall_max_hours_old_discharge_timestamps": {at(17): {}, at(18): {}},
+            "charging_sessions": {},
+        }
+        ctx = SimpleNamespace(charging_plan={0: day}, current_hour=at(10), charge_hours={}, r=lambda key, **values: key)
+        engine.rule_storm = {at(hour): ("discharge_allowed", "force_solar_only_charging", 0.0, 1.0) for hour in (17, 18)}
+        engine.rule_storm_old = {at(17)}
+        assert engine.apply_storm_to_rules(ctx) is True
+        return day
+
+    day = engine.run_job(storm_snapshot(), job).value
+    assert set(day["force_powerwall_max_hours_old_discharge_timestamps"]) == {at(17)}
+    assert set(day["blocked_discharge_timestamps"]) == {at(17), at(18)} and day["discharge_timestamps"] == []
+
+
+def test_the_sun_that_gives_the_storm_charge_is_stored_and_not_sold() -> None:
+    """The storm changed an hour that sold its sun to a charge hour, and the sun gives all of it: nothing is left to buy. The hour
+    must store the sun then, not go on selling it."""
+    engine, _ = planned(storm_snapshot({"optimizer_control": False}))
+    hour = at(12)
+
+    def job() -> tuple[bool, dict]:
+        from types import SimpleNamespace
+
+        day = {
+            "force_discharge_timestamps": {}, "blocked_solar_charge_timestamps": {hour: {"reason": "sold"}}, "discharge_timestamps": [],
+            "blocked_discharge_timestamps": {}, "force_powerwall_max_hours_old_discharge_timestamps": {}, "charging_sessions": {},
+        }
+        ctx = SimpleNamespace(charging_plan={0: day}, current_hour=at(10), charge_hours={}, r=lambda key, **values: key)
+        engine.rule_storm = {hour: ("blocked_solar_charge", "grid_charging", 0.04, 1.0)}
+        return engine.apply_storm_to_rules(ctx), day
+
+    changed, day = engine.run_job(storm_snapshot(), job).value
+    assert changed is True and day["blocked_solar_charge_timestamps"] == {} and day["charging_sessions"] == {}
+
+
 def test_the_hour_that_is_going_on_may_not_export_under_its_level() -> None:
     """A planned sale runs at full rate until the next replan: charge_if_needed stops it at the level of the hour."""
     now = datetime.datetime.combine(DAY, datetime.time(21, 30))

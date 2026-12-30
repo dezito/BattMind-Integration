@@ -15,7 +15,10 @@
           "contiguous": "In one go",
           "max_starts": "Most starts per window",
           "running_entity_id": "Running sensor (optional)",
-          "power_kw": "Power in kW (optional)"
+          "power_kw": "Power in kW (optional)",
+          "fuse_limit": "Wait for room under the main fuse",
+          "fuse_phases": "The load is on",
+          "fuse_pause": "May be paused when the main fuse is overloaded"
         },
         "data_description": {
           "entity_prefix": "For example pool_pump or water_heater. Not used by another BattMind entry.",
@@ -28,7 +31,10 @@
           "contiguous": "Run all the hours in one block.",
           "max_starts": "The most runs per window. 0 = no limit.",
           "running_entity_id": "A switch, binary sensor, input boolean or light that is on while the load runs: the time it is on counts as run time. Without it, the time the binary sensor Run now is on counts.",
-          "power_kw": "The power of the load while it runs. With it BattMind shows the planned cost and energy of the remaining runs. The plan does not change. Leave empty for none."
+          "power_kw": "The power of the load while it runs. With it BattMind shows the planned cost and energy of the remaining runs. The plan does not change. Leave empty for none.",
+          "fuse_limit": "The binary sensor Run now then turns on only while the phase sensors show room for the load, and it shows why the load waits. The plan is made as before, but the time the load is kept off is planned later, maybe at a higher price. Needs the power, the phases and the main fuse entry with its protection on; without a protected main fuse the load runs as planned.",
+          "fuse_phases": "Three phases (the same current on each), or the one phase the load is on. Needed to wait for room under the main fuse.",
+          "fuse_pause": "On: Run now turns off for at least 10 minutes when the main fuse is overloaded and the batteries and cars do not give way enough, or when a phase sensor gives no reading. Off, for a device that must not be interrupted (a washing machine): a run that has started is not stopped by an overload. Choose a Running sensor: otherwise a restart of Home Assistant can interrupt it. BattMind only turns Run now off: your automation must then turn the device off too, or the pause protects nothing."
         }
       },
       "solar_forecast_source": {
@@ -619,6 +625,9 @@
       "invalid_min_run": "Use 0 to 720 minutes.",
       "invalid_power": "Use more than 0 and at most 100 kW.",
       "power_entities_exist": "The planned cost and energy entities of this prefix already exist from something else. Rename or remove them first.",
+      "fuse_power_required": "Waiting for room under the main fuse needs the power of the load.",
+      "fuse_phases_required": "Waiting for room under the main fuse needs the phases the load is on.",
+      "fuse_too_small": "The load needs more current to start than the main fuse can give on its phases, even with nothing else on, so it would never run. Check the power and the phases.",
       "invalid_max_starts": "Use 0 to 10 (0 = no limit).",
       "window_too_short": "The window is shorter than the run time.",
       "price_sensor_required": "Choose this sensor. If you don't have it, submit again without it to go back to the price providers.",
@@ -676,7 +685,10 @@
           "contiguous": "In one go",
           "max_starts": "Most starts per window",
           "running_entity_id": "Running sensor (optional)",
-          "power_kw": "Power in kW (optional)"
+          "power_kw": "Power in kW (optional)",
+          "fuse_limit": "Wait for room under the main fuse",
+          "fuse_phases": "The load is on",
+          "fuse_pause": "May be paused when the main fuse is overloaded"
         },
         "data_description": {
           "name": "Shown as the device name, for example Pool pump.",
@@ -688,7 +700,10 @@
           "contiguous": "Run all the hours in one block.",
           "max_starts": "The most runs per window. 0 = no limit.",
           "running_entity_id": "A switch, binary sensor, input boolean or light that is on while the load runs: the time it is on counts as run time. Without it, the time the binary sensor Run now is on counts.",
-          "power_kw": "The power of the load while it runs. With it BattMind shows the planned cost and energy of the remaining runs. The plan does not change. Leave empty for none."
+          "power_kw": "The power of the load while it runs. With it BattMind shows the planned cost and energy of the remaining runs. The plan does not change. Leave empty for none.",
+          "fuse_limit": "The binary sensor Run now then turns on only while the phase sensors show room for the load, and it shows why the load waits. The plan is made as before, but the time the load is kept off is planned later, maybe at a higher price. Needs the power, the phases and the main fuse entry with its protection on; without a protected main fuse the load runs as planned.",
+          "fuse_phases": "Three phases (the same current on each), or the one phase the load is on. Needed to wait for room under the main fuse.",
+          "fuse_pause": "On: Run now turns off for at least 10 minutes when the main fuse is overloaded and the batteries and cars do not give way enough, or when a phase sensor gives no reading. Off, for a device that must not be interrupted (a washing machine): a run that has started is not stopped by an overload. Choose a Running sensor: otherwise a restart of Home Assistant can interrupt it. BattMind only turns Run now off: your automation must then turn the device off too, or the pause protects nothing."
         }
       },
       "solar_forecast_source": {
@@ -1305,6 +1320,9 @@
       "invalid_min_run": "Use 0 to 720 minutes.",
       "invalid_power": "Use more than 0 and at most 100 kW.",
       "power_entities_exist": "The planned cost and energy entities of this prefix already exist from something else. Rename or remove them first.",
+      "fuse_power_required": "Waiting for room under the main fuse needs the power of the load.",
+      "fuse_phases_required": "Waiting for room under the main fuse needs the phases the load is on.",
+      "fuse_too_small": "The load needs more current to start than the main fuse can give on its phases, even with nothing else on, so it would never run. Check the power and the phases.",
       "invalid_max_starts": "Use 0 to 10 (0 = no limit).",
       "window_too_short": "The window is shorter than the run time.",
       "price_sensor_required": "Choose this sensor. If you don't have it, submit again without it to go back to the price providers.",
@@ -1593,6 +1611,12 @@
       "flexible_planning": {
         "name": "Planning"
       },
+      "level_target": {
+        "name": "Battery level target"
+      },
+      "holiday_mode": {
+        "name": "Holiday mode"
+      },
       "export_stop_enabled": {
         "name": "Stop export at negative sell prices"
       },
@@ -1723,6 +1747,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Max. age of kWh in home battery"
+      },
+      "level_target_percent": {
+        "name": "Target level"
       },
       "full_charge_recommended": {
         "name": "Recommended full charge every"
@@ -1945,6 +1972,11 @@
           "on": "On",
           "off": "Off"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Ready by"
       }
     },
     "datetime": {
@@ -2294,6 +2326,14 @@
     "consumption_frozen": {
       "title": "House consumption sensor shows the same value ({prefix})",
       "description": "BattMind ({prefix}) uses the house consumption sensor {entity} for the plan. It has shown the same value, {value}, since {since}. When a consumption sensor stops changing, the integration or device that delivers it is usually stuck, so the plan uses an old value for the house consumption.\n\nCheck the integration or device that delivers this sensor, and restart it if needed. Then run *Test my automation* on the BattMind dashboard to check that the battery still follows the plan.\n\nThis repair disappears by itself when the sensor shows another value. It changes nothing in BattMind or your automations: ignore it if the value really is steady."
+    },
+    "holiday_forgotten": {
+      "title": "You seem to be home again ({prefix})",
+      "description": "The holiday mode (`switch.{prefix}_holiday_mode`) has been on since {since}, but the use of the house has been up since {changed}. It looks like somebody is home again.\n\nIf you are home, turn the holiday mode off: from then on the hours count as normal use again. BattMind never turns it off by itself, because guests or a longer cold spell can look the same, and an empty house would then be learned as normal use.\n\nHow it is judged: the use of every hour is compared with the normal forecast of that hour, and use above the forecast is not counted. On the lowest day of the holiday the house used {level} of the forecast. In the 24 hours before this repair was raised it was {recent}, and {up} of those hours were clearly above the holiday's own use at that time of day. The repair is raised when the use has come clearly closer to normal than to the lowest day and the rise has lasted about a day, or when it has been near normal for three days in a row. One evening or one car charge is not enough.\n\nThe repair disappears when the holiday mode is turned off, or when the use has been low again for one to two days. Hours without a measurement or with extra consumption are not judged."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "The holiday mode is on, but the use looks normal ({prefix})",
+      "description": "The holiday mode (`switch.{prefix}_holiday_mode`) has been on since {since}, but the use of the house has never been clearly low. On each of the three days before this repair was raised it was near the normal forecast or above it.\n\nIf you are home, turn the holiday mode off: from then on the hours count as normal use again. BattMind never turns it off by itself. If the house really is empty, e.g. because the heating runs as usual, you can ignore this repair.\n\nThe repair disappears when the holiday mode is turned off, or when the use has been clearly low for a full day. Hours without a measurement or with extra consumption are not judged."
     },
     "plan_not_followed": {
       "title": "The battery does not follow the plan ({prefix})",

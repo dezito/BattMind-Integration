@@ -45,6 +45,7 @@ class Planning:
             self.battery_size_used(),  # the measured capacity the plan counts on (switch learn_battery_capacity)
             self.standby_drain_kwh(),  # the standby use the plan counts on (switch standby_drain_in_plan): a new measurement
             self.full_charge_hash(),  # a full charge that becomes due or is done
+            self.level_target_hash(),  # the time of the battery level target has passed, or a day got its prices
             self.reserve_hash(),  # a new measurement of the forecast error changes the reserve (switch forecast_error_reserve)
             self.solar_correction_hash(),  # a new factor changes the solar forecast (switch solar_forecast_correction)
         )
@@ -230,6 +231,8 @@ class Planning:
             self.full_charge_check()  # before the plan: a full battery ends a due full charge
             # the hours a period of extra consumption has covered so far: kept out of the history and the correction
             self.remember_extra_consumption_hours()
+            # the holiday periods the switch made (engine/holiday.py): kept out of the history and the correction from now on
+            self.remember_holiday_hours()
             level_entity = self.config["home"]["entity_ids"]["powerwall_battery_level_entity_id"]
             if level_entity:
                 # push notification: no level for BATTERY_LEVEL_MAX_AGE, so the plan runs on the fail-safe 100 % (get_battery_level)
@@ -261,8 +264,12 @@ class Planning:
                 current_rules.update(active_charging_rules(self.charge_hours[charge_hour]))
                 rule = t("ui.charge_if_needed.planned_charging", emoji=emoji_parse(self.charge_hours[charge_hour]))
             elif (sale_period := self.current_period_in_force_discharge()) is not None:
-                # a storm warning keeps its level: nothing is exported under it, whatever the plan lists for the hour
-                usage_floor = max(self.config["solar"]["powerwall_battery_level_min"], self.usage_reserve_level(), self.storm_floor_now())
+                # a storm warning keeps its level: nothing is exported under it, whatever the plan lists for the hour. The same for
+                # the level a battery level target can still be reached from
+                usage_floor = max(
+                    self.config["solar"]["powerwall_battery_level_min"], self.usage_reserve_level(), self.storm_floor_now(),
+                    self.level_target_floor_now(),
+                )
                 # a sale only on a real level: never on the 100 % fail-safe of a lost sensor
                 level = self.get_battery_level_or_none()
                 if level is not None and level > usage_floor:

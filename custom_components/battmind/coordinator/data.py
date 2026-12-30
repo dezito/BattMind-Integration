@@ -16,7 +16,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
-from ..const import HISTORY_BUFFER_HOURS
+from ..const import DOMAIN, HISTORY_BUFFER_HOURS, is_battery_entry
 from ..engine import Snapshot
 from ..engine.analysis.helpers import ANALYSIS_DAYS
 from ..engine.storm import STORM_ATTRIBUTES
@@ -163,6 +163,7 @@ class CoordinatorData:
             reported[entity_id] = last_reported.timestamp() if last_reported else None
 
         self._prune_buffers()
+        sun_events = self._sun_events(now)
         snapshot = Snapshot(
             now=now,
             now_utc=dt_util.utcnow(),
@@ -174,10 +175,12 @@ class CoordinatorData:
             reported=reported,
             buffers={entity_id: list(rows) for entity_id, rows in self._buffers.items()},
             statistics={entity_id: list(rows) for entity_id, rows in self._statistics.items()},
-            sun_events=self._sun_events(now),
+            sun_events=sun_events,
+            polar_night=self._polar_night(sun_events),
             ev_charging=self._ev_charging_snapshot(),
             storm_alert=self._storm_snapshot(),
             fuse_held=self.grid_limiter.held_seconds(now) if self.grid_limiter is not None else {},
+            other_batteries=self._other_batteries(),
         )
         if include_prices:
             snapshot.price_data = self._price_snapshot()
@@ -188,6 +191,15 @@ class CoordinatorData:
             snapshot.solcast = self._solcast_snapshot() or await self._async_energy_forecast_snapshot()
             snapshot.solar_source = self._solar_source()
         return snapshot
+
+    def _other_batteries(self) -> int:
+        """The other enabled batteries of BattMind that read the same house consumption sensor: they supply the same house."""
+        house = self.config["home"]["entity_ids"]["power_consumption_entity_id"]
+        return sum(
+            1 for entry in self.hass.config_entries.async_entries(DOMAIN, include_disabled=False)
+            if entry.entry_id != self.entry.entry_id and is_battery_entry(entry)
+            and house and entry.options.get("power_consumption_entity_id") == house
+        )
 
     def _failure_snapshot(self) -> Snapshot:
         """States, units and time only: nothing that can fail the way collecting the data of a calculation can. Enough for
@@ -307,6 +319,21 @@ class CoordinatorData:
                 }
         self._sun_cache = {date: self._sun_cache[date] for date in dates}
         return dict(self._sun_cache)
+
+    def _polar_night(self, sun_events: dict) -> frozenset[datetime.date]:
+        """The dates without a sunrise and a sunset on which the sun is down at its highest too (else it is the midnight sun)."""
+        dates = [date for date, events in sun_events.items() if events["sunrise"] is None and events["sunset"] is None]
+        if not dates:
+            return frozenset()
+        try:
+            import astral.sun  # noqa: PLC0415  (as Home Assistant does: only read where there is such a day)
+
+            config = self.hass.config
+            observer = astral.Observer(config.latitude, config.longitude, config.elevation)
+            return frozenset(date for date in dates if astral.sun.elevation(observer, astral.sun.noon(observer, date)) < 0.0)
+        except Exception:  # noqa: BLE001 - only for the comparison with plain self-use: it then needs the solar sensor
+            _LOGGER.exception("The height of the sun could not be calculated")
+            return frozenset()
 
     async def _async_setup_buffers(self) -> None:
         entities = self.buffered_entities

@@ -59,7 +59,8 @@ class LiveStatus:
         if level is not None and amount is not None:
             end_level = level - amount if drop else level + amount
             floor = max(
-                float(self.config["solar"]["powerwall_battery_level_min"]), self.usage_reserve_level(), self.storm_floor_now()
+                float(self.config["solar"]["powerwall_battery_level_min"]), self.usage_reserve_level(), self.storm_floor_now(),
+                self.level_target_floor_now(),
             )
             end_level = max(end_level, min(floor, level)) if drop else min(end_level, 100.0)
         return {

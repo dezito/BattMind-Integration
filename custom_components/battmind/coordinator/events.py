@@ -294,6 +294,9 @@ class CoordinatorEvents:
     def async_set_setting(self, key: str, value: Any, initial: bool = False) -> None:
         old = self.settings.get(key)
         self.settings[key] = value
+        if key == "holiday_mode" and not initial and old != value:
+            # the period starts or ends at the time of the change (engine/holiday.py), not at the next plan
+            self.hass.async_create_task(self.async_sync_holiday_mode(bool(value)))
         if initial or old == value or not self.started:
             return
         if self._settings_debounce:

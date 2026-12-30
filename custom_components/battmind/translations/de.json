@@ -15,7 +15,10 @@
           "contiguous": "Am Stück",
           "max_starts": "Maximale Starts pro Fenster",
           "running_entity_id": "Betriebssensor (optional)",
-          "power_kw": "Leistung in kW (optional)"
+          "power_kw": "Leistung in kW (optional)",
+          "fuse_limit": "Auf Platz unter der Hauptsicherung warten",
+          "fuse_phases": "Der Verbraucher liegt auf",
+          "fuse_pause": "Darf pausieren, wenn die Hauptsicherung überlastet ist"
         },
         "data_description": {
           "entity_prefix": "Zum Beispiel pool_pump oder water_heater. Darf nicht von einem anderen BattMind-Eintrag genutzt werden.",
@@ -28,7 +31,10 @@
           "contiguous": "Alle Stunden in einem Block laufen lassen.",
           "max_starts": "Die höchste Zahl an Läufen pro Fenster. 0 = keine Grenze.",
           "running_entity_id": "Ein Schalter, Binärsensor, Input Boolean oder Licht, der an ist, solange der Verbraucher läuft: Die Zeit, in der er an ist, zählt als Laufzeit. Ohne ihn zählt die Zeit, in der der Binärsensor „Jetzt laufen lassen“ an ist.",
-          "power_kw": "Leistung der Last, während sie läuft. Damit zeigt BattMind die geplanten Kosten und die Energie der verbleibenden Läufe. Der Plan ändert sich nicht. Leer lassen, wenn nicht nötig."
+          "power_kw": "Leistung der Last, während sie läuft. Damit zeigt BattMind die geplanten Kosten und die Energie der verbleibenden Läufe. Der Plan ändert sich nicht. Leer lassen, wenn nicht nötig.",
+          "fuse_limit": "Der Binärsensor „Jetzt laufen lassen“ geht dann nur an, solange die Phasensensoren Platz für den Verbraucher zeigen, und er zeigt, warum der Verbraucher wartet. Der Plan wird wie bisher gemacht, aber die Zeit, in der der Verbraucher zurückgehalten wird, wird später geplant, vielleicht zu einem höheren Preis. Braucht die Leistung, die Phasen und eine Hauptsicherung in BattMind mit eingeschaltetem Schutz; ohne geschützte Hauptsicherung läuft der Verbraucher wie geplant.",
+          "fuse_phases": "Drei Phasen (auf jeder derselbe Strom) oder die eine Phase, an der der Verbraucher liegt. Nötig, um auf Platz unter der Hauptsicherung zu warten.",
+          "fuse_pause": "Ein: „Jetzt laufen lassen“ geht für mindestens 10 Minuten aus, wenn die Hauptsicherung überlastet ist und die Akkus und Autos nicht genug nachgeben, oder wenn ein Phasensensor keinen Messwert liefert. Aus, für ein Gerät, das nicht unterbrochen werden darf (eine Waschmaschine): Ein begonnener Lauf wird durch eine Überlastung nicht gestoppt. Wähle einen Betriebssensor: Sonst kann ein Neustart von Home Assistant ihn unterbrechen. BattMind schaltet nur „Jetzt laufen lassen“ aus: Deine Automation muss dann auch das Gerät ausschalten, sonst schützt die Pause nichts."
         }
       },
       "solar_forecast_source": {
@@ -624,6 +630,9 @@
       "invalid_min_run": "Verwende 0 bis 720 Minuten.",
       "invalid_power": "Verwende mehr als 0 und höchstens 100 kW.",
       "power_entities_exist": "Die Entitäten für geplante Kosten und Energie mit diesem Präfix gibt es bereits von etwas anderem. Benenne oder entferne sie zuerst.",
+      "fuse_power_required": "Um auf Platz unter der Hauptsicherung zu warten, wird die Leistung des Verbrauchers gebraucht.",
+      "fuse_phases_required": "Um auf Platz unter der Hauptsicherung zu warten, werden die Phasen des Verbrauchers gebraucht.",
+      "fuse_too_small": "Der Verbraucher braucht zum Start mehr Strom, als die Hauptsicherung auf seinen Phasen geben kann, auch wenn sonst nichts läuft. Er würde nie laufen. Prüfe die Leistung und die Phasen.",
       "invalid_max_starts": "Verwende 0 bis 10 (0 = keine Grenze).",
       "window_too_short": "Das Fenster ist kürzer als die Laufzeit.",
       "price_sensor_required": "Wähle diesen Sensor. Hast du ihn nicht, sende erneut ohne ihn ab, um zu den Preisanbietern zurückzugehen.",
@@ -676,7 +685,10 @@
           "contiguous": "Am Stück",
           "max_starts": "Maximale Starts pro Fenster",
           "running_entity_id": "Betriebssensor (optional)",
-          "power_kw": "Leistung in kW (optional)"
+          "power_kw": "Leistung in kW (optional)",
+          "fuse_limit": "Auf Platz unter der Hauptsicherung warten",
+          "fuse_phases": "Der Verbraucher liegt auf",
+          "fuse_pause": "Darf pausieren, wenn die Hauptsicherung überlastet ist"
         },
         "data_description": {
           "name": "Wird als Gerätename angezeigt, zum Beispiel Poolpumpe.",
@@ -688,7 +700,10 @@
           "contiguous": "Alle Stunden in einem Block laufen lassen.",
           "max_starts": "Die höchste Zahl an Läufen pro Fenster. 0 = keine Grenze.",
           "running_entity_id": "Ein Schalter, Binärsensor, Input Boolean oder Licht, der an ist, solange der Verbraucher läuft: Die Zeit, in der er an ist, zählt als Laufzeit. Ohne ihn zählt die Zeit, in der der Binärsensor „Jetzt laufen lassen“ an ist.",
-          "power_kw": "Leistung der Last, während sie läuft. Damit zeigt BattMind die geplanten Kosten und die Energie der verbleibenden Läufe. Der Plan ändert sich nicht. Leer lassen, wenn nicht nötig."
+          "power_kw": "Leistung der Last, während sie läuft. Damit zeigt BattMind die geplanten Kosten und die Energie der verbleibenden Läufe. Der Plan ändert sich nicht. Leer lassen, wenn nicht nötig.",
+          "fuse_limit": "Der Binärsensor „Jetzt laufen lassen“ geht dann nur an, solange die Phasensensoren Platz für den Verbraucher zeigen, und er zeigt, warum der Verbraucher wartet. Der Plan wird wie bisher gemacht, aber die Zeit, in der der Verbraucher zurückgehalten wird, wird später geplant, vielleicht zu einem höheren Preis. Braucht die Leistung, die Phasen und eine Hauptsicherung in BattMind mit eingeschaltetem Schutz; ohne geschützte Hauptsicherung läuft der Verbraucher wie geplant.",
+          "fuse_phases": "Drei Phasen (auf jeder derselbe Strom) oder die eine Phase, an der der Verbraucher liegt. Nötig, um auf Platz unter der Hauptsicherung zu warten.",
+          "fuse_pause": "Ein: „Jetzt laufen lassen“ geht für mindestens 10 Minuten aus, wenn die Hauptsicherung überlastet ist und die Akkus und Autos nicht genug nachgeben, oder wenn ein Phasensensor keinen Messwert liefert. Aus, für ein Gerät, das nicht unterbrochen werden darf (eine Waschmaschine): Ein begonnener Lauf wird durch eine Überlastung nicht gestoppt. Wähle einen Betriebssensor: Sonst kann ein Neustart von Home Assistant ihn unterbrechen. BattMind schaltet nur „Jetzt laufen lassen“ aus: Deine Automation muss dann auch das Gerät ausschalten, sonst schützt die Pause nichts."
         }
       },
       "solar_forecast_source": {
@@ -1310,6 +1325,9 @@
       "invalid_min_run": "Verwende 0 bis 720 Minuten.",
       "invalid_power": "Verwende mehr als 0 und höchstens 100 kW.",
       "power_entities_exist": "Die Entitäten für geplante Kosten und Energie mit diesem Präfix gibt es bereits von etwas anderem. Benenne oder entferne sie zuerst.",
+      "fuse_power_required": "Um auf Platz unter der Hauptsicherung zu warten, wird die Leistung des Verbrauchers gebraucht.",
+      "fuse_phases_required": "Um auf Platz unter der Hauptsicherung zu warten, werden die Phasen des Verbrauchers gebraucht.",
+      "fuse_too_small": "Der Verbraucher braucht zum Start mehr Strom, als die Hauptsicherung auf seinen Phasen geben kann, auch wenn sonst nichts läuft. Er würde nie laufen. Prüfe die Leistung und die Phasen.",
       "invalid_max_starts": "Verwende 0 bis 10 (0 = keine Grenze).",
       "window_too_short": "Das Fenster ist kürzer als die Laufzeit.",
       "price_sensor_required": "Wähle diesen Sensor. Hast du ihn nicht, sende erneut ohne ihn ab, um zu den Preisanbietern zurückzugehen.",
@@ -1351,6 +1369,12 @@
     "switch": {
       "flexible_planning": {
         "name": "Planung"
+      },
+      "level_target": {
+        "name": "Gewünschter Batteriestand"
+      },
+      "holiday_mode": {
+        "name": "Urlaubsmodus"
       },
       "export_stop_enabled": {
         "name": "Einspeisung bei negativen Verkaufspreisen stoppen"
@@ -1482,6 +1506,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Max. Alter der kWh in der Hausbatterie"
+      },
+      "level_target_percent": {
+        "name": "Gewünschter Stand"
       },
       "full_charge_recommended": {
         "name": "Empfohlene Vollladung alle"
@@ -1704,6 +1731,11 @@
           "on": "Ein",
           "off": "Aus"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Bereit bis"
       }
     },
     "datetime": {
@@ -2053,6 +2085,14 @@
     "consumption_frozen": {
       "title": "Der Hausverbrauchssensor zeigt immer denselben Wert ({prefix})",
       "description": "BattMind ({prefix}) verwendet den Hausverbrauchssensor {entity} für den Plan. Er zeigt seit {since} denselben Wert, {value}. Wenn ein Verbrauchssensor nicht mehr aktualisiert wird, hängen meist die Integration oder das Gerät, das ihn liefert, und der Plan nutzt einen veralteten Wert für den Hausverbrauch.\n\nPrüfe die Integration oder das Gerät, das diesen Sensor liefert, und starte sie bei Bedarf neu. Führe danach *Meine Automation testen* im BattMind-Dashboard aus, um zu prüfen, ob der Akku dem Plan noch folgt.\n\nDiese Reparatur verschwindet von selbst, sobald der Sensor einen anderen Wert zeigt. Sie ändert nichts an BattMind oder deinen Automationen: Ignoriere sie, wenn der Wert wirklich konstant ist."
+    },
+    "holiday_forgotten": {
+      "title": "Du scheinst wieder zu Hause zu sein ({prefix})",
+      "description": "Der Urlaubsmodus (`switch.{prefix}_holiday_mode`) ist seit {since} eingeschaltet, aber der Verbrauch des Hauses ist seit {changed} höher. Es sieht so aus, als wäre wieder jemand zu Hause.\n\nBist du zu Hause, schalte den Urlaubsmodus aus: Ab dann zählen die Stunden wieder als normaler Verbrauch. BattMind schaltet ihn nie selbst aus, denn Gäste oder eine längere Kältewelle können gleich aussehen, und ein leeres Haus würde dann als normaler Verbrauch gelernt.\n\nSo wird es beurteilt: Der Verbrauch jeder Stunde wird mit der normalen Prognose dieser Stunde verglichen, Verbrauch über der Prognose zählt nicht mit. Am niedrigsten Tag des Urlaubs verbrauchte das Haus {level} der Prognose. In den 24 Stunden, bevor diese Reparatur erstellt wurde, waren es {recent}, und {up} dieser Stunden lagen deutlich über dem Urlaubsverbrauch zur selben Tageszeit. Die Reparatur entsteht, wenn der Verbrauch dem normalen deutlich näher gekommen ist als dem niedrigsten Tag und der Anstieg etwa einen Tag angehalten hat, oder wenn er drei Tage in Folge nahe am normalen lag. Ein einzelner Abend oder eine einzelne Autoladung reicht nicht.\n\nDie Reparatur verschwindet, wenn der Urlaubsmodus ausgeschaltet wird oder der Verbrauch wieder ein bis zwei Tage lang niedrig war. Stunden ohne Messung oder mit zusätzlichem Verbrauch werden nicht beurteilt."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "Der Urlaubsmodus ist an, aber der Verbrauch sieht normal aus ({prefix})",
+      "description": "Der Urlaubsmodus (`switch.{prefix}_holiday_mode`) ist seit {since} eingeschaltet, aber der Verbrauch des Hauses war nie deutlich niedrig. An jedem der drei Tage, bevor diese Reparatur erstellt wurde, lag er nahe an der normalen Prognose oder darüber.\n\nBist du zu Hause, schalte den Urlaubsmodus aus: Ab dann zählen die Stunden wieder als normaler Verbrauch. BattMind schaltet ihn nie selbst aus. Steht das Haus wirklich leer, z. B. weil die Heizung wie gewohnt läuft, kannst du diese Reparatur ignorieren.\n\nDie Reparatur verschwindet, wenn der Urlaubsmodus ausgeschaltet wird oder der Verbrauch einen ganzen Tag lang deutlich niedrig war. Stunden ohne Messung oder mit zusätzlichem Verbrauch werden nicht beurteilt."
     },
     "plan_not_followed": {
       "title": "Der Akku folgt dem Plan nicht ({prefix})",

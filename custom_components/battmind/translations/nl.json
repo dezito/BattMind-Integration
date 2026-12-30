@@ -15,7 +15,10 @@
           "contiguous": "In één keer",
           "max_starts": "Meeste starts per venster",
           "running_entity_id": "Draaiende sensor (optioneel)",
-          "power_kw": "Vermogen in kW (optioneel)"
+          "power_kw": "Vermogen in kW (optioneel)",
+          "fuse_limit": "Wachten op ruimte onder de hoofdzekering",
+          "fuse_phases": "De belasting zit op",
+          "fuse_pause": "Mag pauzeren als de hoofdzekering overbelast is"
         },
         "data_description": {
           "entity_prefix": "Bijvoorbeeld pool_pump of water_heater. Wordt niet door een ander BattMind-item gebruikt.",
@@ -28,7 +31,10 @@
           "contiguous": "Draai alle uren in één blok.",
           "max_starts": "Het maximale aantal keren per venster. 0 = geen limiet.",
           "running_entity_id": "Een schakelaar, binaire sensor, input boolean of lamp die aan is terwijl de belasting draait: de tijd dat hij aan staat telt als looptijd. Zonder die telt de tijd dat de binaire sensor Nu laten draaien aan staat.",
-          "power_kw": "Het vermogen van de belasting terwijl die draait. Daarmee toont BattMind de geplande kosten en energie van de resterende runs. Het plan verandert er niet door. Laat leeg voor geen."
+          "power_kw": "Het vermogen van de belasting terwijl die draait. Daarmee toont BattMind de geplande kosten en energie van de resterende runs. Het plan verandert er niet door. Laat leeg voor geen.",
+          "fuse_limit": "De binaire sensor ‘Nu laten draaien’ gaat dan alleen aan zolang de fasesensoren ruimte voor de belasting tonen, en laat zien waarom de belasting wacht. Het plan wordt gemaakt zoals voorheen, maar de tijd waarin de belasting wordt tegengehouden, wordt later gepland, misschien tegen een hogere prijs. Heeft het vermogen, de fasen en een hoofdzekering in BattMind met ingeschakelde bescherming nodig; zonder beschermde hoofdzekering draait de belasting zoals gepland.",
+          "fuse_phases": "Drie fasen (dezelfde stroom op elk), of de ene fase waarop de belasting zit. Nodig om op ruimte onder de hoofdzekering te wachten.",
+          "fuse_pause": "Aan: ‘Nu laten draaien’ gaat minstens 10 minuten uit als de hoofdzekering overbelast is en de batterijen en auto’s niet genoeg wijken, of als een fasesensor geen meting geeft. Uit, voor een apparaat dat niet onderbroken mag worden (een wasmachine): een begonnen run wordt niet gestopt door een overbelasting. Kies een draaiende sensor: anders kan een herstart van Home Assistant de run onderbreken. BattMind zet alleen ‘Nu laten draaien’ uit: je automatisering moet dan ook het apparaat uitzetten, anders beschermt de pauze niets."
         }
       },
       "solar_forecast_source": {
@@ -619,6 +625,9 @@
       "invalid_min_run": "Gebruik 0 tot 720 minuten.",
       "invalid_power": "Gebruik meer dan 0 en maximaal 100 kW.",
       "power_entities_exist": "De geplande kosten- en energie-entiteiten van dit voorvoegsel bestaan al door iets anders. Hernoem of verwijder ze eerst.",
+      "fuse_power_required": "Om op ruimte onder de hoofdzekering te wachten is het vermogen van de belasting nodig.",
+      "fuse_phases_required": "Om op ruimte onder de hoofdzekering te wachten zijn de fasen van de belasting nodig.",
+      "fuse_too_small": "De belasting heeft om te starten meer stroom nodig dan de hoofdzekering op haar fasen kan geven, zelfs als er niets anders aan staat, en zou dus nooit draaien. Controleer het vermogen en de fasen.",
       "invalid_max_starts": "Gebruik 0 tot 10 (0 = geen limiet).",
       "window_too_short": "Het venster is korter dan de looptijd.",
       "price_sensor_required": "Kies deze sensor. Als je hem niet hebt, verstuur dan opnieuw zonder hem om terug te gaan naar de prijsaanbieders.",
@@ -676,7 +685,10 @@
           "contiguous": "In één keer",
           "max_starts": "Meeste starts per venster",
           "running_entity_id": "Draaiende sensor (optioneel)",
-          "power_kw": "Vermogen in kW (optioneel)"
+          "power_kw": "Vermogen in kW (optioneel)",
+          "fuse_limit": "Wachten op ruimte onder de hoofdzekering",
+          "fuse_phases": "De belasting zit op",
+          "fuse_pause": "Mag pauzeren als de hoofdzekering overbelast is"
         },
         "data_description": {
           "name": "Wordt getoond als apparaatnaam, bijvoorbeeld Zwembadpomp.",
@@ -688,7 +700,10 @@
           "contiguous": "Draai alle uren in één blok.",
           "max_starts": "Het maximale aantal keren per venster. 0 = geen limiet.",
           "running_entity_id": "Een schakelaar, binaire sensor, input boolean of lamp die aan is terwijl de belasting draait: de tijd dat hij aan staat telt als looptijd. Zonder die telt de tijd dat de binaire sensor Nu laten draaien aan staat.",
-          "power_kw": "Het vermogen van de belasting terwijl die draait. Daarmee toont BattMind de geplande kosten en energie van de resterende runs. Het plan verandert er niet door. Laat leeg voor geen."
+          "power_kw": "Het vermogen van de belasting terwijl die draait. Daarmee toont BattMind de geplande kosten en energie van de resterende runs. Het plan verandert er niet door. Laat leeg voor geen.",
+          "fuse_limit": "De binaire sensor ‘Nu laten draaien’ gaat dan alleen aan zolang de fasesensoren ruimte voor de belasting tonen, en laat zien waarom de belasting wacht. Het plan wordt gemaakt zoals voorheen, maar de tijd waarin de belasting wordt tegengehouden, wordt later gepland, misschien tegen een hogere prijs. Heeft het vermogen, de fasen en een hoofdzekering in BattMind met ingeschakelde bescherming nodig; zonder beschermde hoofdzekering draait de belasting zoals gepland.",
+          "fuse_phases": "Drie fasen (dezelfde stroom op elk), of de ene fase waarop de belasting zit. Nodig om op ruimte onder de hoofdzekering te wachten.",
+          "fuse_pause": "Aan: ‘Nu laten draaien’ gaat minstens 10 minuten uit als de hoofdzekering overbelast is en de batterijen en auto’s niet genoeg wijken, of als een fasesensor geen meting geeft. Uit, voor een apparaat dat niet onderbroken mag worden (een wasmachine): een begonnen run wordt niet gestopt door een overbelasting. Kies een draaiende sensor: anders kan een herstart van Home Assistant de run onderbreken. BattMind zet alleen ‘Nu laten draaien’ uit: je automatisering moet dan ook het apparaat uitzetten, anders beschermt de pauze niets."
         }
       },
       "solar_forecast_source": {
@@ -1305,6 +1320,9 @@
       "invalid_min_run": "Gebruik 0 tot 720 minuten.",
       "invalid_power": "Gebruik meer dan 0 en maximaal 100 kW.",
       "power_entities_exist": "De geplande kosten- en energie-entiteiten van dit voorvoegsel bestaan al door iets anders. Hernoem of verwijder ze eerst.",
+      "fuse_power_required": "Om op ruimte onder de hoofdzekering te wachten is het vermogen van de belasting nodig.",
+      "fuse_phases_required": "Om op ruimte onder de hoofdzekering te wachten zijn de fasen van de belasting nodig.",
+      "fuse_too_small": "De belasting heeft om te starten meer stroom nodig dan de hoofdzekering op haar fasen kan geven, zelfs als er niets anders aan staat, en zou dus nooit draaien. Controleer het vermogen en de fasen.",
       "invalid_max_starts": "Gebruik 0 tot 10 (0 = geen limiet).",
       "window_too_short": "Het venster is korter dan de looptijd.",
       "price_sensor_required": "Kies deze sensor. Als je hem niet hebt, verstuur dan opnieuw zonder hem om terug te gaan naar de prijsaanbieders.",
@@ -1743,6 +1761,12 @@
       "flexible_planning": {
         "name": "Planning"
       },
+      "level_target": {
+        "name": "Gewenst accuniveau"
+      },
+      "holiday_mode": {
+        "name": "Vakantiemodus"
+      },
       "export_stop_enabled": {
         "name": "Export stoppen bij negatieve verkoopprijzen"
       },
@@ -1873,6 +1897,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Max. leeftijd van kWh in de thuisbatterij"
+      },
+      "level_target_percent": {
+        "name": "Gewenst niveau"
       },
       "full_charge_recommended": {
         "name": "Aanbevolen volledig laden elke"
@@ -2095,6 +2122,11 @@
           "on": "Aan",
           "off": "Uit"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Klaar om"
       }
     },
     "datetime": {
@@ -2444,6 +2476,14 @@
     "consumption_frozen": {
       "title": "De sensor van het huisverbruik toont dezelfde waarde ({prefix})",
       "description": "BattMind ({prefix}) gebruikt de huisverbruiksensor {entity} voor het plan. Die toont sinds {since} steeds dezelfde waarde, {value}. Wanneer een verbruikssensor niet meer verandert, staat meestal de integratie of het apparaat dat hem levert vast, dus het plan gebruikt een oude waarde voor het huisverbruik.\n\nControleer de integratie of het apparaat dat deze sensor levert, en start het opnieuw indien nodig. Voer daarna *Mijn automatisering testen* uit op het BattMind-dashboard om te controleren dat de accu het plan nog volgt.\n\nDeze melding verdwijnt vanzelf wanneer de sensor een andere waarde toont. Ze verandert niets aan BattMind of je automatiseringen: negeer haar als de waarde echt stabiel is."
+    },
+    "holiday_forgotten": {
+      "title": "Het lijkt erop dat je weer thuis bent ({prefix})",
+      "description": "De vakantiemodus (`switch.{prefix}_holiday_mode`) staat aan sinds {since}, maar het verbruik van het huis is hoger sinds {changed}. Het lijkt erop dat er weer iemand thuis is.\n\nBen je thuis, zet dan de vakantiemodus uit: vanaf dan tellen de uren weer als normaal verbruik. BattMind zet hem nooit zelf uit, want gasten of een langere koudegolf kunnen er hetzelfde uitzien, en een leeg huis zou dan als normaal verbruik worden geleerd.\n\nZo wordt het beoordeeld: het verbruik van elk uur wordt vergeleken met de normale verwachting voor dat uur, en verbruik boven de verwachting telt niet mee. Op de laagste dag van de vakantie verbruikte het huis {level} van de verwachting. In de 24 uur voordat deze melding verscheen was het {recent}, en {up} van die uren lagen duidelijk boven het vakantieverbruik op dat moment van de dag. De melding verschijnt als het verbruik duidelijk dichter bij normaal ligt dan bij de laagste dag en de stijging ongeveer een dag heeft geduurd, of als het drie dagen op rij dicht bij normaal lag. Eén avond of één keer de auto laden is niet genoeg.\n\nDe melding verdwijnt als de vakantiemodus wordt uitgezet of als het verbruik weer één tot twee dagen laag is geweest. Uren zonder meting of met extra verbruik worden niet beoordeeld."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "De vakantiemodus staat aan, maar het verbruik lijkt normaal ({prefix})",
+      "description": "De vakantiemodus (`switch.{prefix}_holiday_mode`) staat aan sinds {since}, maar het verbruik van het huis is nooit duidelijk laag geweest. Op elk van de drie dagen voordat deze melding verscheen lag het dicht bij de normale verwachting of erboven.\n\nBen je thuis, zet dan de vakantiemodus uit: vanaf dan tellen de uren weer als normaal verbruik. BattMind zet hem nooit zelf uit. Staat het huis echt leeg, bijvoorbeeld omdat de verwarming gewoon doorloopt, dan kun je deze melding negeren.\n\nDe melding verdwijnt als de vakantiemodus wordt uitgezet of als het verbruik een hele dag duidelijk laag is geweest. Uren zonder meting of met extra verbruik worden niet beoordeeld."
     },
     "plan_not_followed": {
       "title": "De accu volgt het plan niet ({prefix})",

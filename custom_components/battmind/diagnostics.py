@@ -43,6 +43,10 @@ def _flexible_diagnostics(entry: ConfigEntry) -> dict[str, Any]:
         "running_since": None if load.running_since is None else load.running_since.isoformat(),
         "reason": load.reason,
         "calculations": load.calculations,
+        # the main fuse's part (not the current it needs: that is the power, which is shown only as set or not)
+        **({} if load.fuse is None else {"fuse": {
+            **load.fuse.data(), "status": load.fuse.status, "phases": load.fuse.phases, "pausable": load.fuse.pausable, "late": load.fuse_late(dt_util.utcnow()),
+        }}),
         "plan": None if plan is None else {
             "status": plan.status,
             "reason": plan.reason,

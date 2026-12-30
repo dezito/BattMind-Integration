@@ -428,6 +428,35 @@ views:
       - type: grid
         cards:
           - type: custom:battmind-heading-card
+            heading: '@@section_level_target@@'
+            heading_style: subtitle
+            icon: mdi:battery-clock
+          - type: custom:battmind-markdown-card
+            content: '<ha-alert alert-type="warning">@@warning_level_target@@</ha-alert>'
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_level_target@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_level_target
+                name:
+                  type: entity
+              - entity: number.battmind_level_target_percent
+                name:
+                  type: entity
+              - entity: time.battmind_level_target_time
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: custom:battmind-heading-card
             heading: '@@section_discharging@@'
             heading_style: subtitle
             icon: mdi:battery-arrow-down
@@ -603,6 +632,25 @@ views:
                   - unknown
             content: |-
               {% if not is_state('sensor.battmind_extra_consumption', 'none') %}{{ state_attr('sensor.battmind_extra_consumption', 'table') or '' }}{% endif %}
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_holiday_mode@@'
+            heading_style: subtitle
+            icon: mdi:beach
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_holiday_mode@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_holiday_mode
+                name:
+                  type: entity
             grid_options:
               columns: full
       - type: grid
@@ -1236,6 +1284,62 @@ views:
                 color: '#1baf7a'
                 data_generator: |
                   return (entity.attributes.months || []).filter(m => typeof m.saved_battery === 'number').map(m => [new Date(m.month + '-15T12:00:00').getTime(), m.saved_battery]);
+            grid_options:
+              columns: full
+      # what BattMind saved against plain self-use, the inverter's own control (engine/analysis/self_use.py: day["self_use"]); an estimate
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_self_use@@'
+            heading_style: subtitle
+            icon: mdi:scale-balance
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@self_use_explain@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% macro n(v, d=2) %}{{ (v | round(d)) + 0 if v is number else '–' }}{% endmacro %}
+              {% macro e(v) %}{{ '≈' if v is number else '' }}{{ n(v) }}{% endmacro %}
+              {% set a = states.sensor.battmind_analysis.attributes %}
+              {% set reasons = {'hours': '@@score_no_hours@@', 'gap': '@@score_no_gap@@', 'prices': '@@score_no_prices@@', 'soc': '@@score_no_soc@@', 'drift': '@@score_no_drift@@', 'battery': '@@score_no_battery@@', 'history': '@@score_no_history@@', 'version': '@@score_no_version@@', 'sun': '@@self_use_no_sun@@', 'batteries': '@@self_use_no_batteries@@'} %}
+              {% set months = (a.months or []) | selectattr('self_use_days', 'defined') | rejectattr('self_use_days', 'none') | list -%}
+              {% if months -%}
+              @@self_use_intro@@ **{{ e(a.total.saved_self_use) }} @@valuta@@** (@@self_use_days@@: {{ a.total.self_use_days }}, @@self_use_left_out@@: {{ a.total.self_use_missing }})
+
+              | @@month@@ | @@self_use_saved@@<br>@@valuta@@ | @@self_use_days@@ | @@self_use_left_out@@ |
+              |:---|---:|---:|---:|
+              {% for m in months | reverse -%}
+              | **{{ m.label }}** | {{ e(m.saved_self_use) }} | {{ m.self_use_days }} | {{ m.self_use_missing }} |
+              {% endfor %}
+              {% if a.self_use %}
+              {% set rows_shown = 15 -%}
+              {%- set head -%}
+              | @@day@@ | @@self_use_cost@@<br>@@valuta@@ | @@self_use_actual@@<br>@@valuta@@ | @@self_use_energy@@<br>@@valuta@@ | @@self_use_saved@@<br>@@valuta@@ |
+              |:---|---:|---:|---:|---:|
+              {%- endset %}
+              {{ head }}
+              {% for d in a.self_use | reverse -%}
+              {%- if loop.index == rows_shown + 1 %}
+
+              <details><summary>@@score_older@@ ({{ (a.self_use | length) - rows_shown }})</summary>
+
+              {{ head }}
+              {% endif -%}
+              | {{ d.date[8:10] }}/{{ d.date[5:7] }} | {{ n(d.cost) }} | {{ n(d.actual) }} | {{ n(d.saved - d.cost + d.actual) }} | {{ e(d.saved) }} |
+              {% endfor %}
+              {% if (a.self_use | length) > rows_shown %}
+              </details>
+              {% endif %}
+              {% endif %}
+              {% if a.self_use_missing %}
+
+              @@self_use_missing_intro@@ {% for reason, count in a.self_use_missing.items() %}{{ count }} × {{ reasons.get(reason, reason) }}{{ '; ' if not loop.last else '.' }}{% endfor %}
+              {% endif %}
+              {%- else -%}
+              <ha-alert alert-type="info">@@no_data_yet@@</ha-alert>
+              {%- endif %}
             grid_options:
               columns: full
       # cycles, wear and the savings per month

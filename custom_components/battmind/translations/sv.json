@@ -15,7 +15,10 @@
           "contiguous": "I ett stycke",
           "max_starts": "Flest starter per fönster",
           "running_entity_id": "Driftsensor (valfri)",
-          "power_kw": "Effekt i kW (valfri)"
+          "power_kw": "Effekt i kW (valfri)",
+          "fuse_limit": "Vänta på plats under huvudsäkringen",
+          "fuse_phases": "Lasten sitter på",
+          "fuse_pause": "Får pausas när huvudsäkringen är överbelastad"
         },
         "data_description": {
           "entity_prefix": "Till exempel pool_pump eller water_heater. Används inte av en annan BattMind-instans.",
@@ -28,7 +31,10 @@
           "contiguous": "Kör alla timmarna i ett stycke.",
           "max_starts": "Det högsta antalet körningar per fönster. 0 = ingen gräns.",
           "running_entity_id": "En omkopplare, binär sensor, input boolean eller lampa som är på medan lasten går: tiden den är på räknas som körtid. Utan den räknas tiden som den binära sensorn Kör nu är på.",
-          "power_kw": "Lastens effekt medan den går. Med den visar BattMind den planerade kostnaden och energin för de återstående körningarna. Planen ändras inte. Lämna tomt för ingen."
+          "power_kw": "Lastens effekt medan den går. Med den visar BattMind den planerade kostnaden och energin för de återstående körningarna. Planen ändras inte. Lämna tomt för ingen.",
+          "fuse_limit": "Den binära sensorn ”Kör nu” slås då på bara medan fassensorerna visar plats för lasten, och den visar varför lasten väntar. Planen görs som förut, men den tid som lasten hålls tillbaka planeras senare, kanske till ett högre pris. Kräver effekten, faserna och en huvudsäkring i BattMind med skyddet på; utan en skyddad huvudsäkring går lasten som planerat.",
+          "fuse_phases": "Tre faser (samma ström på varje), eller den enda fas som lasten sitter på. Behövs för att vänta på plats under huvudsäkringen.",
+          "fuse_pause": "På: ”Kör nu” slås av i minst 10 minuter när huvudsäkringen är överbelastad och batterierna och bilarna inte ger vika tillräckligt, eller när en fassensor inte ger något mätvärde. Av, för en apparat som inte får avbrytas (en tvättmaskin): en körning som har startat stoppas inte av en överbelastning. Välj en driftsensor: annars kan en omstart av Home Assistant avbryta den. BattMind slår bara av ”Kör nu”: din automation måste då också stänga av apparaten, annars skyddar pausen ingenting."
         }
       },
       "solar_forecast_source": {
@@ -619,6 +625,9 @@
       "invalid_min_run": "Använd 0 till 720 minuter.",
       "invalid_power": "Använd mer än 0 och högst 100 kW.",
       "power_entities_exist": "Entiteterna för planerad kostnad och energi med det här prefixet finns redan från något annat. Byt namn på dem eller ta bort dem först.",
+      "fuse_power_required": "För att vänta på plats under huvudsäkringen behövs lastens effekt.",
+      "fuse_phases_required": "För att vänta på plats under huvudsäkringen behövs lastens faser.",
+      "fuse_too_small": "Lasten behöver mer ström för att starta än huvudsäkringen kan ge på dess faser, även när inget annat är på, så den skulle aldrig gå. Kontrollera effekten och faserna.",
       "invalid_max_starts": "Använd 0 till 10 (0 = ingen gräns).",
       "window_too_short": "Fönstret är kortare än driftstiden.",
       "price_sensor_required": "Välj denna sensor. Om du inte har den skickar du igen utan den för att gå tillbaka till prisleverantörerna.",
@@ -676,7 +685,10 @@
           "contiguous": "I ett stycke",
           "max_starts": "Flest starter per fönster",
           "running_entity_id": "Driftsensor (valfri)",
-          "power_kw": "Effekt i kW (valfri)"
+          "power_kw": "Effekt i kW (valfri)",
+          "fuse_limit": "Vänta på plats under huvudsäkringen",
+          "fuse_phases": "Lasten sitter på",
+          "fuse_pause": "Får pausas när huvudsäkringen är överbelastad"
         },
         "data_description": {
           "name": "Visas som enhetens namn, till exempel Poolpump.",
@@ -688,7 +700,10 @@
           "contiguous": "Kör alla timmarna i ett stycke.",
           "max_starts": "Det högsta antalet körningar per fönster. 0 = ingen gräns.",
           "running_entity_id": "En omkopplare, binär sensor, input boolean eller lampa som är på medan lasten går: tiden den är på räknas som körtid. Utan den räknas tiden som den binära sensorn Kör nu är på.",
-          "power_kw": "Lastens effekt medan den går. Med den visar BattMind den planerade kostnaden och energin för de återstående körningarna. Planen ändras inte. Lämna tomt för ingen."
+          "power_kw": "Lastens effekt medan den går. Med den visar BattMind den planerade kostnaden och energin för de återstående körningarna. Planen ändras inte. Lämna tomt för ingen.",
+          "fuse_limit": "Den binära sensorn ”Kör nu” slås då på bara medan fassensorerna visar plats för lasten, och den visar varför lasten väntar. Planen görs som förut, men den tid som lasten hålls tillbaka planeras senare, kanske till ett högre pris. Kräver effekten, faserna och en huvudsäkring i BattMind med skyddet på; utan en skyddad huvudsäkring går lasten som planerat.",
+          "fuse_phases": "Tre faser (samma ström på varje), eller den enda fas som lasten sitter på. Behövs för att vänta på plats under huvudsäkringen.",
+          "fuse_pause": "På: ”Kör nu” slås av i minst 10 minuter när huvudsäkringen är överbelastad och batterierna och bilarna inte ger vika tillräckligt, eller när en fassensor inte ger något mätvärde. Av, för en apparat som inte får avbrytas (en tvättmaskin): en körning som har startat stoppas inte av en överbelastning. Välj en driftsensor: annars kan en omstart av Home Assistant avbryta den. BattMind slår bara av ”Kör nu”: din automation måste då också stänga av apparaten, annars skyddar pausen ingenting."
         }
       },
       "solar_forecast_source": {
@@ -1305,6 +1320,9 @@
       "invalid_min_run": "Använd 0 till 720 minuter.",
       "invalid_power": "Använd mer än 0 och högst 100 kW.",
       "power_entities_exist": "Entiteterna för planerad kostnad och energi med det här prefixet finns redan från något annat. Byt namn på dem eller ta bort dem först.",
+      "fuse_power_required": "För att vänta på plats under huvudsäkringen behövs lastens effekt.",
+      "fuse_phases_required": "För att vänta på plats under huvudsäkringen behövs lastens faser.",
+      "fuse_too_small": "Lasten behöver mer ström för att starta än huvudsäkringen kan ge på dess faser, även när inget annat är på, så den skulle aldrig gå. Kontrollera effekten och faserna.",
       "invalid_max_starts": "Använd 0 till 10 (0 = ingen gräns).",
       "window_too_short": "Fönstret är kortare än driftstiden.",
       "price_sensor_required": "Välj denna sensor. Om du inte har den skickar du igen utan den för att gå tillbaka till prisleverantörerna.",
@@ -1743,6 +1761,12 @@
       "flexible_planning": {
         "name": "Planering"
       },
+      "level_target": {
+        "name": "Önskad batterinivå"
+      },
+      "holiday_mode": {
+        "name": "Semesterläge"
+      },
       "export_stop_enabled": {
         "name": "Stoppa export vid negativa försäljningspriser"
       },
@@ -1873,6 +1897,9 @@
       },
       "powerwall_max_hours_old": {
         "name": "Max. ålder på kWh i hemmabatteriet"
+      },
+      "level_target_percent": {
+        "name": "Önskad nivå"
       },
       "full_charge_recommended": {
         "name": "Rekommenderad full laddning var"
@@ -2095,6 +2122,11 @@
           "on": "På",
           "off": "Av"
         }
+      }
+    },
+    "time": {
+      "level_target_time": {
+        "name": "Klart senast"
       }
     },
     "datetime": {
@@ -2444,6 +2476,14 @@
     "consumption_frozen": {
       "title": "Sensorn för husets förbrukning visar samma värde ({prefix})",
       "description": "BattMind ({prefix}) använder husets förbrukningssensor {entity} för planen. Den har visat samma värde, {value}, sedan {since}. När en förbrukningssensor slutar ändras fastnar integrationen eller enheten som levererar den oftast, så planen använder ett gammalt värde för husets förbrukning.\n\nKontrollera integrationen eller enheten som levererar sensorn, och starta om den vid behov. Kör sedan *Testa min automation* på BattMinds instrumentpanel för att kontrollera att batteriet fortfarande följer planen.\n\nReparationen försvinner av sig själv när sensorn visar ett annat värde. Den ändrar inget i BattMind eller dina automationer: ignorera den om värdet verkligen är stabilt."
+    },
+    "holiday_forgotten": {
+      "title": "Det verkar som att du är hemma igen ({prefix})",
+      "description": "Semesterläget (`switch.{prefix}_holiday_mode`) har varit på sedan {since}, men husets förbrukning har varit högre sedan {changed}. Det verkar som att någon är hemma igen.\n\nÄr du hemma, stäng av semesterläget: från då räknas timmarna igen som normal förbrukning. BattMind stänger aldrig av det av sig själv, eftersom gäster eller en längre köldperiod kan se likadana ut, och ett tomt hus skulle då läras in som normal förbrukning.\n\nSå bedöms det: förbrukningen varje timme jämförs med den normala prognosen för timmen, och förbrukning över prognosen räknas inte med. Under semesterns lägsta dygn använde huset {level} av prognosen. Under de 24 timmarna innan åtgärden visades var det {recent}, och {up} av de timmarna låg tydligt över semesterns egen förbrukning vid den tiden på dygnet. Åtgärden visas när förbrukningen har kommit tydligt närmare det normala än det lägsta dygnet och ökningen har pågått i ungefär ett dygn, eller när den har legat nära det normala tre dygn i rad. En enda kväll eller en enda billaddning räcker inte.\n\nÅtgärden försvinner när semesterläget stängs av eller när förbrukningen åter har varit låg i ett till två dygn. Timmar utan mätning eller med extra förbrukning bedöms inte."
+    },
+    "holiday_forgotten_never_low": {
+      "title": "Semesterläget är på, men förbrukningen ser normal ut ({prefix})",
+      "description": "Semesterläget (`switch.{prefix}_holiday_mode`) har varit på sedan {since}, men husets förbrukning har aldrig varit tydligt låg. Under vart och ett av de tre dygnen innan åtgärden visades låg den nära den normala prognosen eller över den.\n\nÄr du hemma, stäng av semesterläget: från då räknas timmarna igen som normal förbrukning. BattMind stänger aldrig av det av sig själv. Står huset verkligen tomt, t.ex. för att värmen går som vanligt, kan du ignorera åtgärden.\n\nÅtgärden försvinner när semesterläget stängs av eller när förbrukningen har varit tydligt låg ett helt dygn. Timmar utan mätning eller med extra förbrukning bedöms inte."
     },
     "plan_not_followed": {
       "title": "Batteriet följer inte planen ({prefix})",

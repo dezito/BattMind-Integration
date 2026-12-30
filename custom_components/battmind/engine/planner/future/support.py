@@ -142,8 +142,8 @@ class FutureSupport:
     def _cut_paired_charge(self, ctx, timestamp, sale, sold_before: float, sold_after: float) -> None:
         """A sale of the rule buy to sell was cut: the charge bought for it is cut by what is no longer sold (the kWh it would
         have delivered, at the loss of a round trip). Another rule's share of the same charge session stays; a session left
-        under 0.1 kWh goes, like apply_taper_to_rules. Only the session the charge was bought in: one that another rule put
-        in its place (a storm charge) is left alone."""
+        under 0.1 kWh goes, like apply_taper_to_rules, unless a battery level target needs it. Only the session the charge was
+        bought in: one that another rule put in its place (a storm charge) is left alone."""
         paired = (getattr(self, "rule_paired_charges", None) or {}).get(timestamp)
         if paired is None or paired[2] is not sale:
             return
@@ -152,12 +152,16 @@ class FutureSupport:
         if session is not bought_in or not isinstance(session, dict) or session.get("kWh", 0.0) <= 0.0:
             return
         cut = min(max(sold_before - sold_after, 0.0) / ctx.efficiency**2, charged, session["kWh"])
+        # a battery level target after the charge keeps what it needs of it
+        target = bool(getattr(self, "level_target_plan", None))
+        spare = self.level_target_spare(ctx, buy_timestamp) if target else float("inf")
+        cut = min(cut, spare)
         if cut < 0.005:
             return
         decimals = price_decimals(self.config)
         plan_day = ctx.charging_plan.get(days_between(ctx.current_hour, buy_timestamp))
         kwh = round(session["kWh"] - cut, 2)
-        if kwh < 0.1:  # a few Wh is not worth a charge period: all of it goes
+        if kwh < 0.1 and session["kWh"] <= spare + 0.005:  # a few Wh is not worth a charge period: all of it goes
             delta_cost, delta_kwh = session["Cost"], session["kWh"]
             del ctx.charge_hours[buy_timestamp]
             if plan_day is not None:
@@ -172,6 +176,8 @@ class FutureSupport:
             if isinstance(session.get("reason"), str) and "</details>" in session["reason"]:
                 text = ctx.r("paired_charge_cut", kwh=f"{kwh:.2f}")
                 session["reason"] = session["reason"].replace("</details>", f"<br>{text}</details>", 1)
+        if target:
+            self.level_target_lost(ctx, buy_timestamp, delta_kwh)
         if plan_day is not None:
             plan_day["total_cost"] -= delta_cost  # negative at negative prices: never clamped
         ctx.totals[:] = round(ctx.totals[0] - delta_cost, decimals), round(ctx.totals[1] - delta_kwh, 2)
