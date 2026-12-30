@@ -368,7 +368,8 @@ room, but nothing stops it afterwards: turn *May be paused* off for it, so that 
 ### When a load may start
 
 - **Room on every phase it is on:** the fuse less the margin, less what the phase sensor shows, less what a battery, a car or
-  another load was just given and does not draw yet. The room must cover the load's current and a fifth more (at least 1 A, at
+  another load was just given and does not draw yet, and less what a battery began to take from the grid, or stopped discharging,
+  by its own sensor until a phase reading taken 20 seconds later (not what it takes from the sun). The room must cover the load's current and a fifth more (at least 1 A, at
   most 3 A) for its start. Example: 2.3 kW on one phase at 230 V is 10 A and needs 12 A. A motor's short start surge is
   much higher; it lasts less than a second, and is not measured.
 - **At once** when there is room as it becomes due. A load that had to wait, or was paused, starts when the room has lasted for a
@@ -386,7 +387,11 @@ room, but nothing stops it afterwards: turn *May be paused* off for it, so that 
   the batteries' starts and raises. When the meter shows it, it is not counted again. A battery's or a car's
   own sensor and the meter seldom change in the same moment, so a load only counts as shown while they stand still and agree. With
   a battery that follows the house all the time, or whose sensor reports less than every 20 seconds or so, that can take the whole
-  15 minutes (or the whole run of a load that may not be paused): another load may then wait although there is room.
+  15 minutes (or the whole run of a load that may not be paused): another load may then wait although there is room. A battery
+  that was told to charge from the grid and still discharges can't be told from the load either, for the first two minutes (its
+  standby use of less than 0.5 A does not count). A load that may not be paused and starts in those two minutes can therefore
+  keep its room for its whole run, although the meter shows it. A battery whose discharge goes up and down with the house keeps the largest fall
+  of the last 20 seconds or so free in the same way.
 
 ### When a load is paused
 
@@ -490,6 +495,9 @@ No load starts while its phase sensors are gone, however long that is: `fuse_sta
   minutes, for one that may not be paused as long as it runs), a device that takes about as much for more than 30 seconds, e.g. an oven,
   looks like it. The load's room is then no longer kept, and a second load can take it when the device goes off. When the first load
   draws at last, the phase is overloaded until the loads that may be paused are off; two that may not be paused are not stopped.
+- Charging from the grid that BattMind did not ask for (your own automation, or the battery's app) counts as charging from the sun,
+  which the meter does not show. When it rises while a load has just started, the rise can be taken for that load: up to the
+  load's current too much is then given away, until the next reading shows the overload.
 - A load on two phases can't be chosen: use three phases with a power that gives the right current on the busiest one
   (power = current × voltage × 3).
 - A phase sensor without a sign reads an export as an import, so with much solar power a load can wait although there is room.

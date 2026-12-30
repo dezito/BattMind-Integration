@@ -12,8 +12,8 @@ The protection is reactive: it cuts when the meter shows a phase over its share,
 * the limit goes down at once when a phase is over its share, also several times while the inverter still follows a
   lower limit (``pending``: what was taken off within ``SETTLE_SECONDS`` and may not show in the meter yet; forgotten
   as soon as the battery's power shows the cut);
-* it goes up only after ``RAISE_SECONDS`` since the last change, by at most ``MAX_RAISE_AMPS`` per phase, and only while
-  the battery takes about what it was given (a battery that draws less or a full one would let the limit creep up to the
+* it goes up only after ``RAISE_SECONDS`` since the last change, on a reading taken ``SETTLE_SECONDS`` after it (a slower
+  meter need not show the last raise yet), by at most ``MAX_RAISE_AMPS`` per phase, and only while the battery takes about what it was given (a battery that draws less or a full one would let the limit creep up to the
   configured power and overload the fuse when it suddenly took it all). Known gap: a battery that is partly charged by
   the sun (a hybrid inverter's DC sensor) passes that check while it takes less from the grid, so the limit can climb, and
   a cloud then overloads the phase until the next cut;
@@ -29,6 +29,7 @@ never room on the fuse).
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -145,6 +146,10 @@ class LimitState:
     raised: float = 0.0
     seen: float = 0.0
     since: float = -math.inf
+    # what it did not take of its limit before the last cut (A). Until a power number taken SETTLE_SECONDS after the cut
+    # (changed_at) shows what it takes now, the other batteries count at least this as unused: the meter shows the cut at
+    # once, and next to it a number from before the cut would tell of more than the battery takes
+    idle: float = 0.0
 
 
 def _result(settings: FuseSettings, amps: float, reason: str, slack: float | None) -> dict[str, Any]:
@@ -168,6 +173,7 @@ def next_limit(
     grid_charging: bool,
     now: float,
     step: float = MAX_RAISE_AMPS,
+    read_at: float | None = None,
 ) -> tuple[LimitState, dict[str, Any]]:
     """The next limit.
 
@@ -175,8 +181,8 @@ def next_limit(
     battery per grid phase (A, 0 without Cable Juice Planner; negative: what cars ahead of the battery still want);
     battery_w: the battery power now (W, + charging, - discharging; None: unknown); grid_charging: BattMind's action is
     grid charging; now: monotonic seconds; step: the most a raise adds, and the most of the cars' current a start takes
-    (MAX_RAISE_AMPS; with several batteries their part of it, see allocate). Returns the new state and {"power" (W),
-    "reason", "slack" (A)}.
+    (MAX_RAISE_AMPS; with several batteries their part of it, see allocate); read_at: when the oldest reading of its phases was
+    taken (monotonic seconds, None: now). Returns the new state and {"power" (W), "reason", "slack" (A)}.
     """
     if any(readings[phase] is None for phase in settings.phases):
         return LimitState(amps=0.0, changed_at=now), _result(settings, 0.0, "no_measurement", None)
@@ -228,6 +234,7 @@ def next_limit(
         and step > 0
         and state.amps < max_amps
         and now - state.changed_at >= RAISE_SECONDS
+        and (read_at is None or read_at >= state.changed_at + SETTLE_SECONDS)
         and used
     ):
         amps = min(state.amps + min(slack - DEADBAND_AMPS, step), max_amps)
@@ -248,6 +255,9 @@ class Battery:
     power_held: battery_w is its last number held a moment while the sensor has none (the coordinator's
     POWER_HOLD_SECONDS): it counts for the split and for the limits the others hold; for starts and raises (its own
     next_limit and the others') the power is unknown. power_age: how old the power number is (seconds; None: taken now).
+    powers: its power numbers of the last minutes, the last one is battery_w: when each came (monotonic seconds) and the
+    number (W), the oldest first (empty: not known).
+    told_at: since when BattMind's action for it is grid charging (monotonic seconds; None: not known, then just now).
     """
 
     settings: FuseSettings
@@ -256,6 +266,8 @@ class Battery:
     grid_charging: bool
     power_held: bool = False
     power_age: float | None = None
+    powers: tuple[tuple[float, float], ...] = ()
+    told_at: float | None = None
 
 
 def _power_taken(battery: Battery, now: float) -> float:
@@ -305,7 +317,14 @@ def _unused(battery: Battery, state: LimitState, now: float) -> float:
     given = amps + max(recent, 0.0)
     if given <= 0:
         return 0.0
-    return given if draw is None else max(given - max(draw, 0.0), 0.0)
+    return given if draw is None else max(given - max(draw, 0.0), min(_idle(battery, state, now), given), 0.0)
+
+
+def _idle(battery: Battery, state: LimitState, now: float) -> float:
+    """What the battery left unused before its last cut (A per phase), while its power number may be from before its inverter
+    followed the cut (for at most POWER_CONFIRM_SECONDS, as for a start): a cut never makes it take more of what it has."""
+    old = now - state.changed_at < POWER_CONFIRM_SECONDS and _power_taken(battery, now) < state.changed_at + SETTLE_SECONDS
+    return state.idle if old else 0.0
 
 
 def _unshown(state: LimitState, reported: float | None, now: float) -> float:
@@ -326,6 +345,80 @@ def _hidden(battery: Battery) -> float:
     if draw is None:
         return battery.settings.amps(battery.settings.discharge_power)
     return max(-draw, 0.0)
+
+
+def _since(history: Sequence[tuple[float, Any]], since: float) -> list[Any]:
+    """What a history (when each value came, the oldest first) says was so at a time, and every value after it."""
+    first = max((index for index, (at, _value) in enumerate(history) if at <= since), default=0)
+    return [value for _at, value in history[first:]]
+
+
+def _risen(battery: Battery, reported: float | None, now: float, charges: bool) -> float:
+    """How much more the battery takes by its own sensor than when a phase reading was taken (A per phase; reported, monotonic
+    seconds, None: now), and the meter need not show yet: it no longer discharges, or (charges: it charges from the grid) charges
+    with more. The charging of a battery that does not charge from the grid is the sun's: the meter never shows it as load."""
+    if battery.battery_w is None or not battery.powers:
+        return 0.0
+    most = math.inf if charges else 0.0
+    before = min(_since(battery.powers, (now if reported is None else reported) - SETTLE_SECONDS))
+    return max(battery.settings.amps(min(battery.battery_w, most) - min(before, most)), 0.0)
+
+
+def cars_unshown(draws: list[tuple[float, dict[str, list[float]] | None]], ages: list[float | None], now: float) -> list[float]:
+    """What the cars began to draw that a phase reading may not show yet, per grid phase (A), by the chargers' own power sensors.
+    Counted until a reading taken SETTLE_SECONDS later, as a battery's start. Each car by itself: the sensor of one that stopped
+    may be later than the meter, and must not hide another one that begins.
+
+    draws: when each came (monotonic seconds) and what every car drew then per grid phase (None: not told), the oldest first, the
+    last one is now. A car that is not in one, and every car before the first, counts as not drawing then: one whose draw is known again
+    counts with all of it. One that is not in the last is not counted here (:func:`share_unshown`, each_car)."""
+    total = [0.0, 0.0, 0.0]
+    for phase, age in enumerate(ages):
+        since = now - (age or 0.0) - SETTLE_SECONDS
+        before = [then or {} for then in _since(draws, since)] + ([{}] if draws and draws[0][0] > since else [])
+        for car, amps in ((draws[-1][1] if draws else None) or {}).items():
+            total[phase] += max(amps[phase] - min(then[car][phase] if car in then else 0.0 for then in before), 0.0)
+    return total
+
+
+def share_unshown(
+    shares: list[tuple[float, list[float] | None]], ages: list[float | None], now: float, each_car: bool = False
+) -> list[float]:
+    """:func:`cars_unshown` by Cable Juice Planner's share for the batteries, which follows the chargers' own power sensors: a car
+    ahead of the batteries keeps less free once it draws, a car behind them hands more over.
+
+    shares: when each share came (monotonic seconds) and the share (None: there was none), the oldest first, the last one is the
+    share now. inf while a share from before the reading is not known (a restart). each_car: what each car draws is known too (then
+    the larger of the two counts). The share still tells of a car that was stopped and given its current again before its sensor
+    showed it: what it rose up to now. Without it (an older Cable Juice Planner, or a car whose draw is no longer known) it is all
+    there is: the largest rise counts, also when it fell again (another part of the share can hide a car that still draws)."""
+    total = [0.0, 0.0, 0.0]
+    if not shares or shares[-1][1] is None:
+        return total
+    for phase, age in enumerate(ages):
+        since = now - (age or 0.0) - SETTLE_SECONDS
+        seen = _since(shares, since)
+        if shares[0][0] > since or None in seen:
+            total[phase] = math.inf
+            continue
+        # the share that was in force when the reading was taken and every one after it. The largest rise since, also when the
+        # share fell again: a car behind the batteries hands nothing over while another part of its current is kept free
+        kept = given = 0.0
+        least_kept = least_given = math.inf
+        for share in seen:
+            least_kept, least_given = min(least_kept, min(share[phase], 0.0)), min(least_given, max(share[phase], 0.0))
+            rise_kept, rise_given = min(share[phase], 0.0) - least_kept, max(share[phase], 0.0) - least_given
+            kept, given = (rise_kept, rise_given) if each_car else (max(kept, rise_kept), max(given, rise_given))
+        # both at once is the same current: what was kept free for a car is handed over once it draws it
+        total[phase] = max(kept, given)
+    return total
+
+
+def _beyond(battery: Battery, state: LimitState, reported: float | None, now: float) -> float:
+    """What a battery may take that a phase reading does not show, for the starts and raises next to it (A per phase; reported:
+    when the reading was taken, monotonic seconds, None: not known)."""
+    risen = _risen(battery, reported, now, _charging(battery, state))
+    return max(_unused(battery, state, now) + risen, _unshown(state, reported, now)) + _hidden(battery)
 
 
 def _fair(demand: list[float], weight: list[float], phases: list[tuple[int, ...]], budget: list[float]) -> list[float]:
@@ -359,22 +452,24 @@ def _strict(battery: Battery) -> Battery:
 
 def batteries_unseen(batteries: list[Battery], ages: list[float | None], now: float) -> list[float]:
     """What the batteries may take from the grid that the meter does not show, per grid phase (A): what a battery's start or
-    raise leaves out for another battery in :func:`allocate` (unused, not shown yet, hidden by a discharge). For the flexible
-    loads behind the same fuse (utils/flexible_fuse.py)."""
+    raise leaves out for another battery in :func:`allocate` (:func:`_beyond`). For the flexible loads behind the same fuse
+    (utils/flexible_fuse.py)."""
     total = [0.0, 0.0, 0.0]
     for battery in map(_strict, batteries):
-        unused, hidden = _unused(battery, battery.state, now), _hidden(battery)
         for phase in battery.settings.phases:
             age = ages[phase]
-            total[phase] += max(unused, _unshown(battery.state, None if age is None else now - age, now)) + hidden
+            total[phase] += _beyond(battery, battery.state, None if age is None else now - age, now)
     return total
 
 
 def batteries_draw(batteries: list[Battery]) -> list[float | None]:
-    """What the batteries take now per grid phase (A, + charging, - discharging); None where one's power is not known."""
+    """What the batteries take from the grid now per grid phase (A, + charging, - discharging); None where one's power is not known.
+    The charging of a battery that does not charge from the grid is the sun's: the meter does not show it."""
     total: list[float | None] = [0.0, 0.0, 0.0]
     for battery in map(_strict, batteries):
         draw = _draw(battery)
+        if draw is not None and not _charging(battery):
+            draw = min(draw, 0.0)
         for phase in battery.settings.phases:
             before = total[phase]
             total[phase] = None if before is None or draw is None else before + draw
@@ -384,7 +479,9 @@ def batteries_draw(batteries: list[Battery]) -> list[float | None]:
 def batteries_unsure(batteries: list[Battery], ages: list[float | None], now: float) -> list[float]:
     """How much of what the meter shows may be the batteries' without their own sensors telling it, per grid phase (A). inf
     where a battery can't be told apart from other load now: no power number (or one held, or taken more than SETTLE_SECONDS
-    ago), a start or raise that its sensor or the meter need not show yet, or far less taken than it was given."""
+    ago), a start or raise that its sensor or the meter need not show yet, far less taken than it was given, or just told to
+    charge from the grid (POWER_CONFIRM_SECONDS) while its sensor still shows a discharge (what ends on the meter first looks
+    like a load that starts; not its standby use, and not for as long as a battery without room goes on discharging)."""
     total = [0.0, 0.0, 0.0]
     for battery in map(_strict, batteries):
         for phase in battery.settings.phases:
@@ -395,6 +492,10 @@ def batteries_unsure(batteries: list[Battery], ages: list[float | None], now: fl
                 or _unconfirmed(battery, battery.state, now)
                 or _unshown(battery.state, None if age is None else now - age, now) > 0
                 or (_charging(battery) and not _uses_allowance(battery, battery.state))
+                or (
+                    battery.grid_charging and _hidden(battery) > DEADBAND_AMPS
+                    and (battery.told_at is None or now - battery.told_at < POWER_CONFIRM_SECONDS)
+                )
             ):
                 total[phase] = math.inf
             else:
@@ -421,6 +522,7 @@ def allocate(
     now: float,
     ages: list[float | None] | None = None,
     reserved: list[float] | None = None,
+    cars: list[float] | None = None,
 ) -> list[tuple[LimitState, dict[str, Any]]]:
     """The next limit of every battery behind the main fuse, so that on every phase their limits together fit the room,
     and the room is split by their charge power while they want more than there is.
@@ -431,7 +533,8 @@ def allocate(
     Safety: each battery's limit is :func:`next_limit` on the readings plus what the meter does not show of the other
     batteries: what they were given and do not take yet (``_unused``), what they started or raised since the meter's last
     reading (``_unshown``: their own power sensor may show it before the meter; also what one still takes above a cut while
-    that was not shown) and what their discharge hides (``_hidden``). Batteries that charge from the grid go first, then
+    that was not shown), what they take more from the grid than when the reading was taken (``_risen``) and what their discharge hides
+    (``_hidden``). Batteries that charge from the grid go first, then
     those that start now, one after the other (what one was given is load for the next), then those that do not charge from
     the grid (their limit is the room now, with all the others counted). What the meter does not show yet keeps a start and
     a raise back; a limit held is cut only by what the meter shows (a fast meter shows the others' starts already, counted
@@ -453,20 +556,24 @@ def allocate(
     Cable Juice Planner's share counts whole for each battery's room (a cut follows the meter, which shows what all of them
     took from the cars). The step (MAX_RAISE_AMPS per phase at a start or a raise, also the most of the cars' current a start
     takes) goes to the batteries that start now, split by charge power; while none does, to those that charge from the grid.
+    No raise takes more of the cars' current while a phase is above the fuse less the margin (``over``).
     A cut is not shared: every battery on an overloaded phase cuts by all of the overload (safe, the raises bring the rest
-    back). With one battery this is next_limit itself.
+    back). With one battery this is next_limit itself, but for a start on what its own discharge that just ended still hides.
 
     reserved: what the flexible loads behind the fuse were given and the meter does not show yet, per phase (A; None: no
     flexible load is behind it, everything as without them). It keeps the starts and raises back like another battery's start,
-    and never cuts a limit that is held; one battery is then followed like several (``raised``), as the loads count it."""
+    and never cuts a limit that is held; one battery is then followed like several (``raised``), as the loads count it.
+
+    cars: what the cars began to draw and the meter may not show yet, per phase (A, :func:`cars_unshown`, :func:`share_unshown`).
+    It keeps the starts and raises back in the same way."""
     count = len(batteries)
-    shared = count > 1 or reserved is not None
+    cars = cars if cars is not None and any(value > 0 for value in cars) else None
+    shared = count > 1 or reserved is not None or cars is not None
     states = [battery.state for battery in batteries]
     # what the meter does not show of each battery: with a power number held a moment (known: for the split and for a
     # limit held) and with it unknown (strict: for starts and raises, no new room on an old number)
     strict = [_strict(battery) for battery in batteries]
     unused = [_unused(battery, battery.state, now) for battery in batteries]
-    unused_strict = [_unused(battery, battery.state, now) for battery in strict]
     hidden = [_hidden(battery) for battery in batteries]
     hidden_strict = [_hidden(battery) for battery in strict]
     weight = [battery.settings.max_amps() for battery in batteries]
@@ -488,10 +595,18 @@ def allocate(
         battery = batteries[index]
         return None if battery.power_held else battery.battery_w
 
+    def reported(phase: int) -> float | None:
+        """When the phase's reading was taken (monotonic seconds)."""
+        age = None if ages is None else ages[phase]
+        return None if age is None else now - age
+
     def unshown(index: int, phase: int, state: LimitState | None = None) -> float:
         """What of the battery the meter on the phase does not show yet (``raised`` until a reading after the change)."""
-        age = None if ages is None else ages[phase]
-        return _unshown(states[index] if state is None else state, None if age is None else now - age, now)
+        return _unshown(states[index] if state is None else state, reported(phase), now)
+
+    def ended(index: int, phase: int) -> float:
+        """What the battery discharges less than when the phase's reading was taken (``_risen``, of the discharge only)."""
+        return _risen(strict[index], reported(phase), now, False)
 
     def adjusted(index: int, with_unshown: bool = True) -> list[float | None]:
         """The readings with what the meter does not show of the other batteries. with_unshown (starts and raises): also
@@ -500,15 +615,21 @@ def allocate(
         than the meter, which shows it already)."""
         def other_load(other: int, phase: int) -> float:
             if with_unshown:
-                return max(unused_strict[other], unshown(other, phase)) + hidden_strict[other]
+                return _beyond(strict[other], states[other], reported(phase), now)
             if unconfirmed[other]:
                 return hidden[other]  # its power sensor does not show its start or raise yet: not unused
             return max(unused[other] - unshown(other, phase), 0.0) + hidden[other]
 
-        loads = reserved if with_unshown and reserved is not None else (0.0, 0.0, 0.0)
+        def own(phase: int) -> float:
+            # its own discharge that ended: its sensor may show it before the meter (what it charges with takes nothing from
+            # its own room). Also for one battery alone
+            return ended(index, phase) if with_unshown and index not in charging else 0.0
+
+        loads = [sum(kept[phase] for kept in (reserved, cars) if with_unshown and kept is not None) for phase in range(3)]
         return [
             None if readings[phase] is None
-            else float(readings[phase]) + sum(other_load(other, phase) for other in on(phase) if other != index) + loads[phase]  # type: ignore[arg-type]
+            else float(readings[phase]) + loads[phase]  # type: ignore[arg-type]
+            + sum(own(phase) if other == index else other_load(other, phase) for other in on(phase))
             for phase in range(3)
         ]
 
@@ -603,6 +724,23 @@ def allocate(
         # the starts and raises of all batteries together add at most MAX_RAISE_AMPS per phase, as one battery's would
         return MAX_RAISE_AMPS * min((part(index, phase) for phase in phases[index]), default=1.0)
 
+    def over(index: int) -> bool:
+        """One of its phases is above the fuse less the margin, by the meter with what the cars and the other batteries just began to
+        take, or stopped discharging: the cars have not given way yet for the last start or raise (or for the house), so no raise takes
+        more of their current now. The discharge of a battery that is not told to charge from the grid is not in it: it may go on for
+        hours, and the meter shows what the cars have to answer. Its end counts once the battery's sensor or the meter shows it."""
+        def began(other: int, phase: int) -> float:
+            # one that is told to charge is about to stop it, and one without a power number may discharge with all it can
+            ends = strict[other].battery_w is None or strict[other].grid_charging
+            risen = _risen(strict[other], reported(phase), now, _charging(strict[other], states[other]))
+            return max(risen, unshown(other, phase)) + (hidden_strict[other] if ends else 0.0)
+
+        return any(
+            float(readings[phase] or 0.0) + (cars[phase] if cars is not None else 0.0) + sum(began(other, phase) for other in on(phase) if other != index)
+            > batteries[index].settings.fuses[phase] - batteries[index].settings.margin + DEADBAND_AMPS
+            for phase in phases[index]
+        )
+
     def limited(index: int) -> bool:
         """Another battery that charges from the grid on one of its phases gets less than it wants, waits, or has a limit
         below its part (it starts, or the room it is owed is still held by this one: a battery that does not use what it
@@ -638,14 +776,26 @@ def allocate(
             since = now  # more than was not shown yet: a new start or raise
         return amount, seen, since
 
+    def left_idle(index: int, before: LimitState, state: LimitState) -> float:
+        """What the battery left unused of its limit before its last cut (LimitState.idle)."""
+        if state.changed_at == before.changed_at:
+            return before.idle
+        if not _charging(batteries[index], before) or float(state.amps or 0.0) >= float(before.amps or 0.0):
+            return 0.0
+        draw = _draw(strict[index])
+        # a number that need not show its start or raise yet tells nothing of what it leaves
+        left = 0.0 if draw is None or _unconfirmed(strict[index], before, now) else float(before.amps or 0.0) - max(draw, 0.0)
+        return max(left, _idle(strict[index], before, now), 0.0)
+
     def run(index: int) -> None:
         battery = batteries[index]
         before = states[index]
+        read_at = min((taken for phase in phases[index] if (taken := reported(phase)) is not None), default=None)
 
         def limit(with_unshown: bool) -> tuple[LimitState, dict[str, Any]]:
             return next_limit(
                 battery.settings, before, adjusted(index, with_unshown), [float(value) for value in share], own_w(index),
-                battery.grid_charging, now, own_step(index),
+                battery.grid_charging, now, 0.0 if index in charging and over(index) else own_step(index), read_at,
             )
 
         state, result = limit(True)
@@ -671,21 +821,22 @@ def allocate(
                 else:
                     state = replace(state, amps=cap)
                 result = _result(battery.settings, cap, "ok", result["slack"])
+        unshown_only = cars is not None or any(ended(index, phase) > 0 for phase in phases[index])
         if (
-            count > 1 and index in starting and state.amps is not None
+            (count > 1 or (unshown_only and limit(False)[1]["power"] > 0)) and index in starting and state.amps is not None
             and battery.settings.power(state.amps) < battery.settings.min_power
         ):
-            # a start held back below its least power (no room yet, or it waits): as before, so a battery that never charged
-            # may start at the next calculation (the room shows once the others follow their cuts), and one that fell below
-            # its least power keeps its wait (next_limit)
+            # a start held back below its least power (no room yet, or it waits; one battery: only what the cars just began to
+            # draw, or its own discharge that just ended, is in the way): as before, so a battery that never charged may start at
+            # the next calculation (the room shows once the others follow their cuts, or the meter shows the car or the end of
+            # the discharge), and one that fell below its least power keeps its wait (next_limit)
             state = LimitState(amps=state.amps, changed_at=before.changed_at, pending=before.pending, charging=before.charging)
         if shared:
             raised_amps, seen, since = raised(index, before, state)
-            state = replace(state, raised=raised_amps, seen=seen, since=since)
+            state = replace(state, raised=raised_amps, seen=seen, since=since, idle=left_idle(index, before, state))
         states[index] = state
         results[index] = (state, result)
         unused[index] = _unused(battery, state, now)
-        unused_strict[index] = _unused(strict[index], state, now)
 
     for index in (*charging, *starting, *idle):
         run(index)

@@ -5,17 +5,22 @@ devices and Cable Juice Planner are simulated here. Every random house is the sa
 What must hold: a flexible load starts, and a battery starts or raises, only when everything that was given current, whether the
 meter shows it or not, is within the fuse less the margin; and an overload has every load that may be paused off within WORST_SECONDS,
 also one that flickers (a dip of less than a minute does not end it) and beside a battery that does not give way (both at once in
-every fifth house with overloads). BATTMIND_SIM_SEEDS
-sets how many houses are tried."""
+every fifth house with overloads). The houses are tried without flexible loads too, with the batteries ahead of the car: there a start
+and a raise take at most 2 A of the car's current. In the busy houses more happens: the meter is late as well as slow, the car's plan
+asks for another current again and again, and the batteries discharge, charge from the sun, stand by and charge from the grid in
+turn. There a battery that is told to charge must also do it within HOLD_SECONDS of clear room: nothing may hold it back for longer
+than the sensors need. BATTMIND_SIM_SEEDS sets how many houses are tried."""
 from __future__ import annotations
 
 import datetime
+import math
 import os
 import random
 from types import SimpleNamespace
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -23,13 +28,27 @@ from custom_components.battmind.const import DOMAIN, SITE_DEFAULTS
 from custom_components.battmind.coordinator.flexible_fuse import FlexibleFusePool, LoadFuse
 from custom_components.battmind.coordinator.grid_limit import GRID_LIMIT_KEY, GridChargeLimiter, GridPool
 from custom_components.battmind.utils import flexible_fuse as rules
-from custom_components.battmind.utils.grid_limit import BATTERY_PHASES
+from custom_components.battmind.utils.cjp import CJP_SIGNAL_SITE_UPDATE
+from custom_components.battmind.utils.grid_limit import BATTERY_PHASES, MAX_RAISE_AMPS, POWER_CONFIRM_SECONDS, RAISE_SECONDS, SETTLE_SECONDS
 
 SEEDS = int(os.environ.get("BATTMIND_SIM_SEEDS", "15"))
+# houses in which a battery beside a car or another battery got more than there was (their own sensors and the meter out of step)
+KNOWN = {
+    "cars_first": (15, 155, 187, 194, 323, 384),
+    "battery_first": (64, 79, 155, 187, 340, 602, 669),
+    "busy_cars_first": (87, 101, 155, 435),
+    "busy_battery_first": (21, 99, 146, 191, 237),
+}
 START = datetime.datetime(2026, 12, 17, 9, 0, tzinfo=datetime.UTC)
 V, FUSE, LIMIT = 230.0, 25.0, 24.0
+WORLD_SECONDS = 2400
 # the longest an overload up to 1.25 times the fuse may last at the meter while a load that may be paused is on (docs/flexible-load.md)
 WORST_SECONDS = rules.CARS_SECONDS + 10 + rules.BATTERY_SECONDS + 10
+# the longest a battery told to charge may get nothing with clear room: twice the wait after a try without room (a charger's sensor
+# that is later than the meter makes one of them fail), then a reading taken SETTLE_SECONDS after the last change (the slowest and
+# latest meter here), and the timer. Beside another battery its power sensor may be POWER_CONFIRM_SECONDS late, too, and a load just
+# started keeps its room for RESERVE_SECONDS
+HOLD_SECONDS = 2 * (RAISE_SECONDS + SETTLE_SECONDS) + 15 + 15 + 10
 
 
 class Load:
@@ -109,6 +128,13 @@ class Inverter:
         self.stubborn = world.overloads and world.extra.random() < 0.5  # it does not follow a lower limit
         if world.hard:
             self.starts_at, self.part, self.stubborn = 100, 1.0, True
+        self.grid_amps = self.now_amps  # what the meter shows of it: not what it takes from the sun
+        # a busy house: what it does from when on (A by its own sensor; None: told to charge from the grid)
+        self.does: list[tuple[int, float | None]] = []
+        self.clear_for = 0
+        at = 0
+        while world.busy and (at := at + world.more.randint(60, 500)) < WORLD_SECONDS:
+            self.does.append((at, world.more.choice([None, None, 0.0, -0.1, -world.more.uniform(2.0, 8.0), world.more.uniform(1.0, 8.0)])))
         self.data = {"powerwall_action": "idle"}
         self.limiter = GridChargeLimiter(world.hass, SimpleNamespace(  # type: ignore[arg-type]
             config={
@@ -119,54 +145,114 @@ class Inverter:
             data=self.data, attributes={}, signal=f"battery{index}", prefix=f"bm{index}", _local_now=lambda: START.replace(tzinfo=None),
         ))
 
+    @property
+    def max_amps(self) -> float:
+        return self.limiter.coordinator.config["solar"]["powerwall_charging_power_limit"] / V / len(self.on_phases)
+
     def limit(self) -> float:
         """What it was given (A per phase)."""
         if self.data["powerwall_action"] != "grid_charging":
             return 0.0
         return float(self.data.get(GRID_LIMIT_KEY) or 0.0) / V / len(self.on_phases)
 
+    def tell(self, charge: bool) -> None:
+        self.data["powerwall_action"] = "grid_charging" if charge else "idle"
+        self.limiter.evaluate()
+
     def device(self) -> None:
-        if self.world.t == self.starts_at:
-            self.data["powerwall_action"] = "grid_charging"
-            self.limiter.evaluate()
-        wanted = self.limit() * self.part if self.data["powerwall_action"] == "grid_charging" else self.before
+        if self.world.busy:
+            for _at, does in (item for item in self.does if item[0] == self.world.t):
+                self.before = self.before if does is None else does  # (without room it goes on with what it did)
+                self.tell(does is None)
+            limit = self.limit()
+            wanted = limit * self.part if limit > 0 else self.before
+        elif self.world.t == self.starts_at:
+            self.tell(True)
+        if not self.world.busy:
+            wanted = self.limit() * self.part if self.data["powerwall_action"] == "grid_charging" else self.before
         if self.stubborn and self.data["powerwall_action"] == "grid_charging":
             wanted = max(wanted, self.wanted)
         if wanted != self.wanted:
             self.wanted, self.changed_at = wanted, self.world.t
         if self.world.t - self.changed_at >= self.slow or self.wanted < self.now_amps:
+            # a discharge that begins is reported at once: until then nobody can tell it from a house that takes less (docs/main-fuse.md)
+            begins = self.wanted < min(self.now_amps, -0.5)
             self.now_amps = self.wanted
+            self.grid_amps = min(self.now_amps, 0.0) if self.world.busy and self.limit() <= 0 else self.now_amps
+            if begins and self.world.busy:
+                self.report(True)
 
-    def report(self) -> None:
-        if (self.world.t + self.offset) % self.period == 0:
+    def held(self) -> None:
+        """It is told to charge and gets nothing: for how long has there been clear room for its part of it?"""
+        world, room = self.world, math.inf
+        for phase in self.on_phases:
+            told = [b for b in world.batteries if phase in b.on_phases and b.data["powerwall_action"] == "grid_charging"]
+            car = max(world.car.wish, world.car.request, world.car.now_amps) if world.car and phase == 0 else 0.0
+            if world.car and not world.car.known():
+                car *= 2  # (Cable Juice Planner keeps all it asks for free, beside what the meter shows)
+            loads = sum(max(load.fuse.needed or 0.0, load.counts()) for load in world.loads if phase in load.on_phases and load.on)
+            free = LIMIT - max(world.house[phase], world.house_shown[phase]) - car - loads
+            room = min(room, free * self.max_amps / sum(b.max_amps for b in told) if self in told else 0.0)
+        least = 500.0 / V / len(self.on_phases)
+        self.clear_for = self.clear_for + 1 if room > least + 0.6 and self.limit() <= 0 else 0
+        world.longest_hold = max(world.longest_hold, self.clear_for)
+        longest = HOLD_SECONDS + (POWER_CONFIRM_SECONDS if len(world.batteries) > 1 else 0) + (rules.RESERVE_SECONDS if world.loads else 0)
+        if self.clear_for == longest:
+            world.wrong.append(f"house {world.seed}, {world.t} s: {self.sensor} was held for {self.clear_for} s with {room:.1f} A of room")
+
+    def report(self, now: bool = False) -> None:
+        if now or (self.world.t + self.offset) % self.period == 0:
             self.world.set(self.sensor, self.now_amps * V * len(self.on_phases), "W")
 
 
 class Cjp:
-    """Cable Juice Planner's grid connection with one car on L1 that is ahead of the battery: the three methods BattMind calls."""
+    """Cable Juice Planner's grid connection with one car on L1, ahead of the battery or (the priority) behind it: the three methods BattMind
+    calls. As its site.py: the share is by the charger's own power sensor, the car's request by the meter less that sensor. In every
+    second house it also tells what each car draws (``cars_draw``), as a newer one: without a car whose draw is not known."""
 
     def __init__(self, world: World, rng: random.Random) -> None:
         self.world = world
         self.asks_at, self.amps = 600 + rng.choice([0, 1, 7, 20, 300]), float(rng.choice([6, 10, 16]))
         self.wish = self.request = self.now_amps = self.shown = 0.0
+        self.raised_at = -999.0
         self.changed_at, self.slow, self.period = -999.0, rng.choice([3, 10, 25]), rng.choice([2, 10, 30])
+        # what its plan asks for from when on: once, in a busy house again and again
+        self.asks = {self.asks_at: self.amps}
+        at = 0
+        while world.busy and (at := at + world.more.randint(40, 400)) < WORLD_SECONDS:
+            self.asks[at] = float(world.more.choice([0, 6, 8, 10, 13, 16]))
+        # a busy house: when its charger's own power sensor has no number (the car then draws on, and nobody knows what)
+        silent = random.Random(f"{world.seed} silent")
+        self.silent = [(at, at + silent.randint(5, 400)) for at in silent.sample(range(WORLD_SECONDS), 4)] if world.busy else []
+        if world.seed % 2:
+            self.cars_draw = lambda: {"car": [self.shown, 0.0, 0.0]} if self.known() else {}
+
+    def known(self) -> bool:
+        return not any(begins <= self.world.t < ends for begins, ends in self.silent)
 
     def device(self) -> None:
         t, meter = self.world.t, self.world.shown[0]
-        if t == self.asks_at:
-            self.wish = self.amps
+        before = (self.wish, self.request)
+        self.wish = self.asks.get(t, self.wish)
         if t % 20 == 3 and meter is not None:
             request = min(self.wish, LIMIT - (meter - self.shown))
             request = request if request >= 6 else 0.0
             if request != self.request:
+                self.raised_at = t if request > self.request else self.raised_at
                 self.request, self.changed_at = request, t
         if t - self.changed_at >= self.slow or self.request < self.now_amps:
             self.now_amps = self.request
         if t % self.period == 0:
             self.shown = self.now_amps
+        if before != (self.wish, self.request):
+            async_dispatcher_send(self.world.hass, CJP_SIGNAL_SITE_UPDATE)
 
     def home_battery_share(self, priority: str) -> list[float]:
-        return [-max(self.wish - self.shown, 0.0) if priority == "cars_first" else 0.0, 0.0, 0.0]
+        shown = self.shown if self.known() else 0.0
+        if priority == "cars_first":
+            return [-max(self.wish - shown, 0.0), 0.0, 0.0]
+        kept = max(self.request - shown, 0.0) if self.world.t - self.raised_at < 120 else 0.0  # (its RAMP_UP)
+        return [-kept if kept > 0.5 else min(shown, self.request) - kept, 0.0, 0.0]
 
     def house_current(self) -> list[float] | None:
         shown = self.world.shown
@@ -174,8 +260,12 @@ class Cjp:
 
 
 class World:
-    def __init__(self, hass: HomeAssistant, seed: int, overloads: bool) -> None:
+    def __init__(self, hass: HomeAssistant, seed: int, overloads: bool, priority: str = "cars_first", busy: bool = False) -> None:
         rng = self.rng = random.Random(seed)
+        self.busy, self.more = busy, random.Random(f"{seed} busy")
+        self.lag = self.more.choice([0, 0, 2, 5, 10, 15]) if busy else 0  # how old what the meter reports is (s)
+        self.past: list[tuple[list[float], list[float]]] = []  # what it measured the last seconds: the phases, and the house in them
+        self.longest_hold = 0
         self.hass, self.t, self.overloads, self.seed = hass, 0, overloads, seed
         self.now = START
         self.extra = random.Random(f"{seed} extra")  # (its own numbers: the houses stay the same)
@@ -198,6 +288,9 @@ class World:
         self.loads = [Load(self, index, rng) for index in range(rng.randint(1, 4))]
         self.batteries = [Inverter(self, index, rng) for index in range(max(rng.choice([0, 1, 1, 2]), int(self.hard)))]
         self.car = Cjp(self, rng) if rng.random() < 0.5 else None
+        self.car_behind = priority == "battery_first"
+        if self.car_behind or (busy and seed % 3):
+            self.loads = []
         self.over = [0, 0, 0]  # the seconds a phase was over its limit at the meter with a load on, in this overload
         self.under: list[int | None] = [None, None, None]
         self.starts = self.raises = self.overloaded = self.longest = 0
@@ -222,11 +315,11 @@ class World:
 
     def draw(self, phase: int) -> float:
         others = [*self.loads, *self.batteries]
-        return self.house_now(phase) + sum(o.now_amps for o in others if phase in o.on_phases) + (self.car.now_amps if self.car and phase == 0 else 0.0)
+        return self.house_now(phase) + sum(getattr(o, "grid_amps", o.now_amps) for o in others if phase in o.on_phases) + (self.car.now_amps if self.car and phase == 0 else 0.0)
 
     def given(self, phase: int) -> float:
         """All that was given current on the phase, with the house as the meter last showed it."""
-        batteries = sum(max(b.limit(), b.now_amps, 0.0) for b in self.batteries if phase in b.on_phases)
+        batteries = sum(max(b.limit(), b.grid_amps, 0.0) for b in self.batteries if phase in b.on_phases)
         car = max(self.car.request, self.car.now_amps) if self.car and phase == 0 else 0.0
         return self.house_shown[phase] + batteries + car + sum(load.counts() for load in self.loads if phase in load.on_phases)
 
@@ -241,7 +334,7 @@ class World:
     def look(self) -> None:
         """What was just decided."""
         limits = [battery.limit() for battery in self.batteries]
-        rose = [b for b, new, old in zip(self.batteries, limits, self.limits or limits) if new > old + 0.05]
+        rose = [(b, old) for b, new, old in zip(self.batteries, limits, self.limits or limits) if new > old + 0.05]
         self.limits = limits
         for load in self.loads:
             if load.on != (load.fuse.allows and load.fuse_due(None)):
@@ -249,16 +342,29 @@ class World:
                 if load.on:
                     self.starts += 1
                     self.check(load.on_phases, f"{load.entry.entry_id} ({load.amps:.1f} A) starts")
-        # beside a car or another battery a battery's limit has its own rules (its sensor may be ahead of the meter, what the other
-        # one leaves is shared: test_grid_limit.py); alone with the loads it must leave all of theirs
-        for battery in rose if len(self.batteries) == 1 and self.car is None else []:
+        for battery, before in rose:
             self.raises += 1
-            # a battery that takes 90 % of its limit counts as taking it (grid_limit.USED_SHARE, also without flexible loads)
-            self.check(battery.on_phases, f"{battery.sensor} gets {battery.limit():.1f} A", 0.1 * battery.limit() + 0.5)
+            # a battery that takes 90 % of its limit counts as taking it (grid_limit.USED_SHARE, also when it is alone)
+            extra = 0.1 * battery.limit() + 0.5
+            what = f"{battery.sensor} gets {battery.limit():.1f} A"
+            for phase in battery.on_phases:
+                if self.car is None or not self.car_behind or phase != 0:
+                    self.check((phase,), what, extra)
+                elif before <= 0:
+                    self.check((phase,), what, extra + MAX_RAISE_AMPS)
+                else:
+                    # the car gives way for a raise: all that was given is within what it can give, and what is drawn now goes at
+                    # most one raise above the limit (what another battery was given and leaves unused is not taken from the car, and
+                    # what one discharges is not on the meter the car answers to: it comes on top for a moment when that stops)
+                    self.check((phase,), what, extra + max(self.car.request, self.car.now_amps))
+                    others = [b for b in self.batteries if b is not battery and phase in b.on_phases]
+                    unused = sum(max(b.limit() - max(b.grid_amps, 0.0), 0.0) for b in others)
+                    covered = sum(max(-b.now_amps, 0.0) for b in others if b.data["powerwall_action"] != "grid_charging")
+                    self.check((phase,), what, extra + MAX_RAISE_AMPS + unused + covered)
 
     def check(self, phases: tuple[int, ...], what: str, extra: float = 0.1) -> None:
         for phase in phases:
-            if (given := self.given(phase)) > LIMIT + extra:
+            if (given := self.given(phase)) > LIMIT + extra + 1e-9:
                 self.wrong.append(f"house {self.seed}, {self.t} s: {what}, L{phase + 1} is given {given:.1f} A ({self.parts(phase)})")
 
     def step(self) -> None:
@@ -269,7 +375,7 @@ class World:
         if (self.overloads or reports) and not self.hard and self.rng.random() < 0.01:
             phase = self.rng.choice([0, 0, 1, 2])
             new = self.rng.uniform(1.0, 20.0 if self.overloads else 12.0)
-            if self.overloads or new < self.house[phase] or self.pool.rules._group is None:
+            if self.overloads or new < self.house[phase] or (self.pool.rules._group is None and not (self.lag and self.loads)):
                 self.house[phase] = new
         self.flick()
         for device in (*self.batteries, *self.loads, *([self.car] if self.car else ())):
@@ -277,10 +383,9 @@ class World:
             self.look()
         for battery in self.batteries:
             battery.report()
+        self.past = [*self.past[-self.lag:], ([self.draw(phase) for phase in range(3)], [self.house_now(phase) for phase in range(3)])][-self.lag - 1:]
         if reports:
-            self.house_shown = [self.house_now(phase) for phase in range(3)]
-            for phase in range(3):
-                self.shown[phase] = self.draw(phase)
+            self.shown[:], self.house_shown = list(self.past[0][0]), list(self.past[0][1])
             for phase in range(3):
                 self.set(f"sensor.site_l{phase + 1}", self.shown[phase], "A")
         if self.t % 10 == 4:
@@ -289,6 +394,8 @@ class World:
             self.pool.evaluate()
             self.look()
         self.watch_overload()
+        for battery in self.batteries if self.busy else ():
+            battery.held()
         self.t += 1
 
     def watch_overload(self) -> None:
@@ -311,14 +418,24 @@ class World:
                 self.wrong.append(f"house {self.seed}, {self.t} s: L{phase + 1} at {shown:.1f} A for {self.over[phase]} s with {len(on)} loads on")
 
 
-@pytest.mark.parametrize("overloads", [False, True])
-async def test_random_houses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, overloads: bool) -> None:
+@pytest.mark.parametrize(
+    ("overloads", "priority", "busy"),
+    [
+        pytest.param(False, "cars_first", False, id="cars_first"),
+        pytest.param(True, "cars_first", False, id="overloads"),
+        pytest.param(False, "battery_first", False, id="battery_first"),
+        pytest.param(False, "cars_first", True, id="busy_cars_first"),
+        pytest.param(False, "battery_first", True, id="busy_battery_first"),
+    ],
+)
+async def test_random_houses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, overloads: bool, priority: str, busy: bool) -> None:
     sensors = {f"phase_l{i}_entity_id": f"sensor.site_l{i}" for i in (1, 2, 3)}
-    site = MockConfigEntry(domain=DOMAIN, data={"site": True}, options={**SITE_DEFAULTS, **sensors, "home_battery_priority": "cars_first"})
+    site = MockConfigEntry(domain=DOMAIN, data={"site": True}, options={**SITE_DEFAULTS, **sensors, "home_battery_priority": priority})
     site.add_to_hass(hass)
-    wrong, left_out, starts, raises, overloaded, longest = [], [], 0, 0, 0, 0
-    for seed in range(SEEDS):
-        world = World(hass, seed, overloads)
+    wrong, left_out, starts, raises, overloaded, longest, hold = [], [], 0, 0, 0, 0, 0
+    seeds = [*range(SEEDS), *(seed for seed in KNOWN[f"busy_{priority}" if busy else priority] if seed >= SEEDS and not overloads)]
+    for seed in seeds:
+        world = World(hass, seed, overloads, priority, busy)
         monkeypatch.setattr(dt_util, "utcnow", lambda world=world: world.now)
         hass.data.pop("cable_juice_planner", None)
         if world.car:
@@ -326,7 +443,7 @@ async def test_random_houses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
         for load in world.loads:
             world.pool.add(load)  # type: ignore[arg-type]
         stops = [battery.limiter.start() for battery in world.batteries]
-        for _ in range(2400):
+        for _ in range(WORLD_SECONDS):
             world.step()
         for stop in stops:
             stop()
@@ -335,10 +452,13 @@ async def test_random_houses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
         for entity_id in hass.states.async_entity_ids("sensor"):
             hass.states.async_remove(entity_id)
         starts, raises, overloaded, longest = starts + world.starts, raises + world.raises, overloaded + world.overloaded, max(longest, world.longest)
+        hold = max(hold, world.longest_hold)
         # starts are not checked in the houses with overloads: there the house changes at any time
         left_out += [line for line in world.wrong if overloads and " for " not in line]
         wrong += [line for line in world.wrong if not overloads or " for " in line]
-    print(f"{SEEDS} houses: {starts} starts, {raises} raises, {overloaded} overloads, the longest {longest} s, {len(wrong)} wrong, {len(left_out)} left out")
+    print(f"{len(seeds)} houses: {starts} starts, {raises} raises, {overloaded} overloads, the longest {longest} s, held {hold} s at most, {len(wrong)} wrong, {len(left_out)} left out")
     print("\n".join(left_out[:10]))
     assert not wrong, "\n" + "\n".join(wrong[:40])
-    assert starts >= (SEEDS // 2 if overloads else SEEDS) and (overloaded > 0 if overloads else True)
+    assert raises >= SEEDS  # (a calculation that fails gives nothing, and nothing is wrong then)
+    if priority == "cars_first" and not busy:
+        assert starts >= (SEEDS // 2 if overloads else SEEDS) and (overloaded > 0 if overloads else True)
