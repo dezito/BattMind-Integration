@@ -198,9 +198,10 @@ def test_tariffs_that_are_not_finite_numbers_drop_the_sell_prices_instead_of_zer
     # tariffs in the sell sensor
     provider = _eds_combined(plain, {**plain, "tariffs": broken})
     assert provider.get_sell_prices() == {} and len(provider.get_buy_prices()) == 24
-    # a raw sell sensor takes the selling costs from the buy sensor's tariffs
+    # a raw sell sensor takes the selling costs from the buy sensor's tariffs; the buy sensor's own broken tariffs are not completed
+    # (the additional tariffs are not all there), so its prices are left out too
     provider = _eds_combined({**plain, "tariffs": broken}, plain)
-    assert provider.get_sell_prices() == {} and len(provider.get_buy_prices()) == 24
+    assert provider.get_sell_prices() == {} and provider.get_buy_prices() == {}
 
 
 @pytest.mark.parametrize("bad", NOT_FINITE, ids=NOT_FINITE_IDS)

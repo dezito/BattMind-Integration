@@ -143,8 +143,8 @@ class CoordinatorEvents:
         )
 
     def _prices_usable(self) -> bool:
-        """The trigger's test (PriceChangeTrigger's usable): every price entity that gave prices at the last stored read has a state,
-        no selected tariff is unknown, and no tariff went missing. Asked when the check fires and again once it holds the job lock."""
+        """The trigger's test (PriceChangeTrigger's usable): every price entity that gave prices at the last stored read has a state
+        and no selected tariff is unknown. Asked when the check fires and again once it holds the job lock."""
         provider = self.price_provider
         return provider is not None and provider.usable(self.hass.states.get)
 

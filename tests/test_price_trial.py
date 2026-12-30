@@ -1,7 +1,6 @@
 """Pieces of the price change check that run without the coordinator: a trial's interval warnings are not recorded (and so not lost
-for the live provider), and a tariff that the sell prices were read from, once it has gone missing or broken, makes the providers
-unusable for the trigger (Energi Data Service would otherwise read zero tariffs). The copy of the provider and the real
-coordinator are in test_price_trigger_loaded.py."""
+for the live provider), and a tariff that went missing from Energi Data Service does not block the trigger (the read completes its
+prices, see test_eds_tariff_fallback.py). The copy of the provider and the real coordinator are in test_price_trigger_loaded.py."""
 from __future__ import annotations
 
 import datetime
@@ -62,44 +61,30 @@ def test_an_interval_warning_of_a_trial_is_neither_logged_nor_recorded_for_the_l
     intervals._WARNED_INTERVALS.discard(7.0)
 
 
-def test_energi_data_service_tariffs_that_were_there_and_are_gone_make_the_prices_unusable() -> None:
+def test_energi_data_service_tariffs_that_go_missing_do_not_block_the_trigger_the_read_completes_or_drops_its_prices() -> None:
+    """A tariff that went missing is no reason to refuse a check: the read completes the prices from the last complete read, or
+    leaves them out (the judge then stores nothing that loses an hour). Their tests are in test_eds_tariff_fallback.py."""
     provider, states = _eds_with_sell({"tariffs": _tariffs()})
     assert provider.usable(states.get)
-    states[EDS_SELL] = _state(attributes={})  # the attribute has disappeared
-    assert provider.tariffs_lost(states.get)
-    assert not provider.usable(states.get)
+    states[EDS_SELL] = _state(attributes={})  # the attribute has disappeared: not in use, as before
+    assert provider.usable(states.get)
+    states[EDS_SELL] = _state(attributes={"tariffs": {"additional_tariffs": {}, "tariffs": {}}})  # incomplete: lost
+    assert provider.usable(states.get)
     states[EDS_SELL] = _state(attributes={"tariffs": _tariffs()})  # it is back
     assert provider.usable(states.get)
 
 
-def test_energi_data_service_malformed_tariffs_make_the_prices_unusable() -> None:
+def test_energi_data_service_malformed_tariffs_do_not_block_the_trigger() -> None:
     provider, states = _eds_with_sell({"tariffs": _tariffs()})
     broken = _tariffs()
     del broken["tariffs"]["13"]  # one hour of the grid tariff is missing
     states[EDS_SELL] = _state(attributes={"tariffs": broken})
-    assert not provider.usable(states.get)
-
-
-def test_tariffs_that_were_never_there_do_not_make_the_prices_unusable() -> None:
-    provider, states = _eds_with_sell({})
-    states[EDS_SELL] = _state(attributes={})
-    assert not provider.tariffs_lost(states.get)
     assert provider.usable(states.get)
 
 
-def test_an_unavailable_sensor_with_restored_attributes_is_not_a_vanished_tariff() -> None:
-    """Home Assistant writes unavailable with restored: True when an integration unloads and at startup: its attributes are the
-    restored ones. The sensor is unavailable, so usable() says no; tariffs_lost() does not read the restored attributes as lost."""
-    provider, states = _eds_with_sell({"tariffs": _tariffs()})
-    states[EDS_SELL] = _state("unavailable", {"restored": True})
-    assert not provider.tariffs_lost(states.get)
-    assert not provider.usable(states.get)
-    states[EDS_SELL] = _state(attributes={"tariffs": _tariffs()})  # the recovery: the tariffs are there again
-
-
-def test_a_raw_sell_sensor_takes_its_tariffs_from_the_buy_sensor_and_those_going_missing_make_the_prices_unusable() -> None:
-    """A sell sensor without tariffs gets its net and system tariff from the buy sensor (get_sell_costs): when the buy sensor loses
-    them, the sell prices would be made without them."""
+def test_a_raw_sell_sensor_takes_its_costs_from_the_buy_sensor_and_its_loss_does_not_block_the_trigger() -> None:
+    """A sell sensor without tariffs gets its net and system tariff from the buy sensor (get_sell_costs): when the buy sensor
+    loses them, the sell prices are made from the costs it last knew, or left out."""
     config = build_config({**default_options(), EDS_BUY_KEY: EDS_BUY, EDS_SELL_KEY: EDS_SELL})
     provider = create_price_provider(config)
     states = {
@@ -109,19 +94,27 @@ def test_a_raw_sell_sensor_takes_its_tariffs_from_the_buy_sensor_and_those_going
     }
     provider.update_prices(provider.snapshot(states.get), NOW)
     assert provider.usable(states.get)
-    states[EDS_BUY] = _state(attributes={"raw_today": price_rows(NOW.date(), 1.0), "raw_tomorrow": [], "unit_of_measurement": "DKK/kWh"})
-    assert provider.tariffs_lost(states.get)
-    assert not provider.usable(states.get)
+    states[EDS_BUY] = _state(attributes={"raw_today": price_rows(NOW.date(), 1.0), "raw_tomorrow": [], "unit_of_measurement": "DKK/kWh",
+                                         "tariffs": {"additional_tariffs": {}, "tariffs": {}}})
+    assert provider.usable(states.get)
 
 
 def test_a_sell_sensor_without_a_state_at_the_last_read_has_no_vanished_tariffs_to_compare() -> None:
-    """The stored read had no state for the sell sensor: its tariffs were never read, so none can be lost (and nothing raises)."""
+    """The stored read had no state for the sell sensor: nothing is compared, and nothing raises."""
     provider, states = _eds_with_sell({"tariffs": _tariffs()})
     for sub in provider.providers:  # the stored read of the provider had no state for the sell sensor
         sub.attributes.pop(EDS_SELL, None)
     states[EDS_SELL] = _state(attributes={"tariffs": _tariffs()})
-    assert provider.tariffs_lost(states.get) is False
     assert provider.usable(states.get)
+
+
+def test_an_unavailable_sensor_with_restored_attributes_still_makes_the_trigger_wait() -> None:
+    """Home Assistant writes unavailable with restored: True when an integration unloads and at startup: the sensor is unavailable,
+    so usable() says no (the restored attributes do not count)."""
+    provider, states = _eds_with_sell({"tariffs": _tariffs()})
+    states[EDS_SELL] = _state("unavailable", {"restored": True})
+    assert not provider.usable(states.get)
+    states[EDS_SELL] = _state(attributes={"tariffs": _tariffs()})  # the recovery: the tariffs are there again
     assert provider.usable(states.get)
 
 

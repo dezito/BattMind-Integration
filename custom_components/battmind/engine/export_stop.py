@@ -56,7 +56,9 @@ class ExportStop:
         price = prices.get(start) if prices else None
         if price is None:
             return start, end, None, False
-        return start, end, price, str(provider.price_source(start, sell_prices=True)).endswith(":real")
+        # a completed price of the current hour ("<provider>:corrected", its tariffs from the last complete read) is a price BattMind
+        # has for it, as the spot price is known. A forecast is still no price to stop on.
+        return start, end, price, str(provider.price_source(start, sell_prices=True)).endswith((":real", ":corrected"))
 
     def _publish_export_stop(self) -> None:
         key = EXPORT_STOP_KEY

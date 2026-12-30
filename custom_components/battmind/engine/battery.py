@@ -8,6 +8,7 @@ import math
 from ..utils.capacity import capacity_summary, used_capacity
 from ..utils.efficiency import EfficiencyCurve, efficiency_at_power, learned_efficiency_curve, parse_efficiency_curve
 from ..utils.helpers import float_or_none
+from ..utils.level_guard import LEVEL_HOLD_SECONDS, LevelLimits, LevelState, live_level
 from ..utils.discharge_taper import DischargeCaps, discharge_caps, discharge_energy_kwh
 from ..utils.standby import clean_standby, standby_power
 from ..utils.taper import TaperCaps, charge_energy_kwh, taper_caps
@@ -24,16 +25,55 @@ LOSS_MEASURE_MIN_CYCLES = 6
 class Battery:
     """Battery level, charging loss and efficiency."""
 
+    def level_limits(self) -> LevelLimits:
+        """The battery size and the largest charge or discharge power the battery level can change by (utils/level_guard.py)."""
+        solar = self.config.get("solar") or {}
+        size = float_or_none(solar.get("powerwall_battery_size")) or 0.0
+        power = max(abs(getattr(self, "max_kwh_charging", 0.0) or 0.0), abs(getattr(self, "max_kwh_discharging", 0.0) or 0.0))
+        return LevelLimits(size, power)
+
     def get_battery_level_or_none(self, stale_ok: bool = True) -> float | None:
-        """The battery level from a real sample (the sensor, or with stale_ok its last number if it was lost less than
-        BATTERY_LEVEL_MAX_AGE ago), None when there is none: never the fail-safe level of get_battery_level()."""
+        """The battery level from a real sample (the sensor, or with stale_ok its last believed level if it was lost less
+        than BATTERY_LEVEL_MAX_AGE ago), None when there is none: never the fail-safe level of get_battery_level().
+
+        A reading the battery cannot have reached is not believed (utils/level_guard.py): while it is held the believed
+        level is returned with stale_ok and None without it, as for a lost sensor. Readings outside -2..102 % are no level."""
         entity_id = self.config["home"]["entity_ids"]["powerwall_battery_level_entity_id"]
         value = float_or_none(self.entity_state(entity_id))
         if value is not None and not math.isfinite(value):
             value = None  # "nan" and "inf" are not a battery level: handled like an unavailable sensor
-        if value is None and stale_ok and self._wc is not None:
-            value = self._wc.last_numeric(entity_id, self.now() - BATTERY_LEVEL_MAX_AGE)
-        return value
+        limits = self.level_limits()
+        if value is not None:
+            level, held, lost_ts = self._judged_level(entity_id, value, limits)
+            if held:
+                if not stale_ok:
+                    return None
+                # the believed level was lost longer ago than a sale may rest on: no number (the fail-safe), not the old level
+                if lost_ts is not None and self._wc._ts(self.now()) - lost_ts > BATTERY_LEVEL_MAX_AGE.total_seconds():
+                    return None
+                return level
+            if level is not None:
+                return level
+        if stale_ok and self._wc is not None:
+            return self._wc.last_numeric(entity_id, self.now() - BATTERY_LEVEL_MAX_AGE, limits)
+        return None
+
+    def _judged_level(self, entity_id: str, value: float, limits: LevelLimits) -> tuple[float | None, bool, float | None]:
+        """(level, held, the time the believed level was lost) for the sensor's reading now, judged after its history; cached
+        per job and reading."""
+        now_ts = self._wc._ts(self.now()) if self._wc is not None else 0.0
+        key = ("battery_level", value, now_ts)
+        if key not in self._job_cache:
+            state = self._wc.level_scan(entity_id, limits)[1] if self._wc is not None else LevelState()
+            level, held, lost_ts = live_level(state, value, now_ts, limits)
+            if held:
+                _LOGGER.warning(
+                    "Battery level %s reads %s %%, which the battery cannot have reached: it is not believed, the last believed "
+                    "level, %s %%, is used until the reading has been shown for %d minutes",
+                    entity_id, value, level, int(LEVEL_HOLD_SECONDS // 60),
+                )
+            self._job_cache[key] = (level, held, lost_ts)
+        return self._job_cache[key]
 
     def get_battery_level(self) -> float:
         value = self.get_battery_level_or_none()

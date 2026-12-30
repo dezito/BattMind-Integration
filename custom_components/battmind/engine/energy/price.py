@@ -26,6 +26,25 @@ class EnergyPrice:
                     db.setdefault(name, {}).setdefault(hour, {}).setdefault(dow, [])
         for name in ("max", "mean", "min"):
             db.setdefault(name, [])
+        # the tariffs of the last complete Energi Data Service read (a damaged entry gives none): a read without tariffs is completed with them
+        provider = getattr(self, "price_provider", None)
+        if provider is not None:
+            provider.load_tariff_memory(db.get("tariffs"))
+            provider.load_kept_prices(db.get("kept_prices"))
+
+    def keep_tariff_memory(self) -> None:
+        """The tariffs of the last complete Energi Data Service read, in the price database under "tariffs" (kept over a restart)."""
+        provider = getattr(self, "price_provider", None)
+        if provider is None or "history" not in self.kwh_avg_prices_db:
+            return  # an empty database is set up first (append_kwh_prices); the next read is kept
+        memory = provider.tariff_memory_for_store()
+        if memory is not None and self.kwh_avg_prices_db.get("tariffs") != memory:
+            self.kwh_avg_prices_db["tariffs"] = memory
+            self.mark_dirty("kwh_avg_prices")
+        kept = provider.kept_prices_for_store()
+        if kept and self.kwh_avg_prices_db.get("kept_prices") != kept:
+            self.kwh_avg_prices_db["kept_prices"] = kept
+            self.mark_dirty("kwh_avg_prices")
 
     def append_kwh_prices(self) -> None:
         """Store today's prices once a day (needs at least 23 hours)."""
