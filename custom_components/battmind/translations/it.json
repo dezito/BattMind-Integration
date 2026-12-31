@@ -732,7 +732,8 @@
           "menu_solar": "Pannelli solari, meteo e avviso di tempesta",
           "menu_advanced": "Pianificazione e archiviazione dati",
           "menu_notifications": "Notifiche push",
-          "backup": "Backup (esporta / importa)"
+          "backup": "Backup (esporta / importa)",
+          "import_history": "Importa cronologia da CSV"
         }
       },
       "price_provider": {
@@ -1310,6 +1311,17 @@
         "data_description": {
           "restore_configuration": "Usa anche le entità e le opzioni del backup. Non attivarlo quando il backup viene da un altro Home Assistant."
         }
+      },
+      "import_history": {
+        "title": "Importa cronologia da CSV",
+        "description": "Metti il file CSV nella cartella **{folder}** della cartella di configurazione e sceglilo qui. Prima viene controllato, e non viene scritto nulla finché non hai visto il risultato.\n\nA **{prefix}** vengono aggiunti solo i giorni senza cronologia. Le colonne necessarie sono descritte nella documentazione, in *History as CSV*.",
+        "data": {
+          "file": "File"
+        }
+      },
+      "import_history_confirm": {
+        "title": "Importare la cronologia?",
+        "description": "{report}\n\nNon è ancora stato scritto nulla. All’invio viene salvato un backup e le righe vengono aggiunte."
       }
     },
     "error": {
@@ -1362,7 +1374,10 @@
     "abort": {
       "backup_exported": "Il backup è stato salvato come **{file}**.",
       "backup_imported": "**{file}** è stato importato, l’integrazione è stata ricaricata.",
-      "backup_failed": "L’importazione non è riuscita: {error}"
+      "backup_failed": "L’importazione non è riuscita: {error}",
+      "history_no_files": "Non c’è nessun file CSV nella cartella **{folder}** della cartella di configurazione. Mettici il file e riprova.",
+      "history_failed": "Non è stato importato nulla: {error}",
+      "history_report": "{report}"
     }
   },
   "selector": {
@@ -1752,6 +1767,38 @@
         "restore_configuration": {
           "name": "Ripristina configurazione",
           "description": "Sostituisci anche la configurazione (entità e opzioni) con il backup."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Esporta cronologia come CSV",
+      "description": "Salva la cronologia di ricarica e l’economia giornaliera come file CSV per un foglio di calcolo nella cartella di configurazione (battmind_history) e mostra una notifica con un link per il download.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Voce di configurazione",
+          "description": "Esporta solo questa voce (predefinito: tutte)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Importa cronologia da CSV",
+      "description": "Aggiunge alla cronologia di ricarica le ore di un file CSV in battmind_history. Vengono aggiunti solo i giorni senza cronologia, e prima viene salvato un backup. Il piano e il prezzo dell’energia nella batteria non cambiano.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Voce di configurazione",
+          "description": "La voce a cui aggiungere la cronologia."
+        },
+        "file": {
+          "name": "File CSV",
+          "description": "Nome del file in battmind_history."
+        },
+        "dry_run": {
+          "name": "Prova",
+          "description": "Controlla solo il file e indica che cosa verrebbe importato. Disattiva per importarlo."
+        },
+        "file_hash": {
+          "name": "Hash del file controllato",
+          "description": "Facoltativo. Il file_hash della risposta della prova. L’importazione si ferma se il file è stato modificato dopo il controllo."
         }
       }
     }
@@ -2158,6 +2205,9 @@
       "export_debug": {
         "name": "Esporta info di debug"
       },
+      "export_history": {
+        "name": "Esporta cronologia come CSV"
+      },
       "reset_what_if_settings": {
         "name": "What-if – Ripristina l’attuale"
       },
@@ -2378,6 +2428,42 @@
     },
     "backup_unsupported_format": {
       "message": "Questa versione di BattMind non riesce a leggere il formato del backup {name} ({format}). Aggiorna BattMind prima di importarlo"
+    },
+    "history_not_ready": {
+      "message": "BattMind non ha ancora finito di avviarsi. Riprova tra poco."
+    },
+    "history_empty": {
+      "message": "Non c’è ancora una cronologia da esportare."
+    },
+    "history_write_failed": {
+      "message": "Impossibile scrivere la cronologia in {folder}: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Nome di file CSV non valido: {name}"
+    },
+    "history_file_not_found": {
+      "message": "Il file {path} non è stato trovato"
+    },
+    "history_unreadable": {
+      "message": "Impossibile leggere {name}: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} supera i {limit} MB. Dividilo in più file."
+    },
+    "history_import_wrong": {
+      "message": "Non è stato importato nulla da {file}. Errori: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "Non è stato importato nulla, perché non è stato possibile salvare il backup: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} è stato modificato dopo il controllo. Esegui di nuovo l’importazione come prova, guarda il risultato e usa il nuovo file_hash."
+    },
+    "history_not_stored": {
+      "message": "Non è stato possibile salvare la cronologia importata, quindi l’importazione è stata annullata e nulla è cambiato. Il registro di Home Assistant indica il motivo."
+    },
+    "history_reloading": {
+      "message": "BattMind viene ricaricato. Non è stato importato né esportato nulla. Riprova tra un momento."
     },
     "entry_not_loaded": {
       "message": "La voce di configurazione {entry_id} di BattMind non è caricata"

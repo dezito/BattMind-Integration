@@ -35,6 +35,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── diagnostics.py                   Engine debug information
 │   ├── energy/                          Price, solar, forecast, and energy inputs
 │   ├── history/                         Recorder queries and stored history
+│   │   └── imported.py                  The hours imported from a CSV file: kept in `analysis_db["imported_history"]`, never in `charging_history_db` (only the history table and the export read them, so the battery price, the analysis and the plan can't), and the rows of the CSV export
 │   ├── analysis/                        Results, recording, and published analysis
 │   │   ├── plan_check.py                Plan vs reality: observation only, stored in `analysis_db["plan_check"]`
 │   │   ├── reasons.py                   The Reason column of the hindsight score: the dearest hours and what happened,
@@ -58,6 +59,8 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   └── chart_rows.py                    The prices of the plan per price period for the price chart of every provider (the same file in both repositories)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
 │   ├── health_checks.py                 HealthWatcher: the health repairs of an entry (sensors, units, value scale, prices, plan, frozen consumption)
+│   ├── downloads.py                     The signed link and the view that serves an exported file (debug export, history as CSV). `admin_only` is for a file that is not anonymised. The same file as in Cable Juice Planner, apart from its first line
+│   ├── history_files.py                 The history as CSV: the export files in `battmind_history/` and their notification; the import (dry run, backup, report; stored and read back, or taken back, in `coordinator/history_import.py`) for the service and the options flow; `history_lock()`: one export or import per entry, which the unload and the removal wait for, with a limit (`async_close_history()` in `coordinator/history_import.py`)
 │   ├── export_watch.py                  Pure: the timing of `export_stop_not_working` (raise after 15 minutes above the limit, clear after 15 minutes at or below it with the stop on; a stop off up to 3 minutes keeps the timing)
 │   ├── frontend.py                      The dashboard cards: served from a static path, one extra module URL for all entries (hash in the URL), removed with the last entry
 │   ├── value_checks.py                  Pure checks of sensor values in the wrong scale (shared with Cable Juice Planner)
@@ -68,6 +71,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with Cable Juice Planner)
 │   ├── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
 │   ├── consumption_history.py           The rows of an hour's consumption history the forecast reads: the same weekday's from 4 of them, else every day's (`weekday_rows()`; byte-identical with Cable Juice Planner, test `tests/test_consumption_history.py` too)
+│   ├── history_csv.py                   Pure: the columns of the history CSV files, how they are written per language, and the strict reading of a file (`parse_history()`: every problem with its line); the format for users is `docs/history-csv.md`, whose examples are tested
 │   ├── forecast_metrics.py              The consumption forecast measures (error, RMSE, the naive baselines, skill) and the pure-forecast backtest (`backtest()`), stdlib only: the same file in both repositories (`tests/test_forecast_metrics.py`)
 │   ├── standby.py                       The standby use of the battery system, measured at rest at the minimum level with a draw on the power sensor (`analysis_db["standby"]`, always; shown on the analysis page; the plan takes it from the battery only with the switch `standby_drain_in_plan`: `engine/battery.py` `standby_in_plan()`, `OptimizerConfig.standby_drain`, `charging_flow.py`)
 │   ├── grid_limit.py                    The main fuse limit's pure rules: phase readings, room per phase, cut at once, raise slowly, minimum hold (`next_limit()`); several batteries together, split by charge power (`allocate()`); what the batteries' and the cars' own sensors show before the meter (`_risen()`, `cars_unshown()`, and `share_unshown()` by the cars' share, alone with an older Cable Juice Planner or a car whose draw is not known)
@@ -119,6 +123,7 @@ tests/                                   Pytest suite
 ├── test_restart_gaps.py / test_action_recorder.py  Its other cases: data that can't be collected, no store, a stop of the automation test
 ├── test_config_flow.py / test_init.py           Setup and lifecycle
 ├── test_backup.py / test_debug_export.py        Persistence and export
+├── test_history_csv.py / test_history_files.py  History as CSV: the format, the reading and the engine (what an import must not change; the examples of the docs page); the service, button, download, options flow, backup and failures
 ├── test_dashboard.py / test_blueprint_*.py       Dashboard and blueprint behavior
 ├── test_frontend_cards.py               The dashboard cards: one URL for all entries, the file served, the card file's regions, element names and text tables per language
 ├── test_frontend_js.py                  Runs the JavaScript tests in `tests/frontend/` with Node (skipped without Node; `CARDS_JS_RUNTIME`)

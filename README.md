@@ -232,6 +232,7 @@ A backup is one JSON file in `/config/battmind_backups/` with the databases, the
 - **Import into a new instance**: when you create a new one, the setup offers to restore one of the backups. The configuration is pre-filled, and databases and settings are restored on first start.
 - **Import into an existing instance** under **Configure → Backup** or with `battmind.import_data` (`file: battmind_20261024_120000.json`). Databases and settings are replaced (the switch *Holiday mode* stays as it is), and the integration is reloaded. The current data is first saved as `…_before_import.json`, so an import can be undone. With `restore_configuration` the configuration is also taken over. Leave it off when the backup comes from another Home Assistant.
 - **Backups from a newer version:** a backup in a format your BattMind can't read is not offered, and `import_data` refuses it without changing anything. Update BattMind first.
+- **For a spreadsheet**: *Export history as CSV* saves the charging history and the daily economy as CSV files, and hours from such a file, or from another system, can be added to the history. See [History as CSV](docs/history-csv.md).
 
 ---
 
@@ -268,7 +269,7 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
    BattMind's entities.
 3. **HACS** → BattMind → ⋮ → **Remove**, then restart Home Assistant.
 4. Optional: delete what is left in the config folder: `battmind_backups/`, `battmind_debug/`,
-   `blueprints/automation/battmind/` and `battmind_<prefix>.log`.
+   `battmind_history/`, `blueprints/automation/battmind/` and `battmind_<prefix>.log`.
 
 ---
 

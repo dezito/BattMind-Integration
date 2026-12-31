@@ -63,6 +63,8 @@
       url: "/emojis.html"
     - title: "Recipes"
       url: "/cookbook.html"
+    - title: "History as CSV"
+      url: "/history-csv.html"
     - title: "Switching from the PyScript version"
       url: "/migration.html"
     - title: "FAQ and troubleshooting"

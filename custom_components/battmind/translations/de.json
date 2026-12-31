@@ -1255,6 +1255,7 @@
       "init": {
         "menu_options": {
           "backup": "Backup (Export / Import)",
+          "import_history": "Verlauf aus CSV importieren",
           "menu_advanced": "Planung und Datenspeicherung",
           "menu_notifications": "Push-Benachrichtigungen",
           "menu_battery": "Hausakku",
@@ -1277,6 +1278,17 @@
         "data_description": {
           "restore_configuration": "Auch die Entitäten und Optionen des Backups verwenden. Ausgeschaltet lassen, wenn das Backup von einem anderen Home Assistant stammt."
         }
+      },
+      "import_history": {
+        "title": "Verlauf aus CSV importieren",
+        "description": "Lege die CSV-Datei in den Ordner **{folder}** im Config-Ordner und wähle sie hier aus. Sie wird zuerst geprüft, und es wird nichts geschrieben, bevor du das Ergebnis gesehen hast.\n\nNur Tage ohne Verlauf werden zu **{prefix}** hinzugefügt. Welche Spalten die Datei braucht, steht in der Dokumentation unter *History as CSV*.",
+        "data": {
+          "file": "Datei"
+        }
+      },
+      "import_history_confirm": {
+        "title": "Verlauf importieren?",
+        "description": "{report}\n\nEs wurde noch nichts geschrieben. Beim Absenden wird ein Backup gespeichert, und die Zeilen werden hinzugefügt."
       },
       "general": {
         "data": {
@@ -1315,7 +1327,10 @@
     "abort": {
       "backup_exported": "Das Backup wurde als **{file}** gespeichert.",
       "backup_imported": "**{file}** wurde importiert, die Integration wurde neu geladen.",
-      "backup_failed": "Der Import ist fehlgeschlagen: {error}"
+      "backup_failed": "Der Import ist fehlgeschlagen: {error}",
+      "history_no_files": "Im Ordner **{folder}** im Config-Ordner ist keine CSV-Datei. Lege die Datei dort ab und versuche es erneut.",
+      "history_failed": "Es wurde nichts importiert: {error}",
+      "history_report": "{report}"
     },
     "error": {
       "name_required": "Gib einen Namen ein.",
@@ -1767,6 +1782,9 @@
       "export_debug": {
         "name": "Debug-Info exportieren"
       },
+      "export_history": {
+        "name": "Verlauf als CSV exportieren"
+      },
       "reset_what_if_settings": {
         "name": "What-if – Auf aktuelle zurücksetzen"
       },
@@ -1987,6 +2005,42 @@
     },
     "backup_unsupported_format": {
       "message": "Diese Version von BattMind kann das Format des Backups {name} nicht lesen ({format}). Aktualisiere BattMind, bevor du es importierst"
+    },
+    "history_not_ready": {
+      "message": "BattMind ist noch nicht fertig gestartet. Versuche es gleich noch einmal."
+    },
+    "history_empty": {
+      "message": "Es gibt noch keinen Verlauf zum Exportieren."
+    },
+    "history_write_failed": {
+      "message": "Der Verlauf konnte nicht nach {folder} geschrieben werden: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Ungültiger Name einer CSV-Datei: {name}"
+    },
+    "history_file_not_found": {
+      "message": "Die Datei {path} wurde nicht gefunden"
+    },
+    "history_unreadable": {
+      "message": "{name} konnte nicht gelesen werden: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} ist größer als {limit} MB. Teile sie in mehrere Dateien auf."
+    },
+    "history_import_wrong": {
+      "message": "Aus {file} wurde nichts importiert. Fehler: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "Es wurde nichts importiert, weil das Backup nicht gespeichert werden konnte: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} wurde nach der Prüfung geändert. Starte den Import noch einmal als Probelauf, sieh dir das Ergebnis an und verwende den neuen file_hash."
+    },
+    "history_not_stored": {
+      "message": "Der importierte Verlauf konnte nicht gespeichert werden. Der Import wurde deshalb rückgängig gemacht, und nichts wurde geändert. Das Protokoll von Home Assistant nennt den Grund."
+    },
+    "history_reloading": {
+      "message": "BattMind wird neu geladen. Es wurde nichts importiert oder exportiert. Versuche es gleich noch einmal."
     },
     "entry_not_loaded": {
       "message": "Der BattMind-Konfigurationseintrag {entry_id} ist nicht geladen"
@@ -2278,6 +2332,38 @@
         "restore_configuration": {
           "name": "Konfiguration wiederherstellen",
           "description": "Auch die Konfiguration (Entitäten und Optionen) durch das Backup ersetzen."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Verlauf als CSV exportieren",
+      "description": "Speichert den Ladeverlauf und die täglichen Kosten als CSV-Dateien für eine Tabellenkalkulation im Config-Ordner (battmind_history) und zeigt eine Benachrichtigung mit Download-Link.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "Nur diesen Eintrag exportieren (Standard: alle)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Verlauf aus CSV importieren",
+      "description": "Fügt Stunden aus einer CSV-Datei in battmind_history zum Ladeverlauf hinzu. Nur Tage ohne Verlauf werden hinzugefügt, und vorher wird ein Backup gespeichert. Der Plan und der Preis der Energie in der Batterie ändern sich nicht.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "Der Eintrag, zu dem der Verlauf hinzugefügt wird."
+        },
+        "file": {
+          "name": "CSV-Datei",
+          "description": "Dateiname in battmind_history."
+        },
+        "dry_run": {
+          "name": "Probelauf",
+          "description": "Die Datei nur prüfen und melden, was importiert würde. Ausschalten, um sie zu importieren."
+        },
+        "file_hash": {
+          "name": "Hash der geprüften Datei",
+          "description": "Optional. Der file_hash aus der Antwort des Probelaufs. Der Import bricht dann ab, wenn die Datei nach der Prüfung geändert wurde."
         }
       }
     },

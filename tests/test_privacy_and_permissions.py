@@ -14,8 +14,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.battmind.const import DOMAIN
 from custom_components.battmind.management.backup import BACKUP_DIR
 from custom_components.battmind.management.debug_export import DEBUG_DIR, REDACTED, Redactor
+from custom_components.battmind.management.history_files import HISTORY_DIR
 
 from .conftest import MOCK_OPTIONS, PREFIX, async_unload_and_join, set_source_states
+from .test_history_files import SMALL, days_ago, put, seed
 
 
 def _redactor() -> Redactor:
@@ -86,8 +88,8 @@ def test_location_keys_are_removed() -> None:
     assert _redactor().value({**hidden, **kept}) == {**dict.fromkeys(hidden, REDACTED), **kept}
 
 
-ADMIN_SERVICES = ("export_data", "export_debug", "debug_info", "recalc_charging_history_today")
-EXPORT_BUTTONS = ("export_data", "export_debug")
+ADMIN_SERVICES = ("export_data", "export_debug", "export_history", "debug_info", "recalc_charging_history_today")
+EXPORT_BUTTONS = ("export_data", "export_debug", "export_history")
 
 
 @pytest.fixture
@@ -97,7 +99,7 @@ def config_dir(hass: HomeAssistant, tmp_path: Path) -> Path:
 
 
 def _files(config_dir: Path) -> list[Path]:
-    return [path for folder in (BACKUP_DIR, DEBUG_DIR) if (config_dir / folder).is_dir() for path in (config_dir / folder).iterdir() if path.is_file()]
+    return [path for folder in (BACKUP_DIR, DEBUG_DIR, HISTORY_DIR) if (config_dir / folder).is_dir() for path in (config_dir / folder).iterdir() if path.is_file()]
 
 
 async def _user(hass: HomeAssistant) -> Context:
@@ -111,6 +113,7 @@ async def _user(hass: HomeAssistant) -> Context:
 @pytest.mark.parametrize("service", ADMIN_SERVICES)
 async def test_the_services_need_an_administrator(
         hass: HomeAssistant, config_dir: Path, loaded_entry, hass_admin_user, service: str) -> None:
+    seed(loaded_entry)  # (without a history export_history has nothing to write)
     before = _files(config_dir)
     with pytest.raises(Unauthorized):
         await hass.services.async_call(DOMAIN, service, {}, blocking=True, context=await _user(hass))
@@ -119,16 +122,29 @@ async def test_the_services_need_an_administrator(
 
 async def test_an_administrator_and_an_automation_get_the_exports(
         hass: HomeAssistant, config_dir: Path, loaded_entry, hass_admin_user) -> None:
+    seed(loaded_entry)
     for context in (Context(user_id=hass_admin_user.id), Context()):  # (an automation has no user)
-        for service, key in (("export_data", "files"), ("export_debug", "files"), ("debug_info", "debug_info")):
+        for service, key in (("export_data", "files"), ("export_debug", "files"), ("export_history", "files"), ("debug_info", "debug_info")):
             response = await hass.services.async_call(DOMAIN, service, {}, blocking=True, return_response=True, context=context)
             assert response[key][PREFIX]
+
+
+async def test_the_import_of_a_history_needs_an_administrator(
+        hass: HomeAssistant, config_dir: Path, loaded_entry, hass_admin_user) -> None:
+    file = put(config_dir, "my_history.csv", SMALL.format(day=days_ago(10)))
+    data = {"config_entry_id": loaded_entry.entry_id, "file": file, "dry_run": False}
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(DOMAIN, "import_history", data, blocking=True, context=await _user(hass))
+    assert loaded_entry.runtime_data.engine.imported_history() == {}
+    await hass.services.async_call(DOMAIN, "import_history", data, blocking=True, context=Context(user_id=hass_admin_user.id))
+    assert len(loaded_entry.runtime_data.engine.imported_history()) == 2
 
 
 @pytest.mark.parametrize("button", EXPORT_BUTTONS)
 async def test_the_export_buttons_need_an_administrator(
         hass: HomeAssistant, config_dir: Path, loaded_entry, hass_admin_user, button: str) -> None:
     """button.press is not admin checked by Home Assistant: without a check of their own the buttons get around the services."""
+    seed(loaded_entry)
     entity = {"entity_id": f"button.{PREFIX}_{button}"}
     before = _files(config_dir)
     with pytest.raises(Unauthorized):

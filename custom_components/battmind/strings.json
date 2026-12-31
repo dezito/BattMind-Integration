@@ -732,7 +732,8 @@
           "menu_solar": "Solar panels, weather and storm warning",
           "menu_advanced": "Planning and data storage",
           "menu_notifications": "Push notifications",
-          "backup": "Backup (export / import)"
+          "backup": "Backup (export / import)",
+          "import_history": "Import history from CSV"
         }
       },
       "price_provider": {
@@ -1310,6 +1311,17 @@
         "data_description": {
           "restore_configuration": "Use the entities and options of the backup as well. Leave off when the backup comes from another Home Assistant."
         }
+      },
+      "import_history": {
+        "title": "Import history from CSV",
+        "description": "Put the CSV file in the folder **{folder}** in the config folder and choose it here. It is checked first, and nothing is written before you have seen the result.\n\nOnly days without a history are added to **{prefix}**. The columns the file needs are described in the documentation, under *History as CSV*.",
+        "data": {
+          "file": "File"
+        }
+      },
+      "import_history_confirm": {
+        "title": "Import the history?",
+        "description": "{report}\n\nNothing has been written yet. When you submit, a backup is saved and the rows are added."
       }
     },
     "error": {
@@ -1362,7 +1374,10 @@
     "abort": {
       "backup_exported": "The backup was saved as **{file}**.",
       "backup_imported": "**{file}** was imported, the integration has been reloaded.",
-      "backup_failed": "The import failed: {error}"
+      "backup_failed": "The import failed: {error}",
+      "history_no_files": "There is no CSV file in the folder **{folder}** in the config folder. Put the file there and try again.",
+      "history_failed": "Nothing was imported: {error}",
+      "history_report": "{report}"
     }
   },
   "selector": {
@@ -1602,6 +1617,38 @@
         "restore_configuration": {
           "name": "Restore configuration",
           "description": "Also replace the configuration (entities and options) with the backup."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Export history as CSV",
+      "description": "Saves the charging history and the daily economy as CSV files for a spreadsheet in the config folder (battmind_history) and shows a notification with a download link.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Config entry",
+          "description": "Only export this entry (default: all)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Import history from CSV",
+      "description": "Adds hours from a CSV file in battmind_history to the charging history. Only days without a history are added, and a backup is saved first. The plan and the price of the energy in the battery are not changed.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Config entry",
+          "description": "The entry to add the history to."
+        },
+        "file": {
+          "name": "CSV file",
+          "description": "File name in battmind_history."
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Only check the file and tell what would be imported. Turn off to import it."
+        },
+        "file_hash": {
+          "name": "Hash of the checked file",
+          "description": "Optional. The file_hash from the response of the dry run. The import then stops if the file was changed after the check."
         }
       }
     }
@@ -2008,6 +2055,9 @@
       "export_debug": {
         "name": "Export debug info"
       },
+      "export_history": {
+        "name": "Export history as CSV"
+      },
       "reset_what_if_settings": {
         "name": "What-if – Reset to current"
       },
@@ -2228,6 +2278,42 @@
     },
     "backup_unsupported_format": {
       "message": "This version of BattMind can't read the format of backup {name} ({format}). Update BattMind before you import it"
+    },
+    "history_not_ready": {
+      "message": "BattMind has not finished starting. Try again in a moment."
+    },
+    "history_empty": {
+      "message": "There is no history to export yet."
+    },
+    "history_write_failed": {
+      "message": "The history could not be written to {folder}: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Invalid name of a CSV file: {name}"
+    },
+    "history_file_not_found": {
+      "message": "The file {path} was not found"
+    },
+    "history_unreadable": {
+      "message": "Could not read {name}: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} is larger than {limit} MB. Split it into several files."
+    },
+    "history_import_wrong": {
+      "message": "Nothing was imported from {file}. Errors: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "Nothing was imported, because the backup could not be saved: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} was changed after it was checked. Run the import again with the dry run, look at the result and use its new file_hash."
+    },
+    "history_not_stored": {
+      "message": "The imported history could not be saved, so the import was undone and nothing was changed. The log of Home Assistant says why."
+    },
+    "history_reloading": {
+      "message": "BattMind is being reloaded. Nothing was imported or exported. Try again in a moment."
     },
     "entry_not_loaded": {
       "message": "BattMind config entry {entry_id} is not loaded"

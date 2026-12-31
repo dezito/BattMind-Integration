@@ -225,6 +225,25 @@ class BattMindStorage:
                 self._snapshot_at[name] = made
         await store.async_save(encoded)
 
+    async def async_save_checked(self, name: str, encoded: dict, key: str) -> bool:
+        """async_save(), and whether key of the database is stored now: Home Assistant's Store only logs a file it could not write.
+        When it is not, what was stored before is put back, as far as the disk lets it."""
+        store = self._stores[name]
+        previous = await store.async_load()
+        try:
+            await self.async_save(name, encoded)
+            stored = await store.async_load()
+            if isinstance(stored, dict) and stored.get(key) == encoded.get(key):
+                return True
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not save the %s database", name)
+        if previous is not None:
+            try:
+                await store.async_save(previous)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.error("Could not put the %s database back: %s", name, err)
+        return False
+
     async def async_remove(self) -> None:
         for store in self._stores.values():
             await store.async_remove()

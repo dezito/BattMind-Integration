@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from functools import partial
 from logging.handlers import QueueHandler, QueueListener
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
@@ -53,6 +53,7 @@ from .holiday import CoordinatorHoliday
 from .lifecycle import CoordinatorLifecycle
 from .automation_test import CoordinatorAutomationTest
 from .battery_hold import CoordinatorBatteryHold
+from .history_import import CoordinatorHistoryImport
 from .what_if import CoordinatorWhatIf
 
 _LOGGER = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class BattMindCoordinator(
     CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorWhatIf, CoordinatorAutomationTest, CoordinatorExtraConsumption, CoordinatorHoliday,
-    CoordinatorBatteryHold,
+    CoordinatorBatteryHold, CoordinatorHistoryImport,
 ):
     """Owns the engine, the worker thread (and the what-if thread) and all scheduling for one config entry."""
 
@@ -77,6 +78,7 @@ class BattMindCoordinator(
         self._init_what_if()
         self._init_automation_test()
         self._init_battery_hold()
+        self._init_history_import()
 
         self.data: dict[str, Any] = {}
         self.attributes: dict[str, dict[str, Any]] = {}
@@ -354,10 +356,11 @@ class BattMindCoordinator(
 
     async def _async_run_job_locked(
         self, job_name: str, args: tuple, *, include_prices: bool, include_forecast: bool, publish: bool, job_kwargs: dict,
-        price_snapshot: dict | None = None,
+        price_snapshot: dict | None = None, before_publish: Callable[[JobResult, Snapshot], Awaitable[None]] | None = None,
     ) -> JobResult:
         """The body of async_run_job. The caller holds _job_lock. price_snapshot, when given, is the price data the job uses
-        instead of a new one (the price change check judges and stores one snapshot)."""
+        instead of a new one (the price change check judges and stores one snapshot). before_publish runs between the job and its
+        publishing; when it raises, nothing of the result is published or saved."""
         cancel_check = job_kwargs.get("cancel_check")
         if cancel_check:
             cancel_check()
@@ -378,15 +381,15 @@ class BattMindCoordinator(
         # plan works from the engine's cached prices, which are not these: nothing is noted then
         plan_prices = self._price_maps() if job_name == "charge_if_needed" and self._price_trigger is not None else None
         func = getattr(self.engine, job_name)
-        result: JobResult = await self.hass.loop.run_in_executor(
-            self._executor, partial(self.engine.run_job, snapshot, func, *args, **job_kwargs)
-        )
+        result = await self._async_in_worker(snapshot, func, *args, **job_kwargs)
         # the engine catches its own failures and reports them as calculation_ok False, so the error alone is not enough
         calculated = (result.attributes.get("powerwall_action") or {}).get("calculation_ok") is True
         if plan_prices is not None and plan_prices[0] and result.error is None and calculated:
             self._price_trigger.note_plan(plan_prices)
         if cancel_check:
             cancel_check()
+        if before_publish is not None:
+            await before_publish(result, snapshot)
         if publish:
             await self._async_publish(result, job_name)
             self.debug.record(job_name, args, snapshot, result, self.data.get("current_charging_rule"))
@@ -399,14 +402,16 @@ class BattMindCoordinator(
         _LOGGER.debug("Job %s ran in %s for %.3fs", job_name, result.worker_thread, result.duration)
         return result
 
+    async def _async_in_worker(self, snapshot: Snapshot, func: Callable, *args, **job_kwargs) -> JobResult:
+        """Run a job of the engine in the worker thread. The caller holds _job_lock."""
+        return await self.hass.loop.run_in_executor(self._executor, partial(self.engine.run_job, snapshot, func, *args, **job_kwargs))
+
     async def _async_run_without_data(self, job_name: str, *args) -> None:
         """Run and publish a job that must work when the data for a calculation can't be collected (_failure_snapshot).
         The caller holds _job_lock. It never raises: the caller's own error is the one that matters."""
         try:
             snapshot = self._failure_snapshot()
-            result: JobResult = await self.hass.loop.run_in_executor(
-                self._executor, partial(self.engine.run_job, snapshot, getattr(self.engine, job_name), *args)
-            )
+            result = await self._async_in_worker(snapshot, getattr(self.engine, job_name), *args)
             await self._async_publish(result, job_name)
             self.debug.record(job_name, tuple(str(arg) for arg in args), snapshot, result, self.data.get("current_charging_rule"))
         except Exception:  # noqa: BLE001

@@ -55,6 +55,7 @@ from ...utils.helpers import average, calculate_ema, calculate_trend
 from ..extra_consumption import DB_KEY as EXTRA_CONSUMPTION_KEY, clean_hours as clean_extra_consumption_hours
 from ..holiday import DB_KEY as HOLIDAY_KEY, clean_periods as clean_holiday_periods, open_watch as open_holiday_watch, store_periods as store_holiday_periods
 from ..export_stop import DB_KEY as EXPORT_STOP_KEY, clean_export_stop
+from ..history.imported import DB_KEY as IMPORTED_HISTORY_KEY, clean_imported_history
 from ...utils.standby import clean_standby
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 from .plan_check import PlanCheck
@@ -129,6 +130,9 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         # the hours with a stop (engine/export_stop.py); an old backup has none, or the count of a day's stops that is not kept any more
         if EXPORT_STOP_KEY in db:
             db[EXPORT_STOP_KEY] = clean_export_stop(db[EXPORT_STOP_KEY])
+        # the hours of the charging history imported from a file (engine/history/imported.py); an old backup has none
+        if IMPORTED_HISTORY_KEY in db:
+            db[IMPORTED_HISTORY_KEY] = clean_imported_history(db[IMPORTED_HISTORY_KEY])
         # the pure-forecast backtest (forecast_backtest_update()); an old backup has none, a malformed one is dropped
         if clean_forecast_backtest(db.get("forecast_backtest")) is None:
             db.pop("forecast_backtest", None)

@@ -398,6 +398,33 @@ import_data:
       selector:
         boolean:
 
+export_history:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: battmind
+
+import_history:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: battmind
+    file:
+      required: true
+      example: my_history.csv
+      selector:
+        text:
+    dry_run:
+      default: true
+      selector:
+        boolean:
+    file_hash:
+      selector:
+        text:
+
 hold_battery:
   fields:
     config_entry_id:

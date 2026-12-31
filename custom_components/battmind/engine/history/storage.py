@@ -27,6 +27,7 @@ class HistoryStorage:
         self.charging_history_combine_and_set()
 
     def save_charging_history(self) -> None:
+        self.prune_imported_history()
         if not self.charging_history_db:
             return
         now = self.now()

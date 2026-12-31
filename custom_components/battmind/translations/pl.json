@@ -1255,6 +1255,7 @@
       "init": {
         "menu_options": {
           "backup": "Kopia zapasowa (eksport / import)",
+          "import_history": "Importuj historię z CSV",
           "menu_advanced": "Planowanie i przechowywanie danych",
           "menu_notifications": "Powiadomienia push",
           "menu_battery": "Bateria domowa",
@@ -1277,6 +1278,17 @@
         "data_description": {
           "restore_configuration": "Użyj również encji i opcji z kopii zapasowej. Pozostaw wyłączone, gdy kopia pochodzi z innego Home Assistant."
         }
+      },
+      "import_history": {
+        "title": "Importuj historię z CSV",
+        "description": "Umieść plik CSV w folderze **{folder}** w folderze konfiguracji i wybierz go tutaj. Najpierw jest sprawdzany i nic nie jest zapisywane, zanim zobaczysz wynik.\n\nDo **{prefix}** dodawane są tylko dni bez historii. Kolumny, których potrzebuje plik, opisano w dokumentacji w części *History as CSV*.",
+        "data": {
+          "file": "Plik"
+        }
+      },
+      "import_history_confirm": {
+        "title": "Zaimportować historię?",
+        "description": "{report}\n\nNic jeszcze nie zapisano. Po wysłaniu zostanie zapisana kopia zapasowa, a wiersze zostaną dodane."
       },
       "general": {
         "data": {
@@ -1315,7 +1327,10 @@
     "abort": {
       "backup_exported": "Kopia zapasowa została zapisana jako **{file}**.",
       "backup_imported": "Zaimportowano **{file}**, integracja została ponownie załadowana.",
-      "backup_failed": "Import nie powiódł się: {error}"
+      "backup_failed": "Import nie powiódł się: {error}",
+      "history_no_files": "W folderze **{folder}** w folderze konfiguracji nie ma pliku CSV. Umieść tam plik i spróbuj ponownie.",
+      "history_failed": "Nic nie zaimportowano: {error}",
+      "history_report": "{report}"
     },
     "error": {
       "name_required": "Wpisz nazwę.",
@@ -1767,6 +1782,9 @@
       "export_debug": {
         "name": "Eksportuj informacje debug"
       },
+      "export_history": {
+        "name": "Eksportuj historię jako CSV"
+      },
       "reset_what_if_settings": {
         "name": "What-if – Przywróć bieżące"
       },
@@ -1987,6 +2005,42 @@
     },
     "backup_unsupported_format": {
       "message": "Ta wersja BattMind nie potrafi odczytać formatu kopii zapasowej {name} ({format}). Zaktualizuj BattMind przed importem"
+    },
+    "history_not_ready": {
+      "message": "BattMind jeszcze się uruchamia. Spróbuj ponownie za chwilę."
+    },
+    "history_empty": {
+      "message": "Nie ma jeszcze historii do eksportu."
+    },
+    "history_write_failed": {
+      "message": "Nie udało się zapisać historii w {folder}: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Nieprawidłowa nazwa pliku CSV: {name}"
+    },
+    "history_file_not_found": {
+      "message": "Nie znaleziono pliku {path}"
+    },
+    "history_unreadable": {
+      "message": "Nie udało się odczytać {name}: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} ma ponad {limit} MB. Podziel go na kilka plików."
+    },
+    "history_import_wrong": {
+      "message": "Nic nie zaimportowano z {file}. Błędy: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "Nic nie zaimportowano, bo nie udało się zapisać kopii zapasowej: {error}"
+    },
+    "history_file_changed": {
+      "message": "Plik {name} zmieniono po sprawdzeniu. Uruchom import ponownie na próbę, obejrzyj wynik i użyj nowego file_hash."
+    },
+    "history_not_stored": {
+      "message": "Nie udało się zapisać zaimportowanej historii, więc import cofnięto i niczego nie zmieniono. Przyczynę podaje dziennik Home Assistant."
+    },
+    "history_reloading": {
+      "message": "BattMind jest ponownie ładowany. Niczego nie zaimportowano ani nie wyeksportowano. Spróbuj ponownie za chwilę."
     },
     "entry_not_loaded": {
       "message": "Wpis konfiguracji BattMind {entry_id} nie jest wczytany"
@@ -2278,6 +2332,38 @@
         "restore_configuration": {
           "name": "Przywróć konfigurację",
           "description": "Zastąp również konfigurację (encje i opcje) kopią zapasową."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Eksportuj historię jako CSV",
+      "description": "Zapisuje historię ładowania i dzienne koszty jako pliki CSV do arkusza kalkulacyjnego w folderze konfiguracji (battmind_history) i pokazuje powiadomienie z linkiem do pobrania.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Wpis konfiguracji",
+          "description": "Eksportuj tylko ten wpis (domyślnie: wszystkie)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Importuj historię z CSV",
+      "description": "Dodaje do historii ładowania godziny z pliku CSV w battmind_history. Dodawane są tylko dni bez historii, a wcześniej zapisywana jest kopia zapasowa. Plan i cena energii w baterii się nie zmieniają.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Wpis konfiguracji",
+          "description": "Wpis, do którego zostanie dodana historia."
+        },
+        "file": {
+          "name": "Plik CSV",
+          "description": "Nazwa pliku w battmind_history."
+        },
+        "dry_run": {
+          "name": "Próba",
+          "description": "Tylko sprawdź plik i podaj, co zostałoby zaimportowane. Wyłącz, aby go zaimportować."
+        },
+        "file_hash": {
+          "name": "Skrót sprawdzonego pliku",
+          "description": "Opcjonalnie. Wartość file_hash z odpowiedzi próbnego uruchomienia. Import zatrzyma się, jeśli plik zmieniono po sprawdzeniu."
         }
       }
     },

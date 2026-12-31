@@ -732,7 +732,8 @@
           "menu_solar": "Aurinkopaneelit, sää ja myrskyvaroitus",
           "menu_advanced": "Suunnittelu ja tietojen tallennus",
           "menu_notifications": "Push-ilmoitukset",
-          "backup": "Varmuuskopio (vienti / tuonti)"
+          "backup": "Varmuuskopio (vienti / tuonti)",
+          "import_history": "Tuo historia CSV-tiedostosta"
         }
       },
       "price_provider": {
@@ -1310,6 +1311,17 @@
         "data_description": {
           "restore_configuration": "Käytä myös varmuuskopion entiteettejä ja asetuksia. Jätä pois, kun varmuuskopio on toisesta Home Assistantista."
         }
+      },
+      "import_history": {
+        "title": "Tuo historia CSV-tiedostosta",
+        "description": "Laita CSV-tiedosto asetuskansion kansioon **{folder}** ja valitse se tästä. Se tarkistetaan ensin, eikä mitään kirjoiteta ennen kuin olet nähnyt tuloksen.\n\nKohteeseen **{prefix}** lisätään vain päivät, joilla ei ole historiaa. Tiedoston sarakkeet kuvataan ohjeissa kohdassa *History as CSV*.",
+        "data": {
+          "file": "Tiedosto"
+        }
+      },
+      "import_history_confirm": {
+        "title": "Tuodaanko historia?",
+        "description": "{report}\n\nMitään ei ole vielä kirjoitettu. Kun lähetät, varmuuskopio tallennetaan ja rivit lisätään."
       }
     },
     "error": {
@@ -1362,7 +1374,10 @@
     "abort": {
       "backup_exported": "Varmuuskopio tallennettiin nimellä **{file}**.",
       "backup_imported": "**{file}** tuotiin, ja integraatio on ladattu uudelleen.",
-      "backup_failed": "Tuonti epäonnistui: {error}"
+      "backup_failed": "Tuonti epäonnistui: {error}",
+      "history_no_files": "Asetuskansion kansiossa **{folder}** ei ole CSV-tiedostoa. Laita tiedosto sinne ja yritä uudelleen.",
+      "history_failed": "Mitään ei tuotu: {error}",
+      "history_report": "{report}"
     }
   },
   "selector": {
@@ -1752,6 +1767,38 @@
         "restore_configuration": {
           "name": "Palauta asetukset",
           "description": "Korvaa myös asetukset (entiteetit ja valinnat) varmuuskopiolla."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Vie historia CSV-muodossa",
+      "description": "Tallentaa lataushistorian ja päivittäisen talouden CSV-tiedostoina taulukkolaskentaa varten asetuskansioon (battmind_history) ja näyttää ilmoituksen, jossa on latauslinkki.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Vie vain tämä merkintä (oletus: kaikki)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Tuo historia CSV-tiedostosta",
+      "description": "Lisää lataushistoriaan tunnit battmind_history-kansion CSV-tiedostosta. Vain päivät, joilla ei ole historiaa, lisätään, ja sitä ennen tallennetaan varmuuskopio. Suunnitelma ja akussa olevan energian hinta eivät muutu.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfiguraatiomerkintä",
+          "description": "Merkintä, johon historia lisätään."
+        },
+        "file": {
+          "name": "CSV-tiedosto",
+          "description": "Tiedoston nimi kansiossa battmind_history."
+        },
+        "dry_run": {
+          "name": "Koeajo",
+          "description": "Vain tarkista tiedosto ja kerro, mitä tuotaisiin. Poista käytöstä, kun haluat tuoda sen."
+        },
+        "file_hash": {
+          "name": "Tarkistetun tiedoston tiiviste",
+          "description": "Valinnainen. Koeajon vastauksen file_hash. Tuonti pysähtyy, jos tiedostoa on muutettu tarkistuksen jälkeen."
         }
       }
     }
@@ -2158,6 +2205,9 @@
       "export_debug": {
         "name": "Vie vianetsintätiedot"
       },
+      "export_history": {
+        "name": "Vie historia CSV-muodossa"
+      },
       "reset_what_if_settings": {
         "name": "Mitä jos – Palauta nykyiseen"
       },
@@ -2378,6 +2428,42 @@
     },
     "backup_unsupported_format": {
       "message": "Tämä BattMind-versio ei osaa lukea varmuuskopion {name} ({format}) muotoa. Päivitä BattMind ennen kuin tuot sen"
+    },
+    "history_not_ready": {
+      "message": "BattMind ei ole vielä käynnistynyt kokonaan. Yritä hetken päästä uudelleen."
+    },
+    "history_empty": {
+      "message": "Vietävää historiaa ei vielä ole."
+    },
+    "history_write_failed": {
+      "message": "Historiaa ei voitu kirjoittaa kansioon {folder}: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Virheellinen CSV-tiedoston nimi: {name}"
+    },
+    "history_file_not_found": {
+      "message": "Tiedostoa {path} ei löytynyt"
+    },
+    "history_unreadable": {
+      "message": "Tiedostoa {name} ei voitu lukea: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} on suurempi kuin {limit} Mt. Jaa se useaan tiedostoon."
+    },
+    "history_import_wrong": {
+      "message": "Tiedostosta {file} ei tuotu mitään. Virheitä: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "Mitään ei tuotu, koska varmuuskopiota ei voitu tallentaa: {error}"
+    },
+    "history_file_changed": {
+      "message": "Tiedostoa {name} muutettiin tarkistuksen jälkeen. Suorita tuonti uudelleen koeajona, katso tulos ja käytä uutta file_hash-arvoa."
+    },
+    "history_not_stored": {
+      "message": "Tuotua historiaa ei voitu tallentaa, joten tuonti peruttiin eikä mitään muutettu. Syy näkyy Home Assistantin lokissa."
+    },
+    "history_reloading": {
+      "message": "BattMindia ladataan uudelleen. Mitään ei tuotu tai viety. Yritä hetken päästä uudelleen."
     },
     "entry_not_loaded": {
       "message": "BattMindin konfiguraatiomerkintää {entry_id} ei ole ladattu"

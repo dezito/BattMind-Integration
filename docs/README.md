@@ -52,6 +52,7 @@ or in an [issue](https://github.com/dezito/BattMind-Integration/issues), so a pa
 | [What-if simulator](what-if-simulator.md) | replay the planner on your history with another battery, controller or planning settings without changing the active plan |
 | [Emojis](emojis.md) | what every emoji in the plan, the history and the current rule means |
 | [Recipes](cookbook.md) | typical setups: no solar, solar with a fixed sell price, together with Cable Juice Planner … |
+| [History as CSV](history-csv.md) | export the history to a spreadsheet, or import hours from an earlier export or another system |
 | [Switching from the PyScript version](migration.md) | import of configuration and databases |
 | [FAQ and troubleshooting](faq-troubleshooting.md) | "why doesn't it charge now?", logs and debug info |
 

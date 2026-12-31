@@ -228,6 +228,7 @@ class CoordinatorLifecycle:
         await self.async_unload_automation_test()
         if self._charge_task and not self._charge_task.done():
             self._charge_task.cancel()
+        await self.async_close_history()  # an import or export of the history that is going on is finished, or stopped
         self._what_if_executor.shutdown(wait=False, cancel_futures=True)
         self._executor.shutdown(wait=False, cancel_futures=True)
         await self._async_disable_file_log()

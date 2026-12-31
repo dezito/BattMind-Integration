@@ -732,7 +732,8 @@
           "menu_solar": "Zonnepanelen, weer en stormwaarschuwing",
           "menu_advanced": "Planning en gegevensopslag",
           "menu_notifications": "Pushmeldingen",
-          "backup": "Back-up (exporteren / importeren)"
+          "backup": "Back-up (exporteren / importeren)",
+          "import_history": "Geschiedenis uit CSV importeren"
         }
       },
       "price_provider": {
@@ -1310,6 +1311,17 @@
         "data_description": {
           "restore_configuration": "Gebruik ook de entiteiten en opties van de back-up. Zet dit uit als de back-up van een andere Home Assistant komt."
         }
+      },
+      "import_history": {
+        "title": "Geschiedenis uit CSV importeren",
+        "description": "Zet het CSV-bestand in de map **{folder}** in de configuratiemap en kies het hier. Het wordt eerst gecontroleerd, en er wordt niets geschreven voordat je het resultaat hebt gezien.\n\nAlleen dagen zonder geschiedenis worden toegevoegd aan **{prefix}**. Welke kolommen het bestand nodig heeft, staat in de documentatie onder *History as CSV*.",
+        "data": {
+          "file": "Bestand"
+        }
+      },
+      "import_history_confirm": {
+        "title": "De geschiedenis importeren?",
+        "description": "{report}\n\nEr is nog niets geschreven. Bij het verzenden wordt een back-up opgeslagen en worden de rijen toegevoegd."
       }
     },
     "error": {
@@ -1362,7 +1374,10 @@
     "abort": {
       "backup_exported": "De back-up is opgeslagen als **{file}**.",
       "backup_imported": "**{file}** is geïmporteerd, de integratie is opnieuw geladen.",
-      "backup_failed": "Het importeren is mislukt: {error}"
+      "backup_failed": "Het importeren is mislukt: {error}",
+      "history_no_files": "Er staat geen CSV-bestand in de map **{folder}** in de configuratiemap. Zet het bestand daar neer en probeer het opnieuw.",
+      "history_failed": "Er is niets geïmporteerd: {error}",
+      "history_report": "{report}"
     }
   },
   "selector": {
@@ -1752,6 +1767,38 @@
         "restore_configuration": {
           "name": "Configuratie herstellen",
           "description": "Vervang ook de configuratie (entiteiten en opties) door de back-up."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Geschiedenis als CSV exporteren",
+      "description": "Slaat de laadgeschiedenis en de dagelijkse kosten op als CSV-bestanden voor een spreadsheet in de configuratiemap (battmind_history) en toont een melding met een downloadlink.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Exporteer alleen dit item (standaard: alle)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Geschiedenis uit CSV importeren",
+      "description": "Voegt uren uit een CSV-bestand in battmind_history toe aan de laadgeschiedenis. Alleen dagen zonder geschiedenis worden toegevoegd, en eerst wordt een back-up opgeslagen. Het plan en de prijs van de energie in de accu veranderen niet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "Het item waaraan de geschiedenis wordt toegevoegd."
+        },
+        "file": {
+          "name": "CSV-bestand",
+          "description": "Bestandsnaam in battmind_history."
+        },
+        "dry_run": {
+          "name": "Proefrun",
+          "description": "Controleer het bestand alleen en meld wat er zou worden geïmporteerd. Zet dit uit om te importeren."
+        },
+        "file_hash": {
+          "name": "Hash van het gecontroleerde bestand",
+          "description": "Optioneel. De file_hash uit het antwoord van de proefrun. De import stopt dan als het bestand na de controle is gewijzigd."
         }
       }
     }
@@ -2158,6 +2205,9 @@
       "export_debug": {
         "name": "Debug-info exporteren"
       },
+      "export_history": {
+        "name": "Geschiedenis als CSV exporteren"
+      },
       "reset_what_if_settings": {
         "name": "Wat-als – Terugzetten naar huidig"
       },
@@ -2378,6 +2428,42 @@
     },
     "backup_unsupported_format": {
       "message": "Deze versie van BattMind kan het formaat van back-up {name} ({format}) niet lezen. Werk BattMind bij voordat je deze importeert"
+    },
+    "history_not_ready": {
+      "message": "BattMind is nog niet klaar met opstarten. Probeer het zo opnieuw."
+    },
+    "history_empty": {
+      "message": "Er is nog geen geschiedenis om te exporteren."
+    },
+    "history_write_failed": {
+      "message": "De geschiedenis kon niet naar {folder} worden geschreven: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Ongeldige naam van een CSV-bestand: {name}"
+    },
+    "history_file_not_found": {
+      "message": "Het bestand {path} is niet gevonden"
+    },
+    "history_unreadable": {
+      "message": "Kon {name} niet lezen: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} is groter dan {limit} MB. Splits het in meerdere bestanden."
+    },
+    "history_import_wrong": {
+      "message": "Er is niets geïmporteerd uit {file}. Fouten: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "Er is niets geïmporteerd, omdat de back-up niet kon worden opgeslagen: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} is gewijzigd nadat het was gecontroleerd. Voer de import opnieuw uit als proefrun, bekijk het resultaat en gebruik de nieuwe file_hash."
+    },
+    "history_not_stored": {
+      "message": "De geïmporteerde geschiedenis kon niet worden opgeslagen, dus de import is ongedaan gemaakt en er is niets gewijzigd. Het logboek van Home Assistant vertelt waarom."
+    },
+    "history_reloading": {
+      "message": "BattMind wordt opnieuw geladen. Er is niets geïmporteerd of geëxporteerd. Probeer het zo meteen opnieuw."
     },
     "entry_not_loaded": {
       "message": "Configuratie-item {entry_id} van BattMind is niet geladen"
