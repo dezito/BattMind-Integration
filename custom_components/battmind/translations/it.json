@@ -1261,7 +1261,7 @@
         },
         "data_description": {
           "notify_list": "Servizi di notifica (notify.mobile_app_...) ed entità di notifica. Vuoto = nessuna notifica push.",
-          "notify_problems": "La batteria perde il livello, il piano non viene seguito, i sensori mancano, sono bloccati o non disponibili, la batteria si ferma per la sua temperatura, oppure BattMind non riesce ad avviarsi, a calcolare o a salvare la cronologia di ricarica. Anche un messaggio quando è finito.",
+          "notify_problems": "La batteria perde il livello, il piano non viene seguito, i sensori mancano, sono bloccati o non disponibili, la batteria si ferma per la sua temperatura, oppure BattMind non riesce ad avviarsi, a calcolare o a salvare la cronologia di ricarica. Anche quando il livello della batteria desiderato non può essere raggiunto a causa delle ore di silenzio o delle ore che hai scelto. Anche un messaggio quando è finito.",
           "notify_storm": "Arriva o è in corso un avviso di tempesta, e quando è finito.",
           "notify_learning": "Una volta ciascuno: la previsione dei consumi, le curve di efficienza e la capacità misurata sono pronte.",
           "notify_summary": "Una volta al giorno: cosa è pianificato per domani (ricarica dalla rete e vendita). Inviato quando i prezzi di domani sono noti.",
@@ -1415,6 +1415,13 @@
         "cars_first": "Prima le auto"
       }
     },
+    "hour_choice": {
+      "options": {
+        "charge": "Ricarica",
+        "no_charge": "Non ricaricare dalla rete",
+        "automatic": "Automatico"
+      }
+    },
     "import_source": {
       "options": {
         "none": "Non importare"
@@ -1501,6 +1508,28 @@
         "source": {
           "name": "Origine",
           "description": "Chi chiede, per esempio degree_dealer.soggiorno. Ogni origine trattiene per conto proprio."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Scegli le ore di ricarica",
+      "description": "Ricarica dalla rete in ore del piano, o le lascia libere, qualunque sia il prezzo. Il piano viene ricalcolato con la scelta, che finisce con la sua ora. Risponde con le ore scelte.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Voce di configurazione",
+          "description": "La batteria per cui pianificare. Serve solo con più di una batteria."
+        },
+        "start": {
+          "name": "Inizio",
+          "description": "La prima ora in ora locale (i minuti vengono ignorati). Da omettere con Automatico per togliere tutte le scelte."
+        },
+        "hours": {
+          "name": "Ore",
+          "description": "Il numero di ore consecutive."
+        },
+        "choice": {
+          "name": "Scelta",
+          "description": "Ricarica, non ricaricare dalla rete o automatico (toglie la scelta)."
         }
       }
     },
@@ -1810,6 +1839,12 @@
       },
       "level_target": {
         "name": "Livello della batteria desiderato"
+      },
+      "quiet_hours": {
+        "name": "Ore di silenzio"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Ricarica comunque se serve"
       },
       "holiday_mode": {
         "name": "Modalità vacanza"
@@ -2169,11 +2204,28 @@
           "on": "Acceso",
           "off": "Spento"
         }
+      },
+      "chosen_hour": {
+        "name": "Ora scelta"
+      },
+      "chosen_hour_action": {
+        "name": "Scelta per l’ora",
+        "state": {
+          "charge": "Ricarica",
+          "no_charge": "Non ricaricare dalla rete",
+          "automatic": "Automatico"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Pronta entro"
+      },
+      "quiet_hours_start": {
+        "name": "Ore di silenzio dalle"
+      },
+      "quiet_hours_end": {
+        "name": "Ore di silenzio alle"
       }
     },
     "datetime": {
@@ -2213,6 +2265,12 @@
       },
       "extra_consumption_reset": {
         "name": "Reimposta consumo extra"
+      },
+      "apply_chosen_hour": {
+        "name": "Applica la scelta all’ora"
+      },
+      "clear_chosen_hours": {
+        "name": "Rimuovi tutte le ore scelte"
       }
     },
     "sensor": {
@@ -2497,6 +2555,21 @@
     },
     "what_if_module_invalid": {
       "message": "La capacità del modulo deve essere maggiore di 0 e al massimo 1000 kWh, il prezzo non deve essere negativo, e module_count deve essere da 1 a 12"
+    },
+    "choose_instance": {
+      "message": "Scegli la batteria di BattMind (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Non è stato possibile scegliere le ore. Indica un inizio, da 1 a 24 ore e una scelta"
+    },
+    "hours_not_in_plan": {
+      "message": "Si possono scegliere solo ore del piano non ancora finite"
+    },
+    "hours_not_picked": {
+      "message": "Scegli prima un’ora"
+    },
+    "hours_plan_failed": {
+      "message": "La scelta è salvata, ma il piano non può essere calcolato. Il registro di Home Assistant spiega il motivo"
     }
   },
   "issues": {

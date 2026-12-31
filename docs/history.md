@@ -94,6 +94,7 @@ Like CJP, the integration was built together with Claude, Anthropic's AI assista
 ### Next version
 
 - A [battery level target](rules/charging.md#-battery-level-target): the battery is at a level you choose at a time you choose, every day, as cheaply as possible. It is off by default, because it forces the plan and normally makes it more expensive; the plan overview shows by how much.
+- [Quiet hours](rules/charging.md#-quiet-hours) without charging from the grid, and [single hours you choose yourself](rules/charging.md#-choose-an-hour): charge, or do not charge from the grid. The plan is worked out around them. Both change nothing until you use them.
 - A [holiday mode](how-it-works.md#holiday-mode): turn it on while the house is empty, and those hours are left out of the learned consumption for good. A repair tells when the use looks like somebody is home again.
 - The analysis shows what BattMind [saved against plain self-use](dashboard-analysis.md#savings-against-plain-self-use), the inverter's own control: an estimate per day and month, with the days that could not be compared counted beside it. Days where BattMind did worse are shown as they are.
 - Another integration can keep the battery from discharging for a few minutes with the action `battmind.hold_battery`, for example for a heater on cheap grid power; see [hold the battery](actions.md#hold-the-battery-for-another-consumer).

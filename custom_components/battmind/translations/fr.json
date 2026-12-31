@@ -1261,7 +1261,7 @@
         },
         "data_description": {
           "notify_list": "Services de notification (notify.mobile_app_...) et entités de notification. Vide = aucune notification push.",
-          "notify_problems": "Le niveau de batterie est perdu, le plan n’est pas suivi, des capteurs manquent, sont figés ou indisponibles, la batterie est arrêtée par sa température, ou BattMind ne démarre pas, ne parvient pas à calculer ou à enregistrer l’historique de recharge. Un message est aussi envoyé à la fin.",
+          "notify_problems": "Le niveau de batterie est perdu, le plan n’est pas suivi, des capteurs manquent, sont figés ou indisponibles, la batterie est arrêtée par sa température, ou BattMind ne démarre pas, ne parvient pas à calculer ou à enregistrer l’historique de recharge. Aussi quand le niveau de batterie souhaité ne peut pas être atteint à cause des heures calmes ou des heures que vous avez choisies. Un message est aussi envoyé à la fin.",
           "notify_storm": "Une alerte tempête arrive ou est en cours, et quand elle est terminée.",
           "notify_learning": "Une fois chacun: la prévision de consommation, les courbes de rendement et la capacité mesurée sont prêtes.",
           "notify_summary": "Une fois par jour: ce qui est prévu pour demain (recharge sur le réseau et vente). Envoyé lorsque les prix de demain sont connus.",
@@ -1415,6 +1415,13 @@
         "cars_first": "Voitures d’abord"
       }
     },
+    "hour_choice": {
+      "options": {
+        "charge": "Recharger",
+        "no_charge": "Ne pas recharger depuis le réseau",
+        "automatic": "Automatique"
+      }
+    },
     "import_source": {
       "options": {
         "none": "Ne pas importer"
@@ -1501,6 +1508,28 @@
         "source": {
           "name": "Source",
           "description": "Qui demande, par exemple degree_dealer.salon. Chaque source retient séparément."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Choisir les heures de recharge",
+      "description": "Recharge depuis le réseau pendant des heures du plan, ou les en garde libres, quel que soit le prix. Le plan est recalculé avec ce choix, qui se termine avec son heure. Répond avec les heures choisies.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrée de configuration",
+          "description": "La batterie pour laquelle planifier. Nécessaire seulement avec plusieurs batteries."
+        },
+        "start": {
+          "name": "Début",
+          "description": "La première heure en heure locale (les minutes sont ignorées). À omettre avec Automatique pour retirer tous les choix."
+        },
+        "hours": {
+          "name": "Heures",
+          "description": "Le nombre d’heures consécutives."
+        },
+        "choice": {
+          "name": "Choix",
+          "description": "Recharger, ne pas recharger depuis le réseau, ou automatique (retire le choix)."
         }
       }
     },
@@ -1810,6 +1839,12 @@
       },
       "level_target": {
         "name": "Niveau de batterie souhaité"
+      },
+      "quiet_hours": {
+        "name": "Heures calmes"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Recharger quand même si nécessaire"
       },
       "holiday_mode": {
         "name": "Mode vacances"
@@ -2169,11 +2204,28 @@
           "on": "Activé",
           "off": "Désactivé"
         }
+      },
+      "chosen_hour": {
+        "name": "Heure choisie"
+      },
+      "chosen_hour_action": {
+        "name": "Choix pour l’heure",
+        "state": {
+          "charge": "Recharger",
+          "no_charge": "Ne pas recharger depuis le réseau",
+          "automatic": "Automatique"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Prêt avant"
+      },
+      "quiet_hours_start": {
+        "name": "Heures calmes de"
+      },
+      "quiet_hours_end": {
+        "name": "Heures calmes à"
       }
     },
     "datetime": {
@@ -2213,6 +2265,12 @@
       },
       "extra_consumption_reset": {
         "name": "Réinitialiser la consommation supplémentaire"
+      },
+      "apply_chosen_hour": {
+        "name": "Appliquer le choix à l’heure"
+      },
+      "clear_chosen_hours": {
+        "name": "Supprimer toutes les heures choisies"
       }
     },
     "sensor": {
@@ -2497,6 +2555,21 @@
     },
     "what_if_module_invalid": {
       "message": "La capacité d’un module doit être supérieure à 0 et au plus 1000 kWh, le prix doit être positif ou nul, et module_count doit aller de 1 à 12"
+    },
+    "choose_instance": {
+      "message": "Choisissez la batterie BattMind (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Les heures n’ont pas pu être choisies. Indiquez un début, 1 à 24 heures et un choix"
+    },
+    "hours_not_in_plan": {
+      "message": "Seules les heures du plan qui ne sont pas terminées peuvent être choisies"
+    },
+    "hours_not_picked": {
+      "message": "Choisissez d’abord une heure"
+    },
+    "hours_plan_failed": {
+      "message": "Le choix est enregistré, mais le plan n’a pas pu être calculé. Le journal de Home Assistant en donne la raison"
     }
   },
   "issues": {

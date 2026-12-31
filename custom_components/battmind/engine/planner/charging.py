@@ -5,6 +5,7 @@ import datetime
 import logging
 
 from ...const import price_decimals
+from ...utils.grid_hours import CLOSED
 from ...utils.helpers import days_between, hour_in, reset_time_to_hour
 
 _LOGGER = logging.getLogger(__name__)
@@ -200,6 +201,8 @@ class ChargingHours:
 
         A period of 15 minutes takes a quarter of what the hour takes at the charge power, so the periods of
         an hour together never plan more than the charge power allows."""
+        if self.grid_hour_decision(hour) in CLOSED:
+            return True, 0.0  # a quiet hour, or one the user has closed (engine/grid_hours.py): full, like an hour the sun fills
         hour_in_charge_hours = False
         kwh_available = max_kwh_charging
         try:

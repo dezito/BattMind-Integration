@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Naładowano lub zachowano na żądany poziom baterii"
     },
+    "chosen_hour": {
+      "description": "Wybrana przez Ciebie godzina"
+    },
     "storm_warning": {
       "description": "Naładowane lub wstrzymane na czas ostrzeżenia przed burzą"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: ostrzeżenie o burzy",
         "problem": "Ostrzeżenie o burzy (poziom {level}) od {start} do {end}. Bateria jest na to utrzymywana na poziomie {keep} % lub wyższym.",
         "resolved": "Ostrzeżenie o burzy minęło."
+      },
+      "level_target_closed": {
+        "title": "BattMind: żądany poziom baterii",
+        "problem": "Nie da się osiągnąć {level} % do {time} z powodu godzin bez ładowania z sieci (ciche godziny lub Twój własny wybór). Możliwe jest najwyżej ok. {expected} %.",
+        "resolved": "Godziny bez ładowania z sieci nie przeszkadzają już w osiągnięciu żądanego poziomu baterii."
       },
       "learning_consumption": {
         "title": "BattMind nauczył się Twojego zużycia",
@@ -314,6 +322,7 @@
         "solar_saves": "Panele PV oszczędzają",
         "together_saves": "PV i bateria oszczędzają razem",
         "solar_note": "Bez PV i baterii całe zużycie domu jest kupowane (bez samochodów i innych ignorowanych odbiorników). Plan liczy tylko nadwyżkę PV: godziny, w których słońce nie pokrywa całego domu, liczą się jak bez słońca, więc oszczędność z paneli PV jest wartością minimalną. Razem = oszczędność z paneli PV + zysk planu (po zużyciu): to nie to samo obliczenie co na stronie Analiza, która używa zmierzonych minionych godzin. ≈ przed liczbą: godziny bez oczekiwanego zużycia są ustawione na średnią z pozostałych.",
+        "without_price": "przed liczbą: {kwh} kWh jest kupowane w godzinach bez znanej ceny i liczone po średniej cenie planu, więc kwota jest szacunkowa.",
         "paid": "Zapłacone za energię",
         "to_house": "Dla domu",
         "to_battery": "Dla baterii",
@@ -389,6 +398,25 @@
       "cost_met": "Plan sam osiąga ten poziom, więc nic to dodatkowo nie kosztuje.",
       "cost_unknown": "W tej chwili nie da się obliczyć dodatkowego kosztu.",
       "waiting": "{time} nie ma jeszcze rzeczywistej ceny prądu, więc tego dnia poziom będzie planowany dopiero, gdy cena będzie znana."
+    },
+    "grid_hours": {
+      "quiet": "Ciche godziny {hours}: bez ładowania z sieci",
+      "quiet_none": "Ciche godziny są włączone, ale oba czasy są takie same lub ich brakuje, więc nie ma żadnych.",
+      "used_storm": "Godziny bez ładowania użyte na ostrzeżenie o burzy: {hours}",
+      "used_target": "Ciche godziny użyte, aby osiągnąć żądany poziom baterii: {hours}",
+      "missed": "Żądany poziom baterii na {time} nie zostanie osiągnięty z powodu godzin bez ładowania z sieci.",
+      "result_charges": "ładuje {kwh} kWh z sieci",
+      "result_battery_full": "nic się nie ładuje: bateria jest pełna",
+      "result_sun": "nic się nie ładuje z sieci: słońce napełnia baterię",
+      "result_not_supported": "niemożliwe: Twoja bateria nie może ładować się z sieci",
+      "result_no_charge": "nic się nie ładuje z sieci",
+      "result_storm": "mimo to ładuje się {kwh} kWh na ostrzeżenie o burzy",
+      "result_waiting": "czeka na swoją godzinę w planie",
+      "result_main_fuse": "teraz nic się nie ładuje: bezpiecznik główny nie ma na to miejsca",
+      "result_temperature": "teraz nic się nie ładuje: temperatura baterii jest za niska, za wysoka lub nieznana",
+      "price_unknown": "(cena nie jest znana)",
+      "choice_charge": "Ładuj",
+      "choice_no_charge": "Nie ładuj z sieci"
     },
     "extra_consumption": {
       "none": "Nie ustawiono dodatkowego zużycia.",
@@ -738,6 +766,8 @@
         "storm": "Ostrzeżenie przed burzą",
         "level_target": "Żądany poziom baterii",
         "level_target_hold": "Zachowano na żądany poziom baterii",
+        "chosen_hour": "Wybrana godzina",
+        "chosen_hour_hold": "Wybrana godzina: bateria jest pełna",
         "storm_hold": "Zachowane na czas ostrzeżenia przed burzą"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Brak historii ładowania**",
       "full_charge_due": "Dni od ostatniego pełnego ładowania",
       "level_target_keep": "Bateria musi mieć co najmniej **{level}%** do {time}",
+      "chosen_hour": "Wybrano ładowanie z sieci w tej godzinie",
       "storm_keep": "Utrzymuje co najmniej **{level}%** na burzę od {time}: oczekiwane zużycie {kwh} kWh plus {buffer}% zapasu",
       "taper_limited": "Ograniczono do {kwh} kWh: bateria ładuje się wolniej, gdy jest prawie pełna",
       "discharge_taper_limited": "Ograniczono do {kwh} kWh: bateria rozładowuje się wolniej, gdy jest prawie pusta",
@@ -1084,6 +1115,9 @@
     "section_charging": "Ładowanie: najtańsze godziny",
     "section_charging_other": "Ładowanie: pozostałe reguły",
     "section_level_target": "Ładowanie: żądany poziom baterii",
+    "section_quiet_hours": "Ładowanie: ciche godziny",
+    "section_chosen_hours": "Ładowanie: wybierz godzinę",
+    "chosen_hours_none": "Nie wybrano żadnych godzin",
     "section_full_charge": "Ładowanie: pełne ładowanie",
     "section_discharging": "Rozładowanie",
     "section_selling": "Sprzedaż",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Najdroższe godziny**: ładuj na najdroższe godziny, których bateria nie pokrywa.\n* **Potrzebne przed maks. poziomem**: doładuj brakującą odrobinę, zanim słońce naładuje baterię.\n* **Ujemne ceny**: napełnij baterię, gdy ładowanie się opłaca, nawet jeśli energia nie zostanie zużyta.",
     "warning_level_target": "BattMind sam znajduje najtańszy plan. To ustawienie wymusza plan i zwykle czyni go droższym. Używaj go tylko wtedy, gdy potrzebujesz energii w baterii o określonej godzinie.",
     "help_level_target": "BattMind sam znajduje najtańszy plan. Żądany poziom wymusza plan i zwykle czyni go droższym. Przegląd planu pokazuje, ile to dodatkowo kosztuje.\n\n* **Żądany poziom baterii**: gdy jest włączony, bateria codziennie o wybranej godzinie ma co najmniej wybrany poziom. Potem bateria jest znowu używana swobodnie. Wyłączony nic nie zmienia.\n* **Żądany poziom**: poziom w procentach. Jeśli przekracza maksymalny poziom baterii, używany jest maksymalny. Jeśli nie przekracza poziomu minimalnego albo jest poniżej rezerwy dla domu, nic nie zmienia.\n* **Gotowe do**: godzina, do której poziom musi zostać osiągnięty.\n\nPoziom jest osiągany możliwie najtaniej: najpierw ze słońca, jeśli wystarczy, a w przeciwnym razie w najtańszych godzinach przed wybraną godziną. Bateria może być nadal używana lub sprzedawać wcześniej w ciągu dnia, jeśli to się opłaca, a poziom i tak zostanie osiągnięty. Jeśli poziomu nie da się osiągnąć, plan zbliża się do niego tak bardzo, jak to możliwe, a przegląd pokazuje, czego się spodziewać. Dzień jest uwzględniany dopiero, gdy ta godzina ma rzeczywistą cenę prądu. What-if liczy bez żądanego poziomu.",
+    "help_quiet_hours": "W cichych godzinach nie ładuje się z sieci. Plan używa pozostałych godzin, a trwające ładowanie zatrzymuje się, gdy ciche godziny się zaczynają.\n\n* **Ciche godziny od** i **do**: ciche godziny mogą przechodzić przez północ. Plan liczy w pełnych godzinach, więc godzina, o którą podane czasy tylko zahaczają, jest cicha w całości. Ten sam czas w obu polach oznacza brak cichych godzin. 17:00–21:00 to tylko punkt wyjścia, zwykle drogie godziny wieczorne: ustaw godziny według własnych potrzeb.\n* **Ładuj mimo to w razie potrzeby** (domyślnie włączone): gdy żądany poziom baterii nie zostałby osiągnięty, używa się jak najmniej cichych godzin, najtańszych najpierw. Gdy jest wyłączone, ciche godziny są zachowane, a Ty dostajesz jedno powiadomienie, że poziom nie zostanie osiągnięty.\n\nSłońce nadal ładuje baterię, a bateria nadal zasila dom i sprzedaje jak zwykle. Przygotowanie do burzy i godzina, w której wybrano ładowanie, mają pierwszeństwo przed cichymi godzinami. Zalecane pełne ładowanie używa pozostałych godzin. What-if liczy bez cichych godzin.",
+    "help_chosen_hours": "Wybierz godzinę planu i to, co ma się w niej dziać, a potem naciśnij **Zastosuj wybór dla godziny**. Plan jest obliczany na nowo z tym wyborem.\n\n* **Ładuj**: bateria ładuje się z sieci ze zwykłą mocą bez względu na cenę. Bezpiecznik główny, maksymalny poziom baterii i zatrzymanie przy zbyt niskiej lub zbyt wysokiej temperaturze nadal obowiązują. Jeśli bateria jest pełna, nic się nie ładuje, a plan to pokazuje. Bateria jest wtedy w tej godzinie wstrzymana: jej energia nie jest w tym czasie używana.\n* **Nie ładuj z sieci**: w tej godzinie nie kupuje się prądu dla baterii, także gdy potrzebuje go żądany poziom baterii. Dostajesz wtedy jedno powiadomienie, że poziom nie zostanie osiągnięty. Słońce nadal ładuje baterię.\n* **Automatycznie**: usuwa wybór, więc decyduje plan.\n\nWybór kończy się wraz z godziną. Można wybrać tylko godziny planu. **Usuń wszystkie wybrane godziny** usuwa wszystkie naraz. Akcja *choose_hours* może wybrać do 24 godzin naraz. Przygotowanie do burzy ma pierwszeństwo przed wyborem, a wybór przed cichymi godzinami. What-if liczy bez Twoich wyborów.",
     "help_full_charge": "* **Zalecane pełne ładowanie co**: niektóre baterie LFP wymagają od czasu do czasu pełnego naładowania, aby system zarządzania baterią (BMS) mógł się skalibrować. Gdy od ostatniego osiągnięcia przez baterię poziomu maksymalnego (minus 1 %) minęło więcej dni niż tu ustawiono, BattMind ładuje ją z sieci w kierunku tego poziomu w najtańszych godzinach przed końcem jutrzejszego dnia (przed końcem dzisiejszego dnia, gdy jest spóźnione o dobę, także gdy nie zarejestrowano pełnego naładowania i nie ma go w historii). Czeka, aż będą znane ceny do tego terminu, pomija *Min. zysk na kWh*, a słońce ładuje jako pierwsze. Jeśli bateria nie zdąży osiągnąć tego poziomu, plan to zaznacza i rezygnuje z ładowania. Przy *Dni do zaplanowania* równym 1 planowane jest tylko spóźnione pełne ładowanie. 0 = wyłączone.\n* **Ostatnie pełne ładowanie**: kiedy bateria ostatnio osiągnęła poziom maksymalny (minus 1 %); rejestrowane także, gdy liczba wynosi 0.",
     "help_discharging": "* **Tylko z zyskiem**: blokuj rozładowanie w godzinach, gdy koszt kWh w baterii (ze stratami i zużyciem) jest wyższy od ceny.\n* **Priorytet najdroższych godzin**: oszczędzaj baterię na najdroższe godziny do kolejnego ładowania.\n* **Przed słońcem**: zużyj/sprzedaj energię przed słońcem, gdy bateria i tak napełni się z PV, a nadwyżka sprzedawana jest tanio.\n* **Maks. godzin starych kWh**: starsza energia jest zużywana nawet bez zysku i sprzedawana, gdy to się bardziej opłaca.",
     "help_selling": "* **Maksymalizuj zysk**: sprzedawaj w najdroższych okresach, gdy daje to więcej niż własne zużycie.\n* **Sprzedaj nadwyżkę kWh**: sprzedaj energię, która nie zostanie zużyta, zanim bateria będzie pusta lub znów pełna.\n* **Kup, aby sprzedać**: ładuj tanio z sieci tylko po to, by sprzedać kWh, gdy opłaca się to po stratach i zużyciu.\n* **Poziom baterii o północy**: patrz tylko do północy zamiast na cały okres prognozy.",

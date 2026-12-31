@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Laddat eller sparat till önskad batterinivå"
     },
+    "chosen_hour": {
+      "description": "En timme du har valt"
+    },
     "storm_warning": {
       "description": "Laddad eller hållen tillbaka för ett stormvarsel"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: stormvarning",
         "problem": "Stormvarning (nivå {level}) från {start} till {end}. Batteriet hålls på {keep} % eller mer för den.",
         "resolved": "Stormvarningen är över."
+      },
+      "level_target_closed": {
+        "title": "BattMind: önskad batterinivå",
+        "problem": "{level} % kan inte nås till {time} på grund av timmarna utan laddning från elnätet (tysta timmar eller ditt eget val). Högst cirka {expected} % är möjligt.",
+        "resolved": "Timmarna utan laddning från elnätet hindrar inte längre den önskade batterinivån."
       },
       "learning_consumption": {
         "title": "BattMind har lärt sig din förbrukning",
@@ -314,6 +322,7 @@
         "solar_saves": "Solcellerna sparar",
         "together_saves": "Solceller och batteri sparar tillsammans",
         "solar_note": "Utan sol och batteri köps all hushållets användning (utan bilar och andra ignorerade förbrukare). Planen räknar bara solöverskottet: timmar där solen inte täcker hela huset räknas som utan sol, så solpanelernas besparing är ett minimum. Tillsammans = solpanelernas besparing + planens vinst (efter slitage): detta är inte samma beräkning som på sidan Analys, som använder de uppmätta timmar som har passerat. ≈ framför ett tal: timmar utan förväntad användning sätts till medelvärdet av de andra.",
+        "without_price": "framför ett tal: {kwh} kWh köps under timmar utan ett känt pris och räknas med planens genomsnittspris, så beloppet är en uppskattning.",
         "paid": "Betalt för el",
         "to_house": "Till huset",
         "to_battery": "Till batteriet",
@@ -389,6 +398,25 @@
       "cost_met": "Planen når nivån av sig själv, så det kostar inget extra.",
       "cost_unknown": "Vad det kostar extra kan inte beräknas just nu.",
       "waiting": "{time} har inget riktigt elpris ännu, så nivån planeras inte den dagen förrän priset är känt."
+    },
+    "grid_hours": {
+      "quiet": "Tysta timmar {hours}: ingen laddning från elnätet",
+      "quiet_none": "Tysta timmar är på, men de två tiderna är lika eller saknas, så det finns inga.",
+      "used_storm": "Timmar utan laddning som används för stormvarningen: {hours}",
+      "used_target": "Tysta timmar som används för att nå den önskade batterinivån: {hours}",
+      "missed": "Den önskade batterinivån {time} nås inte på grund av timmarna utan laddning från elnätet.",
+      "result_charges": "laddar {kwh} kWh från elnätet",
+      "result_battery_full": "inget laddas: batteriet är fullt",
+      "result_sun": "inget laddas från elnätet: solen fyller batteriet",
+      "result_not_supported": "inte möjligt: ditt batteri kan inte ladda från elnätet",
+      "result_no_charge": "inget laddas från elnätet",
+      "result_storm": "{kwh} kWh laddas ändå för stormvarningen",
+      "result_waiting": "väntar på sin timme i planen",
+      "result_main_fuse": "inget laddas just nu: huvudsäkringen har inte plats för det",
+      "result_temperature": "inget laddas just nu: batteriets temperatur är för låg, för hög eller okänd",
+      "price_unknown": "(priset är inte känt)",
+      "choice_charge": "Ladda",
+      "choice_no_charge": "Ladda inte från elnätet"
     },
     "extra_consumption": {
       "none": "Inga extra förbrukningar är inställda.",
@@ -738,6 +766,8 @@
         "storm": "Stormvarning",
         "level_target": "Önskad batterinivå",
         "level_target_hold": "Sparat till önskad batterinivå",
+        "chosen_hour": "Vald timme",
+        "chosen_hour_hold": "Vald timme: batteriet är fullt",
         "storm_hold": "Hålls tillbaka för stormvarningen"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Ingen laddningshistorik**",
       "full_charge_due": "Dagar sedan senaste fulla laddningen",
       "level_target_keep": "Batteriet ska vara på minst **{level}%** senast {time}",
+      "chosen_hour": "Du har valt att ladda från elnätet under den här timmen",
       "storm_keep": "Behåller minst **{level}%** för stormen från {time}: förväntad användning {kwh} kWh plus en buffert på {buffer}%",
       "taper_limited": "Begränsad till {kwh} kWh: batteriet laddar långsammare när det är nästan fullt",
       "discharge_taper_limited": "Begränsad till {kwh} kWh: batteriet laddar ur långsammare när det är nästan tomt",
@@ -1084,6 +1115,9 @@
     "section_charging": "Laddning: billigaste timmar",
     "section_charging_other": "Laddning: övriga regler",
     "section_level_target": "Laddning: önskad batterinivå",
+    "section_quiet_hours": "Laddning: tysta timmar",
+    "section_chosen_hours": "Laddning: välj en timme",
+    "chosen_hours_none": "Inga timmar är valda",
     "section_full_charge": "Laddning: full laddning",
     "section_discharging": "Urladdning",
     "section_selling": "Försäljning",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Dyraste timmarna**: ladda för de dyraste timmarna som batteriet inte täcker.\n* **Behövs före maxnivå**: ladda den lilla mängd som saknas innan solen fyller batteriet.\n* **Negativa priser**: fyll batteriet när laddningen lönar sig även om energin aldrig används.",
     "warning_level_target": "BattMind hittar själv den billigaste planen. Den här inställningen tvingar planen och gör den normalt dyrare. Använd den bara om du behöver energi i batteriet vid en viss tid.",
     "help_level_target": "BattMind hittar själv den billigaste planen. En önskad nivå tvingar planen och gör den normalt dyrare. Planöversikten visar vad det kostar extra.\n\n* **Önskad batterinivå**: när den är på har batteriet varje dag minst den valda nivån vid den valda tiden. Därefter används batteriet fritt igen. När den är av ändrar den ingenting.\n* **Önskad nivå**: nivån i procent. Är den över batteriets högsta nivå används den högsta. Är den inte över den lägsta nivån, eller är den under reserven till huset, ändrar den ingenting.\n* **Klart senast**: tiden då nivån ska vara nådd.\n\nNivån nås så billigt som möjligt: först med solen om den räcker, annars under de billigaste timmarna före tiden. Batteriet får fortfarande användas eller sälja tidigare på dagen när det lönar sig och nivån ändå nås. Om nivån inte kan nås kommer planen så nära som möjligt, och översikten visar vad du kan förvänta dig. En dag räknas med först när tiden har ett riktigt elpris. What-if räknar utan önskad nivå.",
+    "help_quiet_hours": "Under de tysta timmarna laddas inget från elnätet. Planen använder de andra timmarna, och en pågående laddning stoppas när de tysta timmarna börjar.\n\n* **Tysta timmar från** och **till**: de tysta timmarna kan gå över midnatt. Planen räknar i hela timmar, så en timme som tiderna bara berör är tyst hela timmen. Samma tid på båda ställena betyder inga tysta timmar. 17:00 till 21:00 är bara en utgångspunkt, vanligtvis kvällens dyra timmar: ställ själv in de timmar du vill ha.\n* **Ladda ändå vid behov** (på från början): när den önskade batterinivån annars inte nås används så få tysta timmar som möjligt, de billigaste först. Är den av hålls de tysta timmarna, och du får ett enda meddelande om att nivån inte nås.\n\nSolen laddar fortfarande batteriet, och batteriet används fortfarande i huset och säljer som vanligt. Förberedelse inför storm och en timme du har valt att ladda under går före de tysta timmarna. En rekommenderad full laddning använder de andra timmarna. What-if räknar utan tysta timmar.",
+    "help_chosen_hours": "Välj en timme i planen och vad som ska hända under den, och tryck på **Använd valet för timmen**. Planen räknas om med valet.\n\n* **Ladda**: batteriet laddar från elnätet med sin vanliga effekt oavsett pris. Huvudsäkringen, batteriets högsta nivå och stoppet vid för låg eller hög temperatur gäller fortfarande. Är batteriet fullt laddas inget, och det står i planen. Batteriet hålls då under timmen: energin i det används inte under tiden.\n* **Ladda inte från elnätet**: ingen el köps till batteriet under timmen, inte heller när den önskade batterinivån behöver den. Du får då ett enda meddelande om att nivån inte nås. Solen laddar fortfarande batteriet.\n* **Automatiskt**: tar bort valet, så att planen bestämmer.\n\nEtt val slutar med sin timme. Bara timmar i planen kan väljas. **Ta bort alla valda timmar** tar bort alla på en gång. Åtgärden *choose_hours* kan välja upp till 24 timmar på en gång. Förberedelse inför storm går före ett val, och ett val går före de tysta timmarna. What-if räknar utan dina val.",
     "help_full_charge": "* **Rekommenderad full laddning var**: vissa LFP-batterier behöver en full laddning ibland så att batterihanteringssystemet kan kalibrera. När fler dagar än så här har gått sedan batteriet senast nådde sin maxnivå (minus 1 %), laddar BattMind det från nätet upp mot den nivån under de billigaste timmarna före slutet av i morgon (före slutet av i dag när det är en dag försenat, även när ingen full laddning är registrerad och ingen hittas i historiken). Den väntar tills priserna fram till den tidsfristen är kända, ignorerar *Min. vinst per kWh* och låter solen ladda först. Om batteriet inte hinner dit i tid säger planen det och släpper laddningen. Med *Dagar att planera* på 1 planeras bara en försenad full laddning. 0 = av.\n* **Senaste fulla laddning**: när batteriet senast nådde sin maxnivå (minus 1 %); registreras även medan siffran är 0.",
     "help_discharging": "* **Bara vinst**: blockera urladdning under de timmar då batteriets kWh-kostnad (inkl. förlust och slitage) är högre än priset.\n* **Prioritera dyra timmar**: spara batteriet till de dyraste timmarna tills det laddats igen.\n* **Före solen**: använd/sälj batteriet före solen när det ändå blir fullt av solkraft och överskottet säljs billigt.\n* **Max. timmar gammal kWh**: energi som är äldre än detta används även utan vinst, och säljs när det lönar sig mer.",
     "help_selling": "* **Maximera vinst**: sälj under de dyraste perioderna när det lönar sig mer än att använda energin själv.\n* **Sälj överskott kWh**: sälj energin som inte används innan batteriet är tomt eller fullt igen.\n* **Köp för att sälja**: ladda billigt från nätet bara för att sälja kWh:erna igen när det lönar sig efter förlust och slitage.\n* **Använd batterinivån vid midnatt**: titta bara fram till midnatt i stället för hela prognosperioden.",

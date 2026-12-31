@@ -369,8 +369,22 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
 
         total_cost, total_kwh = self.future_charging(amount_of_days, battery_expenses, battery_expenses_keys, calc_battery_loss_cost, charge_hours, charging_plan, config, current_hour, current_sell_price_timestamp, efficiency, forecast_type, get_battery_level, get_min_profit_per_kwh, grid_prices, grid_sell_prices, kwh_to_percentage, max_kwh_charging, max_kwh_discharging, name, now, percentage_to_kwh, sorted_by_cheapest_price, t, valuta, valuta_kwh, total_cost, total_kwh)
 
+        self.grid_hours_done = self.grid_hours_plan  # the plan is made: the live control asks this one what a closed hour was released for
+        try:
+            self.grid_hours_finish(charge_hours, charging_plan)
+        except Exception:  # noqa: BLE001 - only what the user is told about the chosen hours, never the plan
+            _LOGGER.exception("What became of the chosen hours could not be found")
+
         charge_hours["total_cost"] = total_cost
         charge_hours["total_kwh"] = total_kwh
+        # a chosen hour without a price: total_cost is that of the others, and how many kWh it leaves out is said next to it
+        priced = [session["Cost"] is not None for session in charge_hours.values() if isinstance(session, dict)]
+        if not all(priced):
+            charge_hours["kwh_without_price"] = round(
+                sum(session["kWh"] for session in charge_hours.values() if isinstance(session, dict) and session["Cost"] is None), 2
+            )
+            if not any(priced):
+                charge_hours["total_cost"] = None
         charge_hours["total_procent"] = round(kwh_to_percentage(total_kwh), 2)
 
         # ------------------------------------------------------------------ #
@@ -399,6 +413,10 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         if level_target is not None or self.level_target_published:  # an engine that never had the target publishes nothing
             self.set_attr("powerwall_action", "level_target", level_target)
         self.level_target_published = level_target is not None
+        grid_hours = self.grid_hours_summary()
+        if grid_hours is not None or self.grid_hours_published:  # an engine that never had quiet or chosen hours publishes nothing
+            self.set_attr("powerwall_action", "grid_hours", grid_hours)
+        self.grid_hours_published = grid_hours is not None
 
         # timestamps per action for automations (attributes on sensor.<prefix>_powerwall_action)
         actions = {

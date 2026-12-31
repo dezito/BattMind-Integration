@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Geladen of bewaard voor het gewenste accuniveau"
     },
+    "chosen_hour": {
+      "description": "Een uur dat je hebt gekozen"
+    },
     "storm_warning": {
       "description": "Geladen of vastgehouden voor een stormwaarschuwing"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: stormwaarschuwing",
         "problem": "Stormwaarschuwing (niveau {level}) van {start} tot {end}. De accu wordt daarvoor op {keep} % of hoger gehouden.",
         "resolved": "De stormwaarschuwing is voorbij."
+      },
+      "level_target_closed": {
+        "title": "BattMind: gewenst accuniveau",
+        "problem": "{level} % is niet haalbaar vóór {time}, door de uren zonder laden van het net (stille uren of je eigen keuze). Hooguit ongeveer {expected} % is mogelijk.",
+        "resolved": "De uren zonder laden van het net staan het gewenste accuniveau niet meer in de weg."
       },
       "learning_consumption": {
         "title": "BattMind heeft je verbruik geleerd",
@@ -314,6 +322,7 @@
         "solar_saves": "De zonnepanelen besparen",
         "together_saves": "Zonnepanelen en accu besparen samen",
         "solar_note": "Zonder zon en accu wordt alle huisverbruik ingekocht (zonder auto’s en andere genegeerde verbruikers). Het plan rekent alleen het zonne-overschot: uren waarin de zon niet het hele huis dekt, tellen als zonder zon, dus de besparing van de zonnepanelen is een minimum. Samen = de besparing van de zonnepanelen + de winst van het plan (na slijtage): dit is niet dezelfde berekening als op de pagina Analyse, die de gemeten uren gebruikt die voorbij zijn. ≈ voor een getal: uren zonder verwacht verbruik worden gezet op het gemiddelde van de andere.",
+        "without_price": "voor een getal: {kwh} kWh wordt gekocht in uren zonder bekende prijs en gerekend tegen de gemiddelde prijs van het plan, dus het bedrag is een schatting.",
         "paid": "Betaald voor elektriciteit",
         "to_house": "Voor het huis",
         "to_battery": "Voor de accu",
@@ -389,6 +398,25 @@
       "cost_met": "Het plan haalt het niveau vanzelf, dus het kost niets extra.",
       "cost_unknown": "Wat het extra kost, kan nu niet worden berekend.",
       "waiting": "{time} heeft nog geen echte stroomprijs, dus het niveau wordt voor die dag pas gepland als de prijs bekend is."
+    },
+    "grid_hours": {
+      "quiet": "Stille uren {hours}: er wordt niet van het net geladen",
+      "quiet_none": "Stille uren staan aan, maar de twee tijden zijn gelijk of ontbreken, dus er zijn er geen.",
+      "used_storm": "Uren zonder laden die voor de stormwaarschuwing worden gebruikt: {hours}",
+      "used_target": "Stille uren die worden gebruikt om het gewenste accuniveau te halen: {hours}",
+      "missed": "Het gewenste accuniveau van {time} wordt niet gehaald door de uren zonder laden van het net.",
+      "result_charges": "laadt {kwh} kWh van het net",
+      "result_battery_full": "er wordt niet geladen: de accu is vol",
+      "result_sun": "er wordt niet van het net geladen: de zon vult de accu",
+      "result_not_supported": "niet mogelijk: je accu kan niet van het net laden",
+      "result_no_charge": "er wordt niet van het net geladen",
+      "result_storm": "er wordt toch {kwh} kWh geladen voor de stormwaarschuwing",
+      "result_waiting": "wacht op zijn uur in het plan",
+      "result_main_fuse": "er wordt nu niet geladen: de hoofdzekering heeft er geen ruimte voor",
+      "result_temperature": "er wordt nu niet geladen: de temperatuur van de accu is te laag, te hoog of onbekend",
+      "price_unknown": "(de prijs is niet bekend)",
+      "choice_charge": "Laden",
+      "choice_no_charge": "Niet laden van het net"
     },
     "extra_consumption": {
       "none": "Er is geen extra verbruik ingesteld.",
@@ -738,6 +766,8 @@
         "storm": "Stormwaarschuwing",
         "level_target": "Gewenst accuniveau",
         "level_target_hold": "Bewaard voor het gewenste accuniveau",
+        "chosen_hour": "Gekozen uur",
+        "chosen_hour_hold": "Gekozen uur: de accu is vol",
         "storm_hold": "Bewaard voor de stormwaarschuwing"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Geen laadgeschiedenis**",
       "full_charge_due": "Dagen sinds de laatste volledige lading",
       "level_target_keep": "De accu moet uiterlijk {time} op minstens **{level}%** staan",
+      "chosen_hour": "Je hebt gekozen om in dit uur van het net te laden",
       "storm_keep": "Houdt minstens **{level}%** aan voor de storm van {time}: verwacht verbruik {kwh} kWh plus een buffer van {buffer}%",
       "taper_limited": "Beperkt tot {kwh} kWh: de accu laadt langzamer als hij bijna vol is",
       "discharge_taper_limited": "Beperkt tot {kwh} kWh: de accu ontlaadt langzamer als hij bijna leeg is",
@@ -1084,6 +1115,9 @@
     "section_charging": "Laden: goedkoopste uren",
     "section_charging_other": "Laden: overige regels",
     "section_level_target": "Laden: gewenst accuniveau",
+    "section_quiet_hours": "Laden: stille uren",
+    "section_chosen_hours": "Laden: kies een uur",
+    "chosen_hours_none": "Er zijn geen uren gekozen",
     "section_full_charge": "Laden: volledige lading",
     "section_discharging": "Ontladen",
     "section_selling": "Verkopen",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Duurste uren**: laad voor de duurste uren die de accu niet dekt.\n* **Nodig vóór het maximumniveau**: laad het weinige dat ontbreekt voordat de zon de accu vult.\n* **Negatieve prijzen**: vul de accu wanneer laden loont, zelfs als de energie nooit wordt gebruikt.",
     "warning_level_target": "BattMind vindt zelf het goedkoopste plan. Deze instelling dwingt het plan af en maakt het normaal gesproken duurder. Gebruik haar alleen als je op een bepaald tijdstip energie in de accu nodig hebt.",
     "help_level_target": "BattMind vindt zelf het goedkoopste plan. Een gewenst niveau dwingt het plan af en maakt het normaal gesproken duurder. Het planoverzicht laat zien wat het extra kost.\n\n* **Gewenst accuniveau**: als deze aan staat, heeft de accu elke dag op het gekozen tijdstip minstens het gekozen niveau. Daarna wordt de accu weer vrij gebruikt. Als deze uit staat, verandert er niets.\n* **Gewenst niveau**: het niveau in procenten. Ligt het boven het maximale niveau van de accu, dan geldt het maximum. Ligt het niet boven het minimale niveau, of onder de reserve voor het huis, dan verandert het niets.\n* **Klaar om**: het tijdstip waarop het niveau bereikt moet zijn.\n\nHet niveau wordt zo goedkoop mogelijk bereikt: eerst met de zon als die genoeg is, anders in de goedkoopste uren vóór het tijdstip. De accu mag eerder op de dag nog steeds worden gebruikt of verkopen als dat loont en het niveau toch wordt gehaald. Is het niveau niet haalbaar, dan komt het plan zo dichtbij mogelijk en laat het overzicht zien wat je kunt verwachten. Een dag telt pas mee als het tijdstip een echte stroomprijs heeft. What-if rekent zonder het gewenste niveau.",
+    "help_quiet_hours": "In de stille uren wordt niet van het net geladen. Het plan gebruikt de andere uren, en een lopende laadbeurt stopt als de stille uren beginnen.\n\n* **Stille uren van** en **tot**: de stille uren kunnen over middernacht heen gaan. Het plan rekent in hele uren, dus een uur dat de tijden alleen raken is helemaal stil. Twee keer dezelfde tijd betekent geen stille uren. 17:00 tot 21:00 uur is alleen een uitgangspunt, meestal de dure uren van de avond: stel zelf de uren in die je wilt.\n* **Toch laden als het nodig is** (standaard aan): als het gewenste accuniveau anders niet wordt gehaald, worden zo weinig mogelijk stille uren gebruikt, de goedkoopste eerst. Staat het uit, dan blijven de stille uren gelden en krijg je één melding dat het niveau niet wordt gehaald.\n\nDe zon laadt de accu nog steeds, en de accu wordt nog steeds in huis gebruikt en verkoopt zoals gewoonlijk. De voorbereiding op storm en een uur waarin je wilt laden gaan voor de stille uren. Een aanbevolen volledige lading gebruikt de andere uren. What-if rekent zonder stille uren.",
+    "help_chosen_hours": "Kies een uur van het plan en wat er dan moet gebeuren, en druk op **Keuze voor het uur gebruiken**. Het plan wordt opnieuw berekend met de keuze.\n\n* **Laden**: de accu laadt met het gewone vermogen van het net, wat de prijs ook is. De hoofdzekering, het maximale niveau van de accu en de stop bij een te lage of te hoge temperatuur blijven gelden. Is de accu vol, dan wordt er niet geladen, en het plan zegt dat. De accu wordt dan in dat uur vastgehouden: de energie erin wordt ondertussen niet gebruikt.\n* **Niet laden van het net**: er wordt in het uur geen stroom voor de accu gekocht, ook niet als het gewenste accuniveau die nodig heeft. Je krijgt dan één melding dat het niveau niet wordt gehaald. De zon laadt de accu nog steeds.\n* **Automatisch**: haalt de keuze weg, zodat het plan beslist.\n\nEen keuze eindigt met het uur. Alleen uren van het plan kunnen worden gekozen. **Alle gekozen uren verwijderen** haalt ze allemaal tegelijk weg. De actie *choose_hours* kan tot 24 uren in één keer kiezen. De voorbereiding op storm gaat voor een keuze, en een keuze gaat voor de stille uren. What-if rekent zonder jouw keuzes.",
     "help_full_charge": "* **Aanbevolen volledig laden elke**: sommige LFP-accu’s hebben af en toe een volledige lading nodig, zodat het batterijbeheersysteem kan kalibreren. Wanneer er meer dagen dan dit zijn verstreken sinds de accu voor het laatst zijn maximumniveau (min 1 %) bereikte, laadt BattMind hem van het net op naar dat niveau in de goedkoopste uren vóór het eind van morgen (vóór het eind van vandaag zodra het een dag te laat is, ook wanneer geen volledige lading is vastgelegd en er geen in de geschiedenis is gevonden). Het wacht tot de prijzen tot die deadline bekend zijn, negeert *Min. winst per kWh* en laat de zon eerst laden. Lukt het de accu niet om op tijd daar te komen, dan zegt het plan dat en laat het het laden vallen. Met *Dagen om te plannen* van 1 wordt alleen een te late volledige lading gepland. 0 = uit.\n* **Laatste volledige lading**: wanneer de accu voor het laatst zijn maximumniveau (min 1 %) bereikte; ook vastgelegd zolang het getal 0 is.",
     "help_discharging": "* **Alleen winst**: blokkeer ontladen in de uren waarin de kWh-kost van de accu (inclusief verlies en slijtage) hoger is dan de prijs.\n* **Duurste uren prioriteren**: bewaar de accu voor de duurste uren totdat hij weer is geladen.\n* **Vóór de zon**: gebruik/verkoop de accu vóór de zon, wanneer hij toch vol zonne-energie raakt en het overschot goedkoop wordt verkocht.\n* **Max. uren oude kWh**: energie die ouder is dan dit wordt gebruikt zelfs zonder winst, en verkocht wanneer dat meer oplevert.",
     "help_selling": "* **Winst maximaliseren**: verkoop in de duurste periodes wanneer dat meer oplevert dan de energie zelf gebruiken.\n* **Overschot-kWh verkopen**: verkoop de energie die niet wordt gebruikt voordat de accu weer leeg of vol is.\n* **Kopen om te verkopen**: laad goedkoop van het net alleen om de kWh weer te verkopen wanneer dat loont na verlies en slijtage.\n* **Accustand van middernacht gebruiken**: kijk alleen tot middernacht in plaats van de hele prognoseperiode.",

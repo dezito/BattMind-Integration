@@ -1212,7 +1212,7 @@
         },
         "data_description": {
           "notify_list": "Usługi notify (notify.mobile_app_...) i encje notify. Puste = brak powiadomień push.",
-          "notify_problems": "Utracono poziom baterii, plan nie jest wykonywany, brakuje czujników, są zamrożone lub niedostępne, bateria jest zatrzymana przez temperaturę albo BattMind nie może wystartować, liczyć ani zapisać historii ładowania. Wiadomość przychodzi też, gdy problem minie.",
+          "notify_problems": "Utracono poziom baterii, plan nie jest wykonywany, brakuje czujników, są zamrożone lub niedostępne, bateria jest zatrzymana przez temperaturę albo BattMind nie może wystartować, liczyć ani zapisać historii ładowania. Także gdy żądanego poziomu baterii nie da się osiągnąć z powodu cichych godzin lub wybranych przez Ciebie godzin. Wiadomość przychodzi też, gdy problem minie.",
           "notify_storm": "Ostrzeżenie o burzy nadchodzi lub trwa, oraz gdy minie.",
           "notify_learning": "Po jednym razie: prognoza zużycia, krzywe sprawności i zmierzona pojemność są gotowe.",
           "notify_summary": "Raz dziennie: co zaplanowano na jutro (ładowanie z sieci i sprzedaż). Wysyłane, gdy znane są jutrzejsze ceny.",
@@ -1387,6 +1387,12 @@
       },
       "level_target": {
         "name": "Żądany poziom baterii"
+      },
+      "quiet_hours": {
+        "name": "Ciche godziny"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Ładuj mimo to w razie potrzeby"
       },
       "holiday_mode": {
         "name": "Tryb urlopowy"
@@ -1746,11 +1752,28 @@
           "on": "Wł.",
           "off": "Wył."
         }
+      },
+      "chosen_hour": {
+        "name": "Wybrana godzina"
+      },
+      "chosen_hour_action": {
+        "name": "Wybór dla godziny",
+        "state": {
+          "charge": "Ładuj",
+          "no_charge": "Nie ładuj z sieci",
+          "automatic": "Automatycznie"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Gotowe do"
+      },
+      "quiet_hours_start": {
+        "name": "Ciche godziny od"
+      },
+      "quiet_hours_end": {
+        "name": "Ciche godziny do"
       }
     },
     "datetime": {
@@ -1790,6 +1813,12 @@
       },
       "extra_consumption_reset": {
         "name": "Resetuj dodatkowe zużycie"
+      },
+      "apply_chosen_hour": {
+        "name": "Zastosuj wybór dla godziny"
+      },
+      "clear_chosen_hours": {
+        "name": "Usuń wszystkie wybrane godziny"
       }
     },
     "sensor": {
@@ -2074,6 +2103,21 @@
     },
     "what_if_module_invalid": {
       "message": "Pojemność modułu musi być większa od 0 i nie większa niż 1000 kWh, cena nie może być ujemna, a module_count musi wynosić od 1 do 12"
+    },
+    "choose_instance": {
+      "message": "Wybierz baterię BattMind (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Nie udało się wybrać godzin. Podaj początek, od 1 do 24 godzin i wybór"
+    },
+    "hours_not_in_plan": {
+      "message": "Można wybrać tylko godziny planu, które się nie skończyły"
+    },
+    "hours_not_picked": {
+      "message": "Najpierw wybierz godzinę"
+    },
+    "hours_plan_failed": {
+      "message": "Wybór został zapisany, ale nie udało się obliczyć planu. Przyczyna jest w dzienniku Home Assistant"
     }
   },
   "issues": {
@@ -2186,6 +2230,13 @@
         "battery_first": "Najpierw magazyn energii",
         "urgent_cars_first": "Najpierw pilne auta, potem magazyn energii",
         "cars_first": "Najpierw auta"
+      }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Ładuj",
+        "no_charge": "Nie ładuj z sieci",
+        "automatic": "Automatycznie"
       }
     },
     "restore_backup": {
@@ -2402,6 +2453,28 @@
         "source": {
           "name": "Źródło",
           "description": "Kto pyta, np. degree_dealer.salon. Każde źródło wstrzymuje osobno."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Wybierz godziny ładowania",
+      "description": "Ładuje z sieci w godzinach planu albo pozostawia je wolne od ładowania, bez względu na cenę. Plan jest obliczany na nowo z wyborem, który kończy się wraz z godziną. Odpowiada wybranymi godzinami.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Wpis konfiguracji",
+          "description": "Bateria, dla której powstaje plan. Potrzebne tylko przy więcej niż jednej baterii."
+        },
+        "start": {
+          "name": "Początek",
+          "description": "Pierwsza godzina czasu lokalnego (minuty są pomijane). Pomiń przy wyborze Automatycznie, aby usunąć wszystkie wybory."
+        },
+        "hours": {
+          "name": "Godziny",
+          "description": "Liczba kolejnych godzin."
+        },
+        "choice": {
+          "name": "Wybór",
+          "description": "Ładuj, nie ładuj z sieci albo automatycznie (usuwa wybór)."
         }
       }
     },

@@ -255,6 +255,15 @@ _ACTION_SETTINGS = {
         # the full charge is a grid charge: its number and sensor mean nothing without grid charging
         "number.battmind_full_charge_recommended",
         "sensor.battmind_last_full_charge",
+        # nothing to keep quiet and nothing to choose
+        "switch.battmind_quiet_hours",
+        "switch.battmind_quiet_hours_charge_when_needed",
+        "time.battmind_quiet_hours_start",
+        "time.battmind_quiet_hours_end",
+        "select.battmind_chosen_hour",
+        "select.battmind_chosen_hour_action",
+        "button.battmind_apply_chosen_hour",
+        "button.battmind_clear_chosen_hours",
     ),
 }
 

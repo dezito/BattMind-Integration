@@ -1261,7 +1261,7 @@
         },
         "data_description": {
           "notify_list": "Notify-diensten (notify.mobile_app_...) en notify-entiteiten. Leeg = geen pushmeldingen.",
-          "notify_problems": "De accustand gaat verloren, het plan wordt niet gevolgd, sensoren ontbreken, staan vast of zijn onbeschikbaar, de accu wordt gestopt door zijn temperatuur, of BattMind kan niet starten, berekenen of de laadgeschiedenis opslaan. Ook een bericht wanneer het voorbij is.",
+          "notify_problems": "De accustand gaat verloren, het plan wordt niet gevolgd, sensoren ontbreken, staan vast of zijn onbeschikbaar, de accu wordt gestopt door zijn temperatuur, of BattMind kan niet starten, berekenen of de laadgeschiedenis opslaan. Ook wanneer het gewenste accuniveau niet haalbaar is door de stille uren of de uren die je hebt gekozen. Ook een bericht wanneer het voorbij is.",
           "notify_storm": "Er komt een stormwaarschuwing of er loopt er een, en wanneer die voorbij is.",
           "notify_learning": "Eén keer per stuk: de verbruiksvoorspelling, de rendementscurves en de gemeten capaciteit zijn klaar.",
           "notify_summary": "Eens per dag: wat voor morgen is gepland (netladen en verkoop). Wordt verstuurd wanneer de prijzen van morgen bekend zijn.",
@@ -1415,6 +1415,13 @@
         "cars_first": "Auto’s eerst"
       }
     },
+    "hour_choice": {
+      "options": {
+        "charge": "Laden",
+        "no_charge": "Niet laden van het net",
+        "automatic": "Automatisch"
+      }
+    },
     "import_source": {
       "options": {
         "none": "Niet importeren"
@@ -1501,6 +1508,28 @@
         "source": {
           "name": "Bron",
           "description": "Wie vraagt, bijvoorbeeld degree_dealer.woonkamer. Elke bron houdt apart vast."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Uren kiezen om te laden",
+      "description": "Laadt van het net in uren van het plan of houdt ze daarvan vrij, wat de prijs ook is. Het plan wordt opnieuw berekend met de keuze, die met het uur eindigt. Antwoordt met de gekozen uren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "De accu waarvoor wordt gepland. Alleen nodig met meer dan één accu."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Het eerste uur in lokale tijd (minuten worden genegeerd). Laat het weg bij Automatisch om alle keuzes te verwijderen."
+        },
+        "hours": {
+          "name": "Uren",
+          "description": "Het aantal uren achter elkaar."
+        },
+        "choice": {
+          "name": "Keuze",
+          "description": "Laden, niet laden van het net, of automatisch (haalt de keuze weg)."
         }
       }
     },
@@ -1810,6 +1839,12 @@
       },
       "level_target": {
         "name": "Gewenst accuniveau"
+      },
+      "quiet_hours": {
+        "name": "Stille uren"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Toch laden als het nodig is"
       },
       "holiday_mode": {
         "name": "Vakantiemodus"
@@ -2169,11 +2204,28 @@
           "on": "Aan",
           "off": "Uit"
         }
+      },
+      "chosen_hour": {
+        "name": "Gekozen uur"
+      },
+      "chosen_hour_action": {
+        "name": "Keuze voor het uur",
+        "state": {
+          "charge": "Laden",
+          "no_charge": "Niet laden van het net",
+          "automatic": "Automatisch"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Klaar om"
+      },
+      "quiet_hours_start": {
+        "name": "Stille uren van"
+      },
+      "quiet_hours_end": {
+        "name": "Stille uren tot"
       }
     },
     "datetime": {
@@ -2213,6 +2265,12 @@
       },
       "extra_consumption_reset": {
         "name": "Extra verbruik terugzetten"
+      },
+      "apply_chosen_hour": {
+        "name": "Keuze voor het uur gebruiken"
+      },
+      "clear_chosen_hours": {
+        "name": "Alle gekozen uren verwijderen"
       }
     },
     "sensor": {
@@ -2497,6 +2555,21 @@
     },
     "what_if_module_invalid": {
       "message": "De capaciteit van een module moet groter zijn dan 0 en hoogstens 1000 kWh, de prijs moet niet-negatief zijn, en module_count moet van 1 tot 12 zijn"
+    },
+    "choose_instance": {
+      "message": "Kies de accu van BattMind (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "De uren konden niet worden gekozen. Geef een start, 1 tot 24 uren en een keuze op"
+    },
+    "hours_not_in_plan": {
+      "message": "Alleen uren van het plan die niet voorbij zijn, kunnen worden gekozen"
+    },
+    "hours_not_picked": {
+      "message": "Kies eerst een uur"
+    },
+    "hours_plan_failed": {
+      "message": "De keuze is opgeslagen, maar het plan kon niet worden berekend. Het logboek van Home Assistant zegt waarom"
     }
   },
   "issues": {

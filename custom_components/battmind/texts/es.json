@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Cargada o reservada para el nivel de batería deseado"
     },
+    "chosen_hour": {
+      "description": "Una hora que has elegido"
+    },
     "storm_warning": {
       "description": "Cargada o retenida por un aviso de tormenta"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: aviso de tormenta",
         "problem": "Aviso de tormenta (nivel {level}) de {start} a {end}. La batería se mantiene en {keep} % o más para ello.",
         "resolved": "El aviso de tormenta ha terminado."
+      },
+      "level_target_closed": {
+        "title": "BattMind: nivel de batería deseado",
+        "problem": "No se puede llegar al {level} % antes de {time}, por las horas sin carga de la red (horas de silencio o tu propia elección). Como máximo es posible aproximadamente un {expected} %.",
+        "resolved": "Las horas sin carga de la red ya no impiden alcanzar el nivel de batería deseado."
       },
       "learning_consumption": {
         "title": "BattMind ha aprendido tu consumo",
@@ -314,6 +322,7 @@
         "solar_saves": "Los paneles solares ahorran",
         "together_saves": "Los paneles solares y la batería ahorran juntos",
         "solar_note": "Sin solar ni batería, se compra todo el consumo de la casa (sin coches ni otros consumidores ignorados). El plan cuenta solo el excedente solar: las horas en que el sol no cubre toda la casa cuentan como sin sol, así que el ahorro de los paneles solares es un mínimo. Juntos = el ahorro de los paneles solares + la ganancia del plan (tras el desgaste): no es el mismo cálculo que en la página de Análisis, que usa las horas medidas ya transcurridas. ≈ delante de una cifra: las horas sin consumo previsto se fijan en la media de las demás.",
+        "without_price": "delante de una cifra: {kwh} kWh se compran en horas sin precio conocido y se cuentan al precio medio del plan, así que el importe es una estimación.",
         "paid": "Pagado por la electricidad",
         "to_house": "Para la casa",
         "to_battery": "Para la batería",
@@ -389,6 +398,25 @@
       "cost_met": "El plan alcanza el nivel por sí solo, así que no cuesta nada extra.",
       "cost_unknown": "Ahora mismo no se puede calcular cuánto cuesta de más.",
       "waiting": "{time} todavía no tiene un precio real de la electricidad, así que ese día no se planifica el nivel hasta que se conozca el precio."
+    },
+    "grid_hours": {
+      "quiet": "Horas de silencio {hours}: no se carga de la red",
+      "quiet_none": "Las horas de silencio están activadas, pero los dos horarios son iguales o faltan, así que no hay ninguna.",
+      "used_storm": "Horas sin carga que se usan para el aviso de tormenta: {hours}",
+      "used_target": "Horas de silencio que se usan para alcanzar el nivel de batería deseado: {hours}",
+      "missed": "El nivel de batería deseado de las {time} no se alcanzará por las horas sin carga de la red.",
+      "result_charges": "carga {kwh} kWh de la red",
+      "result_battery_full": "no se carga nada: la batería está llena",
+      "result_sun": "no se carga nada de la red: el sol llena la batería",
+      "result_not_supported": "no es posible: tu batería no puede cargar de la red",
+      "result_no_charge": "no se carga nada de la red",
+      "result_storm": "se cargan igualmente {kwh} kWh para el aviso de tormenta",
+      "result_waiting": "espera su hora en el plan",
+      "result_main_fuse": "ahora mismo no se carga nada: el fusible principal no tiene margen",
+      "result_temperature": "ahora mismo no se carga nada: la temperatura de la batería es demasiado baja, demasiado alta o desconocida",
+      "price_unknown": "(no se conoce el precio)",
+      "choice_charge": "Cargar",
+      "choice_no_charge": "No cargar de la red"
     },
     "extra_consumption": {
       "none": "No hay consumo extra configurado.",
@@ -738,6 +766,8 @@
         "storm": "Aviso de tormenta",
         "level_target": "Nivel de batería deseado",
         "level_target_hold": "Reservada para el nivel de batería deseado",
+        "chosen_hour": "Hora elegida",
+        "chosen_hour_hold": "Hora elegida: la batería está llena",
         "storm_hold": "Retenida por el aviso de tormenta"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Sin historial de carga**",
       "full_charge_due": "Días desde la última carga completa",
       "level_target_keep": "La batería debe estar al menos al **{level}%** antes de {time}",
+      "chosen_hour": "Has elegido cargar de la red en esta hora",
       "storm_keep": "Mantiene al menos el **{level}%** para la tormenta desde las {time}: consumo previsto de {kwh} kWh más un margen del {buffer}%",
       "taper_limited": "Limitado a {kwh} kWh: la batería carga más despacio cuando está casi llena",
       "discharge_taper_limited": "Limitado a {kwh} kWh: la batería descarga más despacio cuando está casi vacía",
@@ -1084,6 +1115,9 @@
     "section_charging": "Carga: horas más baratas",
     "section_charging_other": "Carga: otras reglas",
     "section_level_target": "Carga: nivel de batería deseado",
+    "section_quiet_hours": "Carga: horas de silencio",
+    "section_chosen_hours": "Carga: elegir una hora",
+    "chosen_hours_none": "No hay horas elegidas",
     "section_full_charge": "Carga: carga completa",
     "section_discharging": "Descarga",
     "section_selling": "Venta",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Horas más caras**: carga para las horas más caras que la batería no cubre.\n* **Necesario antes del nivel máximo**: carga lo poco que falta antes de que el sol llene la batería.\n* **Precios negativos**: llena la batería cuando cargar compensa aunque la energía nunca se use.",
     "warning_level_target": "BattMind encuentra por sí solo el plan más barato. Este ajuste fuerza el plan y normalmente lo hace más caro. Úsalo solo si necesitas energía en la batería a una hora concreta.",
     "help_level_target": "BattMind encuentra por sí solo el plan más barato. Un nivel deseado fuerza el plan y normalmente lo hace más caro. El resumen del plan muestra cuánto cuesta de más.\n\n* **Nivel de batería deseado**: mientras está activado, la batería tiene cada día al menos el nivel elegido a la hora elegida. Después la batería se vuelve a usar libremente. Desactivado no cambia nada.\n* **Nivel deseado**: el nivel en porcentaje. Si supera el nivel máximo de la batería, se usa el máximo. Si no supera el nivel mínimo, o está por debajo de la reserva para la casa, no cambia nada.\n* **Listo antes de**: la hora a la que el nivel debe estar alcanzado.\n\nEl nivel se alcanza de la forma más barata posible: primero con el sol, si es suficiente, y si no, en las horas más baratas antes de esa hora. La batería puede seguir usándose o vendiendo antes en el día si compensa y el nivel se alcanza igualmente. Si el nivel no se puede alcanzar, el plan se acerca lo máximo posible y el resumen muestra qué esperar. Un día solo se incluye cuando esa hora tiene un precio real de la electricidad. What-if calcula sin el nivel deseado.",
+    "help_quiet_hours": "En las horas de silencio no se carga de la red. El plan usa las demás horas, y una carga en curso se detiene cuando empiezan las horas de silencio.\n\n* **Horas de silencio desde** y **hasta**: las horas de silencio pueden pasar de medianoche. El plan cuenta en horas enteras, así que una hora que los horarios solo tocan es de silencio completa. El mismo horario en ambos significa que no hay horas de silencio. De 17:00 a 21:00 es solo un punto de partida, normalmente las horas caras de la tarde: ajusta tú las horas que quieras.\n* **Cargar igualmente si hace falta** (activado de forma predeterminada): cuando no se alcanzaría el nivel de batería deseado, se usan las menos horas de silencio posibles, primero las más baratas. Si está desactivado, las horas de silencio se respetan y se te avisa una sola vez de que no se alcanzará el nivel.\n\nEl sol sigue cargando la batería, y la batería se sigue usando en la casa y vende como siempre. La preparación para tormentas y una hora que has elegido para cargar van antes que las horas de silencio. Una carga completa recomendada usa las demás horas. What-if calcula sin horas de silencio.",
+    "help_chosen_hours": "Elige una hora del plan y lo que debe pasar en ella, y pulsa **Aplicar la elección a la hora**. El plan se vuelve a calcular con la elección.\n\n* **Cargar**: la batería carga de la red con su potencia habitual sea cual sea el precio. El fusible principal, el nivel máximo de la batería y la parada por temperatura demasiado baja o alta se siguen aplicando. Si la batería está llena, no se carga nada, y el plan lo indica. Entonces la batería se mantiene durante la hora: su energía no se usa mientras tanto.\n* **No cargar de la red**: en esa hora no se compra electricidad para la batería, tampoco cuando la necesita el nivel de batería deseado. Entonces se te avisa una sola vez de que no se alcanzará el nivel. El sol sigue cargando la batería.\n* **Automático**: quita la elección, y el plan decide.\n\nUna elección termina con su hora. Solo se pueden elegir horas del plan. **Quitar todas las horas elegidas** las quita todas de una vez. La acción *choose_hours* puede elegir hasta 24 horas de una vez. La preparación para tormentas va antes que una elección, y una elección va antes que las horas de silencio. What-if calcula sin tus elecciones.",
     "help_full_charge": "* **Carga completa recomendada cada**: algunas baterías LFP necesitan de vez en cuando una carga completa para que el sistema de gestión de la batería se calibre. Cuando han pasado más días que estos desde que la batería alcanzó por última vez su nivel máximo (menos 1 %), BattMind la carga desde la red hacia ese nivel en las horas más baratas antes del final de mañana (antes del final de hoy cuando ya va con un día de retraso, también si no hay ninguna carga completa registrada y no se encuentra ninguna en el historial). Espera a que se conozcan los precios hasta ese plazo, ignora *Beneficio mín. por kWh* y deja que primero cargue el sol. Si la batería no puede llegar a tiempo, el plan lo indica y descarta la carga. Con *Días a planificar* de 1 solo se planifica una carga completa atrasada. 0 = desactivado.\n* **Última carga completa**: cuándo alcanzó por última vez la batería su nivel máximo (menos 1 %); se registra también mientras el número es 0.",
     "help_discharging": "* **Solo beneficio**: bloquea la descarga en las horas en que el coste por kWh de la batería (incl. pérdida y desgaste) es superior al precio.\n* **Priorizar las horas caras**: guarda la batería para las horas más caras hasta que vuelva a cargarse.\n* **Antes del sol**: usa/vende la batería antes del sol cuando de todos modos se llenaría de solar y el excedente se vende barato.\n* **Máx. horas de kWh antiguos**: la energía más antigua que esto se usa incluso sin beneficio, y se vende cuando compensa más.",
     "help_selling": "* **Maximizar el beneficio**: vende en los periodos más caros cuando eso compensa más que usar la energía tú mismo.\n* **Vender los kWh sobrantes**: vende la energía que no se usa antes de que la batería vuelva a estar vacía o llena.\n* **Comprar para vender**: carga barato desde la red solo para volver a vender los kWh cuando compensa tras la pérdida y el desgaste.\n* **Usar el nivel de batería de medianoche**: solo mira hasta medianoche en lugar de todo el periodo de previsión.",

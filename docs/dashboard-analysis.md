@@ -95,6 +95,8 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Charging: other rules | [most expensive periods, required before max level, negative prices](rules/charging.md) |
 |  | Charging: full charge | [recommended full charge every, last full charge](rules/charging.md) |
 |  | Charging: battery level target | [battery level target, target level, ready by](rules/charging.md#-battery-level-target), with a warning that it normally makes the plan more expensive |
+|  | Charging: quiet hours | [quiet hours, from and to, charge anyway when needed](rules/charging.md#-quiet-hours) |
+|  | Charging: choose an hour | [the hours that are chosen, chosen hour, choice for the hour, and the buttons that use the choice and remove them all](rules/charging.md#-choose-an-hour) |
 |  | Discharging | [profit only, prioritise by energy cost, before the sun, max. age of kWh](rules/discharging.md) |
 |  | Selling | [maximise profit, sell excess kWh, buy to sell, use midnight battery level](rules/selling.md) |
 |  | Solar | [solar surplus charging, optimise solar charging](rules/solar.md) |
@@ -353,7 +355,7 @@ difference before the break is then never settled against what the energy really
 the sum** (days left out in a row leave one together). A month with many days left out is therefore less certain than its number
 of counted days suggests.
 
-**Counted in**, also when it costs money on purpose: storm warnings, the battery level target, a full charge, extra consumption,
+**Counted in**, also when it costs money on purpose: storm warnings, the battery level target, quiet hours, hours you have chosen, a full charge, extra consumption,
 holidays, and the time the battery was controlled by hand. The figure is what the battery really did.
 
 **Days left out** are never 0. They are counted per month, and the line under the table gives the reasons for the last 30 days:

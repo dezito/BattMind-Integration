@@ -30,6 +30,8 @@ class Snapshot:
     sun_events: dict = field(default_factory=dict)
     # the dates of sun_events without a sunrise because the sun stays down (a date without one can also be the midnight sun)
     polar_night: frozenset = frozenset()
+    # the hours the user has chosen (action choose_hours): {UTC start of the hour: "charge" or "no_charge"} (utils/grid_hours.py)
+    grid_choices: dict[datetime.datetime, str] = field(default_factory=dict)
     # Cable Juice Planner cars: {"name", "charge_plan"}; charge_plan None = no plan available
     ev_charging: list[dict] = field(default_factory=list)
     # the storm warning entity (option storm_warning_entity_id): {"entity_id", "state", "attributes"} with only the attributes
@@ -38,6 +40,8 @@ class Snapshot:
     # the main fuse protection: seconds per hour (plan_check.hour_key) in which grid charging was held at 0 by the limit
     # (coordinator/grid_limit.py held_seconds); the plan check doesn't judge such an hour as not followed
     fuse_held: dict[str, float] = field(default_factory=dict)
+    # grid charging is held at 0 by the main fuse right now (coordinator/grid_limit.py holds_now)
+    fuse_stops: bool = False
     # BattMind batteries on the same house consumption sensor besides this one: what each of them covered of the house is not
     # known, so the day is not compared with plain self-use (engine/analysis/self_use.py)
     other_batteries: int = 0

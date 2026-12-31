@@ -78,8 +78,8 @@ def _collect_settings(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         if key in NOT_RESTORED_SETTINGS:
             continue
         # the what-if inputs only feed a simulation, they are not settings of the planner; a period of extra consumption is
-        # for one day or a few, never a setting to restore
-        if key.split(".", 1)[1].startswith(("what_if_", "extra_consumption_")):
+        # for one day or a few, never a setting to restore, and the selects chosen_hour are what the button works on
+        if key.split(".", 1)[1].startswith(("what_if_", "extra_consumption_", "chosen_hour")):
             continue
         state = hass.states.get(reg_entry.entity_id)
         if state is None or state.state in ("unknown", "unavailable"):

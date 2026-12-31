@@ -63,6 +63,10 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # the battery has at least level_target_percent at level_target_time every day (engine/level_target.py). Off by default: it forces
     # the plan and normally makes it dearer. Not a what-if setting: the simulator has the target off
     "level_target": {"default": False},
+    # no charging from the grid from quiet_hours_start to quiet_hours_end (engine/grid_hours.py); the second lets a battery level target
+    # have the quiet hours it can't do without. Not what-if settings: the simulator has no quiet hours
+    "quiet_hours": {"default": False},
+    "quiet_hours_charge_when_needed": {"default": True},
 }
 
 # the most cheap or dear hours a day (number price_hours_per_day): 11 of each never meet in the 23 hours of the shortest day
@@ -194,6 +198,9 @@ TEXT_SETTINGS: dict[str, dict[str, Any]] = {
 TIME_SETTINGS: dict[str, dict[str, Any]] = {
     # when the battery has level_target_percent (switch level_target)
     "level_target_time": {"default": "07:00"},
+    # the quiet hours (switch quiet_hours): no grid charging from the first to the second (utils/grid_hours.py)
+    "quiet_hours_start": {"default": "17:00"},
+    "quiet_hours_end": {"default": "21:00"},
 }
 
 # Settings the what-if simulator can change for its scenario (the rest is planning only:

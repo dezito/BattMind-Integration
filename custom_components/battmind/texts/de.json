@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Geladen oder gehalten für den gewünschten Batteriestand"
     },
+    "chosen_hour": {
+      "description": "Eine von dir gewählte Stunde"
+    },
     "storm_warning": {
       "description": "Für eine Sturmwarnung geladen oder zurückgehalten"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: Sturmwarnung",
         "problem": "Sturmwarnung (Stufe {level}) von {start} bis {end}. Die Batterie wird dafür auf {keep} % oder mehr gehalten.",
         "resolved": "Die Sturmwarnung ist vorbei."
+      },
+      "level_target_closed": {
+        "title": "BattMind: gewünschter Batteriestand",
+        "problem": "{level} % sind bis {time} nicht erreichbar, wegen der Stunden ohne Laden aus dem Netz (Ruhezeiten oder deine eigene Wahl). Höchstens etwa {expected} % sind möglich.",
+        "resolved": "Die Stunden ohne Laden aus dem Netz verhindern den gewünschten Batteriestand nicht mehr."
       },
       "learning_consumption": {
         "title": "BattMind hat Ihren Verbrauch gelernt",
@@ -314,6 +322,7 @@
         "solar_saves": "Die Solaranlage spart",
         "together_saves": "Solaranlage und Batterie sparen zusammen",
         "solar_note": "Ohne Solar und Batterie wird der gesamte Hausverbrauch gekauft (ohne Autos und andere ignorierte Verbraucher). Der Plan zählt nur den Solarüberschuss: Stunden, in denen die Sonne nicht das ganze Haus deckt, zählen als ohne Sonne, die Ersparnis der Solaranlage ist daher ein Minimum. Zusammen = Ersparnis der Solaranlage + Gewinn des Plans (nach Verschleiß): das ist nicht dieselbe Rechnung wie auf der Analyse-Seite, die die gemessenen vergangenen Stunden verwendet. ≈ vor einer Zahl: Stunden ohne erwarteten Verbrauch sind mit dem Durchschnitt der anderen angesetzt.",
+        "without_price": "vor einer Zahl: {kwh} kWh werden in Stunden ohne bekannten Preis gekauft und mit dem Durchschnittspreis des Plans gerechnet, der Betrag ist also eine Schätzung.",
         "paid": "Für Strom bezahlt",
         "to_house": "Für das Haus",
         "to_battery": "Für die Batterie",
@@ -389,6 +398,25 @@
       "cost_met": "Der Plan erreicht den Stand von selbst, es kostet also nichts extra.",
       "cost_unknown": "Die Mehrkosten lassen sich im Moment nicht berechnen.",
       "waiting": "Für {time} gibt es noch keinen echten Strompreis. Für diesen Tag wird der Stand erst eingeplant, wenn der Preis bekannt ist."
+    },
+    "grid_hours": {
+      "quiet": "Ruhezeiten {hours}: Es wird nicht aus dem Netz geladen",
+      "quiet_none": "Ruhezeiten sind eingeschaltet, aber die beiden Uhrzeiten sind gleich oder fehlen, daher gibt es keine.",
+      "used_storm": "Stunden ohne Laden, die für die Sturmwarnung genutzt werden: {hours}",
+      "used_target": "Ruhestunden, die für den gewünschten Batteriestand genutzt werden: {hours}",
+      "missed": "Der gewünschte Batteriestand um {time} wird wegen der Stunden ohne Laden aus dem Netz nicht erreicht.",
+      "result_charges": "lädt {kwh} kWh aus dem Netz",
+      "result_battery_full": "es wird nicht geladen: die Batterie ist voll",
+      "result_sun": "es wird nicht aus dem Netz geladen: die Sonne füllt die Batterie",
+      "result_not_supported": "nicht möglich: deine Batterie kann nicht aus dem Netz laden",
+      "result_no_charge": "es wird nicht aus dem Netz geladen",
+      "result_storm": "für die Sturmwarnung werden trotzdem {kwh} kWh geladen",
+      "result_waiting": "wartet auf ihre Stunde im Plan",
+      "result_main_fuse": "es wird gerade nicht geladen: Die Hauptsicherung hat keinen Platz dafür",
+      "result_temperature": "es wird gerade nicht geladen: Die Temperatur der Batterie ist zu niedrig, zu hoch oder unbekannt",
+      "price_unknown": "(der Preis ist nicht bekannt)",
+      "choice_charge": "Laden",
+      "choice_no_charge": "Nicht aus dem Netz laden"
     },
     "extra_consumption": {
       "none": "Es ist kein zusätzlicher Verbrauch eingestellt.",
@@ -738,6 +766,8 @@
         "storm": "Sturmwarnung",
         "level_target": "Gewünschter Batteriestand",
         "level_target_hold": "Für den gewünschten Batteriestand gehalten",
+        "chosen_hour": "Gewählte Stunde",
+        "chosen_hour_hold": "Gewählte Stunde: die Batterie ist voll",
         "storm_hold": "Für die Sturmwarnung zurückgehalten"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Kein Ladeverlauf**",
       "full_charge_due": "Tage seit der letzten Vollladung",
       "level_target_keep": "Die Batterie muss bis {time} bei mindestens **{level}%** sein",
+      "chosen_hour": "Du hast gewählt, in dieser Stunde aus dem Netz zu laden",
       "storm_keep": "Hält mindestens **{level}%** für den Sturm ab {time}: erwarteter Verbrauch {kwh} kWh plus {buffer}% Puffer",
       "taper_limited": "Auf {kwh} kWh begrenzt: der Akku lädt langsamer, wenn er fast voll ist",
       "discharge_taper_limited": "Auf {kwh} kWh begrenzt: der Akku entlädt langsamer, wenn er fast leer ist",
@@ -1084,6 +1115,9 @@
     "section_charging": "Laden: günstigste Stunden",
     "section_charging_other": "Laden: weitere Regeln",
     "section_level_target": "Laden: gewünschter Batteriestand",
+    "section_quiet_hours": "Laden: Ruhezeiten",
+    "section_chosen_hours": "Laden: eine Stunde wählen",
+    "chosen_hours_none": "Keine Stunden gewählt",
     "section_full_charge": "Laden: Vollladung",
     "section_discharging": "Entladen",
     "section_selling": "Verkauf",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Teuerste Stunden**: für die teuersten Stunden laden, die die Batterie nicht abdeckt.\n* **Bedarf vor Max-Level**: das wenige laden, das fehlt, bevor die Sonne die Batterie füllt.\n* **Negative Preise**: Batterie füllen, wenn sich das Laden lohnt, auch wenn der Strom nie genutzt wird.",
     "warning_level_target": "BattMind findet den günstigsten Plan von selbst. Diese Einstellung erzwingt den Plan und macht ihn normalerweise teurer. Nutze sie nur, wenn du zu einer bestimmten Zeit Energie in der Batterie brauchst.",
     "help_level_target": "BattMind findet den günstigsten Plan von selbst. Ein gewünschter Stand erzwingt den Plan und macht ihn normalerweise teurer. Die Planübersicht zeigt, was es extra kostet.\n\n* **Gewünschter Batteriestand**: Ist er eingeschaltet, hat die Batterie jeden Tag zur gewählten Uhrzeit mindestens den gewählten Stand. Danach wird die Batterie wieder frei genutzt. Ausgeschaltet ändert er nichts.\n* **Gewünschter Stand**: der Stand in Prozent. Liegt er über dem Höchststand der Batterie, gilt der Höchststand. Liegt er nicht über dem Mindeststand oder unter der Reserve für das Haus, ändert er nichts.\n* **Bereit bis**: die Uhrzeit, bis zu der der Stand erreicht sein muss.\n\nDer Stand wird so günstig wie möglich erreicht: zuerst mit der Sonne, wenn sie reicht, sonst in den günstigsten Stunden vor der Uhrzeit. Die Batterie darf früher am Tag weiterhin genutzt werden oder verkaufen, wenn es sich lohnt und der Stand trotzdem erreicht wird. Ist der Stand nicht erreichbar, kommt der Plan so nah wie möglich heran, und die Übersicht zeigt, was zu erwarten ist. Ein Tag zählt erst mit, wenn es für die Uhrzeit einen echten Strompreis gibt. What-if rechnet ohne den gewünschten Stand.",
+    "help_quiet_hours": "In den Ruhezeiten wird nicht aus dem Netz geladen. Der Plan nutzt die anderen Stunden, und eine laufende Ladung stoppt, wenn die Ruhezeiten beginnen.\n\n* **Ruhezeiten von** und **bis**: Die Ruhezeiten können über Mitternacht gehen. Der Plan rechnet in ganzen Stunden, deshalb ist eine Stunde, die die Uhrzeiten nur berühren, ganz ruhig. Dieselbe Uhrzeit in beiden Feldern bedeutet keine Ruhezeiten. 17:00 bis 21:00 Uhr ist nur ein Ausgangspunkt, typischerweise die teuren Stunden am Abend: Stelle die Stunden ein, die du möchtest.\n* **Bei Bedarf trotzdem laden** (standardmäßig an): Wenn der gewünschte Batteriestand sonst nicht erreicht würde, werden so wenige Ruhestunden wie möglich genutzt, die günstigsten zuerst. Ist es aus, werden die Ruhezeiten eingehalten, und du bekommst eine einzige Nachricht, dass der Stand nicht erreicht wird.\n\nDie Sonne lädt die Batterie weiterhin, und die Batterie versorgt weiterhin das Haus und verkauft wie gewohnt. Die Sturmvorbereitung und eine Stunde, in der du laden willst, gehen den Ruhezeiten vor. Eine empfohlene Vollladung nutzt die anderen Stunden. What-if rechnet ohne Ruhezeiten.",
+    "help_chosen_hours": "Wähle eine Stunde des Plans und was in ihr geschehen soll, und drücke **Wahl für die Stunde anwenden**. Der Plan wird mit der Wahl neu berechnet.\n\n* **Laden**: Die Batterie lädt mit ihrer üblichen Leistung aus dem Netz, egal zu welchem Preis. Die Hauptsicherung, der maximale Stand der Batterie und der Stopp bei zu niedriger oder zu hoher Temperatur gelten weiterhin. Ist die Batterie voll, wird nicht geladen, und der Plan zeigt das an. Die Batterie wird dann in der Stunde gehalten: Ihre Energie wird währenddessen nicht verbraucht.\n* **Nicht aus dem Netz laden**: In der Stunde wird kein Strom für die Batterie gekauft, auch wenn der gewünschte Batteriestand ihn braucht. Du bekommst dann eine einzige Nachricht, dass der Stand nicht erreicht wird. Die Sonne lädt die Batterie weiterhin.\n* **Automatisch**: nimmt die Wahl zurück, sodass der Plan bestimmt.\n\nEine Wahl endet mit ihrer Stunde. Nur Stunden des Plans können gewählt werden. **Alle gewählten Stunden entfernen** nimmt alle auf einmal zurück. Die Aktion *choose_hours* kann bis zu 24 Stunden auf einmal wählen. Die Sturmvorbereitung geht einer Wahl vor, und eine Wahl geht den Ruhezeiten vor. What-if rechnet ohne deine Wahl.",
     "help_full_charge": "* **Empfohlene Vollladung alle**: Manche LFP-Batterien brauchen ab und zu eine Vollladung, damit das Batteriemanagementsystem kalibrieren kann. Sind mehr Tage als hier eingestellt vergangen, seit die Batterie zuletzt ihren maximalen Stand (minus 1 %) erreicht hat, lädt BattMind sie in den günstigsten Stunden vor Ende von morgen aus dem Netz in Richtung dieses Stands (vor Ende von heute, sobald sie einen Tag überfällig ist, auch wenn keine Vollladung erfasst ist und im Verlauf keine gefunden wird). Es wartet, bis die Preise bis zu dieser Frist bekannt sind, ignoriert *Min. Gewinn pro kWh*, und die Sonne lädt zuerst. Erreicht die Batterie den Stand nicht rechtzeitig, sagt der Plan das und verwirft die Ladung. Bei *Zu planende Tage* = 1 wird nur eine überfällige Vollladung geplant. 0 = aus.\n* **Letzte Vollladung**: wann die Batterie zuletzt ihren maximalen Stand (minus 1 %) erreicht hat; auch erfasst, solange die Zahl 0 ist.",
     "help_discharging": "* **Nur mit Gewinn**: Entladung in Stunden sperren, in denen die kWh-Kosten der Batterie (inkl. Verlust und Verschleiß) über dem Preis liegen.\n* **Teuerste Stunden priorisieren**: Batterie für die teuersten Stunden aufsparen, bis sie wieder geladen wird.\n* **Vor der Sonne**: Batterie vor der Sonne nutzen/verkaufen, wenn sie ohnehin voll Solarstrom wird und der Überschuss billig verkauft wird.\n* **Max. Stunden alte kWh**: älterer Strom wird auch ohne Gewinn genutzt und verkauft, wenn das mehr bringt.",
     "help_selling": "* **Gewinn maximieren**: in den teuersten Perioden verkaufen, wenn das mehr bringt als selbst nutzen.\n* **Überschüssige kWh verkaufen**: den Strom verkaufen, der nicht genutzt wird, bevor die Batterie leer oder wieder voll ist.\n* **Kaufen um zu verkaufen**: günstig aus dem Netz laden, nur um die kWh wieder zu verkaufen, wenn es sich nach Verlust und Verschleiß lohnt.\n* **Batteriestand um Mitternacht**: nur bis Mitternacht statt über den ganzen Prognosezeitraum schauen.",

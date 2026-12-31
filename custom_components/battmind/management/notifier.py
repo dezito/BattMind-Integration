@@ -57,6 +57,7 @@ CATEGORIES: dict[str, str] = {
     "consumption_frozen": "problems",
     "sensors_unavailable": "problems",
     "temperature_stop": "problems",
+    "level_target_closed": "problems",
     "startup_failed": "problems",
     "job_failing": "problems",
     "history_failing": "problems",
@@ -72,6 +73,7 @@ DEBOUNCE: dict[str, tuple[float, float]] = {
     "temperature_stop": (900.0, 900.0),
     "job_failing": (0.0, 600.0),
     "sensors_unavailable": (0.0, 600.0),
+    "level_target_closed": (0.0, 3600.0),  # (a target on the edge is not told again at every new forecast)
     "storm": (0.0, 1800.0),  # (a warning entity that says "off" for a moment is not the end of the storm)
 }
 RETRY_EVERY = datetime.timedelta(minutes=1)  # how often what is pending is looked at (RETRY_AFTER keeps a failed push waiting)

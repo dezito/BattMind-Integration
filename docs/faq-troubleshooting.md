@@ -29,6 +29,9 @@ If the hour is marked ⏰, you have turned on *Battery level target*: the batter
 time you chose, also when that doesn't pay. The plan overview shows what it costs extra. Turn the switch off to get the
 cheapest plan again. See [battery level target](rules/charging.md#-battery-level-target).
 
+If the hour is marked 👆, somebody has [chosen that hour](rules/charging.md#-choose-an-hour). *Remove all chosen hours* on the
+dashboard gives every hour back to the plan.
+
 ## It planned to charge tonight, but the battery wasn't charged in the morning
 
 Usually the plan changed during the night. BattMind recalculates the plan every few minutes, and it moves

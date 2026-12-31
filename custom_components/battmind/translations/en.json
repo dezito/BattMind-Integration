@@ -1261,7 +1261,7 @@
         },
         "data_description": {
           "notify_list": "Notify services (notify.mobile_app_...) and notify entities. Empty = no push notifications.",
-          "notify_problems": "The battery level is lost, the plan is not followed, sensors are missing, frozen or unavailable, the battery is stopped by its temperature, or BattMind fails to start, to calculate or to save the charging history. A message when it is over as well.",
+          "notify_problems": "The battery level is lost, the plan is not followed, sensors are missing, frozen or unavailable, the battery is stopped by its temperature, or BattMind fails to start, to calculate or to save the charging history. Also when the battery level target can't be reached because of the quiet hours or the hours you have chosen. A message when it is over as well.",
           "notify_storm": "A storm warning is coming or going on, and when it is over.",
           "notify_learning": "Once each: the consumption forecast, the efficiency curves and the measured capacity are ready.",
           "notify_summary": "Once a day: what is planned for tomorrow (grid charging and sale). Sent when tomorrow's prices are known.",
@@ -1415,6 +1415,13 @@
         "cars_first": "Cars first"
       }
     },
+    "hour_choice": {
+      "options": {
+        "charge": "Charge",
+        "no_charge": "Do not charge from the grid",
+        "automatic": "Automatic"
+      }
+    },
     "import_source": {
       "options": {
         "none": "Do not import"
@@ -1501,6 +1508,28 @@
         "source": {
           "name": "Source",
           "description": "Who asks, for example degree_dealer.living_room. Each source holds on its own."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Choose hours to charge in",
+      "description": "Charges from the grid in hours of the plan, or keeps them free of it, whatever the price. The plan is worked out again around the choice, which ends with its hour. Answers with the hours that are chosen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Config entry",
+          "description": "The battery to plan for. Only needed with more than one battery."
+        },
+        "start": {
+          "name": "Start",
+          "description": "The first hour in local time (minutes are ignored). Leave it out with Automatic to take every choice away."
+        },
+        "hours": {
+          "name": "Hours",
+          "description": "The number of hours in a row."
+        },
+        "choice": {
+          "name": "Choice",
+          "description": "Charge, do not charge from the grid, or automatic (takes the choice away)."
         }
       }
     },
@@ -1660,6 +1689,12 @@
       },
       "level_target": {
         "name": "Battery level target"
+      },
+      "quiet_hours": {
+        "name": "Quiet hours"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Charge anyway when needed"
       },
       "holiday_mode": {
         "name": "Holiday mode"
@@ -2019,11 +2054,28 @@
           "on": "On",
           "off": "Off"
         }
+      },
+      "chosen_hour": {
+        "name": "Chosen hour"
+      },
+      "chosen_hour_action": {
+        "name": "Choice for the hour",
+        "state": {
+          "charge": "Charge",
+          "no_charge": "Do not charge from the grid",
+          "automatic": "Automatic"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Ready by"
+      },
+      "quiet_hours_start": {
+        "name": "Quiet hours from"
+      },
+      "quiet_hours_end": {
+        "name": "Quiet hours to"
       }
     },
     "datetime": {
@@ -2063,6 +2115,12 @@
       },
       "extra_consumption_reset": {
         "name": "Reset extra consumption"
+      },
+      "apply_chosen_hour": {
+        "name": "Use the choice for the hour"
+      },
+      "clear_chosen_hours": {
+        "name": "Remove all chosen hours"
       }
     },
     "sensor": {
@@ -2347,6 +2405,21 @@
     },
     "what_if_module_invalid": {
       "message": "Module capacity must be greater than 0 and no more than 1000 kWh, price must be non-negative, and module_count must be from 1 to 12"
+    },
+    "choose_instance": {
+      "message": "Choose the BattMind battery (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "The hours could not be chosen. Give a start, 1 to 24 hours and a choice"
+    },
+    "hours_not_in_plan": {
+      "message": "Only hours of the plan that are not over can be chosen"
+    },
+    "hours_not_picked": {
+      "message": "Choose an hour first"
+    },
+    "hours_plan_failed": {
+      "message": "The choice is saved, but the plan could not be calculated. The log of Home Assistant says why"
     }
   },
   "issues": {

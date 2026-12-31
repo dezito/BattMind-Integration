@@ -46,6 +46,7 @@ class Planning:
             self.standby_drain_kwh(),  # the standby use the plan counts on (switch standby_drain_in_plan): a new measurement
             self.full_charge_hash(),  # a full charge that becomes due or is done
             self.level_target_hash(),  # the time of the battery level target has passed, or a day got its prices
+            self.grid_hours_hash(),  # a quiet hour or a chosen hour is over, chosen or removed
             self.reserve_hash(),  # a new measurement of the forecast error changes the reserve (switch forecast_error_reserve)
             self.solar_correction_hash(),  # a new factor changes the solar forecast (switch solar_forecast_correction)
         )
@@ -98,7 +99,9 @@ class Planning:
             if not isinstance(timestamp, datetime.datetime) or reset_time_to_hour(timestamp) != current_hour:
                 continue
             if self.price_provider is None or timestamp <= now < self.price_provider.buy_period_end(timestamp):
-                return timestamp
+                # the plan never has a session in a closed hour, but an old plan can (the hour was closed since, and no new plan
+                # could be made): the same decision is asked again here (engine/grid_hours.py)
+                return timestamp if self.grid_charge_allowed_now() else None
         return None
 
     def solar_block_released(self) -> bool:
@@ -152,21 +155,28 @@ class Planning:
         the inverter away from it, the same ones the blueprint's fail-safe ends (the temperature stop where the
         temperature asks for it). Nothing else is changed, and the action is not renewed (stamp_action).
 
+        Grid charging is ended at the first failure when the hour going on is one the grid may not charge in (a quiet hour, or an hour
+        the user has closed) and the last plan did not release it (engine/grid_hours.py closed_hour_now()).
+
         Until a calculation has succeeded the forced mode is the one from before the restart or reload (restored_action).
         start_failed: no calculation will run at all, so it does not wait for failures.
 
         A stop the automation test held when the restart came is ended too (the test is over); a real stop never is."""
         forced = self.last_powerwall_action or self.restored_action
         test_stop = not self.last_powerwall_action and self.restored_test and forced == "battery_stopped"
+        closed = forced == "grid_charging" and self._automation_hold is None and self.closed_hour_now()
         if (
-            (not start_failed and self.error_count < FORCED_ACTION_FAILURES)
+            (not start_failed and self.error_count < FORCED_ACTION_FAILURES and not closed)
             or self._automation_hold is not None
             or not (forced in CONTROLLABLE_ACTIONS or test_stop)
         ):
             return
         action = "battery_stopped" if self.battery_temperature_state()[2] else "discharge_allowed"
         _LOGGER.warning(
-            "%s: %s is ended with %s", "BattMind could not start" if start_failed else "The calculation keeps failing", forced, action
+            "%s: %s is ended with %s",
+            "BattMind could not start" if start_failed
+            else "The calculation failed, and the grid may not charge in this hour" if closed else "The calculation keeps failing",
+            forced, action,
         )
         self.set_state("powerwall_action", action)
         self.last_powerwall_action = self._published_action = action

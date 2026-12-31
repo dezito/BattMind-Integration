@@ -180,7 +180,9 @@ class CoordinatorData:
             ev_charging=self._ev_charging_snapshot(),
             storm_alert=self._storm_snapshot(),
             fuse_held=self.grid_limiter.held_seconds(now) if self.grid_limiter is not None else {},
+            fuse_stops=self.grid_limiter is not None and self.grid_limiter.holds_now,
             other_batteries=self._other_batteries(),
+            grid_choices=dict(self.grid_choices),
         )
         if include_prices:
             snapshot.price_data = self._price_snapshot()
@@ -212,6 +214,7 @@ class CoordinatorData:
             settings=dict(self.settings),
             entity_states={entity_id: state.state if state else None for entity_id, state in states.items()},
             units={entity_id: state.attributes.get("unit_of_measurement") if state else None for entity_id, state in states.items()},
+            grid_choices=dict(self.grid_choices),  # an hour the user has closed ends grid charging at the first failure
         )
 
     def _price_snapshot(self) -> dict:

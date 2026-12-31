@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Caricata o conservata per il livello della batteria desiderato"
     },
+    "chosen_hour": {
+      "description": "Un’ora che hai scelto"
+    },
     "storm_warning": {
       "description": "Caricata o trattenuta per un avviso di tempesta"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: avviso di tempesta",
         "problem": "Avviso di tempesta (livello {level}) da {start} a {end}. La batteria viene tenuta al {keep} % o più per essa.",
         "resolved": "L’avviso di tempesta è finito."
+      },
+      "level_target_closed": {
+        "title": "BattMind: livello della batteria desiderato",
+        "problem": "Non è possibile raggiungere {level} % entro {time}, a causa delle ore senza ricarica dalla rete (ore di silenzio o una scelta tua). Al massimo è possibile circa {expected} %.",
+        "resolved": "Le ore senza ricarica dalla rete non impediscono più il livello della batteria desiderato."
       },
       "learning_consumption": {
         "title": "BattMind ha imparato il tuo consumo",
@@ -314,6 +322,7 @@
         "solar_saves": "I pannelli solari fanno risparmiare",
         "together_saves": "Pannelli solari e batteria fanno risparmiare insieme",
         "solar_note": "Senza solare e batteria, tutto il consumo della casa viene comprato (senza auto e altri consumatori ignorati). Il piano conta solo il surplus solare: le ore in cui il sole non copre tutta la casa contano come senza sole, quindi il risparmio dei pannelli è un minimo. Insieme = il risparmio dei pannelli solari + il profitto del piano (dopo l’usura): non è lo stesso calcolo della pagina Analisi, che usa le ore misurate già passate. ≈ davanti a una cifra: le ore senza un consumo previsto vengono impostate alla media delle altre.",
+        "without_price": "davanti a una cifra: {kwh} kWh vengono comprati in ore senza un prezzo noto e contati al prezzo medio del piano, quindi l’importo è una stima.",
         "paid": "Pagato per l’elettricità",
         "to_house": "Per la casa",
         "to_battery": "Per la batteria",
@@ -389,6 +398,25 @@
       "cost_met": "Il piano raggiunge il livello da solo, quindi non costa nulla in più.",
       "cost_unknown": "In questo momento non è possibile calcolare quanto costa in più.",
       "waiting": "{time} non ha ancora un prezzo reale dell’elettricità, quindi per quel giorno il livello viene pianificato solo quando il prezzo è noto."
+    },
+    "grid_hours": {
+      "quiet": "Ore di silenzio {hours}: nessuna ricarica dalla rete",
+      "quiet_none": "Le ore di silenzio sono attive, ma i due orari sono uguali o mancano, quindi non ce ne sono.",
+      "used_storm": "Ore senza ricarica usate per l’avviso di tempesta: {hours}",
+      "used_target": "Ore di silenzio usate per raggiungere il livello della batteria desiderato: {hours}",
+      "missed": "Il livello della batteria desiderato per le {time} non sarà raggiunto, a causa delle ore senza ricarica dalla rete.",
+      "result_charges": "ricarica {kwh} kWh dalla rete",
+      "result_battery_full": "non si ricarica nulla: la batteria è piena",
+      "result_sun": "non si ricarica dalla rete: il sole riempie la batteria",
+      "result_not_supported": "non possibile: la tua batteria non può ricaricarsi dalla rete",
+      "result_no_charge": "non si ricarica dalla rete",
+      "result_storm": "si ricaricano comunque {kwh} kWh per l’avviso di tempesta",
+      "result_waiting": "aspetta la sua ora nel piano",
+      "result_main_fuse": "ora non si ricarica: il fusibile principale non ha margine",
+      "result_temperature": "ora non si ricarica: la temperatura della batteria è troppo bassa, troppo alta o sconosciuta",
+      "price_unknown": "(il prezzo non è noto)",
+      "choice_charge": "Ricarica",
+      "choice_no_charge": "Non ricaricare dalla rete"
     },
     "extra_consumption": {
       "none": "Non è impostato alcun consumo extra.",
@@ -738,6 +766,8 @@
         "storm": "Avviso di tempesta",
         "level_target": "Livello della batteria desiderato",
         "level_target_hold": "Conservata per il livello della batteria desiderato",
+        "chosen_hour": "Ora scelta",
+        "chosen_hour_hold": "Ora scelta: la batteria è piena",
         "storm_hold": "Trattenuta per l’avviso di tempesta"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Nessuna cronologia di ricarica**",
       "full_charge_due": "Giorni dall’ultima ricarica completa",
       "level_target_keep": "La batteria deve essere almeno al **{level}%** entro {time}",
+      "chosen_hour": "Hai scelto di ricaricare dalla rete in quest’ora",
       "storm_keep": "Mantiene almeno il **{level}%** per la tempesta da {time}: uso previsto {kwh} kWh più un margine del {buffer}%",
       "taper_limited": "Limitato a {kwh} kWh: la batteria si carica più lentamente quando è quasi piena",
       "discharge_taper_limited": "Limitato a {kwh} kWh: la batteria si scarica più lentamente quando è quasi vuota",
@@ -1084,6 +1115,9 @@
     "section_charging": "Ricarica: ore più economiche",
     "section_charging_other": "Ricarica: altre regole",
     "section_level_target": "Ricarica: livello della batteria desiderato",
+    "section_quiet_hours": "Ricarica: ore di silenzio",
+    "section_chosen_hours": "Ricarica: scegli un’ora",
+    "chosen_hours_none": "Nessuna ora scelta",
     "section_full_charge": "Ricarica: ricarica completa",
     "section_discharging": "Scarica",
     "section_selling": "Vendita",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Ore più costose**: carica per le ore più care che la batteria non copre.\n* **Necessario prima del livello massimo**: carica il poco che manca prima che il sole riempia la batteria.\n* **Prezzi negativi**: riempi la batteria quando caricare conviene anche se l’energia non viene mai usata.",
     "warning_level_target": "BattMind trova da solo il piano più economico. Questa impostazione forza il piano e di norma lo rende più caro. Usala solo se ti serve energia nella batteria a un orario preciso.",
     "help_level_target": "BattMind trova da solo il piano più economico. Un livello desiderato forza il piano e di norma lo rende più caro. La panoramica del piano mostra quanto costa in più.\n\n* **Livello della batteria desiderato**: quando è attivo, ogni giorno la batteria ha almeno il livello scelto all’orario scelto. Dopo la batteria viene di nuovo usata liberamente. Se è disattivato non cambia nulla.\n* **Livello desiderato**: il livello in percentuale. Se supera il livello massimo della batteria, si usa il massimo. Se non supera il livello minimo, o è sotto la riserva per la casa, non cambia nulla.\n* **Pronta entro**: l’orario entro cui il livello deve essere raggiunto.\n\nIl livello viene raggiunto nel modo più economico possibile: prima con il sole, se basta, altrimenti nelle ore più economiche prima dell’orario. La batteria può comunque essere usata o vendere prima nella giornata, se conviene e il livello viene raggiunto lo stesso. Se il livello non può essere raggiunto, il piano ci si avvicina il più possibile e la panoramica mostra che cosa aspettarsi. Un giorno viene incluso solo quando l’orario ha un prezzo reale dell’elettricità. What-if calcola senza il livello desiderato.",
+    "help_quiet_hours": "Nelle ore di silenzio non si ricarica dalla rete. Il piano usa le altre ore, e una ricarica in corso si ferma quando iniziano le ore di silenzio.\n\n* **Ore di silenzio dalle** e **alle**: le ore di silenzio possono superare la mezzanotte. Il piano conta in ore intere, quindi un’ora che gli orari toccano soltanto è tutta di silenzio. Lo stesso orario in entrambi significa nessuna ora di silenzio. Dalle 17:00 alle 21:00 è solo un punto di partenza, di solito le ore care della sera: imposta tu le ore che vuoi.\n* **Ricarica comunque se serve** (attivo per impostazione predefinita): quando il livello della batteria desiderato non verrebbe raggiunto, si usano meno ore di silenzio possibile, prima le più economiche. Se è disattivato, le ore di silenzio vengono rispettate e vieni avvisato una sola volta che il livello non sarà raggiunto.\n\nIl sole ricarica ancora la batteria, e la batteria viene ancora usata in casa e vende come al solito. La preparazione a una tempesta e un’ora che hai scelto per ricaricare vengono prima delle ore di silenzio. Una ricarica completa consigliata usa le altre ore. What-if calcola senza ore di silenzio.",
+    "help_chosen_hours": "Scegli un’ora del piano e che cosa deve succedere, e premi **Applica la scelta all’ora**. Il piano viene ricalcolato con la scelta.\n\n* **Ricarica**: la batteria si ricarica dalla rete alla sua potenza abituale qualunque sia il prezzo. Il fusibile principale, il livello massimo della batteria e l’arresto a temperature troppo basse o troppo alte valgono ancora. Se la batteria è piena, non si ricarica nulla, e il piano lo dice. In quell’ora la batteria viene allora mantenuta: la sua energia intanto non si usa.\n* **Non ricaricare dalla rete**: in quell’ora non si compra elettricità per la batteria, nemmeno quando ne ha bisogno il livello della batteria desiderato. In quel caso vieni avvisato una sola volta che il livello non sarà raggiunto. Il sole ricarica ancora la batteria.\n* **Automatico**: toglie la scelta, e decide il piano.\n\nUna scelta finisce con la sua ora. Si possono scegliere solo ore del piano. **Rimuovi tutte le ore scelte** le toglie tutte in una volta. L’azione *choose_hours* può scegliere fino a 24 ore in una volta. La preparazione a una tempesta viene prima di una scelta, e una scelta viene prima delle ore di silenzio. What-if calcola senza le tue scelte.",
     "help_full_charge": "* **Ricarica completa consigliata ogni**: alcune batterie LFP hanno bisogno ogni tanto di una ricarica completa perché il sistema di gestione della batteria si calibri. Quando sono passati più giorni di questo da quando la batteria ha raggiunto per l’ultima volta il livello massimo (meno l’1 %), BattMind la carica dalla rete verso quel livello nelle ore più economiche prima della fine di domani (prima della fine di oggi una volta che è in ritardo di un giorno, anche quando non è registrata alcuna ricarica completa e nessuna ne viene trovata nella cronologia). Attende che siano noti i prezzi fino a quella scadenza, ignora *Profitto minimo per kWh* e lascia che il sole carichi per primo. Se la batteria non ci arriva in tempo, il piano lo dice e rinuncia alla ricarica. Con *Giorni da pianificare* a 1 viene pianificata solo una ricarica completa in ritardo. 0 = disattivato.\n* **Ultima ricarica completa**: quando la batteria ha raggiunto per l’ultima volta il livello massimo (meno l’1 %); viene registrata anche mentre il numero è 0.",
     "help_discharging": "* **Solo profitto**: blocca la scarica nelle ore in cui il costo del kWh della batteria (perdita e usura incluse) è più alto del prezzo.\n* **Dai priorità alle ore care**: conserva la batteria per le ore più care finché non viene ricaricata.\n* **Prima del sole**: usa o vendi la batteria prima del sole quando si riempirebbe comunque di solare e il surplus viene venduto a poco.\n* **Max. ore di kWh vecchi**: l’energia più vecchia di questo viene usata anche senza profitto, e venduta quando rende di più.",
     "help_selling": "* **Massimizza il profitto**: vendi nei periodi più cari quando rende più che usare l’energia da sé.\n* **Vendi i kWh in eccesso**: vendi l’energia che non viene usata prima che la batteria sia di nuovo vuota o piena.\n* **Acquisto per vendere**: carica a poco dalla rete solo per rivendere i kWh quando conviene dopo perdita e usura.\n* **Usa il livello batteria di mezzanotte**: guarda solo fino a mezzanotte invece che all’intero periodo di previsione.",

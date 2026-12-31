@@ -42,6 +42,7 @@ from .export_stop import ExportStop
 from .extra_consumption import ExtraConsumption
 from .holiday import HolidayMode
 from .full_charge import FullCharge
+from .grid_hours import GridHours
 from .level_target import LevelTarget
 from .live_status import LiveStatus
 from .live_values import LiveValues
@@ -75,7 +76,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, LevelTarget, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, HolidayMode, ExportStop):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, LevelTarget, GridHours, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, HolidayMode, ExportStop):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -156,6 +157,8 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.solar_correction_published = False  # the same for the attribute solar_correction
         self.level_target_plan: dict | None = None  # the battery level target of the last plan (engine/level_target.py), None without
         self.level_target_published = False  # the same for the attribute level_target
+        self.grid_hours_plan: dict | None = None  # the quiet and chosen hours of the last plan (engine/grid_hours.py), None without
+        self.grid_hours_published = False  # the same for the attribute grid_hours
 
         # per job
         self._snap: Snapshot | None = None

@@ -10,7 +10,8 @@ These rules decide when the battery charges from the grid. All of them:
 
 The [full charge](#-full-charge) is the exception to the first two: it charges for the battery's health,
 not for profit, so it ignores *Min. profit per kWh*. The [battery level target](#-battery-level-target) is the other one:
-it charges because you asked for a level at a time.
+it charges because you asked for a level at a time. The third is an [hour you choose](#-choose-an-hour) to charge in. The
+[quiet hours](#-quiet-hours) work the other way round: they keep hours free of charging from the grid.
 
 With the [whole period optimisation](optimizer.md) on, the switches decide which kinds of charging the
 optimisation may use. The optimisation also values the energy left in the battery at the end of the period,
@@ -221,3 +222,71 @@ Good to know:
 - It is not part of the [what-if simulator](../what-if-simulator.md), and the
   [hindsight score](../dashboard-analysis.md#hindsight-score) compares with the best plan without a target, so the score can
   be lower while it is on.
+
+---
+
+## 🤫 Quiet hours
+
+**Switches:** *Quiet hours* (`switch.<prefix>_quiet_hours`, default off) and *Charge anyway when needed*
+(`switch.<prefix>_quiet_hours_charge_when_needed`, default on) · **Times:** *Quiet hours from* and *Quiet hours to*
+(`time.<prefix>_quiet_hours_start` and `_end`, default 17:00 to 21:00)
+
+17:00 to 21:00 is only a starting point, typically the expensive hours of the evening: set the hours you want yourself.
+
+In the quiet hours nothing is charged from the grid, by any rule or by the [whole period optimisation](optimizer.md). The plan
+uses the other hours, and a charge that is running stops when the quiet hours begin. While the switch is off, the plan is exactly
+the one without the setting.
+
+- **Whole hours.** The plan has one action per hour, so an hour the times only touch is quiet in full: 22:30 to 06:15 is quiet from
+  22:00 to 07:00. The quiet hours can go past midnight. The same time in both means no quiet hours, never the whole day.
+- **The sun still charges the battery.** In a quiet hour the action is never `grid_charging`; the actions that let the sun charge are
+  the inverter's own solar modes, which BattMind doesn't top up from the grid.
+- **Discharging is not changed.** The battery is used in the house and sells as usual in the quiet hours.
+- **Charge anyway when needed** is for the [battery level target](#-battery-level-target): when the level would not be reached without
+  them, as few quiet hours as possible are used, the cheapest first, and only for the target. BattMind counts on a little less than
+  the usual charge power here, so a battery that charges slower than planned still gets there, and a quiet hour that is in use is not
+  given up halfway for a dearer one. When the switch is off, the quiet hours are kept. The overview then says that the level will not be reached, and you get one push notification about it (the category
+  *Problems*), not one at every plan.
+- **A [storm warning](storm.md) comes first:** it uses the quiet hours it needs, whatever the switches say.
+- **A [full charge](#-full-charge) never uses a quiet hour.** It takes the cheapest of the other hours before its deadline.
+- **If the calculation fails** while the grid charges, the charge ends at the first failure in a quiet hour the plan did not need, and
+  not at the second as in other hours.
+- **When the clock changes:** the quiet hours follow the clock on the wall. The hour that comes twice in autumn is quiet both times.
+
+---
+
+## 👆 Choose an hour
+
+**Entities:** *Chosen hour* (`select.<prefix>_chosen_hour`), *Choice for the hour* (`select.<prefix>_chosen_hour_action`), *Use the
+choice for the hour* (`button.<prefix>_apply_chosen_hour`) and *Remove all chosen hours* (`button.<prefix>_clear_chosen_hours`) ·
+**Action:** [`battmind.choose_hours`](../actions.md#choose-the-hours-to-charge-in)
+
+You can decide about one hour of the plan yourself. The rest of the plan is worked out around it.
+
+| Choice | What happens in the hour |
+|---|---|
+| **Charge** | The battery charges from the grid at its usual power, whatever the price and *Min. profit per kWh* say. What it charges counts, so the plan buys less in other hours |
+| **Do not charge from the grid** | Nothing is bought for the battery, not even for the battery level target. The energy is bought in other hours when that pays. The sun still charges the battery |
+| **Automatic** | Takes the choice away: the plan decides |
+
+- **The limits come first:** the [main fuse](../main-fuse.md), the highest level, the charge power, the temperature stop and a battery
+  that can't charge from the grid. A choice that can't be followed does nothing, and the overview and the dashboard say why (for
+  example *the battery is full*, or for the hour going on that the main fuse has no room or the temperature stops it). A full battery is
+  held for the hour: its energy is not used meanwhile, so it doesn't charge and discharge in turns.
+- **There is room for it:** charging from the grid before the hour doesn't fill the room the hour needs, also when it is cheaper. Only a
+  storm warning, the battery level target and a full charge that is due may. The sun fills the battery as usual. In every calculation
+  the hour has its real price, so the battery is only sold from before it when that pays. The optimiser also keeps energy the house
+  would else use before an expensive chosen hour; without the optimiser the house uses the battery as usual.
+- **The order when they disagree:** the limits, a storm warning, your choice for the hour, the quiet hours, and then the battery level
+  target, the prices and the other rules.
+- **A choice ends with its hour.** It is kept over a restart, and only hours of the plan can be chosen.
+- **If the battery level target is missed** because of an hour you have closed, the overview says so and you get one push
+  notification.
+- **An hour without a known price** can be chosen too. It is charged, and its cost is shown as unknown, never as 0. Its kWh are left out
+  of the price of the energy in the battery. The bill of the plan can only estimate them, at the average price of the plan: such
+  amounts have a ≈, and a line under the table says how many kWh it is.
+- **What it costs is real money** in the plan, the history and the savings, also when the hour was a dear one. The
+  [hindsight score](../dashboard-analysis.md#hindsight-score) compares with the best plan without quiet hours and choices, so the score
+  can be lower on those days. The [what-if simulator](../what-if-simulator.md) has neither.
+- **When the clock changes:** the hour that comes twice in autumn is two hours, shown with their offset from UTC, and each has its own
+  choice. The plan has one place for the two, so the second one is planned when the first is over.

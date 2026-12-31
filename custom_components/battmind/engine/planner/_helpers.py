@@ -229,12 +229,13 @@ def _join_timestamps_by_hour(timestamps: dict, valuta: str, total_label: str, pe
     return joined
 
 
-def _running_battery_price(start_kwh: float, start_price: float, steps: list[tuple[float, float, float, float]]) -> float:
+def _running_battery_price(start_kwh: float, start_price: float, steps: list[tuple[float, float, float | None, float]]) -> float:
     """kWh price of the energy in the battery after the steps (weighted average cost, like a stock).
 
     steps: (change of the content in kWh, grid kWh charged, grid price, solar price) per hour. What comes
     in costs the grid price (the grid part) or the solar price (the rest); what goes out leaves at the
-    average price, so the price of what is left doesn't change.
+    average price, so the price of what is left doesn't change. A grid price of None is not known (an hour
+    the user has chosen to charge in): its kWh are left out of the price, neither free nor at a guess.
     """
     kwh, cost = start_kwh, start_kwh * start_price
     for change, grid_kwh, grid_price, solar_price in steps:
@@ -245,6 +246,11 @@ def _running_battery_price(start_kwh: float, start_price: float, steps: list[tup
             kwh -= removed
         elif change > 0.0:
             from_grid = min(grid_kwh, change)
-            cost += from_grid * grid_price + (change - from_grid) * solar_price
+            if grid_price is None and from_grid > 0.0:
+                cost += (change - from_grid) * solar_price
+                known = kwh + change - from_grid
+                cost += from_grid * (cost / known if known > 0.0 else start_price)  # the price of the others doesn't change
+            else:
+                cost += from_grid * (grid_price or 0.0) + (change - from_grid) * solar_price
             kwh += change
     return cost / kwh if kwh > 0.0 else start_price

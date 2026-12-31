@@ -10,13 +10,13 @@ The entity ids start with the prefix, here `battmind`.
 
 | Type | Entities |
 |---|---|
-| `switch` | Solar surplus charging, cheapest periods, fill up during cheapest period, most expensive periods, required before max level, discharge only at profit, prioritise discharging by energy cost, sell excess kWh, use midnight battery level, maximise profit, forced discharge of old kWh, optimise solar charging, negative prices, buy to sell, discharge before the sun, control the battery with the whole period optimisation, correct the price forecast, correct the solar forecast with measured production, choose the forecast type automatically, stop export at negative sell prices, [battery level target](rules/charging.md#-battery-level-target) |
+| `switch` | Solar surplus charging, cheapest periods, fill up during cheapest period, most expensive periods, required before max level, discharge only at profit, prioritise discharging by energy cost, sell excess kWh, use midnight battery level, maximise profit, forced discharge of old kWh, optimise solar charging, negative prices, buy to sell, discharge before the sun, control the battery with the whole period optimisation, correct the price forecast, correct the solar forecast with measured production, choose the forecast type automatically, stop export at negative sell prices, [battery level target](rules/charging.md#-battery-level-target), [quiet hours](rules/charging.md#-quiet-hours) and *Charge anyway when needed* |
 | `number` | Cheap price periods, increase for cheapest price / cheap periods, min. profit per kWh, min. total profit, min. kWh for export, max. hours for old kWh, recommended full charge every (days, 0 = off), target level of the [battery level target](rules/charging.md#-battery-level-target) (%), hours a storm warning without an end time covers (only with a storm warning entity chosen), [extra consumption](how-it-works.md#extra-consumption-for-a-period) (kW or %), [stop export when the sell price is below](actions.md#export-stop-at-negative-sell-prices) |
-| `select` | Forecast type (average, EMA or trend) |
+| `select` | Forecast type (average, EMA or trend); chosen hour and choice for the hour ([choose an hour](rules/charging.md#-choose-an-hour): what the button works on, not kept over a restart) |
 | `text` | Exclude selling hours (e.g. `17,18,19`) |
 | `datetime` | Extra consumption from and until (the [period](how-it-works.md#extra-consumption-for-a-period); cleared by itself when it has ended) |
-| `time` | Ready by: when the [battery level target](rules/charging.md#-battery-level-target) has to be reached |
-| `button` | Force planning, export data (a [backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)), export history as CSV (for a [spreadsheet](history-csv.md)), reset dashboard, reset extra consumption |
+| `time` | Ready by: when the [battery level target](rules/charging.md#-battery-level-target) has to be reached; [quiet hours](rules/charging.md#-quiet-hours) from and to |
+| `button` | Force planning, export data (a [backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)), export history as CSV (for a [spreadsheet](history-csv.md)), reset dashboard, reset extra consumption, use the choice for the hour, remove all [chosen hours](rules/charging.md#-choose-an-hour) |
 
 The plan is recalculated 5 seconds after a setting is changed. The values are kept across restarts.
 
@@ -47,6 +47,7 @@ Large attributes (markdown, plans) are not stored in the recorder database.
 |---|---|
 | `battmind.enforce_planning` | Recalculate the plan now |
 | `battmind.hold_battery` | Keep the battery from discharging for up to 60 minutes, for another consumer such as a heater on cheap grid power (see [hold the battery](actions.md#hold-the-battery-for-another-consumer)); open to every user, like `enforce_planning` |
+| `battmind.choose_hours` | Charge from the grid in 1 to 24 hours of the plan, keep them free of it, or give them back to the plan (see [choose the hours](actions.md#choose-the-hours-to-charge-in)); open to every user, like `enforce_planning` |
 | `battmind.recalc_charging_history_today` | Recalculate today's charging history |
 | `battmind.debug_info` | Returns internal state for troubleshooting |
 | `battmind.export_debug` | Save an anonymised debug file for a GitHub issue |

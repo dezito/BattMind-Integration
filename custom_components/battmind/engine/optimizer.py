@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from ..const import PRICE_TIE_MARGIN
 from ..utils.efficiency import EfficiencyCurve, efficiency_at_power
 from ..utils.discharge_taper import discharge_energy_kwh
+from ..utils.grid_hours import FOR_STORM, FOR_TARGET
 from ..utils.taper import charge_energy_kwh, level_before_charge
 from .storm import STORM_RULE, STORM_SHORTFALL_PENALTY
 
@@ -37,6 +38,10 @@ MAX_ROUNDS = 40
 NEGATIVE_PRICE_MARGIN = -0.01
 # kWh: a planned grid charge under this is not run (a few Wh is not worth a charge hour, apply_optimizer_plan())
 MIN_GRID_CHARGE_KWH = 0.1
+# OptimizerHour.grid
+GRID_FORCED = "forced"
+GRID_CLOSED = "closed"
+GRID_RELEASED = "released"
 
 
 @dataclass
@@ -68,6 +73,18 @@ class OptimizerHour:
     target_need: float | None = None
     # the rule that would charge more in the hour is switched off: it charges what the target needs and no more
     target_only: bool = False
+    # What the user has decided about grid charging in the hour (engine/grid_hours.py), "" = nothing: the plan is then exactly the one
+    # without these fields. GRID_FORCED: it charges at the full rate as long as there is room in the battery, and holds then.
+    # GRID_CLOSED: no charge from the grid. GRID_RELEASED: a closed hour that charges only what grid_for ("storm", "target") needs
+    grid: str = ""
+    grid_for: tuple = ()
+    # The hour before chosen hours: the level (%) it may end at without grid charging having filled the room they need, and the steering
+    # per kWh (battery side) above it, never in a cost or a total (optimize_chosen()). None: no chosen hour is next
+    ceiling: float | None = None
+    ceiling_cost: float = 0.0
+    # False: the hour has no price, and buy is only the average of the others (an hour the user has chosen to charge in is planned all
+    # the same, and what it costs is not known)
+    priced: bool = True
 
 
 @dataclass
@@ -388,11 +405,16 @@ def charge_before_target(
     return needed
 
 
+def _grid_open(hour: OptimizerHour, need: str) -> bool:
+    """Whether the hour may charge from the grid for a storm level or a battery level target (FOR_STORM, FOR_TARGET)."""
+    return hour.grid in ("", GRID_FORCED) or (hour.grid == GRID_RELEASED and need in hour.grid_for)
+
+
 def _lowest_start(hour: OptimizerHour, required: float, cfg: OptimizerConfig) -> float:
     """The lowest level (%) the hour can start at and still end at `required` with all the charge the battery can get in it."""
     to_percent = 100.0 / cfg.battery_size
     efficiency = efficiency_at_power(cfg.charge_efficiency_curve, cfg.max_charge * 1000.0, cfg.curve_fallback_efficiency or cfg.efficiency)
-    if "grid_charging" in cfg.unsupported:
+    if "grid_charging" in cfg.unsupported or not _grid_open(hour, FOR_TARGET):
         # only the sun the plan expects
         solar = min(hour.solar, cfg.max_charge * hour.fraction) if cfg.solar_charging else 0.0
         return max(cfg.level_min, required - solar * efficiency * to_percent)
@@ -563,7 +585,7 @@ def enforce_max_age(
     for index, hour in enumerate(hours):
         unaged = _unaged_left(unaged, level, cfg)
         old = old_energy(hour, level, cfg, charges, unaged)
-        if old > 0.0 and actions[index] == HOLD and hour.consumption > 0.0 and not storm_holds(hour, level, cfg):
+        if old > 0.0 and actions[index] == HOLD and hour.consumption > 0.0 and hour.grid != GRID_FORCED and not storm_holds(hour, level, cfg):
             actions[index], limits[index] = "discharge_allowed", None
         previous = level
         level = step_hour(hour, level, actions[index], cfg, limits[index])[0]
@@ -636,6 +658,8 @@ def enforce_storm_floor(
         best = None  # (price, index, action, limit)
         for index in range(violation + 1):
             hour = hours[index]
+            if hour.grid == GRID_FORCED:
+                continue  # it charges all it can already
             before = levels_before[index]
             candidates: list[tuple[float, str, float | None]] = []
             if actions[index] == "force_discharge" and hold not in hour.forbidden:
@@ -644,6 +668,7 @@ def enforce_storm_floor(
                 candidates.append((hour.buy, hold, None))
             if (
                 "grid_charging" not in cfg.unsupported
+                and _grid_open(hour, FOR_STORM)
                 and before < cfg.level_max - 0.01
                 and not (actions[index] == "grid_charging" and limits[index] is None)
             ):
@@ -736,6 +761,8 @@ def enforce_level_target(
             best = None  # (price per kWh in the battery, index, action, limit)
             for index in range(target_index + 1):
                 hour = hours[index]
+                if hour.grid == GRID_FORCED:
+                    continue  # it charges all it can already
 
                 def reached(action: str, limit: float | None, index: int = index) -> tuple[float, float]:
                     trial_actions, trial_limits = list(actions), list(limits)
@@ -767,7 +794,7 @@ def enforce_level_target(
                         best = (price, index, action, None)
                 full = cfg.max_charge * hour.fraction
                 planned = actions[index] == "grid_charging"
-                if enough or "grid_charging" in cfg.unsupported or (planned and (limits[index] is None or limits[index] >= full - 1e-6)):
+                if enough or "grid_charging" in cfg.unsupported or not _grid_open(hour, FOR_TARGET) or (planned and (limits[index] is None or limits[index] >= full - 1e-6)):
                     continue
                 highest = reached("grid_charging", full)[0]
                 if highest <= current + 1e-6:
@@ -854,7 +881,7 @@ def _allowed(
         return False
     if (
         action == HOLD and hour.consumption > 0.0 and hour.old_above is not None and level > hour.old_above + cfg.step
-        and not storm_holds(hour, level, cfg)
+        and hour.grid != GRID_FORCED and not storm_holds(hour, level, cfg)
     ):
         return False  # old energy is used, not held back (unless the storm level needs it)
     if action == "force_discharge":
@@ -880,10 +907,38 @@ def _allowed(
     return True
 
 
+def _left_out(
+    hour: OptimizerHour, level: float, action: str, limit: float | None, cfg: OptimizerConfig, aim: tuple[OptimizerHour, float] | None = None,
+    exact: float | None = None, top_up: bool = False,
+) -> bool:
+    """True when what the user has decided for the hour (OptimizerHour.grid) leaves this option out. At least one is always left.
+
+    aim, exact: the battery level target ahead and the charge that ends exactly at it (_optimize_targets()), None without one."""
+    if hour.grid == GRID_FORCED:
+        if _allowed(hour, level, "grid_charging", cfg, 0.0, top_up=top_up):
+            return action != "grid_charging" or limit != cfg.max_charge
+        # full: it holds. Used in the same hour, the battery would charge and discharge in turns until the hour is over
+        return action != HOLD and HOLD not in cfg.unsupported
+    if action != "grid_charging":
+        return False
+    if hour.grid == GRID_CLOSED:
+        return True
+    if FOR_STORM in hour.grid_for and hour.floor_ahead is not None:
+        # up to the storm level: the smallest part of the charge rate that reaches it
+        less = max((cfg.max_charge if limit is None else limit) - cfg.max_charge * FRACTIONS[0], 0.0)
+        if step_hour(hour, level, action, cfg, less)[0] < hour.floor_ahead - 1e-6:
+            return False
+    if FOR_TARGET in hour.grid_for and aim is not None:
+        return limit != exact and _beyond_target(aim, hour, level, limit, cfg)
+    return True
+
+
 # Full charge: what a plan that is not full by the deadline pays in the DP (steering only, never in a cost). Large and finite,
 # so the DP can't become infeasible: when no plan reaches full, every plan of the layer pays it, which is how it is detected.
 FULL_CHARGE_PENALTY = 1e9
 FULL_CHARGE_RULE = "full_charge_planner"
+# the charge (or, in a full battery, the hold) of an hour the user has chosen to charge in (engine/grid_hours.py): never forbidden
+CHOSEN_HOUR_RULE = "chosen_hour"
 
 
 def _penalty_scale(cfg: OptimizerConfig) -> float:
@@ -920,7 +975,7 @@ def _full_charge_layer(
     for level in levels:
         best_cost, best_option = None, options[0]
         for action, limit in options:
-            if action == "blocked_solar_charge":
+            if action == "blocked_solar_charge" or (hour.grid and _left_out(hour, level, action, limit, cfg, top_up=True)):
                 continue
             new_level, cost, delivered, _ = step_hour(hour, level, action, cfg, limit)
             if not _allowed(hour, level, action, cfg, delivered, later, top_up=True):
@@ -932,6 +987,8 @@ def _full_charge_layer(
             else:
                 after = not_full[index(new_level)]
             total = cost + delivered * cfg.min_profit_per_kwh + after
+            if hour.ceiling is not None:
+                total += max(new_level - hour.ceiling, 0.0) * to_kwh * hour.ceiling_cost
             if hour.floor is not None:  # the storm warning's level, as in optimize()
                 total += max(hour.floor - new_level, 0.0) * to_kwh * STORM_SHORTFALL_PENALTY * _penalty_scale(cfg)
             if action == "force_discharge":
@@ -997,11 +1054,15 @@ def _tables(
         for level in levels:
             best_cost, best_option = None, options[0]
             for action, limit in options:
+                if hour.grid and _left_out(hour, level, action, limit, cfg):
+                    continue
                 new_level, cost, delivered, _ = step_hour(hour, level, action, cfg, limit)
                 if not _allowed(hour, level, action, cfg, delivered, later[position]):
                     continue
                 # min_profit_per_kwh / min_total_profit only steer the choice, the reported costs are real money
                 total = cost + delivered * cfg.min_profit_per_kwh + worth(value, new_level)
+                if hour.ceiling is not None:
+                    total += max(new_level - hour.ceiling, 0.0) * to_kwh * hour.ceiling_cost
                 if hour.floor is not None:
                     total += max(hour.floor - new_level, 0.0) * to_kwh * STORM_SHORTFALL_PENALTY * _penalty_scale(cfg)
                 if action == "force_discharge":
@@ -1049,7 +1110,7 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
         # energy is never held back (the table above only knows the limits of the previous round)
         unaged = _unaged_left(unaged, level, cfg)
         old = old_energy(hour, level, cfg, result.charged, unaged)
-        if old > 0.0 and action == HOLD and hour.consumption > 0.0 and not storm_holds(hour, level, cfg):
+        if old > 0.0 and action == HOLD and hour.consumption > 0.0 and hour.grid != GRID_FORCED and not storm_holds(hour, level, cfg):
             action, limit = "discharge_allowed", None
             result.held_old += 1
         previous = level
@@ -1142,12 +1203,17 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
         for action, limit in options if exact is None else (*options, ("grid_charging", exact)):
             if missing and action == "blocked_solar_charge":
                 continue
+            if hour.grid and _left_out(hour, level, action, limit, cfg, aim, exact, missing):
+                continue
             new_level, cost, delivered, bought = step_hour(hour, level, action, cfg, limit)
             if not _allowed(hour, level, action, cfg, delivered, later[position], top_up=missing):
                 continue
             if part is not None and action == "grid_charging":
                 cost += _sun_replaced(hour, level, cfg, limit, bought)[1]
-            if hour.target_only and action == "grid_charging" and limit != exact and not missing and hour.floor_ahead is None:
+            if (
+                hour.target_only and action == "grid_charging" and limit != exact and not missing and hour.floor_ahead is None
+                and hour.grid != GRID_FORCED
+            ):
                 # a charge that gives more than the target needs would be the charge of a rule that is switched off
                 if aim is None or _beyond_target(aim, hour, level, limit, cfg):
                     continue
@@ -1159,6 +1225,8 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
                 rest = worth(after_missing, new_level)
             # min_profit_per_kwh / min_total_profit only steer the choice, as in optimize()
             total = cost + delivered * cfg.min_profit_per_kwh + rest
+            if hour.ceiling is not None:
+                total += max(new_level - hour.ceiling, 0.0) * to_kwh * hour.ceiling_cost
             if hour.floor is not None:
                 total += max(hour.floor - new_level, 0.0) * short_cost
             if part is not None or hour.target_end is not None:
@@ -1188,7 +1256,7 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
             action, limit = (after.full_choice if missing else after.choice)[position - tail][index(level)]
         unaged = _unaged_left(unaged, level, cfg)
         old = old_energy(hour, level, cfg, result.charged, unaged)
-        if old > 0.0 and action == HOLD and hour.consumption > 0.0 and not storm_holds(hour, level, cfg):
+        if old > 0.0 and action == HOLD and hour.consumption > 0.0 and hour.grid != GRID_FORCED and not storm_holds(hour, level, cfg):
             action, limit = "discharge_allowed", None
             result.held_old += 1
         previous = level
@@ -1405,7 +1473,8 @@ def _level_target_hours(
     base = shortfall(result.actions)
     needed = set()
     left = list(result.actions)
-    charges = [j for j in range(last + 1) if left[j] == "grid_charging" and result.grid_kwh[j] > 0.01]
+    # (an hour the user has chosen charges anyway: it is none of the target's, and the others only have to give what it does not)
+    charges = [j for j in range(last + 1) if left[j] == "grid_charging" and result.grid_kwh[j] > 0.01 and hours[j].grid != GRID_FORCED]
     for index in sorted(charges, key=lambda j: (-hours[j].buy, j)):
         trial = list(left)
         trial[index] = hold
@@ -1492,7 +1561,9 @@ def explain(hours: list[OptimizerHour], result: OptimizerResult, cfg: OptimizerC
     explanations: list[dict | None] = []
     for i, hour in enumerate(hours):
         explanation = None
-        if charging(i):
+        if hour.grid == GRID_FORCED and actions[i] in ("grid_charging", HOLD):
+            explanation = {"rule": CHOSEN_HOUR_RULE, "target": None}  # the user's choice: it belongs to no switch
+        elif charging(i):
             # until the next charge block the charged kWh are sold, used before the sun fills the battery, or used
             block_end = next((j for j in range(i + 1, count) if not charging(j)), count)
             end = next((j for j in range(block_end, count) if charging(j)), count)
@@ -1607,7 +1678,7 @@ def optimize_with_rules(
         last = max(index for index, hour in enumerate(hours) if hour.target is not None or hour.target_end is not None)
         for index, hour in enumerate(hours):
             hour.target_only = only
-            if only and index > last and hour.floor is None and hour.floor_ahead is None and cfg.full_deadline is None:
+            if only and index > last and hour.grid != GRID_FORCED and hour.floor is None and hour.floor_ahead is None and cfg.full_deadline is None:
                 # nothing may charge after the last target: said at once instead of one hour per round
                 hour.forbidden.add("grid_charging")
     result, explanations = None, []
@@ -1619,7 +1690,7 @@ def optimize_with_rules(
         changed = False
         for index, (action, explanation) in enumerate(zip(result.actions, explanations)):
             # a charge for a storm warning belongs to no rule switch: it is never forbidden
-            if explanation and explanation["rule"] in (FULL_CHARGE_RULE, LEVEL_TARGET_RULE):
+            if explanation and explanation["rule"] in (FULL_CHARGE_RULE, LEVEL_TARGET_RULE, CHOSEN_HOUR_RULE):
                 # the full charge has no switch (only its number), the battery level target only its own: never forbidden. A charge
                 # that gives more than the target needs for a rule that is off is cut to what the target needs
                 rule = explanation.get("beyond")
@@ -1652,6 +1723,64 @@ def optimize_with_rules(
     return result, explanations
 
 
+# % the level before chosen hours may be above what it would be without the grid: rounding (the tables' steps), never a reason to sell
+CEILING_SLACK = 1.0
+
+
+def chosen_runs(hours: list[OptimizerHour]) -> list[tuple[int, int]]:
+    """[(first, last index)] of the consecutive hours the user has chosen to charge in that an hour before may take the room of."""
+    runs: list[tuple[int, int]] = []
+    for index, hour in enumerate(hours):
+        if hour.grid != GRID_FORCED:
+            continue
+        if runs and runs[-1][1] == index - 1:
+            runs[-1] = (runs[-1][0], index)
+        else:
+            runs.append((index, index))
+    return [(first, last) for first, last in runs if any(hour.grid == "" for hour in hours[:first])]
+
+
+def optimize_chosen(solve, hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, *args):
+    """solve(hours, start_level, cfg, *args) -> (result, explanations), with room left for the hours the user has chosen to charge in.
+
+    Everything is bought and sold at its real price, also in a chosen hour, so emptying the battery before a dear one is planned only
+    when it really pays. What the user has decided is that the energy is bought in that hour, so grid charging before it may not fill
+    the room it needs: the hour before ends no higher than the level the chosen hours can fill the battery from at the full charge
+    rate, or than the level it has when the grid only charges what a storm level, a battery level target or a full charge that is due
+    needs before them (the sun and what is in the battery stay where they are). That level is found with a plan of its own, and the
+    limit is a steering cost above the dearest chosen hour, so it can always be kept without selling for it.
+    Without chosen hours this is solve() itself."""
+    for hour in hours:
+        hour.ceiling, hour.ceiling_cost = None, 0.0
+    runs = chosen_runs(hours) if cfg.battery_size > 0.0 and "grid_charging" not in cfg.unsupported else []
+    if not runs:
+        return solve(hours, start_level, cfg, *args)
+    natural = []
+    for index, hour in enumerate(hours):
+        hour = replace(hour, forbidden=set(), old_above=None)
+        ahead = next((first for first, _ in runs if first > index), None)
+        due = (
+            cfg.full_deadline is not None and ahead is not None and hour.timestamp <= cfg.full_deadline < hours[ahead].timestamp
+            and start_level < cfg.full_level - 1e-6
+        )
+        if hour.grid == "" and ahead is not None and not due:
+            hour.grid, hour.grid_for = GRID_RELEASED, (FOR_STORM, FOR_TARGET)
+        natural.append(hour)
+    levels = solve(natural, start_level, cfg, *args)[0].levels
+    for first, last in runs:
+        start = cfg.level_max
+        for hour in reversed(hours[first : last + 1]):
+            start = _lowest_start(hour, start, cfg)
+        before = hours[first - 1]
+        before.ceiling = min(max(start, levels[first - 1]) + CEILING_SLACK, cfg.level_max)
+        # twice what a kWh bought earlier could save in the chosen hours: the charge of an hour comes in quarters, and one that ends a
+        # little over the level is not worth it either
+        prices = [hour.buy for hour in hours[first : last + 1]]
+        paid = min((hour.buy for hour in hours[:first]), default=0.0)
+        before.ceiling_cost = (max(*prices, 0.0) - min(paid, 0.0)) / cfg.efficiency * 2.0 + 0.05 * cfg.price_scale
+    return solve(hours, start_level, cfg, *args)
+
+
 def breakdown(
     hours: list[OptimizerHour],
     start_level: float,
@@ -1666,7 +1795,8 @@ def breakdown(
     Costs are positive, income negative; the items of each column add up to its bill. Without a
     battery the house buys all its consumption, all solar surplus is sold and the energy in the
     battery now stays (its value is deducted); with the battery the plan's flows are used and the
-    energy left at the end is deducted. The profit is the difference of the bills.
+    energy left at the end is deducted. The profit is the difference of the bills. An hour without a price
+    counts at the average price of the others, and kwh_without_price says how much of the bill is estimated.
 
     start_energy_as_cost (what-if): the energy in the battery at the start is not free. The without
     column gets no credit for it and the with column carries it as a cost ("start_value", valued like
@@ -1676,6 +1806,7 @@ def breakdown(
     keys = ("house_kwh", "house_cost", "battery_kwh", "battery_cost", "solar_kwh", "solar_income", "sold_kwh", "sold_income", "wear")
     without, with_battery = dict.fromkeys(keys, 0.0), dict.fromkeys(keys, 0.0)
     delivered_house = charged_solar = 0.0
+    unpriced = 0.0  # kWh bought with the battery in hours without a price: they are counted at the average of the others
     level = start_level
     for index, (hour, action) in enumerate(zip(hours, actions)):
         details: dict = {}
@@ -1699,6 +1830,8 @@ def breakdown(
         with_battery["wear"] += details["delivered"] * cfg.wear
         delivered_house += details["house"]
         charged_solar += details["solar_in"]
+        if not hour.priced:
+            unpriced += hour.consumption - details["house"] + details["grid"] + details.get("standby_grid", 0.0)
     to_kwh = cfg.battery_size / 100.0
     start_value = (start_level - cfg.level_min) * to_kwh * end_value_per_kwh
     without["energy_value"] = 0.0 if start_energy_as_cost else -start_value
@@ -1729,6 +1862,7 @@ def breakdown(
         "end_level": round(level, 2),
         "start": hours[0].timestamp if hours else None,
         "end": hours[-1].timestamp if hours else None,
+        **({"kwh_without_price": round(unpriced, 2)} if unpriced >= 0.005 else {}),  # the bills are then an estimate
     }
 
 
@@ -1780,6 +1914,8 @@ def carry_floor(next_hours: list[OptimizerHour], cfg: OptimizerConfig) -> float 
             continue
         required = hour.floor
         for earlier in next_hours[: index + 1][::-1]:
+            if not _grid_open(earlier, FOR_STORM):
+                continue  # nothing is charged in it: the hour before has to bring all of it
             # the lowest level the hour can start at and still end at `required` (the battery tapers on the way up)
             if cfg.charge_taper:
                 required = max(cfg.level_min, level_before_charge(cfg.charge_taper, required, earlier.fraction, cfg.max_charge, cfg.battery_size / 100.0, cfg.efficiency))

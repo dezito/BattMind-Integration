@@ -18,6 +18,8 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   - **Buy to sell:** charge cheaply from the grid only to sell the kWh again when it pays after loss and wear
   - **Full charge:** for LFP batteries that need a periodic full charge for battery-management-system calibration: when the battery has not reached its maximum level for the set number of days, charge it to the maximum level in the cheapest hours before the end of tomorrow (no switch, 0 days = off)
   - **Battery level target (off by default):** the battery is at the level you choose at the time you choose, every day, as cheaply as possible. It forces the plan and normally makes it more expensive; the plan overview shows by how much
+  - **Quiet hours (off by default):** nothing is charged from the grid between two times you choose; the battery level target may use as few of them as it needs, or none if you say so
+  - **Choose an hour:** say *charge* or *do not charge from the grid* for single hours of the plan, on the dashboard or with the action `battmind.choose_hours`; the rest of the plan is worked out around it
 - **[Discharging rules](rules/discharging.md)**
   - **Profit only:** block discharging in hours where the battery's kWh cost (incl. loss and wear) is higher than the price
   - **Prioritise by energy cost:** save the battery for the most expensive hours until it is charged again

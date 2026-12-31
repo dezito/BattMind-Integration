@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Opladet eller gemt til det ønskede batteriniveau"
     },
+    "chosen_hour": {
+      "description": "En time, du har valgt"
+    },
     "storm_warning": {
       "description": "Opladet eller holdt tilbage til et stormvarsel"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: stormadvarsel",
         "problem": "Stormadvarsel (niveau {level}) fra {start} til {end}. Batteriet holdes på {keep} % eller mere til den.",
         "resolved": "Stormadvarslen er forbi."
+      },
+      "level_target_closed": {
+        "title": "BattMind: ønsket batteriniveau",
+        "problem": "{level} % kan ikke nås til {time} på grund af timerne uden ladning fra nettet (stille timer eller dit eget valg). Højst cirka {expected} % er muligt.",
+        "resolved": "Timerne uden ladning fra nettet forhindrer ikke længere det ønskede batteriniveau."
       },
       "learning_consumption": {
         "title": "BattMind har lært dit forbrug",
@@ -314,6 +322,7 @@
         "solar_saves": "Solcellerne sparer",
         "together_saves": "Solceller og batteri sparer sammen",
         "solar_note": "Uden sol og batteri er hele husets forbrug købt (uden biler og andre ignorerede forbrugere). Planen tæller kun soloverskuddet: timer hvor solen ikke dækker hele huset tæller som uden sol, så solcellernes besparelse er et minimum. Sammen = solcellernes besparelse + planens fortjeneste (efter slid): det er ikke samme regnestykke som Analyse-siden, der bruger de målte timer, der er sket. ≈ foran et tal: timer uden forventet forbrug er sat til gennemsnittet af de andre.",
+        "without_price": "foran et tal: {kwh} kWh er købt i timer uden en kendt pris og regnet med gennemsnitsprisen i planen, så beløbet er et skøn.",
         "paid": "Betalt for strøm",
         "to_house": "Til huset",
         "to_battery": "Til batteriet",
@@ -389,6 +398,25 @@
       "cost_met": "Planen når niveauet af sig selv, så det koster ikke noget ekstra.",
       "cost_unknown": "Det kan ikke beregnes lige nu, hvad det koster ekstra.",
       "waiting": "Tidspunktet {time} har ikke en rigtig elpris endnu, så der planlægges ikke efter niveauet den dag, før prisen er kendt."
+    },
+    "grid_hours": {
+      "quiet": "Stille timer {hours}: der lades ikke fra nettet",
+      "quiet_none": "Stille timer er slået til, men de to tidspunkter er ens eller mangler, så der er ingen.",
+      "used_storm": "Timer uden ladning, der bruges til stormvarslet: {hours}",
+      "used_target": "Stille timer, der bruges for at nå det ønskede batteriniveau: {hours}",
+      "missed": "Det ønskede batteriniveau kl. {time} nås ikke på grund af timerne uden ladning fra nettet.",
+      "result_charges": "lader {kwh} kWh fra nettet",
+      "result_battery_full": "der lades ikke: batteriet er fuldt",
+      "result_sun": "der lades ikke fra nettet: solen fylder batteriet",
+      "result_not_supported": "ikke muligt: dit batteri kan ikke lade fra nettet",
+      "result_no_charge": "der lades ikke fra nettet",
+      "result_storm": "der lades alligevel {kwh} kWh til stormvarslet",
+      "result_waiting": "venter på sin time i planen",
+      "result_main_fuse": "der lades ikke lige nu: hovedsikringen har ikke plads til det",
+      "result_temperature": "der lades ikke lige nu: batteriets temperatur er for lav, for høj eller ukendt",
+      "price_unknown": "(prisen er ikke kendt)",
+      "choice_charge": "Lad",
+      "choice_no_charge": "Lad ikke fra nettet"
     },
     "extra_consumption": {
       "none": "Der er ikke sat ekstra forbrug.",
@@ -738,6 +766,8 @@
         "storm": "Stormvarsel",
         "level_target": "Ønsket batteriniveau",
         "level_target_hold": "Gemt til det ønskede batteriniveau",
+        "chosen_hour": "Valgt time",
+        "chosen_hour_hold": "Valgt time: batteriet er fuldt",
         "storm_hold": "Holdes til stormvarslet"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Ingen lade historik**",
       "full_charge_due": "Dage siden sidste fulde ladning",
       "level_target_keep": "Batteriet skal være på mindst **{level}%** senest {time}",
+      "chosen_hour": "Du har valgt at lade fra nettet i denne time",
       "storm_keep": "Holder mindst **{level}%** til stormen fra {time}: forventet forbrug {kwh} kWh plus {buffer}% buffer",
       "taper_limited": "Begrænset til {kwh} kWh: batteriet lader langsommere, når det er næsten fuldt",
       "discharge_taper_limited": "Begrænset til {kwh} kWh: batteriet aflader langsommere, når det er næsten tomt",
@@ -1084,6 +1115,9 @@
     "section_charging": "Opladning: billigste timer",
     "section_charging_other": "Opladning: øvrige regler",
     "section_level_target": "Opladning: ønsket batteriniveau",
+    "section_quiet_hours": "Opladning: stille timer",
+    "section_chosen_hours": "Opladning: vælg en time",
+    "chosen_hours_none": "Ingen timer er valgt",
     "section_full_charge": "Opladning: fuld opladning",
     "section_discharging": "Afladning",
     "section_selling": "Salg",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Dyreste timer**: lad til de dyreste timer, batteriet ikke dækker.\n* **Brug for inden max niveau**: lad det lidt der mangler, før solen fylder batteriet.\n* **Negative priser**: fyld batteriet, når ladningen betaler sig, selv hvis strømmen aldrig bruges.",
     "warning_level_target": "BattMind finder selv den billigste plan. Denne indstilling tvinger planen og gør den normalt dyrere. Brug den kun, hvis du har brug for strøm på batteriet på et bestemt tidspunkt.",
     "help_level_target": "BattMind finder selv den billigste plan. Et ønsket niveau tvinger planen og gør den normalt dyrere. Planoversigten viser, hvad det koster ekstra.\n\n* **Ønsket batteriniveau**: når den er slået til, er batteriet hver dag på mindst det valgte niveau til det valgte tidspunkt. Bagefter bruges batteriet frit igen. Når den er slået fra, ændrer den ikke noget.\n* **Ønsket niveau**: niveauet i procent. Er det over batteriets højeste niveau, bruges det højeste. Er det ikke over det laveste niveau, eller er det under reserven til huset, ændrer det ikke noget.\n* **Klar senest**: tidspunktet, hvor niveauet skal være nået.\n\nNiveauet nås så billigt som muligt: først med solen, hvis den er nok, og ellers i de billigste timer inden tidspunktet. Batteriet må stadig bruges eller sælge tidligere på dagen, hvis det kan betale sig, og niveauet stadig nås. Kan niveauet ikke nås, kommer planen så tæt på som muligt, og oversigten viser, hvad du kan forvente. En dag kommer først med, når tidspunktet har en rigtig elpris. What-if regner uden det ønskede niveau.",
+    "help_quiet_hours": "I de stille timer lades der ikke fra nettet. Planen bruger de andre timer, og en ladning, der er i gang, stopper, når de stille timer begynder.\n\n* **Stille timer fra** og **til**: de stille timer kan gå hen over midnat. Planen regner i hele timer, så en time, som tidspunkterne kun rører ved, er stille hele timen. Det samme tidspunkt begge steder betyder ingen stille timer. 17:00 til 21:00 er kun et udgangspunkt, typisk aftenens dyre timer: sæt selv de timer, du ønsker.\n* **Lad alligevel ved behov** (slået til fra start): når det ønskede batteriniveau ellers ikke nås, bruges så få stille timer som muligt, de billigste først. Er den slået fra, holdes de stille timer, og du får én besked om, at niveauet ikke nås.\n\nSolen lader stadig batteriet, og batteriet bruges stadig i huset og sælger som normalt. Forberedelse til storm og en time, du har valgt at lade i, går forud for de stille timer. En anbefalet fuld opladning bruger de andre timer. What-if regner uden stille timer.",
+    "help_chosen_hours": "Vælg en time i planen og hvad der skal ske i den, og tryk på **Brug valget for timen**. Planen regnes om med valget.\n\n* **Lad**: batteriet lader fra nettet med sin normale effekt uanset prisen. Hovedsikringen, batteriets maksimale niveau og stoppet ved for lav eller høj temperatur gælder stadig. Er batteriet fuldt, lades der ikke, og det står i planen. Batteriet holdes så i timen: energien i det bruges ikke imens.\n* **Lad ikke fra nettet**: der købes ikke strøm til batteriet i timen, heller ikke når det ønskede batteriniveau har brug for den. Du får så én besked om, at niveauet ikke nås. Solen lader stadig batteriet.\n* **Automatisk**: fjerner valget, så planen bestemmer.\n\nEt valg slutter med timen. Kun timer i planen kan vælges. **Fjern alle valgte timer** fjerner dem alle på én gang. Handlingen *choose_hours* kan vælge op til 24 timer på én gang. Forberedelse til storm går forud for et valg, og et valg går forud for de stille timer. What-if regner uden dine valg.",
     "help_full_charge": "* **Anbefalet fuld ladning hver**: nogle LFP-batterier skal have en fuld ladning med jævne mellemrum, så batteristyringen (BMS) kan kalibrere. Når der er gået flere dage end her, siden batteriet sidst nåede sit maksimum niveau (minus 1 %), lader BattMind det fra nettet op mod det niveau i de billigste timer inden udgangen af i morgen (inden udgangen af i dag, når den er en dag forsinket, også når ingen fuld ladning er registreret og ingen findes i historikken). Det venter, til priserne frem til fristen er kendt, ser bort fra *Min. profit per kWh*, og solen lader først. Kan batteriet ikke nå derop i tide, siger planen det og dropper ladningen. Med *Dage der planlægges* på 1 planlægges kun en forsinket fuld ladning. 0 = fra.\n* **Sidste fulde opladning**: hvornår batteriet sidst nåede sit maksimum niveau (minus 1 %); registreres også, mens tallet er 0.",
     "help_discharging": "* **Kun ved profit**: bloker afladning i timer, hvor batteriets kWh-pris (inkl. tab og slid) er højere end elprisen.\n* **Prioriter dyreste timer**: gem batteriet til de dyreste timer, indtil det lades igen.\n* **Før solen**: brug/sælg batteriet før solen, når det alligevel bliver fuldt af sol, og overskuddet sælges billigt.\n* **Maks. timer gamle kWh**: strøm ældre end dette bruges selv uden fortjeneste og sælges, når det giver mere.",
     "help_selling": "* **Maksimer profit**: sælg i de dyreste perioder, når det giver mere end selv at bruge strømmen.\n* **Sælg overskydende kWh**: sælg den strøm, der ikke bruges, før batteriet er tomt eller fuldt igen.\n* **Køb for at sælge**: lad billigt fra nettet kun for at sælge strømmen igen, når det betaler sig efter tab og slid.\n* **Brug batteriniveau ved midnat**: kig kun til midnat i stedet for hele prognoseperioden.",

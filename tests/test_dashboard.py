@@ -1020,8 +1020,12 @@ def test_unsupported_action_hides_its_rules_on_the_settings_view(action: str) ->
     hidden = {f"switch.battmind_{key}" for key in ACTION_SWITCHES[action]}
     assert hidden <= set(all_entities)
     assert not hidden & set(entities)
-    # the settings only grid charging uses: the cheap price numbers, and the full charge (a grid charge)
-    grid_settings = ("number.battmind_cheap", "number.battmind_full_charge_recommended", "sensor.battmind_last_full_charge")
+    # the settings only grid charging uses: the cheap price numbers, the full charge (a grid charge), the quiet and the chosen hours
+    grid_settings = (
+        "number.battmind_cheap", "number.battmind_full_charge_recommended", "sensor.battmind_last_full_charge",
+        "switch.battmind_quiet_hours", "time.battmind_quiet_hours", "select.battmind_chosen_hour", "button.battmind_apply_chosen_hour",
+        "button.battmind_clear_chosen_hours",
+    )
     # everything else stays
     for entity in all_entities:
         if entity not in hidden and not (action == "grid_charging" and entity.startswith(grid_settings)):
@@ -1035,7 +1039,9 @@ def test_unsupported_action_hides_its_rules_on_the_settings_view(action: str) ->
         # the whole section goes: its switches and the settings only those rules use (cheap price, full charge)
         assert {"number.battmind_full_charge_recommended", "sensor.battmind_last_full_charge"} <= set(all_entities)
         assert not any(entity.startswith(grid_settings) for entity in entities)
-        charging = ("Charging: cheapest hours", "Charging: other rules", "Charging: full charge")
+        charging = (
+            "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Charging: quiet hours", "Charging: choose an hour",
+        )
         assert all(heading in all_headings and heading not in headings for heading in charging)
     else:
         assert headings == all_headings
@@ -1110,7 +1116,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     """Like the analysis: a full-width heading for each group, one section for each topic beneath it, the most important first."""
     groups = dict(_settings_groups())
     assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
-    assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Charging: battery level target", "Discharging", "Selling", "Export stop", "Solar"]
+    assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Charging: battery level target", "Charging: quiet hours", "Charging: choose an hour", "Discharging", "Selling", "Export stop", "Solar"]
     # (the storm warning follows Battery when one is chosen; the values for other consumers are last: they are not part of the plan)
     assert groups["Plan settings"] == ["Control", "Extra consumption", "Holiday mode", "Forecasts", "Battery", "Power for other consumers"]
     assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
@@ -1130,6 +1136,8 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert shown["Solar"] == {"solar_charging", "optimize_solar_charging"}
     assert shown["Charging: full charge"] == {"full_charge_recommended", "last_full_charge"}
     assert shown["Charging: battery level target"] == {"level_target", "level_target_percent", "level_target_time"}
+    assert shown["Charging: quiet hours"] == {"quiet_hours", "quiet_hours_start", "quiet_hours_end", "quiet_hours_charge_when_needed"}
+    assert shown["Charging: choose an hour"] == {"chosen_hour", "chosen_hour_action", "apply_chosen_hour", "clear_chosen_hours"}
     assert shown["Charging: other rules"] == {"most_expensive_planner", "needed_before_max_level_planner", "negative_price_planner"}
     assert len(shown["Charging: cheapest hours"]) == 5
     # a topic is in exactly one group

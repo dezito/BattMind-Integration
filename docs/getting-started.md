@@ -393,6 +393,7 @@ A message is sent when something **changes**, never on a timer:
 | | Sensors missing | the repair *entities missing* is raised (the battery level sensor is left out: *battery level lost* says it) |
 | | House consumption frozen | the repair *consumption frozen* is raised |
 | | Sensors unavailable | the house consumption or the battery power sensor has been unavailable for more than 30 minutes (checked hourly; the prices, the solar sensors and the battery level, which has its own message, are not part of it) |
+| | The battery level target can't be reached | the [quiet hours](rules/charging.md#-quiet-hours) or an hour you have closed keep the battery from the level (once) |
 | | The battery is stopped | the battery temperature is out of range, or unavailable, for 15 minutes |
 | | Could not start / the plan cannot be calculated / the charging history fails | BattMind stops while starting, the plan fails three times in a row, or the history of an hour cannot be saved after three tries |
 | Storm warning | Storm warning | a storm warning is coming or going on (once) |

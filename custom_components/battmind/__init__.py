@@ -25,6 +25,7 @@ from .const import (
     FLEXIBLE_PLATFORMS,
     OPTIONS_VERSION,
     PLATFORMS,
+    SERVICE_CHOOSE_HOURS,
     SERVICE_DEBUG_INFO,
     SERVICE_ENFORCE_PLANNING,
     SERVICE_HOLD_BATTERY,
@@ -49,6 +50,7 @@ from .management.backup import BACKUP_DIR, async_export, async_import
 from .management.blueprint_install import async_install_blueprints
 from .coordinator import BattMindCoordinator
 from .coordinator.flexible import BattMindFlexibleLoad, async_remove_flexible_store
+from .coordinator.grid_hours import MAX_HOURS
 from .coordinator.site import BattMindSite
 from .management.debug_export import DEBUG_DIR, DebugDownloadView, async_export_debug, async_notify_debug, install_log_buffer
 from .management.dashboard_build import (
@@ -65,6 +67,7 @@ from .management.history_files import (
 from .management.dependency_checks import remove_issues
 from .management.action_store import async_remove_action_store
 from .management.health_checks import async_remove_health_store
+from .management.hour_choice_store import async_remove_hour_choices
 from .management.notifier import async_remove_notices_store
 from .management.what_if_request import (
     WHAT_IF_SCHEMA,
@@ -74,6 +77,7 @@ from .management.what_if_request import (
 )
 from .management.what_if_storage import WhatIfStorage
 from .engine.planner.replay import WhatIfCancelled
+from .utils.grid_hours import CHOICES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -371,6 +375,15 @@ CHEAPEST_START_ERRORS = {
     "invalid_within_hours": "cheapest_start_within_hours",
     "invalid_latest_finish": "cheapest_start_latest_finish",
 }
+CHOOSE_HOURS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("config_entry_id"): cv.string,
+        # without a start (only with "automatic") every choice is taken away
+        vol.Optional("start"): cv.datetime,
+        vol.Optional("hours", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_HOURS)),
+        vol.Required("choice"): vol.In(CHOICES),
+    }
+)
 HOLD_BATTERY_SCHEMA = vol.Schema(
     {
         vol.Required("config_entry_id"): cv.string,
@@ -454,6 +467,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         # config_entry_id is required: _coordinators() gives exactly that entry or raises a translated error
         coordinator = _coordinators(hass, call)[0]
         return await coordinator.async_hold_battery(call.data["source"], call.data["minutes"])
+
+    async def _choose_hours(call: ServiceCall) -> ServiceResponse:
+        coordinators = _coordinators(hass, call)
+        if len(coordinators) != 1:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="choose_instance")
+        return await coordinators[0].async_choose_hours(call.data.get("start"), call.data["hours"], call.data["choice"])
 
     async def _what_if_job(call: ServiceCall, coordinator: BattMindCoordinator) -> ServiceResponse:
         history_days = call.data["history_days"]
@@ -677,6 +696,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=HOLD_BATTERY_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
+    hass.services.async_register(  # open to every user, for the same reason
+        DOMAIN,
+        SERVICE_CHOOSE_HOURS,
+        _choose_hours,
+        schema=CHOOSE_HOURS_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_WHAT_IF,
@@ -852,6 +878,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
         await async_remove_action_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:
         _LOGGER.warning("Could not delete the stored battery action of BattMind %s: %s", entry.entry_id, err)
+    try:
+        await async_remove_hour_choices(hass, entry.entry_id)
+    except (OSError, HomeAssistantError) as err:
+        _LOGGER.warning("Could not delete the chosen hours of BattMind %s: %s", entry.entry_id, err)
     # the unload has closed the history; it is still open only when the unload failed: no import may write a database that is deleted
     if isinstance(coordinator := getattr(entry, "runtime_data", None), BattMindCoordinator):
         await coordinator.async_close_history()

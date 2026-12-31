@@ -1261,7 +1261,7 @@
         },
         "data_description": {
           "notify_list": "Notifieringstjänster (notify.mobile_app_...) och notifieringsentiteter. Tomt = inga pushnotifieringar.",
-          "notify_problems": "Batterinivån går förlorad, planen följs inte, sensorer saknas, fryser eller är otillgängliga, batteriet stoppas av sin temperatur, eller BattMind misslyckas med att starta, beräkna eller spara laddningshistoriken. Ett meddelande när det är över också.",
+          "notify_problems": "Batterinivån går förlorad, planen följs inte, sensorer saknas, fryser eller är otillgängliga, batteriet stoppas av sin temperatur, eller BattMind misslyckas med att starta, beräkna eller spara laddningshistoriken. Även när den önskade batterinivån inte kan nås på grund av de tysta timmarna eller timmarna du har valt. Ett meddelande när det är över också.",
           "notify_storm": "En stormvarning är på väg eller pågår, och när den är över.",
           "notify_learning": "En gång vardera: förbrukningsprognosen, verkningsgradskurvorna och den uppmätta kapaciteten är klara.",
           "notify_summary": "En gång om dagen: vad som planeras för i morgon (nätladdning och försäljning). Skickas när morgondagens priser är kända.",
@@ -1415,6 +1415,13 @@
         "cars_first": "Bilarna först"
       }
     },
+    "hour_choice": {
+      "options": {
+        "charge": "Ladda",
+        "no_charge": "Ladda inte från elnätet",
+        "automatic": "Automatiskt"
+      }
+    },
     "import_source": {
       "options": {
         "none": "Importera inte"
@@ -1501,6 +1508,28 @@
         "source": {
           "name": "Källa",
           "description": "Vem som frågar, till exempel degree_dealer.vardagsrum. Varje källa håller för sig."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Välj timmar att ladda under",
+      "description": "Laddar från elnätet under timmar i planen eller håller dem fria från det, oavsett pris. Planen räknas om med valet, som slutar med sin timme. Svarar med de timmar som är valda.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationspost",
+          "description": "Batteriet som planeras. Behövs bara med fler än ett batteri."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Den första timmen i lokal tid (minuter ignoreras). Utelämna den tillsammans med Automatiskt för att ta bort alla val."
+        },
+        "hours": {
+          "name": "Timmar",
+          "description": "Antalet timmar i rad."
+        },
+        "choice": {
+          "name": "Val",
+          "description": "Ladda, ladda inte från elnätet, eller automatiskt (tar bort valet)."
         }
       }
     },
@@ -1810,6 +1839,12 @@
       },
       "level_target": {
         "name": "Önskad batterinivå"
+      },
+      "quiet_hours": {
+        "name": "Tysta timmar"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Ladda ändå vid behov"
       },
       "holiday_mode": {
         "name": "Semesterläge"
@@ -2169,11 +2204,28 @@
           "on": "På",
           "off": "Av"
         }
+      },
+      "chosen_hour": {
+        "name": "Vald timme"
+      },
+      "chosen_hour_action": {
+        "name": "Val för timmen",
+        "state": {
+          "charge": "Ladda",
+          "no_charge": "Ladda inte från elnätet",
+          "automatic": "Automatiskt"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Klart senast"
+      },
+      "quiet_hours_start": {
+        "name": "Tysta timmar från"
+      },
+      "quiet_hours_end": {
+        "name": "Tysta timmar till"
       }
     },
     "datetime": {
@@ -2213,6 +2265,12 @@
       },
       "extra_consumption_reset": {
         "name": "Återställ extra förbrukning"
+      },
+      "apply_chosen_hour": {
+        "name": "Använd valet för timmen"
+      },
+      "clear_chosen_hours": {
+        "name": "Ta bort alla valda timmar"
       }
     },
     "sensor": {
@@ -2497,6 +2555,21 @@
     },
     "what_if_module_invalid": {
       "message": "Modulkapaciteten måste vara större än 0 och högst 1000 kWh, priset får inte vara negativt och module_count måste vara från 1 till 12"
+    },
+    "choose_instance": {
+      "message": "Välj BattMind-batteriet (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Timmarna kunde inte väljas. Ange en start, 1 till 24 timmar och ett val"
+    },
+    "hours_not_in_plan": {
+      "message": "Bara timmar i planen som inte är slut kan väljas"
+    },
+    "hours_not_picked": {
+      "message": "Välj först en timme"
+    },
+    "hours_plan_failed": {
+      "message": "Valet är sparat, men planen kunde inte beräknas. Loggen i Home Assistant säger varför"
     }
   },
   "issues": {

@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Charged or held for the battery level target"
     },
+    "chosen_hour": {
+      "description": "An hour you have chosen"
+    },
     "storm_warning": {
       "description": "Charged or held for a storm warning"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: storm warning",
         "problem": "Storm warning (level {level}) from {start} to {end}. The battery is kept at {keep} % or more for it.",
         "resolved": "The storm warning is over."
+      },
+      "level_target_closed": {
+        "title": "BattMind: the battery level target",
+        "problem": "{level} % can't be reached by {time}, because of the hours without charging from the grid (quiet hours or your own choice). At most about {expected} % is possible.",
+        "resolved": "The hours without charging from the grid no longer keep the battery from the level target."
       },
       "learning_consumption": {
         "title": "BattMind has learned your consumption",
@@ -314,6 +322,7 @@
         "solar_saves": "The solar panels save",
         "together_saves": "Solar panels and battery save together",
         "solar_note": "Without solar and battery, all of the house's use is bought (without cars and other ignored consumers). The plan counts only the solar surplus: hours where the sun does not cover the whole house count as without sun, so the saving of the solar panels is a minimum. Together = the saving of the solar panels + the profit of the plan (after wear): this is not the same calculation as on the Analysis page, which uses the measured hours that have passed. ≈ in front of a figure: hours without an expected use are set to the average of the others.",
+        "without_price": "in front of a figure: {kwh} kWh is bought in hours without a known price and counted at the average price of the plan, so the amount is an estimate.",
         "paid": "Paid for electricity",
         "to_house": "For the house",
         "to_battery": "For the battery",
@@ -389,6 +398,25 @@
       "cost_met": "The plan reaches the level by itself, so it costs nothing extra.",
       "cost_unknown": "What it costs extra can't be calculated right now.",
       "waiting": "{time} has no real electricity price yet, so the target is not planned for that day until the price is known."
+    },
+    "grid_hours": {
+      "quiet": "Quiet hours {hours}: nothing is charged from the grid",
+      "quiet_none": "Quiet hours are on, but the two times are the same or missing, so there are none.",
+      "used_storm": "Hours without charging that are used for the storm warning: {hours}",
+      "used_target": "Quiet hours that are used to reach the battery level target: {hours}",
+      "missed": "The battery level target at {time} will not be reached because of the hours without charging from the grid.",
+      "result_charges": "charges {kwh} kWh from the grid",
+      "result_battery_full": "nothing is charged: the battery is full",
+      "result_sun": "nothing is charged from the grid: the sun fills the battery",
+      "result_not_supported": "not possible: your battery can't charge from the grid",
+      "result_no_charge": "nothing is charged from the grid",
+      "result_storm": "{kwh} kWh is charged anyway for the storm warning",
+      "result_waiting": "waits for its hour in the plan",
+      "result_main_fuse": "nothing is charged right now: the main fuse has no room for it",
+      "result_temperature": "nothing is charged right now: the battery's temperature is too low, too high or not known",
+      "price_unknown": "(the price is not known)",
+      "choice_charge": "Charge",
+      "choice_no_charge": "Do not charge from the grid"
     },
     "extra_consumption": {
       "none": "No extra consumption is set.",
@@ -738,6 +766,8 @@
         "storm": "Storm warning",
         "level_target": "Battery level target",
         "level_target_hold": "Held for the battery level target",
+        "chosen_hour": "Chosen hour",
+        "chosen_hour_hold": "Chosen hour: the battery is full",
         "storm_hold": "Kept for the storm warning"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**No charging history**",
       "full_charge_due": "Days since the last full charge",
       "level_target_keep": "The battery has to be at **{level}%** or more by {time}",
+      "chosen_hour": "You have chosen to charge from the grid in this hour",
       "storm_keep": "Keeps at least **{level}%** for the storm from {time}: expected use {kwh} kWh plus a {buffer}% buffer",
       "taper_limited": "Limited to {kwh} kWh: the battery charges more slowly when it is nearly full",
       "discharge_taper_limited": "Limited to {kwh} kWh: the battery discharges more slowly when it is nearly empty",
@@ -1084,6 +1115,9 @@
     "section_charging": "Charging: cheapest hours",
     "section_charging_other": "Charging: other rules",
     "section_level_target": "Charging: battery level target",
+    "section_quiet_hours": "Charging: quiet hours",
+    "section_chosen_hours": "Charging: choose an hour",
+    "chosen_hours_none": "No hours are chosen",
     "section_full_charge": "Charging: full charge",
     "section_discharging": "Discharging",
     "section_selling": "Selling",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Most expensive hours**: charge for the most expensive hours the battery doesn't cover.\n* **Needed before max level**: charge the little that is missing before the sun fills the battery.\n* **Negative prices**: fill the battery when charging pays even if the energy is never used.",
     "warning_level_target": "BattMind finds the cheapest plan by itself. This setting forces the plan and normally makes it more expensive. Only use it if you need energy in the battery at a certain time.",
     "help_level_target": "BattMind finds the cheapest plan by itself. A target forces the plan and normally makes it more expensive. The plan overview shows what it costs extra.\n\n* **Battery level target**: while it is on, the battery is at the chosen level or higher at the chosen time every day. After that the battery is used freely again. While it is off, it changes nothing.\n* **Target level**: the level in percent. If it is above the battery's maximum level, the maximum is used. If it is not above the minimum level, or is below the reserve for the house, it changes nothing.\n* **Ready by**: the time the level has to be reached by.\n\nThe level is reached as cheaply as possible: with the sun first when it is enough, otherwise in the cheapest hours before the time. The battery may still be used or sell earlier in the day when that pays and the level is still reached. If the level can't be reached, the plan comes as close as it can and the overview shows what to expect. A day is only included once the time has a real electricity price. What-if calculates without the target.",
+    "help_quiet_hours": "In the quiet hours nothing is charged from the grid. The plan uses the other hours, and a charge that is running stops when the quiet hours begin.\n\n* **Quiet hours from** and **to**: the quiet hours can go past midnight. The plan works in whole hours, so an hour the times only touch is quiet in full. The same time in both means no quiet hours. 17:00 to 21:00 is only a starting point, typically the expensive hours of the evening: set the hours you want yourself.\n* **Charge anyway when needed** (on by default): when the battery level target would not be reached, as few quiet hours as possible are used, the cheapest first. When it is off, the quiet hours are kept, and you are told once that the level will not be reached.\n\nThe sun still charges the battery, and the battery is still used in the house and sells as usual. Storm preparation and an hour you have chosen to charge in come before the quiet hours. A recommended full charge uses the other hours. What-if calculates without quiet hours.",
+    "help_chosen_hours": "Choose an hour of the plan and what is to happen in it, and press **Use the choice for the hour**. The plan is worked out again around the choice.\n\n* **Charge**: the battery charges from the grid at its usual power whatever the price. The main fuse, the battery's maximum level and the stop at too low or high a temperature still apply. If the battery is full, nothing is charged, and the plan says so. The battery is then held in the hour: its energy is not used meanwhile.\n* **Do not charge from the grid**: nothing is bought for the battery in the hour, also when the battery level target needs it. You are then told once that the level will not be reached. The sun still charges the battery.\n* **Automatic**: takes the choice away, so the plan decides.\n\nA choice ends with its hour. Only hours of the plan can be chosen. **Remove all chosen hours** takes them all away at once. The action *choose_hours* can choose up to 24 hours in one go. Storm preparation comes before a choice, and a choice comes before the quiet hours. What-if calculates without your choices.",
     "help_full_charge": "* **Recommended full charge every**: some LFP batteries need a full charge now and then so the battery management system can calibrate. When more days than this have passed since the battery last reached its maximum level (minus 1 %), BattMind charges it from the grid up towards that level in the cheapest hours before the end of tomorrow (before the end of today once it is a day overdue, also when no full charge is recorded and none is found in the history). It waits until the prices up to that deadline are known, ignores *Min. profit per kWh* and lets the sun charge first. If the battery cannot get there in time, the plan says so and drops the charge. With *Days to plan* of 1 only an overdue full charge is planned. 0 = off.\n* **Last full charge**: when the battery last reached its maximum level (minus 1 %); recorded also while the number is 0.",
     "help_discharging": "* **Profit only**: block discharging in hours where the battery's kWh cost (incl. loss and wear) is higher than the price.\n* **Prioritise expensive hours**: save the battery for the most expensive hours until it is charged again.\n* **Before the sun**: use/sell the battery before the sun when it gets full of solar anyway and the surplus is sold cheaply.\n* **Max. hours old kWh**: energy older than this is used even without profit, and sold when that pays more.",
     "help_selling": "* **Maximise profit**: sell in the most expensive periods when that pays more than using the energy yourself.\n* **Sell excess kWh**: sell the energy that isn't used before the battery is empty or full again.\n* **Buy to sell**: charge cheaply from the grid only to sell the kWh again when it pays after loss and wear.\n* **Use midnight battery level**: only look until midnight instead of the whole forecast period.",

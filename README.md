@@ -59,7 +59,7 @@ The full list is in [Features](docs/features.md).
 
 - **Charging plan for 1–7 days** from electricity prices, forecasts and your own consumption history
 - **Two ways to control the battery:** [whole period optimisation](docs/rules/optimizer.md) (default) or rules that decide each hour
-- **[Charging rules](docs/rules/charging.md):** cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell, a periodic full charge and an optional battery level at a fixed time
+- **[Charging rules](docs/rules/charging.md):** cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell, a periodic full charge and an optional battery level at a fixed time, with quiet hours and single hours you choose yourself
 - **[Discharging rules](docs/rules/discharging.md):** profit only, prioritise by energy cost, before the sun and max. age of kWh
 - **[Selling rules](docs/rules/selling.md):** maximise profit, sell excess kWh, minimum profit and excluded hours
 - **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning
@@ -262,9 +262,9 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
 1. **Settings → Devices & services → BattMind**: delete each entry with **⋮ → Delete**. BattMind first saves the
    entry's data to `battmind_backups/<prefix>_<time>_deleted.json`, so it can be imported again in a new entry, and then
    removes its databases, its health-check data (`.storage/battmind.<entry id>.health`), its push notification state
-   (`.storage/battmind.<entry id>.notices`), the last battery action (`.storage/battmind.<entry id>.action`), its
-   repairs and its dashboard. Deleting a flexible load removes its run-time record
-   (`.storage/battmind.<entry id>.flexible`).
+   (`.storage/battmind.<entry id>.notices`), the last battery action (`.storage/battmind.<entry id>.action`), the hours
+   you have chosen (`.storage/battmind.<entry id>.chosen_hours`), its repairs and its dashboard. Deleting a flexible
+   load removes its run-time record (`.storage/battmind.<entry id>.flexible`).
 2. Delete the automations that control the home battery, or switch them to other entities: they stop working without
    BattMind's entities.
 3. **HACS** → BattMind → ⋮ → **Remove**, then restart Home Assistant.

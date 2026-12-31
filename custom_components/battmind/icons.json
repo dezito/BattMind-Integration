@@ -228,6 +228,12 @@
       "level_target": {
         "default": "mdi:battery-clock"
       },
+      "quiet_hours": {
+        "default": "mdi:bell-sleep"
+      },
+      "quiet_hours_charge_when_needed": {
+        "default": "mdi:battery-clock"
+      },
       "holiday_mode": {
         "default": "mdi:beach"
       },
@@ -408,6 +414,12 @@
       },
       "what_if_optimize_solar_charging": {
         "default": "mdi:solar-power"
+      },
+      "chosen_hour": {
+        "default": "mdi:clock-check-outline"
+      },
+      "chosen_hour_action": {
+        "default": "mdi:gesture-tap"
       }
     },
     "text": {
@@ -439,11 +451,23 @@
       },
       "extra_consumption_reset": {
         "default": "mdi:home-remove-outline"
+      },
+      "apply_chosen_hour": {
+        "default": "mdi:check"
+      },
+      "clear_chosen_hours": {
+        "default": "mdi:close-circle-multiple-outline"
       }
     },
     "time": {
       "level_target_time": {
         "default": "mdi:clock-check-outline"
+      },
+      "quiet_hours_start": {
+        "default": "mdi:clock-start"
+      },
+      "quiet_hours_end": {
+        "default": "mdi:clock-end"
       }
     },
     "datetime": {
@@ -505,6 +529,9 @@
     },
     "hold_battery": {
       "service": "mdi:battery-lock"
+    },
+    "choose_hours": {
+      "service": "mdi:clock-check-outline"
     },
     "cheapest_start": {
       "service": "mdi:clock-start"

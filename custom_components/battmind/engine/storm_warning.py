@@ -228,7 +228,7 @@ class StormWarning:
         """Change the hours of the rules' plan that a level to keep needs ({hour: (before, after, kWh, price)}).
 
         A charge becomes a charge session (the same entry the optimiser plan makes), a cancelled sale is dropped and the
-        hour holds (or runs normally). Also used by the battery level target (engine/level_target.py), with its own rule, titles
+        hour holds (or runs normally). Also used by the battery level target (engine/level_target.py) and the hours the user has chosen (engine/grid_hours.py), with their own rule, titles
         and reason. use_old: the held hours that may still use energy older than the max. age. Returns True when the plan changed.
         """
         changed = False
@@ -244,7 +244,7 @@ class StormWarning:
                 # the hour's kWh are the whole hour's charge: what a rule already planned in it (one session per price period with
                 # 15 minute prices) is replaced, not added to, and the totals follow
                 earlier = [ts for ts, item in list(ctx.charge_hours.items()) if isinstance(ts, datetime.datetime) and reset_time_to_hour(ts) == timestamp and isinstance(item, dict)]
-                earlier_cost = sum(ctx.charge_hours[ts]["Cost"] for ts in earlier)
+                earlier_cost = sum(ctx.charge_hours[ts]["Cost"] or 0.0 for ts in earlier)
                 earlier_kwh = sum(ctx.charge_hours[ts]["kWh"] for ts in earlier)
                 for ts in earlier:
                     del ctx.charge_hours[ts]
@@ -256,20 +256,23 @@ class StormWarning:
                 cost = added_kwh = 0.0
                 for period, period_kwh, period_price in self.split_hour_charge(ctx, timestamp, kwh, price):
                     percentage = ctx.kwh_to_percentage(period_kwh) * ctx.efficiency
+                    # (an hour the user has chosen can be without a price: its cost is not known, and never 0)
+                    known = period_price is not None
                     session = {
-                        "Cost": round(period_kwh * period_price, decimals), "kWh": round(period_kwh, 2),
-                        "battery_level": round(percentage, 2), "Price": round(period_price, decimals), rule: True,
+                        "Cost": round(period_kwh * period_price, decimals) if known else None, "kWh": round(period_kwh, 2),
+                        "battery_level": round(percentage, 2), "Price": round(period_price, decimals) if known else None, rule: True,
                     }
+                    price_text = f"{period_price:.2f}" if known else "?"
                     ctx.charge_hours[period] = session
-                    cost += session["Cost"]
+                    cost += session["Cost"] or 0.0
                     added_kwh += session["kWh"]
                     self.add_charging_session_to_day(
                         ctx,
                         period,
                         days_between(ctx.current_hour, period),
                         reason=(
-                            f"<details><summary>{emoji_parse({rule: True})}{ctx.r(title)} ({period_price:.2f}/{percentage:.0f}%)</summary>"
-                            f"{ctx.r('charging_at', kwh=f'{period_kwh:.2f} kWh', price=f'{period_price:.2f} {ctx.valuta_kwh}')}<br>{reason}"
+                            f"<details><summary>{emoji_parse({rule: True})}{ctx.r(title)} ({price_text}/{percentage:.0f}%)</summary>"
+                            f"{ctx.r('charging_at', kwh=f'{period_kwh:.2f} kWh', price=f'{price_text} {ctx.valuta_kwh}')}<br>{reason}"
                             "</details>"
                         ),
                     )

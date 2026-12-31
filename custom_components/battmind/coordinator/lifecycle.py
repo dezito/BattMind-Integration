@@ -65,6 +65,8 @@ class CoordinatorLifecycle:
             stored = await async_recorded_action(self.hass, self.entry.entry_id)
         self.engine.restored_action, self.engine.restored_test = stored, self.action_store.test
 
+        await self._async_load_grid_choices()
+
         if self.config.get("enable_diagnostic_file_log"):
             await self._async_enable_file_log()
         # Home Assistant stopping does not unload the entries, and the what-if thread (a worker thread of an executor) is
@@ -217,6 +219,7 @@ class CoordinatorLifecycle:
 
     async def async_unload(self) -> None:
         self._close_battery_hold()  # first: a hold request still running starts no timer after this
+        await self._async_close_grid_choices()  # a choice that is being stored is finished, a later one is refused
         if self._started_unsub:
             self._started_unsub()
         for unsub in self._unsubs:

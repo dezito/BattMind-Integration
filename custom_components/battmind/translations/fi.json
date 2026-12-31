@@ -1261,7 +1261,7 @@
         },
         "data_description": {
           "notify_list": "Notify-palvelut (notify.mobile_app_...) ja notify-entiteetit. Tyhjä = ei push-ilmoituksia.",
-          "notify_problems": "Akun varaustaso katoaa, suunnitelmaa ei noudateta, anturit puuttuvat, ovat jumissa tai saatavilla olemattomia, akku pysäytetään lämpötilan vuoksi tai BattMind ei käynnisty, laske tai tallenna latushistoriaa. Ilmoitus lähtee myös, kun se on ohi.",
+          "notify_problems": "Akun varaustaso katoaa, suunnitelmaa ei noudateta, anturit puuttuvat, ovat jumissa tai saatavilla olemattomia, akku pysäytetään lämpötilan vuoksi tai BattMind ei käynnisty, laske tai tallenna latushistoriaa. Myös silloin, kun akun tavoitetasoa ei saavuteta hiljaisten tuntien tai valitsemiesi tuntien takia. Ilmoitus lähtee myös, kun se on ohi.",
           "notify_storm": "Myrskyvaroitus on tulossa tai käynnissä, ja kun se on ohi.",
           "notify_learning": "Kerran kukin: kulutusennuste, hyötysuhdekäyrät ja mitattu kapasiteetti ovat valmiit.",
           "notify_summary": "Kerran päivässä: mitä huomiselle on suunniteltu (verkkolataus ja myynti). Lähetetään, kun huomisen hinnat tunnetaan.",
@@ -1415,6 +1415,13 @@
         "cars_first": "Autot ensin"
       }
     },
+    "hour_choice": {
+      "options": {
+        "charge": "Lataa",
+        "no_charge": "Älä lataa verkosta",
+        "automatic": "Automaattinen"
+      }
+    },
     "import_source": {
       "options": {
         "none": "Älä tuo"
@@ -1501,6 +1508,28 @@
         "source": {
           "name": "Lähde",
           "description": "Kuka pyytää, esimerkiksi degree_dealer.olohuone. Jokainen lähde pitää omalla tahollaan."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Valitse lataustunnit",
+      "description": "Lataa verkosta suunnitelman tunneilla tai pitää ne vapaina siitä hinnasta riippumatta. Suunnitelma lasketaan uudelleen valinnan mukaan, ja valinta päättyy tuntinsa mukana. Vastaa valituilla tunneilla.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Kokoonpanomerkintä",
+          "description": "Akku, jolle suunnitellaan. Tarvitaan vain, jos akkuja on useampi kuin yksi."
+        },
+        "start": {
+          "name": "Alku",
+          "description": "Ensimmäinen tunti paikallista aikaa (minuutteja ei huomioida). Jätä pois valinnan Automaattinen kanssa, kun haluat poistaa kaikki valinnat."
+        },
+        "hours": {
+          "name": "Tunnit",
+          "description": "Peräkkäisten tuntien määrä."
+        },
+        "choice": {
+          "name": "Valinta",
+          "description": "Lataa, älä lataa verkosta tai automaattinen (poistaa valinnan)."
         }
       }
     },
@@ -1810,6 +1839,12 @@
       },
       "level_target": {
         "name": "Akun tavoitetaso"
+      },
+      "quiet_hours": {
+        "name": "Hiljaiset tunnit"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Lataa silti tarvittaessa"
       },
       "holiday_mode": {
         "name": "Lomatila"
@@ -2169,11 +2204,28 @@
           "on": "Päällä",
           "off": "Pois"
         }
+      },
+      "chosen_hour": {
+        "name": "Valittu tunti"
+      },
+      "chosen_hour_action": {
+        "name": "Tunnin valinta",
+        "state": {
+          "charge": "Lataa",
+          "no_charge": "Älä lataa verkosta",
+          "automatic": "Automaattinen"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Valmis viimeistään"
+      },
+      "quiet_hours_start": {
+        "name": "Hiljaiset tunnit alkaen"
+      },
+      "quiet_hours_end": {
+        "name": "Hiljaiset tunnit päättyen"
       }
     },
     "datetime": {
@@ -2213,6 +2265,12 @@
       },
       "extra_consumption_reset": {
         "name": "Nollaa lisäkulutus"
+      },
+      "apply_chosen_hour": {
+        "name": "Käytä valintaa tunnille"
+      },
+      "clear_chosen_hours": {
+        "name": "Poista kaikki valitut tunnit"
       }
     },
     "sensor": {
@@ -2497,6 +2555,21 @@
     },
     "what_if_module_invalid": {
       "message": "Moduulin kapasiteetin on oltava yli 0 ja enintään 1000 kWh, hinnan ei-negatiivinen ja module_count 1–12"
+    },
+    "choose_instance": {
+      "message": "Valitse BattMind-akku (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Tunteja ei voitu valita. Anna alku, 1–24 tuntia ja valinta"
+    },
+    "hours_not_in_plan": {
+      "message": "Vain suunnitelman tunteja, jotka eivät ole ohi, voi valita"
+    },
+    "hours_not_picked": {
+      "message": "Valitse ensin tunti"
+    },
+    "hours_plan_failed": {
+      "message": "Valinta on tallennettu, mutta suunnitelmaa ei voitu laskea. Home Assistantin loki kertoo syyn"
     }
   },
   "issues": {

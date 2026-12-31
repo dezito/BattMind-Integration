@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Ladattu tai säästetty akun tavoitetasoa varten"
     },
+    "chosen_hour": {
+      "description": "Valitsemasi tunti"
+    },
     "storm_warning": {
       "description": "Ladattu tai pidätetty myrskyvaroitusta varten"
     }
@@ -155,6 +158,11 @@
         "title": "BattMind: myrskyvaroitus",
         "problem": "Myrskyvaroitus (taso {level}) ajalle {start} – {end}. Akkua pidetään sen ajan {keep} % tai enemmän.",
         "resolved": "Myrskyvaroitus on ohi."
+      },
+      "level_target_closed": {
+        "title": "BattMind: akun tavoitetaso",
+        "problem": "Tasoa {level} % ei saavuteta ajankohtaan {time} mennessä niiden tuntien takia, joilla ei ladata verkosta (hiljaiset tunnit tai oma valintasi). Enintään noin {expected} % on mahdollista.",
+        "resolved": "Tunnit ilman latausta verkosta eivät enää estä akun tavoitetasoa."
       },
       "learning_consumption": {
         "title": "BattMind on oppinut kulutuksesi",
@@ -314,6 +322,7 @@
         "solar_saves": "Aurinkopaneelit säästävät",
         "together_saves": "Aurinkopaneelit ja akku säästävät yhdessä",
         "solar_note": "Ilman aurinkoa ja akkua kaikki talon käyttö ostetaan (ilman autoja ja muita ohitettuja kuluttajia). Suunnitelma laskee vain aurinkoylijäämän: tunnit, joina aurinko ei kata koko taloa, lasketaan ilman aurinkoa, joten aurinkopaneelien säästö on vähimmäisarvo. Yhteensä = aurinkopaneelien säästö + suunnitelman voitto (kulumisen jälkeen): tämä ei ole sama laskenta kuin Analyysi-sivulla, joka käyttää mitattuja tunteja, jotka ovat jo kuluneet. ≈ luvun edessä: tunnit ilman odotettua käyttöä asetetaan muiden keskiarvoon.",
+        "without_price": "luvun edessä: {kwh} kWh ostetaan tunteina, joiden hintaa ei tiedetä, ja lasketaan suunnitelman keskihinnalla, joten summa on arvio.",
         "paid": "Maksettu sähköstä",
         "to_house": "Talolle",
         "to_battery": "Akulle",
@@ -389,6 +398,25 @@
       "cost_met": "Suunnitelma saavuttaa tason itsestään, joten se ei maksa mitään ylimääräistä.",
       "cost_unknown": "Lisäkustannusta ei voi laskea juuri nyt.",
       "waiting": "Ajankohdalla {time} ei ole vielä oikeaa sähkön hintaa, joten tavoite otetaan sinä päivänä mukaan vasta, kun hinta tiedetään."
+    },
+    "grid_hours": {
+      "quiet": "Hiljaiset tunnit {hours}: verkosta ei ladata",
+      "quiet_none": "Hiljaiset tunnit ovat päällä, mutta kellonajat ovat samat tai puuttuvat, joten niitä ei ole.",
+      "used_storm": "Tunnit ilman latausta, joita käytetään myrskyvaroituksen takia: {hours}",
+      "used_target": "Hiljaiset tunnit, joita käytetään akun tavoitetason saavuttamiseen: {hours}",
+      "missed": "Akun tavoitetasoa ajankohtana {time} ei saavuteta niiden tuntien takia, joilla ei ladata verkosta.",
+      "result_charges": "lataa {kwh} kWh verkosta",
+      "result_battery_full": "mitään ei ladata: akku on täynnä",
+      "result_sun": "verkosta ei ladata: aurinko täyttää akun",
+      "result_not_supported": "ei mahdollista: akkusi ei voi ladata verkosta",
+      "result_no_charge": "verkosta ei ladata",
+      "result_storm": "myrskyvaroituksen takia ladataan silti {kwh} kWh",
+      "result_waiting": "odottaa vuoroaan suunnitelmassa",
+      "result_main_fuse": "juuri nyt ei ladata: pääsulakkeessa ei ole tilaa",
+      "result_temperature": "juuri nyt ei ladata: akun lämpötila on liian matala, liian korkea tai tuntematon",
+      "price_unknown": "(hintaa ei tiedetä)",
+      "choice_charge": "Lataa",
+      "choice_no_charge": "Älä lataa verkosta"
     },
     "extra_consumption": {
       "none": "Lisäkulutusta ei ole asetettu.",
@@ -738,6 +766,8 @@
         "storm": "Myrskyvaroitus",
         "level_target": "Akun tavoitetaso",
         "level_target_hold": "Säästetty akun tavoitetasoa varten",
+        "chosen_hour": "Valittu tunti",
+        "chosen_hour_hold": "Valittu tunti: akku on täynnä",
         "storm_hold": "Pidetään myrskyvaroitusta varten"
       },
       "stopped_by": {
@@ -823,6 +853,7 @@
       "no_charging_history": "**Ei latauksen historiaa**",
       "full_charge_due": "Päiviä viimeisestä täydestä latauksesta",
       "level_target_keep": "Akussa on oltava vähintään **{level}%** viimeistään {time}",
+      "chosen_hour": "Olet valinnut lataamisen verkosta tällä tunnilla",
       "storm_keep": "Pitää vähintään **{level}%** myrskyä varten alkaen {time}: odotettu käyttö {kwh} kWh plus {buffer} % puskuri",
       "taper_limited": "Rajoitettu {kwh} kWh:iin: akku lataa hitaammin, kun se on lähes täynnä",
       "discharge_taper_limited": "Rajoitettu {kwh} kWh:iin: akku purkaa hitaammin, kun se on lähes tyhjä",
@@ -1084,6 +1115,9 @@
     "section_charging": "Lataus: halvimmat tunnit",
     "section_charging_other": "Lataus: muut säännöt",
     "section_level_target": "Lataus: akun tavoitetaso",
+    "section_quiet_hours": "Lataus: hiljaiset tunnit",
+    "section_chosen_hours": "Lataus: valitse tunti",
+    "chosen_hours_none": "Tunteja ei ole valittu",
     "section_full_charge": "Lataus: täysi lataus",
     "section_discharging": "Purku",
     "section_selling": "Myynti",
@@ -1097,6 +1131,8 @@
     "help_charging_other": "* **Kalleimmat tunnit**: lataa kalleimpia tunteja varten, joita akku ei kata.\n* **Tarve ennen enimmäistasoa**: lataa se vähä, mikä puuttuu, ennen kuin aurinko täyttää akun.\n* **Negatiiviset hinnat**: täytä akku, kun lataus kannattaa, vaikka energiaa ei koskaan käytetäisi.",
     "warning_level_target": "BattMind löytää halvimman suunnitelman itse. Tämä asetus pakottaa suunnitelman ja tekee siitä yleensä kalliimman. Käytä sitä vain, jos tarvitset energiaa akkuun tiettyyn aikaan.",
     "help_level_target": "BattMind löytää halvimman suunnitelman itse. Tavoitetaso pakottaa suunnitelman ja tekee siitä yleensä kalliimman. Suunnitelman yhteenveto näyttää, mitä se maksaa lisää.\n\n* **Akun tavoitetaso**: kun se on päällä, akussa on joka päivä vähintään valittu taso valittuun aikaan. Sen jälkeen akkua käytetään taas vapaasti. Pois päältä se ei muuta mitään.\n* **Tavoitetaso**: taso prosentteina. Jos se ylittää akun enimmäistason, käytetään enimmäistasoa. Jos se ei ylitä vähimmäistasoa tai alittaa talon varauksen, se ei muuta mitään.\n* **Valmis viimeistään**: kellonaika, johon mennessä taso on saavutettava.\n\nTaso saavutetaan mahdollisimman halvalla: ensin auringolla, jos se riittää, muuten halvimpina tunteina ennen kellonaikaa. Akkua saa edelleen käyttää tai siitä saa myydä aiemmin päivällä, jos se kannattaa ja taso silti saavutetaan. Jos tasoa ei voi saavuttaa, suunnitelma pääsee niin lähelle kuin mahdollista, ja yhteenveto näyttää, mitä on odotettavissa. Päivä otetaan mukaan vasta, kun kellonajalla on oikea sähkön hinta. What-if laskee ilman tavoitetasoa.",
+    "help_quiet_hours": "Hiljaisten tuntien aikana verkosta ei ladata. Suunnitelma käyttää muita tunteja, ja käynnissä oleva lataus pysähtyy, kun hiljaiset tunnit alkavat.\n\n* **Hiljaiset tunnit alkaen** ja **päättyen**: hiljaiset tunnit voivat jatkua yli keskiyön. Suunnitelma laskee kokonaisina tunteina, joten tunti, jota kellonajat vain sivuavat, on kokonaan hiljainen. Sama aika molemmissa tarkoittaa, ettei hiljaisia tunteja ole. 17:00–21:00 on vain lähtökohta, tavallisesti illan kalliit tunnit: aseta itse haluamasi tunnit.\n* **Lataa silti tarvittaessa** (oletuksena päällä): kun akun tavoitetasoa ei muuten saavutettaisi, käytetään mahdollisimman vähän hiljaisia tunteja, halvimmat ensin. Kun se on pois päältä, hiljaiset tunnit pidetään, ja saat yhden ilmoituksen siitä, ettei tasoa saavuteta.\n\nAurinko lataa akkua edelleen, ja akkua käytetään talossa ja siitä myydään tavalliseen tapaan. Myrskyyn varautuminen ja tunti, jolla olet valinnut lataamisen, menevät hiljaisten tuntien edelle. Suositeltu täysi lataus käyttää muita tunteja. What-if laskee ilman hiljaisia tunteja.",
+    "help_chosen_hours": "Valitse suunnitelman tunti ja mitä sen aikana tapahtuu, ja paina **Käytä valintaa tunnille**. Suunnitelma lasketaan uudelleen valinnan mukaan.\n\n* **Lataa**: akku lataa verkosta tavallisella teholla hinnasta riippumatta. Pääsulake, akun enimmäistaso ja pysäytys liian matalassa tai korkeassa lämpötilassa ovat edelleen voimassa. Jos akku on täynnä, mitään ei ladata, ja suunnitelma kertoo sen. Akkua pidetään silloin tunnin ajan: sen energiaa ei käytetä sinä aikana.\n* **Älä lataa verkosta**: akulle ei osteta sähköä tunnin aikana, ei myöskään silloin, kun akun tavoitetaso sitä tarvitsee. Silloin saat yhden ilmoituksen siitä, ettei tasoa saavuteta. Aurinko lataa akkua edelleen.\n* **Automaattinen**: poistaa valinnan, jolloin suunnitelma päättää.\n\nValinta päättyy tuntinsa mukana. Vain suunnitelman tunteja voi valita. **Poista kaikki valitut tunnit** poistaa kaikki kerralla. Toiminto *choose_hours* voi valita enintään 24 tuntia kerralla. Myrskyyn varautuminen menee valinnan edelle, ja valinta menee hiljaisten tuntien edelle. What-if laskee ilman valintojasi.",
     "help_full_charge": "* **Suositeltu täysi lataus joka**: jotkin LFP-akut tarvitsevat täyslatauksen silloin tällöin, jotta akunhallintajärjestelmä voi kalibroitua. Kun tästä määrästä enemmän päiviä on kulunut siitä, kun akku viimeksi saavutti enimmäistasonsa (miinus 1 %), BattMind lataa sen verkosta kohti sitä tasoa halvimpina tunteina ennen huomisen loppua (ennen tämän päivän loppua, kun se on jo myöhässä, myös kun täyslatausta ei ole kirjattu eikä sitä löydy historiasta). Se odottaa, kunnes tähän määräaikaan asti olevat hinnat tunnetaan, jättää *Vähimmäisvoitto per kWh* huomiotta ja antaa auringon ladata ensin. Jos akku ei pääse sinne ajoissa, suunnitelma kertoo siitä ja pudottaa latauksen. *Suunniteltavat päivät* arvolla 1 suunnitellaan vain myöhässä oleva täyslataus. 0 = pois.\n* **Viimeisin täysi lataus**: milloin akku viimeksi saavutti enimmäistasonsa (miinus 1 %); kirjataan myös silloin, kun luku on 0.",
     "help_discharging": "* **Vain voitto**: estä purku tunteina, joina akun kWh-kustannus (sis. häviö ja kuluminen) on korkeampi kuin hinta.\n* **Priorisoi kalliit tunnit**: säästä akkua kalleimpia tunteja varten, kunnes se on taas ladattu.\n* **Ennen aurinkoa**: käytä/myy akku ennen aurinkoa, kun se täyttyy joka tapauksessa auringosta ja ylijäämä myydään halvalla.\n* **Enimmäisikä kWh (tunteina)**: tätä vanhempi energia käytetään myös ilman voittoa, ja se myydään, kun se kannattaa enemmän.",
     "help_selling": "* **Maksimoi voitto**: myy kalleimmilla jaksoilla, kun se kannattaa enemmän kuin energian käyttäminen itse.\n* **Myy ylijäämä-kWh**: myy energia, jota ei käytetä, ennen kuin akku on taas tyhjä tai täysi.\n* **Osta myydäkseen**: lataa halvalla verkosta vain myydäkseen kWh:n uudelleen, kun se kannattaa häviön ja kulumisen jälkeen.\n* **Käytä keskiyön akun varaustasoa**: katso vain keskiyöhön asti koko ennustejakson sijaan.",
