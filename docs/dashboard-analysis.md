@@ -104,7 +104,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Battery | [enhance battery efficiency](#battery-efficiency), learn charging power by battery level, learn discharging power at low battery level, use measured battery capacity, [count standby use in the plan](#measured-standby-use) |
 |  | Storm warning | [the storm warning and the hours the battery covers](rules/storm.md) (only with a storm warning sensor chosen) |
 | Checks and help | Test my automation | [a switch that publishes each action in turn and a table of which ones the battery follows](actions.md#test-your-automation) |
-|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the last only with a solar forecast chosen), and the debug export |
+|  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the last only with a solar forecast chosen), the debug export and the export of the [history as CSV](history-csv.md) |
 
 A group whose sections are all hidden (for example because the battery cannot run those rules) is hidden with its heading.
 

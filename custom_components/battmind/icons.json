@@ -431,6 +431,9 @@
       "export_debug": {
         "default": "mdi:bug-outline"
       },
+      "export_history": {
+        "default": "mdi:file-delimited-outline"
+      },
       "reset_what_if_settings": {
         "default": "mdi:restore"
       },
@@ -514,6 +517,12 @@
     },
     "import_data": {
       "service": "mdi:database-import"
+    },
+    "export_history": {
+      "service": "mdi:file-delimited-outline"
+    },
+    "import_history": {
+      "service": "mdi:file-import-outline"
     }
   }
 }

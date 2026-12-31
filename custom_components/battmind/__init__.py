@@ -30,7 +30,9 @@ from .const import (
     SERVICE_HOLD_BATTERY,
     SERVICE_EXPORT_DEBUG,
     SERVICE_EXPORT_DATA,
+    SERVICE_EXPORT_HISTORY,
     SERVICE_IMPORT_DATA,
+    SERVICE_IMPORT_HISTORY,
     SERVICE_RECALC_HISTORY_TODAY,
     SERVICE_CHEAPEST_START,
     SERVICE_WHAT_IF,
@@ -57,6 +59,9 @@ from .management.dashboard_build import (
     clear_old_cards_issue,
 )
 from .management.frontend import async_load_cards, async_unload_cards
+from .management.history_files import (
+    HISTORY_DIR, HistoryDownloadView, async_export_history, async_import_history, forget_history_lock, notify_import,
+)
 from .management.dependency_checks import remove_issues
 from .management.action_store import async_remove_action_store
 from .management.health_checks import async_remove_health_store
@@ -380,7 +385,15 @@ IMPORT_SCHEMA = vol.Schema(
         vol.Optional("restore_configuration", default=False): cv.boolean,
     }
 )
-
+IMPORT_HISTORY_SCHEMA = vol.Schema(
+    {
+        vol.Required("config_entry_id"): cv.string,
+        vol.Required("file"): cv.string,
+        vol.Optional("dry_run", default=True): cv.boolean,
+        # an empty or cut value must not turn the check off
+        vol.Optional("file_hash"): vol.All(cv.string, vol.Match(r"[0-9A-Fa-f]{64}\Z", msg="file_hash is not the file_hash of a dry run (64 characters)")),
+    }
+)
 
 
 def _validation_error(err: HomeAssistantError | str) -> ServiceValidationError:
@@ -618,18 +631,42 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         except HomeAssistantError as err:
             raise _validation_error(err) from err
 
+    async def _export_history(call: ServiceCall) -> ServiceResponse:
+        files = {}
+        for coordinator in _coordinators(hass, call):
+            try:
+                written = await async_export_history(hass, coordinator, bool(call.context.user_id))
+            except HomeAssistantError as err:
+                raise _validation_error(err) from err
+            files[coordinator.prefix] = [{"file": f"{HISTORY_DIR}/{name}", "rows": rows} for name, rows in written.items()]
+        return {"files": files} if call.return_response else None
+
+    async def _import_history(call: ServiceCall) -> ServiceResponse:
+        coordinator = _coordinators(hass, call)[0]  # (config_entry_id is required: exactly that entry, or an error)
+        try:
+            report = await async_import_history(hass, coordinator, call.data["file"], call.data["dry_run"], call.data.get("file_hash"))
+        except HomeAssistantError as err:
+            raise _validation_error(err) from err
+        notify_import(hass, coordinator, report)
+        return report if call.return_response else None
+
     # they write or show the data of the home, or replace it: administrators only
     for service, handler in (
         (SERVICE_EXPORT_DATA, _export_data),
         (SERVICE_DEBUG_INFO, _debug_info),
         (SERVICE_EXPORT_DEBUG, _export_debug),
+        (SERVICE_EXPORT_HISTORY, _export_history),
     ):
         async_register_admin_service(hass, DOMAIN, service, handler, schema=SERVICE_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
     # replaces the databases and can rewrite the entry options
     async_register_admin_service(hass, DOMAIN, SERVICE_IMPORT_DATA, _import_data, schema=IMPORT_SCHEMA)
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_IMPORT_HISTORY, _import_history, schema=IMPORT_HISTORY_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
     install_log_buffer()
     if getattr(hass, "http", None) is not None:
         hass.http.register_view(DebugDownloadView())
+        hass.http.register_view(HistoryDownloadView())
     async_register_admin_service(hass, DOMAIN, SERVICE_RECALC_HISTORY_TODAY, _recalc_history, schema=SERVICE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ENFORCE_PLANNING, _enforce_planning, schema=SERVICE_SCHEMA)
     # changes what the battery does, like enforce_planning: open to every user, also called by integrations without a user
@@ -815,6 +852,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
         await async_remove_action_store(hass, entry.entry_id)
     except (OSError, HomeAssistantError) as err:
         _LOGGER.warning("Could not delete the stored battery action of BattMind %s: %s", entry.entry_id, err)
+    # the unload has closed the history; it is still open only when the unload failed: no import may write a database that is deleted
+    if isinstance(coordinator := getattr(entry, "runtime_data", None), BattMindCoordinator):
+        await coordinator.async_close_history()
     # the data can be imported again (config flow of a new entry, or import_data)
     try:
         await async_export(hass, entry, "deleted")
@@ -822,6 +862,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: BattMindConfigEntry) ->
         _LOGGER.exception("Could not back up BattMind %s, its databases are kept in .storage", entry.entry_id)
         return
     await BattMindStorage(hass, entry.entry_id).async_remove()
+    forget_history_lock(hass, entry.entry_id)
     await WhatIfStorage(hass, entry.entry_id).store.async_remove()
     await async_remove_dashboard_file(hass, entry.entry_id)
 

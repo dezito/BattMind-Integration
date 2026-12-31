@@ -14,6 +14,7 @@ from .const import DOMAIN, EXTRA_CONSUMPTION_RESET
 from .coordinator import BattMindCoordinator
 from .management.dashboard_build import async_reset_dashboard
 from .management.debug_export import async_export_debug, async_notify_debug
+from .management.history_files import async_export_history
 from .entity import BattMindEntity
 
 # the entities read the coordinator's data and change only the integration's own settings
@@ -30,6 +31,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         BattMindEnforcePlanningButton(coordinator, "button", "enforce_planning"),
         BattMindExportButton(coordinator, "button", "export_data"),
         BattMindExportDebugButton(coordinator, "button", "export_debug"),
+        BattMindExportHistoryButton(coordinator, "button", "export_history"),
         # the what-if view
         BattMindResetWhatIfSettingsButton(coordinator, "button", "reset_what_if_settings"),
         # clears the period of extra consumption
@@ -87,6 +89,17 @@ class BattMindExportDebugButton(_AdminButton):
         await self._async_require_admin()
         name = await async_export_debug(self.hass, self.coordinator)
         await async_notify_debug(self.hass, self.coordinator, name)
+
+
+class BattMindExportHistoryButton(_AdminButton):
+    """Write the charging history and the daily economy as CSV files to battmind_history."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    async def async_press(self) -> None:
+        await self._async_require_admin()
+        person = self._context is not None and bool(self._context.user_id)
+        await async_export_history(self.hass, self.coordinator, person)
 
 
 class BattMindResetDashboardButton(_AdminButton):

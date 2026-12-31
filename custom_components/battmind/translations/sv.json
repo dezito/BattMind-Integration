@@ -732,7 +732,8 @@
           "menu_solar": "Solceller, väder och stormvarning",
           "menu_advanced": "Planering och datalagring",
           "menu_notifications": "Pushnotifieringar",
-          "backup": "Säkerhetskopia (exportera / importera)"
+          "backup": "Säkerhetskopia (exportera / importera)",
+          "import_history": "Importera historik från CSV"
         }
       },
       "price_provider": {
@@ -1310,6 +1311,17 @@
         "data_description": {
           "restore_configuration": "Använd även säkerhetskopians entiteter och alternativ. Låt bli när säkerhetskopian kommer från ett annat Home Assistant."
         }
+      },
+      "import_history": {
+        "title": "Importera historik från CSV",
+        "description": "Lägg CSV-filen i mappen **{folder}** i konfigurationsmappen och välj den här. Den kontrolleras först, och inget skrivs förrän du har sett resultatet.\n\nBara dagar utan historik läggs till i **{prefix}**. Vilka kolumner filen behöver står i dokumentationen under *History as CSV*.",
+        "data": {
+          "file": "Fil"
+        }
+      },
+      "import_history_confirm": {
+        "title": "Importera historiken?",
+        "description": "{report}\n\nInget har skrivits ännu. När du skickar sparas en säkerhetskopia och raderna läggs till."
       }
     },
     "error": {
@@ -1362,7 +1374,10 @@
     "abort": {
       "backup_exported": "Säkerhetskopian sparades som **{file}**.",
       "backup_imported": "**{file}** importerades och integrationen laddades om.",
-      "backup_failed": "Importen misslyckades: {error}"
+      "backup_failed": "Importen misslyckades: {error}",
+      "history_no_files": "Det finns ingen CSV-fil i mappen **{folder}** i konfigurationsmappen. Lägg filen där och försök igen.",
+      "history_failed": "Inget importerades: {error}",
+      "history_report": "{report}"
     }
   },
   "selector": {
@@ -1752,6 +1767,38 @@
         "restore_configuration": {
           "name": "Återställ konfiguration",
           "description": "Ersätt även konfigurationen (entiteter och inställningar) med säkerhetskopian."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Exportera historik som CSV",
+      "description": "Sparar laddningshistoriken och den dagliga ekonomin som CSV-filer för ett kalkylark i konfigurationsmappen (battmind_history) och visar en notifiering med en nedladdningslänk.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationspost",
+          "description": "Exportera bara denna post (standard: alla)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Importera historik från CSV",
+      "description": "Lägger till timmar från en CSV-fil i battmind_history i laddningshistoriken. Bara dagar utan historik läggs till, och en säkerhetskopia sparas först. Planen och priset på energin i batteriet ändras inte.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationspost",
+          "description": "Posten som historiken ska läggas till i."
+        },
+        "file": {
+          "name": "CSV-fil",
+          "description": "Filnamn i battmind_history."
+        },
+        "dry_run": {
+          "name": "Provkörning",
+          "description": "Kontrollera bara filen och berätta vad som skulle importeras. Stäng av för att importera den."
+        },
+        "file_hash": {
+          "name": "Hash för den kontrollerade filen",
+          "description": "Valfritt. file_hash från svaret på testkörningen. Importen stoppas då om filen har ändrats efter kontrollen."
         }
       }
     }
@@ -2158,6 +2205,9 @@
       "export_debug": {
         "name": "Exportera felsökningsinfo"
       },
+      "export_history": {
+        "name": "Exportera historik som CSV"
+      },
       "reset_what_if_settings": {
         "name": "What-if – Återställ till aktuell"
       },
@@ -2378,6 +2428,42 @@
     },
     "backup_unsupported_format": {
       "message": "Denna version av BattMind kan inte läsa formatet för säkerhetskopian {name} ({format}). Uppdatera BattMind innan du importerar den"
+    },
+    "history_not_ready": {
+      "message": "BattMind har inte startat klart. Försök igen om en stund."
+    },
+    "history_empty": {
+      "message": "Det finns ingen historik att exportera ännu."
+    },
+    "history_write_failed": {
+      "message": "Historiken kunde inte skrivas till {folder}: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Ogiltigt namn på CSV-fil: {name}"
+    },
+    "history_file_not_found": {
+      "message": "Filen {path} hittades inte"
+    },
+    "history_unreadable": {
+      "message": "Kunde inte läsa {name}: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} är större än {limit} MB. Dela upp den i flera filer."
+    },
+    "history_import_wrong": {
+      "message": "Inget importerades från {file}. Fel: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "Inget importerades, eftersom säkerhetskopian inte kunde sparas: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} ändrades efter att den kontrollerades. Kör importen igen som testkörning, titta på resultatet och använd den nya file_hash."
+    },
+    "history_not_stored": {
+      "message": "Den importerade historiken kunde inte sparas, så importen ångrades och inget har ändrats. Loggen i Home Assistant säger varför."
+    },
+    "history_reloading": {
+      "message": "BattMind laddas om. Inget har importerats eller exporterats. Försök igen om en stund."
     },
     "entry_not_loaded": {
       "message": "BattMind-konfigurationen {entry_id} är inte inläst"

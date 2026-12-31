@@ -270,7 +270,7 @@ def price_currency_errors(options: Mapping[str, Any], page_keys: Any, get_state:
     return {key: "price_currency_mismatch" for key in page_keys if key in currencies}
 
 
-_KRONE_CODES = ("DKK", "SEK", "NOK", "ISK")
+KRONE_CODES = ("DKK", "SEK", "NOK", "ISK")
 
 
 def _price_currency_of_unit(unit: Any, ha_currency: str | None) -> str | None:
@@ -282,7 +282,7 @@ def _price_currency_of_unit(unit: Any, ha_currency: str | None) -> str | None:
         return None
     token = unit.rsplit("/", 1)[0].strip().upper()
     if token in ("KR", "KR."):
-        return ha_currency if ha_currency in _KRONE_CODES else code
+        return ha_currency if ha_currency in KRONE_CODES else code
     return code
 
 

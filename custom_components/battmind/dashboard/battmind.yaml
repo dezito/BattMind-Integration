@@ -959,6 +959,9 @@ views:
               - entity: button.battmind_export_debug
                 name:
                   type: entity
+              - entity: button.battmind_export_history
+                name:
+                  type: entity
             grid_options:
               columns: full
   - type: sections

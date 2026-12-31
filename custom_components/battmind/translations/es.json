@@ -732,7 +732,8 @@
           "menu_solar": "Paneles solares, tiempo y aviso de tormenta",
           "menu_advanced": "Planificación y almacenamiento de datos",
           "menu_notifications": "Notificaciones push",
-          "backup": "Copia de seguridad (exportar / importar)"
+          "backup": "Copia de seguridad (exportar / importar)",
+          "import_history": "Importar historial desde CSV"
         }
       },
       "price_provider": {
@@ -1310,6 +1311,17 @@
         "data_description": {
           "restore_configuration": "Usa también las entidades y las opciones de la copia de seguridad. Desactívalo cuando la copia viene de otro Home Assistant."
         }
+      },
+      "import_history": {
+        "title": "Importar historial desde CSV",
+        "description": "Pon el archivo CSV en la carpeta **{folder}** de la carpeta de configuración y elígelo aquí. Primero se comprueba, y no se escribe nada hasta que hayas visto el resultado.\n\nSolo se añaden días sin historial a **{prefix}**. Las columnas que necesita el archivo se describen en la documentación, en *History as CSV*.",
+        "data": {
+          "file": "Archivo"
+        }
+      },
+      "import_history_confirm": {
+        "title": "¿Importar el historial?",
+        "description": "{report}\n\nAún no se ha escrito nada. Al enviar, se guarda una copia de seguridad y se añaden las filas."
       }
     },
     "error": {
@@ -1362,7 +1374,10 @@
     "abort": {
       "backup_exported": "La copia de seguridad se guardó como **{file}**.",
       "backup_imported": "**{file}** se ha importado y la integración se ha recargado.",
-      "backup_failed": "La importación ha fallado: {error}"
+      "backup_failed": "La importación ha fallado: {error}",
+      "history_no_files": "No hay ningún archivo CSV en la carpeta **{folder}** de la carpeta de configuración. Pon el archivo ahí e inténtalo de nuevo.",
+      "history_failed": "No se importó nada: {error}",
+      "history_report": "{report}"
     }
   },
   "selector": {
@@ -1752,6 +1767,38 @@
         "restore_configuration": {
           "name": "Restaurar configuración",
           "description": "Sustituye también la configuración (entidades y opciones) por la de la copia de seguridad."
+        }
+      }
+    },
+    "export_history": {
+      "name": "Exportar historial como CSV",
+      "description": "Guarda el historial de carga y la economía diaria como archivos CSV para una hoja de cálculo en la carpeta de configuración (battmind_history) y muestra una notificación con un enlace de descarga.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "Exporta solo esta entrada (por defecto: todas)."
+        }
+      }
+    },
+    "import_history": {
+      "name": "Importar historial desde CSV",
+      "description": "Añade al historial de carga las horas de un archivo CSV de battmind_history. Solo se añaden días sin historial, y antes se guarda una copia de seguridad. El plan y el precio de la energía en la batería no cambian.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "La entrada a la que se añade el historial."
+        },
+        "file": {
+          "name": "Archivo CSV",
+          "description": "Nombre del archivo en battmind_history."
+        },
+        "dry_run": {
+          "name": "Prueba",
+          "description": "Solo comprobar el archivo e indicar qué se importaría. Desactívalo para importarlo."
+        },
+        "file_hash": {
+          "name": "Hash del archivo comprobado",
+          "description": "Opcional. El file_hash de la respuesta de la prueba. La importación se detiene entonces si el archivo se modificó después de la comprobación."
         }
       }
     }
@@ -2158,6 +2205,9 @@
       "export_debug": {
         "name": "Exportar información de depuración"
       },
+      "export_history": {
+        "name": "Exportar historial como CSV"
+      },
       "reset_what_if_settings": {
         "name": "Simulación – Restablecer a los actuales"
       },
@@ -2378,6 +2428,42 @@
     },
     "backup_unsupported_format": {
       "message": "Esta versión de BattMind no puede leer el formato de la copia de seguridad {name} ({format}). Actualiza BattMind antes de importarla"
+    },
+    "history_not_ready": {
+      "message": "BattMind no ha terminado de iniciarse. Inténtalo de nuevo en un momento."
+    },
+    "history_empty": {
+      "message": "Todavía no hay historial que exportar."
+    },
+    "history_write_failed": {
+      "message": "No se pudo escribir el historial en {folder}: {error}"
+    },
+    "history_invalid_name": {
+      "message": "Nombre de archivo CSV no válido: {name}"
+    },
+    "history_file_not_found": {
+      "message": "No se encontró el archivo {path}"
+    },
+    "history_unreadable": {
+      "message": "No se pudo leer {name}: {error}"
+    },
+    "history_too_big": {
+      "message": "{name} supera los {limit} MB. Divídelo en varios archivos."
+    },
+    "history_import_wrong": {
+      "message": "No se importó nada de {file}. Errores: {count}. {errors}"
+    },
+    "history_backup_failed": {
+      "message": "No se importó nada, porque no se pudo guardar la copia de seguridad: {error}"
+    },
+    "history_file_changed": {
+      "message": "{name} se modificó después de comprobarlo. Ejecuta de nuevo la importación como prueba, mira el resultado y usa el nuevo file_hash."
+    },
+    "history_not_stored": {
+      "message": "El historial importado no se pudo guardar, así que la importación se deshizo y no ha cambiado nada. El registro de Home Assistant indica el motivo."
+    },
+    "history_reloading": {
+      "message": "BattMind se está recargando. No se ha importado ni exportado nada. Inténtalo de nuevo en un momento."
     },
     "entry_not_loaded": {
       "message": "La entrada de configuración de BattMind {entry_id} no está cargada"

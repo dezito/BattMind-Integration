@@ -16,7 +16,7 @@ The entity ids start with the prefix, here `battmind`.
 | `text` | Exclude selling hours (e.g. `17,18,19`) |
 | `datetime` | Extra consumption from and until (the [period](how-it-works.md#extra-consumption-for-a-period); cleared by itself when it has ended) |
 | `time` | Ready by: when the [battery level target](rules/charging.md#-battery-level-target) has to be reached |
-| `button` | Force planning, export data (a [backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)), reset dashboard, reset extra consumption |
+| `button` | Force planning, export data (a [backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)), export history as CSV (for a [spreadsheet](history-csv.md)), reset dashboard, reset extra consumption |
 
 The plan is recalculated 5 seconds after a setting is changed. The values are kept across restarts.
 
@@ -52,9 +52,11 @@ Large attributes (markdown, plans) are not stored in the recorder database.
 | `battmind.export_debug` | Save an anonymised debug file for a GitHub issue |
 | `battmind.export_data` | Save a backup of data and settings (see [Backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)) |
 | `battmind.import_data` | Replace data and settings with a backup |
+| `battmind.export_history` | Save the charging history and the daily economy as CSV files for a spreadsheet (see [History as CSV](history-csv.md)). The response has the file names and the number of rows |
+| `battmind.import_history` | Add hours from a CSV file in `battmind_history` to the charging history. It only checks the file until `dry_run` is `false`. The response has the counts, the sums and the errors, and a `file_hash` that can be given to the import, so only the checked file is imported (see [Import a history](history-csv.md#import-a-history)) |
 
-All services optionally take `config_entry_id` so they only affect one instance (`import_data` and `hold_battery` require it).
+All services optionally take `config_entry_id` so they only affect one instance (`import_data`, `import_history` and `hold_battery` require it).
 
-`recalc_charging_history_today`, `debug_info`, `export_debug`, `export_data` and `import_data` require an
-administrator, and so do the buttons for export data, export debug info and reset dashboard. Automations can run
-them.
+`recalc_charging_history_today`, `debug_info`, `export_debug`, `export_data`, `import_data`, `export_history` and
+`import_history` require an administrator, and so do the buttons for export data, export debug info, export history as CSV
+and reset dashboard. Automations can run them.
