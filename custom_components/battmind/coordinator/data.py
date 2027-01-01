@@ -21,12 +21,15 @@ from ..engine import Snapshot
 from ..engine.analysis.helpers import ANALYSIS_DAYS
 from ..engine.storm import STORM_ATTRIBUTES
 from ..utils.efficiency import EFFICIENCY_BACKFILL_DAYS
+from ..prices.intervals import price_grid_minutes
 from ..utils.cjp import CJP_DOMAIN, is_cjp_car_entry
 from ..utils.helpers import float_or_none
 from ..utils.power import merge_rows
 from ..utils.solar_forecast import KEY_SEMANTICS, async_solar_forecast_rows
 from ..utils.solcast import SOLCAST_ENDINGS, strip_forecast_suffix
-from .constants import FORECAST_TIMEOUT, STATISTICS_REFRESH_SECONDS
+from ..utils.storm_gusts import PROBLEM_FAILED, PROBLEM_UNAVAILABLE
+from ..utils.weather_gusts import async_gust_forecast
+from .constants import BACKFILL_TRIES, FORECAST_TIMEOUT, GUST_REFRESH_SECONDS, GUST_RETRY_SECONDS, STATISTICS_REFRESH_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -179,13 +182,17 @@ class CoordinatorData:
             polar_night=self._polar_night(sun_events),
             ev_charging=self._ev_charging_snapshot(),
             storm_alert=self._storm_snapshot(),
+            storm_gusts=self._gust_forecast,
             fuse_held=self.grid_limiter.held_seconds(now) if self.grid_limiter is not None else {},
+            fuse_stops=self.grid_limiter is not None and self.grid_limiter.holds_now,
             other_batteries=self._other_batteries(),
+            grid_choices=dict(self.grid_choices),
         )
         if include_prices:
             snapshot.price_data = self._price_snapshot()
         if include_forecast:
             snapshot.forecast_dict = await self._async_weather_forecasts()
+            snapshot.storm_gusts = await self._async_storm_gusts(snapshot.forecast_dict)
             # the hourly solar forecast rows: Solcast's own detailedHourly, else the energy platform of Forecast.Solar
             # or Helios Forecast (utils/solar_forecast.py), normalised to the same rows
             snapshot.solcast = self._solcast_snapshot() or await self._async_energy_forecast_snapshot()
@@ -212,6 +219,7 @@ class CoordinatorData:
             settings=dict(self.settings),
             entity_states={entity_id: state.state if state else None for entity_id, state in states.items()},
             units={entity_id: state.attributes.get("unit_of_measurement") if state else None for entity_id, state in states.items()},
+            grid_choices=dict(self.grid_choices),  # an hour the user has closed ends grid charging at the first failure
         )
 
     def _price_snapshot(self) -> dict:
@@ -230,6 +238,33 @@ class CoordinatorData:
             "state": state.state if state else None,
             "attributes": {key: attributes[key] for key in STORM_ATTRIBUTES if key in attributes},
         }
+
+    async def _async_storm_gusts(self, forecasts: dict) -> dict | None:
+        """The gusts of the weather entity of the storm warning, None without the option. Read every GUST_REFRESH_SECONDS; a read that
+        gives nothing keeps the last forecast (with its own age, which the engine judges) and is tried again after
+        GUST_RETRY_SECONDS, twice as long after each failure in a row. The age is counted from the read: Home Assistant does not say when
+        the weather service made the forecast. forecasts: the weather forecasts of this snapshot, used when they are from the same entity."""
+        entity_id = self.config["home"]["entity_ids"].get("storm_gust_entity_id")
+        if not entity_id:
+            return None
+        if self._gust_forecast is not None and time.monotonic() < self._gust_next_read:
+            return self._gust_forecast
+        same = self.config["forecast"]["entity_ids"].get("hourly_service_entity_id") == entity_id
+        answer = await async_gust_forecast(self.hass, entity_id, forecasts.get("hourly") if same else None)
+        last = self._gust_forecast
+        if answer["problem"] in (PROBLEM_FAILED, PROBLEM_UNAVAILABLE) and last is not None and last["fetched"] is not None:
+            answer = {**last, "problem": answer["problem"]}
+        if answer["problem"] != (last or {}).get("problem"):
+            if answer["problem"]:
+                _LOGGER.info("No wind gust forecast from %s for the storm warning (%s)", entity_id, answer["problem"])
+            elif last is not None:
+                _LOGGER.info("The wind gust forecast from %s is available again", entity_id)
+        self._gust_forecast = answer
+        # a service that hangs holds the calculation up for GUST_TIMEOUT each time: it is asked less and less often
+        self._gust_failures = self._gust_failures + 1 if answer["problem"] == PROBLEM_FAILED else 0
+        wait = GUST_RETRY_SECONDS * 2 ** min(max(self._gust_failures - 1, 0), 8)
+        self._gust_next_read = time.monotonic() + (min(wait, GUST_REFRESH_SECONDS) if answer["problem"] else GUST_REFRESH_SECONDS)
+        return answer
 
     def _ev_charging_snapshot(self) -> list[dict]:
         """The planned charging of each Cable Juice Planner car (charge_plan of its current_charging_rule)."""
@@ -309,16 +344,21 @@ class CoordinatorData:
     def _sun_events(self, now: datetime.datetime) -> dict:
         """Sunrise/sunset (naive local) for yesterday .. +5 days, cached per date."""
         dates = [(now + datetime.timedelta(days=day)).date() for day in range(-1, 6)]
-        for date in dates:
-            if date not in self._sun_cache:
-                sunrise = get_astral_event_date(self.hass, SUN_EVENT_SUNRISE, date)
-                sunset = get_astral_event_date(self.hass, SUN_EVENT_SUNSET, date)
-                self._sun_cache[date] = {
-                    "sunrise": dt_util.as_local(sunrise).replace(tzinfo=None) if sunrise else None,
-                    "sunset": dt_util.as_local(sunset).replace(tzinfo=None) if sunset else None,
-                }
+        self._sun_cache.update(self._sun_events_of([date for date in dates if date not in self._sun_cache]))
         self._sun_cache = {date: self._sun_cache[date] for date in dates}
         return dict(self._sun_cache)
+
+    def _sun_events_of(self, dates: list[datetime.date]) -> dict:
+        """{date: {"sunrise", "sunset"}} (naive local, None on a day without one)."""
+        result = {}
+        for date in dates:
+            sunrise = get_astral_event_date(self.hass, SUN_EVENT_SUNRISE, date)
+            sunset = get_astral_event_date(self.hass, SUN_EVENT_SUNSET, date)
+            result[date] = {
+                "sunrise": dt_util.as_local(sunrise).replace(tzinfo=None) if sunrise else None,
+                "sunset": dt_util.as_local(sunset).replace(tzinfo=None) if sunset else None,
+            }
+        return result
 
     def _polar_night(self, sun_events: dict) -> frozenset[datetime.date]:
         """The dates without a sunrise and a sunset on which the sun is down at its highest too (else it is the midnight sun)."""
@@ -515,19 +555,15 @@ class CoordinatorData:
             "analysis_efficiency_backfill", {"flow": merge_rows([], rows[entities[0]]), "level": merge_rows([], rows[entities[1]])}
         )
 
-    async def _async_analysis_backfill(self) -> None:
-        """The first time: the energy per hour of the last year from the long-term statistics (engine/analysis)."""
-        if "recorder" not in self.hass.config.components:
-            return
+    async def _async_hourly_history(
+        self, entities: set[str], price_ids: list[str], start: datetime.datetime, end: datetime.datetime, exact: bool = False,
+    ) -> dict[str, list[tuple[float, float]]] | None:
+        """{entity: [(hour start, value)]} of the long-term statistics, None when they can't be read. Power and battery level: the mean
+        of the hour; prices (price_ids): see _combine_what_if_statistics, per kWh like the live prices. exact: a row without a mean only
+        counts for a price, and only when a price lasts an hour (the row has the one at the END of the hour)."""
         from homeassistant.components.recorder import get_instance, history
         from homeassistant.components.recorder.statistics import statistics_during_period
 
-        # the buy price history of every price provider; the engine combines them (CombinedPriceProvider)
-        price_ids = self.price_provider.buy_price_entity_ids() if self.price_provider else []
-        home = self.config["home"]["entity_ids"]
-        entities = {e for e in (*self.buffered_entities, *price_ids) if e}
-        end = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
-        start = end - datetime.timedelta(days=ANALYSIS_DAYS)
         recorder = get_instance(self.hass)
         try:
             stats = await recorder.async_add_executor_job(
@@ -535,7 +571,7 @@ class CoordinatorData:
             )
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Analysis: could not read the long-term statistics: %s", err)
-            return
+            return None
         # the hour means of the prices where the Recorder still has the states (see _combine_what_if_statistics)
         states: dict = {}
         if price_ids:
@@ -556,15 +592,81 @@ class CoordinatorData:
                 )
             except Exception as err:  # noqa: BLE001 - the statistics alone are still worth the backfill
                 _LOGGER.warning("Analysis: could not read the recorder history of the prices: %s", err)
+                if exact:
+                    return None  # (read once: tried again later)
+        if exact:
+            hourly = set(price_ids) if self.price_provider and price_grid_minutes(self.price_provider.get_buy_real_prices()) >= 60 else set()
+            stats = {
+                entity_id: [row for row in rows if entity_id in hourly or row.get("mean") is not None] for entity_id, rows in stats.items()
+            }
         combined, _ = await self.hass.async_add_executor_job(
             lambda: self._combine_what_if_statistics(set(entities), stats, self._recorder_hourly_means(states, start, end))
         )
-        # power and battery level: the mean of the hour; prices: see above
-        data = {"stats": {entity_id: rows for entity_id, rows in combined.items() if rows}}
+        result = {entity_id: rows for entity_id, rows in combined.items() if rows}
         # a price sensor that gives the price per MWh (Energy Price Forecast): its history is per kWh like the live prices; a sensor in the wrong unit has none
         for entity_id, divisor in (self.price_provider.price_unit_divisors(self.hass.states.get) if self.price_provider else {}).items():
-            if entity_id in data["stats"]:
-                data["stats"][entity_id] = [] if divisor is None else [(timestamp, value / divisor) for timestamp, value in data["stats"][entity_id]]
+            if entity_id in result:
+                result[entity_id] = [] if divisor is None else [(timestamp, value / divisor) for timestamp, value in result[entity_id]]
+        return result
+
+    async def _async_analysis_backfill(self) -> None:
+        """The first time: the energy per hour of the last year from the long-term statistics (engine/analysis)."""
+        if "recorder" not in self.hass.config.components:
+            return
+        # the buy price history of every price provider; the engine combines them (CombinedPriceProvider)
+        price_ids = self.price_provider.buy_price_entity_ids() if self.price_provider else []
+        home = self.config["home"]["entity_ids"]
+        entities = {e for e in (*self.buffered_entities, *price_ids) if e}
+        end = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        stats = await self._async_hourly_history(entities, price_ids, end - datetime.timedelta(days=ANALYSIS_DAYS), end)
+        if stats is None:
+            return
+        data = {"stats": stats}
         if not data["stats"].get(home["power_consumption_entity_id"]):
             _LOGGER.info("Analysis: no long-term statistics of %s, the analysis starts from now", home["power_consumption_entity_id"])
         await self.async_run_job("analysis_update", data)
+
+    def start_history_backfills(self) -> None:
+        """What the analysis reads once from the statistics of Home Assistant, in the background: the days of the last year, then the grid
+        bills of the days that have none. Called at the start and, until both are done, after every hour (BACKFILL_TRIES times)."""
+        if self.engine.analysis_backfilled() and self.engine.month_bill_backfilled():
+            return
+        if (self._backfill_task is not None and not self._backfill_task.done()) or self._backfill_tries >= BACKFILL_TRIES:
+            return
+        self._backfill_tries += 1
+        self._backfill_task = self.entry.async_create_background_task(
+            self.hass, self._async_history_backfills(), name=f"battmind_{self.prefix}_analysis_backfill"
+        )
+
+    async def _async_history_backfills(self) -> None:
+        if not self.engine.analysis_backfilled():
+            await self._async_analysis_backfill()
+        if self.engine.analysis_backfilled() and not self.engine.month_bill_backfilled():
+            await self._async_month_bill_backfill()
+
+    async def _async_month_bill_backfill(self) -> None:
+        """Once: the grid bill of the days of the month and of the last weeks that have none, from the hourly statistics
+        (engine/analysis/month_bill.py), so the expected bill does not wait a week for data Home Assistant already has. When it can't be
+        read it is tried again later."""
+        if "recorder" not in self.hass.config.components:
+            return
+        provider = self.price_provider
+        price_ids: list[str] = []
+        if provider is not None and provider.buy_price_entity_ids() and not self._other_batteries():
+            price_ids = list(dict.fromkeys([*provider.buy_price_entity_ids(), *provider.sell_history_entity_ids()]))
+        data: dict = {"stats": {}}
+        if price_ids:  # (without a buy price in the history no hour has a bill: nothing to read)
+            if not provider.get_buy_real_prices() or (not provider.sell_history_ready() and self._backfill_tries < BACKFILL_TRIES):
+                # (the last time what can be made is made: a sell price sensor that is gone for good must not keep the other days away)
+                _LOGGER.info("Expected bill: the prices are not read yet, or without their tariffs: the statistics are read later")
+                return
+            tz = dt_util.get_default_time_zone()
+            today = self._local_now().date()
+            first = self.engine.month_bill_first_day(today)
+            start, end = (dt_util.as_utc(datetime.datetime.combine(date, datetime.time(0), tzinfo=tz)) for date in (first, today))
+            stats = await self._async_hourly_history({*self.statistics_entities, *price_ids}, price_ids, start, end, exact=True)
+            if stats is None:
+                return
+            sun = self._sun_events_of([first + datetime.timedelta(days=day) for day in range((today - first).days)])
+            data = {"stats": stats, "sun": sun, "polar_night": self._polar_night(sun)}
+        await self.async_run_job("month_bill_backfill", data)

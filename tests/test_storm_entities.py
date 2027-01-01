@@ -120,9 +120,10 @@ def test_the_status_sensor_has_a_state_for_every_status_of_the_engine() -> None:
 # --- dashboard -------------------------------------------------------------------------------------------------
 
 
-def storm_section(option: str) -> list[dict] | None:
+def storm_section(option: str, gusts: str = "") -> list[dict] | None:
     """The cards of the grid with the storm heading in the settings view (None: there is no such section)."""
-    content = yaml.safe_load(render_dashboard(build_config({**OPTIONS, "language": "en", "storm_warning_entity_id": option}), "battmind"))
+    options = {**OPTIONS, "language": "en", "storm_warning_entity_id": option, "storm_gust_entity_id": gusts}
+    content = yaml.safe_load(render_dashboard(build_config(options), "battmind"))
     found = []
 
     def walk(node):
@@ -153,6 +154,18 @@ def test_the_dashboard_has_the_storm_section_only_with_the_option() -> None:
     assert "@@" not in text  # every placeholder has its text
 
 
+def test_the_dashboard_shows_the_reason_and_the_strongest_gust_only_with_a_weather_entity() -> None:
+    shown = ["start", "end", "keep_percent", "expected_use_kwh", "buffer_percent"]
+    for warning in ("", ENTITY):
+        cards = storm_section(warning, "weather.home")
+        rows = cards[2]["entities"]
+        assert [row["attribute"] for row in rows if row.get("type") == "attribute"] == ["cause", "highest_gust_text", *shown]
+        # the status sensor is the only entity without a MeteoAlarm warning: the number is about its missing end time
+        numbers = {"number.battmind_storm_cover_hours"} if warning else set()
+        assert {row["entity"] for row in rows if "entity" in row} == {"sensor.battmind_storm_warning", *numbers}
+        assert "@@" not in yaml.dump(cards)
+
+
 def test_the_read_more_text_names_what_the_section_shows() -> None:
     """The Read more text covers every row below it: the status, when it starts and ends, the level, the use, the buffer and the number."""
     from custom_components.battmind.utils.formatting import load_texts
@@ -167,6 +180,8 @@ def test_the_read_more_text_names_what_the_section_shows() -> None:
         assert f"***{number_name}***" in help_text
         for key in ("storm_start", "storm_end", "storm_keep_percent", "storm_expected_use", "storm_buffer"):
             assert texts[f"dashboard.{key}"]  # the names of the rows the text describes
+        for key in ("storm_cause", "storm_highest_gust"):
+            assert f"**{texts[f'dashboard.{key}']}**" in help_text
 
 
 # --- the settings page -----------------------------------------------------------------------------------------
@@ -175,14 +190,17 @@ def test_the_read_more_text_names_what_the_section_shows() -> None:
 def test_the_storm_page_is_in_the_options_menu_but_not_in_the_first_setup() -> None:
     from custom_components.battmind.flow.schema import CONFIG_FLOW_STEPS
 
-    assert FLOW_STEPS["storm"] == ["storm_warning_entity_id", "storm_min_level"]
-    assert "storm" in OPTIONS_MENU["solar"] and "storm" not in CONFIG_FLOW_STEPS
+    assert FLOW_STEPS["storm"] == ["storm_warning_entity_id", "storm_min_level", "storm_gust_entity_id"]
+    assert FLOW_STEPS["storm_gusts"] == ["storm_gust_limit"]
+    assert OPTIONS_MENU["solar"][-2:] == ["storm", "storm_gusts"] and not {"storm", "storm_gusts"} & set(CONFIG_FLOW_STEPS)
 
 
 def test_the_page_values_are_read_as_an_entity_or_nothing_and_a_whole_level() -> None:
-    assert normalize_input(FLOW_STEPS["storm"], {"storm_warning_entity_id": ENTITY, "storm_min_level": 2.0}) == {"storm_warning_entity_id": ENTITY, "storm_min_level": 2}
+    assert normalize_input(FLOW_STEPS["storm"], {"storm_warning_entity_id": ENTITY, "storm_min_level": 2.0}) == {
+        "storm_warning_entity_id": ENTITY, "storm_min_level": 2, "storm_gust_entity_id": "",
+    }
     # cleared = off; the level is then hidden (Home Assistant 2026.11+) and left out, so it keeps its saved value
-    assert normalize_input(FLOW_STEPS["storm"], {"storm_min_level": 4}) == {"storm_warning_entity_id": ""}
+    assert normalize_input(FLOW_STEPS["storm"], {"storm_min_level": 4}) == {"storm_warning_entity_id": "", "storm_gust_entity_id": ""}
     assert build_config({**OPTIONS})["home"]["entity_ids"]["storm_warning_entity_id"] == ""  # off by default
     assert build_config({**OPTIONS})["home"]["storm_min_level"] == storm.STORM_DEFAULT_LEVEL
     assert validate_step("storm", {"storm_warning_entity_id": ENTITY, "storm_min_level": 3}) == {}

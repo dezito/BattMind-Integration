@@ -498,6 +498,11 @@ class GridChargeLimiter:
             target[hour_key(start)] = target.get(hour_key(start), 0.0) + (end - cursor).total_seconds()
             cursor = end
 
+    @property
+    def holds_now(self) -> bool:
+        """Grid charging is held at 0 by the fuse right now (the action is grid charging, and there is no room for it)."""
+        return self._held_since is not None
+
     def held_seconds(self, now: datetime.datetime) -> dict[str, float]:
         """A copy for the engine's snapshot: the held seconds per hour, a hold that lasts now counted to the end of this
         hour (the hour end runs at minute 59, like the plan check's own count of the actions)."""

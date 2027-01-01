@@ -52,6 +52,7 @@ class AnalysisRecording:
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Analysis of the hour %s failed", timestamp)
         self.publish_analysis()
+        self.month_bill_publish(timestamp)
 
     def _analysis_row(self, values: dict) -> dict:
         """kWh of one hour from power_values() (W averaged over the hour)."""
@@ -138,6 +139,9 @@ class AnalysisRecording:
             money = self.analysis_db["days"].get(key, {}).get("money")  # hours of an older version can not be counted again: kept
         if isinstance(money, dict):
             day["money"] = money
+        # the grid bill of all the house meter measures, with and without solar panels (the expected bill of the month)
+        if (bill := self._analysis_day_bill(key, keys, rows)) is not None:
+            day["bill"] = bill
         if all(row.get("flows") == FLOWS_VERSION for row in rows):
             day["flows"] = FLOWS_VERSION  # an hour recorded the old way is left for the backfill to check
         if final:
@@ -202,14 +206,18 @@ class AnalysisRecording:
                 return True
         return False
 
+    @staticmethod
+    def _analysis_daylight(start: datetime.datetime, end: datetime.datetime, sun: dict) -> bool:
+        """The hour is in the middle of the day: from 2 hours after sunrise until 2 hours before sunset."""
+        margin = datetime.timedelta(hours=2)
+        return start >= sun["sunrise"] + margin and end <= sun["sunset"] - margin
+
     def _analysis_sun_known(self, start: datetime.datetime, end: datetime.datetime) -> bool:
         """The solar sensor gave numbers in the hour, or it is not the middle of the day (from 2 hours after sunrise until 2 hours
         before sunset): many inverters are unavailable in the dark, where there is no sun to miss."""
         if self._wc is None or (self._snap is not None and start.date() in self._snap.polar_night):
             return True
-        sun = self.get_sun_events(start)
-        margin = datetime.timedelta(hours=2)
-        if start < sun["sunrise"] + margin or end > sun["sunset"] - margin:
+        if not self._analysis_daylight(start, end, self.get_sun_events(start)):
             return True
         entity_id = self.config["solar"]["entity_ids"]["production_entity_id"]
         rows = self._wc.buffers.get(entity_id)

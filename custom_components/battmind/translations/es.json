@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Aviso de tormenta",
-        "description": "Mantén la batería cargada ante un aviso de tormenta. Elige el sensor binario de MeteoAlarm; déjalo vacío para desactivar la función. Solo cuentan los avisos de viento, nieve/hielo o tormentas con un nivel igual o superior al elegido, y solo los avisos con hora de inicio. La necesidad es el consumo previsto de la casa durante el aviso sin solar, más un margen para una previsión que falle (al menos 20 %). Sin una fuente de alimentación de respaldo, una batería llena no alimenta la casa en un corte de luz.",
+        "description": "Mantén la batería cargada ante un aviso de tormenta. Elige el sensor binario de MeteoAlarm; déjalo vacío para desactivar la función. Solo cuentan los avisos de viento, nieve/hielo o tormentas con un nivel igual o superior al elegido, y solo los avisos con hora de inicio. La necesidad es el consumo previsto de la casa durante el aviso sin solar, más un margen para una previsión que falle (al menos 20 %). O elige una entidad meteorológica: entonces las rachas fuertes de viento de su previsión por horas también cuentan como tormenta. Puedes usar las dos; basta con una. Sin una fuente de alimentación de respaldo, una batería llena no alimenta la casa en un corte de luz.",
         "data": {
           "storm_warning_entity_id": "Aviso de tormenta (MeteoAlarm)",
-          "storm_min_level": "Nivel mínimo que cuenta"
+          "storm_min_level": "Nivel mínimo que cuenta",
+          "storm_gust_entity_id": "Previsión del tiempo con rachas de viento"
         },
         "data_description": {
           "storm_warning_entity_id": "El sensor binario de MeteoAlarm para tu región. Vacío = desactivado: no se crean la función, su sensor ni su número.",
-          "storm_min_level": "2 = amarillo, 3 = naranja, 4 = rojo."
+          "storm_min_level": "2 = amarillo, 3 = naranja, 4 = rojo.",
+          "storm_gust_entity_id": "Una entidad meteorológica cuya previsión por horas incluye rachas de viento. Vacío = desactivado. El límite está en la página siguiente."
+        }
+      },
+      "storm_gusts": {
+        "title": "Tormenta según las rachas de viento previstas",
+        "description": "A partir de esta velocidad, las rachas de la previsión por horas de {entity} cuentan como tormenta y la batería se mantiene cargada para ella.\n\nRacha más fuerte en la previsión ahora mismo: **{highest}**. Si aparece “–”, la previsión no tiene rachas de viento y BattMind no puede avisar con ella: la velocidad normal del viento nunca se usa en su lugar. En ese caso, vuelve atrás y elige otra entidad meteorológica.",
+        "data": {
+          "storm_gust_limit": "Rachas de viento desde"
+        },
+        "data_description": {
+          "storm_gust_limit": "En la unidad de la entidad meteorológica. 25 m/s son 90 km/h, 56 mph o 49 nudos: a partir de ahí caen árboles y peligran los tendidos eléctricos. Un límite más bajo carga la batería más a menudo."
         }
       },
       "notifications": {
@@ -1261,7 +1273,7 @@
         },
         "data_description": {
           "notify_list": "Servicios de notificación (notify.mobile_app_...) y entidades de notificación. Vacío = sin notificaciones push.",
-          "notify_problems": "Se pierde el nivel de batería, el plan no se sigue, faltan sensores, están bloqueados o no disponibles, la batería se detiene por su temperatura, o BattMind no consigue arrancar, calcular o guardar el historial de carga. También se envía un mensaje cuando termina.",
+          "notify_problems": "Se pierde el nivel de batería, el plan no se sigue, faltan sensores, están bloqueados o no disponibles, la batería se detiene por su temperatura, o BattMind no consigue arrancar, calcular o guardar el historial de carga. También cuando no se puede alcanzar el nivel de batería deseado por las horas de silencio o las horas que has elegido. También se envía un mensaje cuando termina.",
           "notify_storm": "Cuando llega o se mantiene un aviso de tormenta, y cuando termina.",
           "notify_learning": "Una vez cada una: la previsión de consumo, las curvas de eficiencia y la capacidad medida están listas.",
           "notify_summary": "Una vez al día: lo que está planificado para mañana (carga desde la red y venta). Se envía cuando se conocen los precios de mañana.",
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "Ninguno de los proveedores de precios elegidos da una previsión de precios, así que la planificación solo podría usar los precios de hoy y de mañana. Elige también otro proveedor de precios.",
       "production_required": "Una previsión solar necesita un sensor de producción solar.",
       "phase_sensor_required": "Elige un sensor de fase para cada fase mientras el fusible principal esté protegido.",
-      "fuse_below_margin": "El fusible debe ser mayor que el margen."
+      "fuse_below_margin": "El fusible debe ser mayor que el margen.",
+      "weather_no_hourly": "Esta entidad meteorológica no tiene previsión por horas. Elige otra o deja el campo vacío."
     },
     "abort": {
       "backup_exported": "La copia de seguridad se guardó como **{file}**.",
@@ -1413,6 +1426,13 @@
         "battery_first": "Batería doméstica primero",
         "urgent_cars_first": "Coches urgentes primero, luego la batería doméstica",
         "cars_first": "Coches primero"
+      }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Cargar",
+        "no_charge": "No cargar de la red",
+        "automatic": "Automático"
       }
     },
     "import_source": {
@@ -1501,6 +1521,28 @@
         "source": {
           "name": "Origen",
           "description": "Quién pregunta, por ejemplo degree_dealer.salon. Cada origen retiene por separado."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Elegir horas de carga",
+      "description": "Carga de la red en horas del plan, o las deja libres de ella, sea cual sea el precio. El plan se vuelve a calcular con la elección, que termina con su hora. Responde con las horas elegidas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrada de configuración",
+          "description": "La batería para la que se planifica. Solo hace falta con más de una batería."
+        },
+        "start": {
+          "name": "Inicio",
+          "description": "La primera hora en hora local (los minutos se ignoran). Omítela con Automático para quitar todas las elecciones."
+        },
+        "hours": {
+          "name": "Horas",
+          "description": "El número de horas seguidas."
+        },
+        "choice": {
+          "name": "Elección",
+          "description": "Cargar, no cargar de la red o automático (quita la elección)."
         }
       }
     },
@@ -1811,6 +1853,12 @@
       "level_target": {
         "name": "Nivel de batería deseado"
       },
+      "quiet_hours": {
+        "name": "Horas de silencio"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Cargar igualmente si hace falta"
+      },
       "holiday_mode": {
         "name": "Modo vacaciones"
       },
@@ -1917,6 +1965,9 @@
     "number": {
       "export_stop_threshold": {
         "name": "Parar la exportación cuando el precio de venta esté por debajo de"
+      },
+      "month_fixed_cost": {
+        "name": "Coste fijo de electricidad al mes"
       },
       "price_hours_per_day": {
         "name": "Horas baratas y caras por día"
@@ -2169,11 +2220,28 @@
           "on": "Encendido",
           "off": "Apagado"
         }
+      },
+      "chosen_hour": {
+        "name": "Hora elegida"
+      },
+      "chosen_hour_action": {
+        "name": "Elección para la hora",
+        "state": {
+          "charge": "Cargar",
+          "no_charge": "No cargar de la red",
+          "automatic": "Automático"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Listo antes de"
+      },
+      "quiet_hours_start": {
+        "name": "Horas de silencio desde"
+      },
+      "quiet_hours_end": {
+        "name": "Horas de silencio hasta"
       }
     },
     "datetime": {
@@ -2213,6 +2281,12 @@
       },
       "extra_consumption_reset": {
         "name": "Restablecer consumo extra"
+      },
+      "apply_chosen_hour": {
+        "name": "Aplicar la elección a la hora"
+      },
+      "clear_chosen_hours": {
+        "name": "Quitar todas las horas elegidas"
       }
     },
     "sensor": {
@@ -2321,7 +2395,9 @@
           "invalid": "Fin antes del inicio (ignorado)",
           "later": "Empieza después del plan",
           "coming": "Llegando",
-          "active": "Activo"
+          "active": "Activo",
+          "no_gusts": "Previsión sin rachas de viento",
+          "forecast_unavailable": "Previsión meteorológica no disponible"
         }
       },
       "extra_consumption": {
@@ -2337,6 +2413,9 @@
       },
       "analysis": {
         "name": "Ahorro de este mes"
+      },
+      "month_bill": {
+        "name": "Factura eléctrica prevista de este mes"
       },
       "what_if": {
         "name": "Resultado de la simulación"
@@ -2392,6 +2471,9 @@
       },
       "what_if_has_modules": {
         "name": "El resultado de la simulación tiene una comparación de módulos"
+      },
+      "problem": {
+        "name": "Requiere atención"
       }
     }
   },
@@ -2497,6 +2579,21 @@
     },
     "what_if_module_invalid": {
       "message": "La capacidad del módulo debe ser mayor que 0 y como máximo 1000 kWh, el precio no puede ser negativo, y module_count debe estar entre 1 y 12"
+    },
+    "choose_instance": {
+      "message": "Elige la batería de BattMind (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "No se han podido elegir las horas. Indica un inicio, de 1 a 24 horas y una elección"
+    },
+    "hours_not_in_plan": {
+      "message": "Solo se pueden elegir horas del plan que no han terminado"
+    },
+    "hours_not_picked": {
+      "message": "Elige antes una hora"
+    },
+    "hours_plan_failed": {
+      "message": "La elección se ha guardado, pero no se pudo calcular el plan. El registro de Home Assistant indica el motivo"
     }
   },
   "issues": {
@@ -2574,6 +2671,10 @@
     "plan_not_followed": {
       "title": "La batería no sigue el plan ({prefix})",
       "description": "En los últimos {days} días BattMind juzgó {checked} horas en las que la batería debía hacer lo que dice la acción de `sensor.{prefix}_powerwall_action`. En {mismatches} de ellas la batería no lo hizo, y coincidió el {percent} %. Esta reparación se activa con {min_checked} o más horas juzgadas, con al menos {min_mismatches} discrepancias y una coincidencia inferior al {max_percent} %.\n\nDiscrepancias más recientes (hora, acción, kWh cargados / descargados):\n{latest}\n\nCausas habituales:\n- la automatización no ejecuta el paso de esa acción: ejecuta *Probar mi automatización* en el panel de BattMind y lee el resultado de cada acción\n- otra app, otra automatización o el propio horario del inversor también controlan la batería\n- un signo incorrecto: la carga se mide como descarga, o al revés (revisa el sensor de potencia de la batería)\n- un ajuste del inversor, como su nivel mínimo de carga o su potencia máxima, detiene la batería\n\nNo se cuentan las horas en que la batería no pudo seguir el plan: estaba en un límite, se ejecutaba la prueba, faltaban datos, o la acción cambió durante la hora.\n\nEsta reparación desaparece sola cuando la batería vuelve a seguir el plan: menos de {min_mismatches} horas con discrepancias, o al menos un {max_percent} % de coincidencia. Las horas se cuentan en los últimos {days} días, así que puede tardar varios días."
+    },
+    "storm_gusts_missing": {
+      "title": "La previsión del tiempo no tiene rachas de viento ({prefix})",
+      "description": "El aviso de tormenta de BattMind ({prefix}) debe seguir las rachas de viento de la previsión por horas de `{entity}`, pero esa entidad no da ninguna previsión por horas con rachas de viento. BattMind no puede avisar de una tormenta con ella y nunca usa en su lugar la velocidad normal del viento. Un aviso de MeteoAlarm sigue funcionando si has elegido uno.\n\nElige otra entidad meteorológica, o deja el campo vacío, en **Configurar → Paneles solares, tiempo y aviso de tormenta → Aviso de tormenta**.\n\nEsta reparación desaparece sola cuando la previsión tiene rachas de viento o cuando el campo está vacío."
     }
   }
 }

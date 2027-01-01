@@ -55,6 +55,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         # the reserve for the house (engine/reserve.py): before the rules, which all read it through usage_reserve_level()
         self.reserve_setup(ctx)
         self.level_target_setup()  # ⏰ battery level target (engine/level_target.py)
+        self.grid_hours_setup()  # 🤫 quiet hours and 👆 the hours the user has chosen (engine/grid_hours.py)
 
         # 💯 full charge (engine/full_charge.py): due and its deadline priced, else None (also in the what-if replay)
         requirement = self.full_charge_requirement()
@@ -82,6 +83,10 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         ]
         days = sorted(key for key in charging_plan if isinstance(key, int))
 
+        try:
+            self.chosen_hours_planner(ctx)  # before the rules: what a chosen hour charges is not bought in another one
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The chosen hours could not be booked before the rules")
         for rules in (charging_rules, sell_rules):
             for day in days:
                 for rule_name, enabled, func in rules:
@@ -129,6 +134,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         # always calculated: it controls the battery, or it is compared with the rules
         self.optimizer_shadow = None
         self.shadow_plan_actions = None
+        self.plan_grid_costs = None
         self.rule_old_energy = {}
         self.rule_storm = {}
         self.rule_storm_old = set()
@@ -147,6 +153,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
                     self.discharge_amount(ctx, day)
             elif (
                 self.apply_max_age_to_rules(ctx) | self.apply_storm_to_rules(ctx) | self.apply_level_target_to_rules(ctx)
+                | self.apply_chosen_hours_to_rules(ctx)
                 | self.apply_taper_to_rules(ctx) | self.apply_discharge_taper_to_rules(ctx)
             ):
                 # the rules control the battery: they may not hold back energy older than the max. age either, they keep the
@@ -160,7 +167,10 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
             try:
                 self.level_target_controls(False)  # the overview says what the rules' plan has, not the plan that is not used
                 # the rules keep the storm level, the battery level target and the pace of the battery
-                if self.apply_storm_to_rules(ctx) | self.apply_level_target_to_rules(ctx) | self.apply_taper_to_rules(ctx) | self.apply_discharge_taper_to_rules(ctx):
+                if (
+                    self.apply_storm_to_rules(ctx) | self.apply_level_target_to_rules(ctx) | self.apply_chosen_hours_to_rules(ctx)
+                    | self.apply_taper_to_rules(ctx) | self.apply_discharge_taper_to_rules(ctx)
+                ):
                     self.battery_level_flow_prediction_recalc(amount_of_days, charging_plan, config, current_hour, efficiency, forecast_type, get_battery_level, kwh_to_percentage, max_kwh_charging, max_kwh_discharging, now, final_recalc=True)
                     for day in days:
                         self.discharge_amount(ctx, day)

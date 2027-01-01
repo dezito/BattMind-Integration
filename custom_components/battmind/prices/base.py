@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime
 import logging
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from ..const import CURRENCY_PRICE_SCALE, PRICE_ADDER_DAY_BETWEEN_DIVIDER, price_decimals, price_scale
@@ -234,6 +234,34 @@ class BasePriceProvider:
             "sell_fee": self.sell_fee,
         }
 
+    def sell_history_entity_ids(self) -> dict[str, str]:
+        """{"price": the sensor whose recorded state is the raw sell price, tariff: the sensor of a tariff it holds}. {}: no history."""
+        entity_id = self.entity_ids.get(self.sell_key) if self.records_history else None
+        return {"price": entity_id} if entity_id else {}
+
+    def past_sell_ready(self) -> bool:
+        """Whether the last read says what a sell price holds of tariffs: past_sell_price() makes the hours that are over with them. False
+        without a sell price, and with one that is no number (a tariff that is not known now)."""
+        return bool(self.sell_real_prices) and all(is_number(price) for price in self.sell_real_prices.values())
+
+    def past_sell_price(self, timestamp: datetime.datetime, price: float, now: datetime.datetime, recorded: dict[str, float] | None = None) -> float | None:
+        """The sell price of an hour that is over from the recorded raw price, made as the live one. None when it can't be told.
+
+        recorded: the tariffs of the hour itself. Without them the tariffs of now are used, by the time of day as live, but only in
+        the month they are from: tariffs and electricity taxes change at the turn of a month, and with the wrong ones the sell price
+        can be far too high."""
+        plain = calculate_sell_price(price, _ZERO_TARIFFS, self.sell_fee, None, self.decimals)
+        if recorded is not None:
+            made = calculate_sell_price(price, {**_ZERO_TARIFFS, **recorded}, self.sell_fee, None, self.decimals)
+        else:
+            try:
+                made = self.calculate_sell_price(timestamp, price)
+            except Exception:  # noqa: BLE001 - the sensor is not loaded: its tariffs are not known
+                return None
+            if made != plain and (timestamp.year, timestamp.month) != (now.year, now.month):
+                return None
+        return made if is_number(made) else None
+
     def get_tariffs(self, timestamp: datetime.datetime) -> dict:
         """The tariffs included in the sell price."""
         return dict(_ZERO_TARIFFS)
@@ -340,13 +368,18 @@ class CombinedPriceProvider:
         sell_price_near_buy. (0, 0) when nothing is judged: a provider that sells nothing, or no sell sensor chosen (the sell
         price is then derived by BattMind). None while the real hours of today are too few: no verdict then."""
         from .spread import near_buy_hours  # noqa: PLC0415 (spread.py has no import of this module)
-        from .verification import sensor_keys  # noqa: PLC0415 (verification.py imports this module's helpers)
 
-        if any(getattr(p, "sells_nothing", False) for p in self.providers):
-            return 0, 0
-        if not any(self.entity_ids.get(sensor_keys(p.source_name, p.buy_key)[1]) for p in self.providers):
+        if not self.sell_sensor_chosen():
             return 0, 0
         return near_buy_hours(self.buy_real_prices, self.sell_real_prices, self.buy_price_sources, self.sell_price_sources, now, floor)
+
+    def sell_sensor_chosen(self) -> bool:
+        """A sell price sensor is chosen, and no provider says that a sale is worth nothing."""
+        from .verification import sensor_keys  # noqa: PLC0415 (verification.py imports this module's helpers)
+
+        return not any(getattr(p, "sells_nothing", False) for p in self.providers) and any(
+            self.entity_ids.get(sensor_keys(p.source_name, p.buy_key)[1]) for p in self.providers
+        )
 
     def buy_price_entity_ids(self) -> list[str]:
         """The buy price entities of the providers, in priority order."""
@@ -460,6 +493,48 @@ class CombinedPriceProvider:
         for entity_id in self.buy_price_entity_ids():
             for timestamp, price in (history.get(entity_id) or {}).items():
                 combined.setdefault(timestamp, price)
+        return combined
+
+    def sell_history_ready(self) -> bool:
+        """Every provider with recorded sell prices is read now, with its tariffs: they are those of an hour without recorded ones."""
+        return all(self._past_sell_ready(p) for p in self.providers if p.sell_history_entity_ids())
+
+    def _past_sell_ready(self, provider: BasePriceProvider) -> bool:
+        return provider.past_sell_ready() and provider.source_name not in self.failed_providers
+
+    def sell_history_entity_ids(self) -> list[str]:
+        """The sensors combine_sell_history() reads (each once)."""
+        return list(dict.fromkeys(entity_id for provider in self.providers for entity_id in provider.sell_history_entity_ids().values()))
+
+    def combine_sell_history(
+        self, history: Mapping[str, Mapping[float, float]], bought: Iterable[float], now: datetime.datetime, tz: datetime.tzinfo | None,
+    ) -> dict[float, float]:
+        """Recorded raw sell prices {entity_id: {hour start: price}} -> {hour start: sell price}, made and put together as the live ones:
+        per hour the first provider that has one, and a provider that sells nothing decides for all. bought: the hours with a buy price."""
+        combined: dict[float, float] = {}
+        nothing = next((p for p in self.providers if getattr(p, "sells_nothing", False)), None)
+
+        def local(timestamp: float) -> datetime.datetime:
+            return datetime.datetime.fromtimestamp(timestamp, tz).replace(tzinfo=None)
+
+        for provider in self.providers if nothing is None else ():
+            entity_ids = provider.sell_history_entity_ids()
+            tariffs = {name: history.get(entity_id) or {} for name, entity_id in entity_ids.items() if name != "price"}
+            # a sensor that is not read now, or read without its tariffs, looks like one without them: its sell price would be far too high
+            read = self._past_sell_ready(provider)
+            for timestamp, price in (history.get(entity_ids.get("price", "")) or {}).items():
+                if timestamp in combined:
+                    continue
+                recorded = {name: values[timestamp] for name, values in tariffs.items() if timestamp in values}
+                exact = bool(tariffs) and len(recorded) == len(tariffs)
+                made = provider.past_sell_price(local(timestamp), price, now, recorded if exact else None) if exact or read else None
+                if made is not None:
+                    combined[timestamp] = made
+        if nothing is not None:
+            for timestamp in bought:
+                made = nothing.past_sell_price(local(timestamp), 0.0, now)
+                if made is not None:
+                    combined[timestamp] = made
         return combined
 
     # prices (worker) ----------------------------------------------------- #

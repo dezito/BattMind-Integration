@@ -8,6 +8,7 @@ from collections import defaultdict
 from dataclasses import replace
 
 from ...optimizer import (
+    CHOSEN_HOUR_RULE,
     LEVEL_TARGET_RULE,
     MIN_GRID_CHARGE_KWH,
     RULE_SWITCHES,
@@ -17,6 +18,8 @@ from ...optimizer import (
     discharge_taper_cuts,
     enforce_max_age,
     enforce_storm_floor,
+    grid_costs,
+    optimize_chosen,
     taper_cuts,
     optimize_per_day,
     optimize_with_rules,
@@ -45,7 +48,7 @@ class FutureOptimizer:
         # the rule switches decide which actions the optimiser may use;
         # use_midnight_battery_level: every day is optimised on its own until midnight
         optimize = optimize_per_day if self.enabled("use_midnight_battery_level") else optimize_with_rules
-        return optimize(hours, start_level, cfg, end_value, self.enabled)
+        return optimize_chosen(optimize, hours, start_level, cfg, end_value, self.enabled)  # (it is optimize() without chosen hours)
 
     def optimizer_config(self, max_kwh_charging: float, max_kwh_discharging: float, efficiency: float) -> OptimizerConfig:
         """The battery model of the optimizer from the configuration and the current settings."""
@@ -125,17 +128,19 @@ class FutureOptimizer:
                 if prediction is not None:
                     # also an hour without a price: a storm warning needs the whole window (the part of the current hour that is left)
                     gross_kwh[timestamp] = prediction.get("gross_kwh", prediction["kwh"]) * (max(1.0 - ctx.now.minute / 60.0, 0.05) if timestamp == ctx.current_hour else 1.0)
-                if prediction is None or not buy_by_hour.get(timestamp):
+                # (an hour without a price is planned only when the user has chosen to charge in it: engine/grid_hours.py)
+                priced = bool(buy_by_hour.get(timestamp))
+                if prediction is None or not (priced or self.grid_hours_unpriced(timestamp)):
                     continue
                 solar = self.solar_surplus_in_hour(ctx.charging_plan, ctx.current_hour, timestamp)
                 # the current hour only has the minutes left (the solar prediction is already scaled)
                 fraction = max(1.0 - ctx.now.minute / 60.0, 0.05) if timestamp == ctx.current_hour else 1.0
                 hours.append(OptimizerHour(
-                    timestamp, average(buy_by_hour[timestamp]), self.sell_price_in_hour(ctx, timestamp),
+                    timestamp, average(buy_by_hour[timestamp]) if priced else 0.0, self.sell_price_in_hour(ctx, timestamp),
                     0.0 if solar > 0.0 else prediction["kwh"] * fraction, solar,
                     can_sell=hour not in exclude_hours, fraction=fraction,
                     # an hour where solar charging was released isn't blocked again before the next hour
-                    block_allowed=not (timestamp == ctx.current_hour and self.solar_block_released()),
+                    block_allowed=not (timestamp == ctx.current_hour and self.solar_block_released()), priced=priced,
                 ))
                 # same priority as charge_if_needed()
                 limit = None
@@ -155,9 +160,11 @@ class FutureOptimizer:
                     limit = None
                 rule_actions.append(action)
                 rule_limits.append(limit)
-        if not hours:
+        if not any(hour.priced for hour in hours):
             self.storm_setup([], gross_kwh, ctx.efficiency, 0.5)  # no prices: the status says what the warning is, nothing is planned
             return None
+        planned_actions = list(rule_actions)
+        self.grid_hours_mark(hours, rule_actions, rule_limits)  # 🤫👆 what the user has decided for the hours (engine/grid_hours.py)
         wear = abs(ctx.config["solar"]["powerwall_wear_cost_per_kwh"])
         start_level = ctx.get_battery_level()
         # the battery system's standby use (switch standby_drain_in_plan): never in optimizer_config(), the what-if replay
@@ -173,6 +180,7 @@ class FutureOptimizer:
             optimizer_config = replace(optimizer_config, full_deadline=full_charge["deadline"], full_level=full_charge["full_level"])
         # 🌪️ storm warning (engine/storm_warning.py): the level to keep at the end of each hour, None without the option
         storm = self.storm_setup(hours, gross_kwh, ctx.efficiency, optimizer_config.step)
+        self.grid_hours_for_storm(hours, start_level, optimizer_config)
         # the rules don't know the age of the energy they charge themselves: they may not hold it back either
         # (the optimiser enforces it in its own plan)
         self.rule_old_energy = {}
@@ -185,6 +193,7 @@ class FutureOptimizer:
         # a kWh left in the battery at the end saves the average buy price later (after wear and
         # the min. profit, else buying just to hold the energy at the end would pay)
         end_value = ctx.efficiency * max(average([hour.buy for hour in hours]) - wear - ctx.get_min_profit_per_kwh(), 0.0)
+        self.grid_hours_sales(hours, start_level, optimizer_config, end_value, rule_actions, rule_limits)
         storm_changes = {}
         self.rule_storm_old = set()
         if storm is not None and storm.floors:
@@ -200,6 +209,8 @@ class FutureOptimizer:
         target_changes = {}
         try:
             level_target = self.level_target_hours(hours, optimizer_config)
+            if level_target:
+                self.grid_hours_for_target(hours, start_level, optimizer_config)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("The battery level target could not be planned")
             level_target = False
@@ -224,8 +235,9 @@ class FutureOptimizer:
         # known before the optimiser runs: if it fails, the rules still keep the level and the pace of the battery (future_charging())
         early = (
             simulate(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits)
-            if storm_changes or target_changes or optimizer_config.charge_taper or optimizer_config.discharge_taper else None
+            if storm_changes or target_changes or optimizer_config.charge_taper or optimizer_config.discharge_taper or self.grid_hours_plan else None
         )
+        self.grid_hours_changes(hours, charge_hour_kwh, planned_actions, rule_actions, early)
         self.rule_target = {
             hours[index].timestamp: (before, after, early.grid_kwh[index] if after == "grid_charging" else 0.0, hours[index].buy)
             for index, (before, after) in target_changes.items()
@@ -275,6 +287,9 @@ class FutureOptimizer:
             "rules": {hour.timestamp: (action, limit) for hour, action, limit in zip(hours, rule_actions, rule_limits)},
             "optimal": {hour.timestamp: (action, limit) for hour, action, limit in zip(hours, optimal.actions, optimal_limits)},
         }
+        self.plan_grid_costs = self.grid_costs_of_plans(
+            hours, start_level, optimizer_config, {"rules": (rule_actions, rule_limits), "optimal": (optimal.actions, optimal_limits)}, ctx,
+        )
         self.optimizer_shadow = {
             # totals of the plan for the overview (the one that controls the battery is shown)
             "summary_rules": breakdown(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits),
@@ -290,6 +305,13 @@ class FutureOptimizer:
             "self_consumption": round(self_consumption.total, 2),
             # False: the optimal plan still has actions of switched off rules, so the rules control the battery
             "converged": optimal.converged,
+            # the kWh bought in hours without a price (chosen by the user), which the totals above count at the average of the others
+            **({} if all(hour.priced for hour in hours) else {
+                "kwh_without_price": {
+                    "optimal": breakdown(hours, start_level, optimizer_config, optimal.actions, end_value, optimal_limits).get("kwh_without_price", 0.0),
+                    "rules": breakdown(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits).get("kwh_without_price", 0.0),
+                },
+            }),
             # 💯 the full charge of the optimal plan: when it gets full, or why the requirement was dropped (None: none due)
             "full_charge": None if not full_charge else {
                 "deadline": full_charge["deadline"],
@@ -314,7 +336,7 @@ class FutureOptimizer:
                     "grid_kwh": grid_kwh,
                     "sold_kwh": sold_kwh,
                     "rules_grid_kwh": rule_kwh,
-                    "buy": round(hour.buy, 2),
+                    "buy": round(hour.buy, 2) if hour.priced else None,
                     "sell": round(hour.sell, 2),
                 }
                 for hour, action, level, grid_kwh, sold_kwh, rule_action, rule_level, rule_kwh in zip(
@@ -345,7 +367,17 @@ class FutureOptimizer:
             sale_use = {}
         return hours, optimal, explanations, sale_use
 
-    def optimal_battery_steps(self, ctx, hours, optimal) -> list[tuple[float, float, float, float]]:
+    def grid_costs_of_plans(self, hours, start_level: float, cfg: OptimizerConfig, plans: dict, ctx) -> dict | None:
+        """What each hour of both plans costs on the grid bill. Only the expected bill of the month reads it (engine/analysis/month_bill.py),
+        so a failure must not hand the battery to the rules."""
+        try:
+            unpriced = {hour.timestamp for hour in hours if not self.has_sell_price(ctx, hour.timestamp)}
+            return {name: grid_costs(hours, start_level, cfg, actions, limits, unpriced) for name, (actions, limits) in plans.items()}
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The grid cost of the plan's hours could not be calculated")
+            return None
+
+    def optimal_battery_steps(self, ctx, hours, optimal) -> list[tuple[float, float, float | None, float]]:
         """The content of the battery per hour of the optimal plan, for the price of the energy in it.
 
         (change of the content in kWh, grid kWh charged, grid price, solar price) per hour, the steps
@@ -354,7 +386,7 @@ class FutureOptimizer:
         steps = []
         previous = ctx.get_battery_level()
         for hour, level, grid_kwh in zip(hours, optimal.levels, optimal.grid_kwh):
-            steps.append((ctx.percentage_to_kwh(level - previous) / ctx.efficiency, grid_kwh, hour.buy, hour.sell))
+            steps.append((ctx.percentage_to_kwh(level - previous) / ctx.efficiency, grid_kwh, hour.buy if hour.priced else None, hour.sell))
             previous = level
         return steps
 
@@ -465,6 +497,7 @@ class FutureOptimizer:
             STORM_RULE: ctx.r("title.storm"),
             LEVEL_TARGET_RULE: ctx.r("title.level_target"),
             "full_charge_planner": ctx.r("title.full_charge"),
+            CHOSEN_HOUR_RULE: ctx.r("title.chosen_hour"),
         }
         sale_titles = {
             "grid_charge_to_sell": ctx.r("title.sell_bought_cheap"),
@@ -511,6 +544,8 @@ class FutureOptimizer:
                         f"{ctx.r('full_charge_due')}: **{f'{elapsed:.0f}' if isinstance(elapsed, (int, float)) else '–'}**<br>"
                         + (f"{ctx.r('highest_level_time')}: **{when(target)}**<br>" if target is not None else "")
                     )
+                elif rule == CHOSEN_HOUR_RULE:
+                    target_text = f"{ctx.r('chosen_hour')}<br>"
                 elif rule == LEVEL_TARGET_RULE:
                     target_text = f"{self.level_target_reason(ctx, timestamp)}<br>"
                 elif target is None:
@@ -519,13 +554,15 @@ class FutureOptimizer:
                     target_text = f"{self.storm_reason(ctx, self.storm_state['plan'], timestamp)}<br>"
                 else:
                     target_text = None  # the profit with the price of each period (below)
-                for period, kwh, price in self.split_hour_charge(ctx, timestamp, grid_kwh, hour.buy):
+                for period, kwh, price in self.split_hour_charge(ctx, timestamp, grid_kwh, hour.buy if hour.priced else None):
                     percentage = ctx.kwh_to_percentage(kwh) * ctx.efficiency
+                    known = price is not None  # an hour the user has chosen can be without a price: its cost is not known, and never 0
+                    price_text = f"{price:.2f}" if known else "?"
                     session = {
-                        "Cost": round(kwh * price, price_decimals(self.config)),
+                        "Cost": round(kwh * price, price_decimals(self.config)) if known else None,
                         "kWh": round(kwh, 2),
                         "battery_level": round(percentage, 2),
-                        "Price": round(price, price_decimals(self.config)),
+                        "Price": round(price, price_decimals(self.config)) if known else None,
                         rule: True,
                     }
                     if target_text is not None:
@@ -544,13 +581,13 @@ class FutureOptimizer:
                     plan_day["charging_sessions"][period] = {
                         **session,
                         "reason": (
-                            f"<details><summary>{emoji_parse({rule: True})}{charge_titles[rule]} ({price:.2f}/{percentage:.0f}%)</summary>"
-                            f"{ctx.r('charging_at', kwh=f'{kwh:.2f} kWh', price=f'{price:.2f} {ctx.valuta_kwh}')}<br>"
+                            f"<details><summary>{emoji_parse({rule: True})}{charge_titles[rule]} ({price_text}/{percentage:.0f}%)</summary>"
+                            f"{ctx.r('charging_at', kwh=f'{kwh:.2f} kWh', price=f'{price_text} {ctx.valuta_kwh}')}<br>"
                             f"{period_text}{level_text}"
                             "</details>"
                         ),
                     }
-                    new_total_cost += kwh * price
+                    new_total_cost += kwh * price if known else 0.0
                     new_total_kwh += kwh
             elif action == "force_discharge" and sold_kwh > 0.01:
                 title = sale_titles[rule]
@@ -614,6 +651,13 @@ class FutureOptimizer:
                         "</details>"
                     )
                 }
+            elif rule == CHOSEN_HOUR_RULE:
+                # chosen for charging, but there is no room: the battery keeps its energy in the hour
+                plan_day["blocked_discharge_timestamps"][timestamp] = (
+                    f"<details><summary>{emoji_parse({CHOSEN_HOUR_RULE: True})}{ctx.r('title.chosen_hour_hold')}</summary>"
+                    f"{ctx.r('chosen_hour')}<br>{level_text}"
+                    "</details>"
+                )
             elif rule == STORM_RULE:
                 # held for the storm warning: the battery keeps its energy
                 plan_day["blocked_discharge_timestamps"][timestamp] = (
@@ -668,6 +712,6 @@ class FutureOptimizer:
                 new_plan[day]["force_discharge_timestamps_empty"] = no_sale_reasons[day]
             ctx.charging_plan[day].update(new_plan[day])
             ctx.charging_plan[day]["total_cost"] = sum(
-                session["Cost"] for ts, session in new_charge_hours.items() if days_between(ctx.current_hour, ts) == day
+                session["Cost"] or 0.0 for ts, session in new_charge_hours.items() if days_between(ctx.current_hour, ts) == day
             )
         return round(new_total_cost, 2), round(new_total_kwh, 2)

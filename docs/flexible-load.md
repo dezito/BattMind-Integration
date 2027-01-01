@@ -392,6 +392,17 @@ room, but nothing stops it afterwards: turn *May be paused* off for it, so that 
   standby use of less than 0.5 A does not count). A load that may not be paused and starts in those two minutes can therefore
   keep its room for its whole run, although the meter shows it. A battery whose discharge goes up and down with the house keeps the largest fall
   of the last 20 seconds or so free in the same way.
+- **A load that takes its power late**, e.g. a heat pump that takes all of its current only 20 minutes after its start, is not
+  mistaken for a load that was started after it. What the meter has not shown of the first load yet may be what it shows next, so
+  the later load's room is kept until the meter shows enough for both. That has a limit: a later load that may be paused keeps its
+  room until 15 minutes after its own start, as always. One that may not be paused keeps it for 15 minutes more after the meter showed
+  enough for that load alone. If the meter never shows enough for it (it draws less than 80 % of the power you entered), the first load
+  adds to its room for 15 minutes in all; the 15 minutes begin again when another load starts on the phase, or when one of the loads
+  just started becomes late itself. The same goes for several loads that were just started: a large one on the meter does not
+  stand for a small one as well. After a restart of Home Assistant, or when the option is turned off and on, a load that may be paused
+  and has run for more than 15 minutes counts as one that may take its power late. The price: beside a load that runs and takes nothing
+  (a warm water heater), a later one can keep its room for those 15 minutes more. Of a load that draws steadily below the power you entered,
+  only the part it never takes is asked for: beside a heat pump of 7 A that draws 5 A, a later load of 5 A or more does not wait longer.
 
 ### When a load is paused
 
@@ -487,10 +498,16 @@ No load starts while its phase sensors are gone, however long that is: `fuse_sta
   meter shows it. With an older Cable Juice Planner, or without one, only what the meter shows counts. A car that is not behind
   the phase sensors gets its room kept only as far as Cable Juice Planner tells it.
 - Use the highest power the load takes. A load that may be paused and takes its power late (more than 15 minutes after its start),
-  and any load that takes it in turns (a thermostat), is only counted while the meter shows it.
+  and any load that takes it in turns (a thermostat), is only counted while the meter shows it: when it draws, the phase can be
+  overloaded until the batteries, the cars or the loads that may be paused have given way.
 - The room of a load that may not be paused can be kept twice for its whole run, with what the meter shows and as kept free: when it
-  was taken over from its *Running sensor*, or when something else in the house went off just as it started. Other loads and the
-  batteries then get less.
+  was taken over from its *Running sensor*, when something else in the house went off just as it started, or when it started less
+  than 15 minutes after a load that runs and does not take its power. Other loads and the batteries then get less.
+- A load that takes its power late can still be taken for a later one: when it draws after the times above are over, or when
+  something else in the house was taken for it, e.g. an oven of 8 A that was on for 30 seconds while no other load was waited for.
+  And of several loads that were just started, about half of the smallest one's current can be missing and they still count as shown: a load
+  that draws a little more than half of its power, and the rest later, gets no room for the rest. In both cases the phase can be
+  overloaded until the batteries, the cars or the loads that may be paused have given way.
 - Another device in the house can be taken for the load: while BattMind waits for the meter to show a load that was started (up to 15
   minutes, for one that may not be paused as long as it runs), a device that takes about as much for more than 30 seconds, e.g. an oven,
   looks like it. The load's room is then no longer kept, and a second load can take it when the device goes off. When the first load

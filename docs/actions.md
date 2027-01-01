@@ -143,7 +143,8 @@ successful calculation sets the attributes `updated` and `valid_until` on the ac
 three planning intervals, at least 15 minutes. A calculation that fails renews neither.
 
 BattMind also ends a forced mode itself when the calculation fails twice in a row: the action sensor changes to
-`discharge_allowed` (`battery_stopped` when the temperature is unsafe or unknown). A running
+`discharge_allowed` (`battery_stopped` when the temperature is unsafe or unknown). Charging from the grid ends at the first
+failure in a [quiet hour](rules/charging.md#-quiet-hours), or an hour you have closed, that the last plan did not need. A running
 [automation test](#test-your-automation) is left alone. This works with your own automations too, but not when
 BattMind hangs or does not run at all: the fail-safe below covers that.
 
@@ -428,6 +429,45 @@ stops asking can not keep the battery held. A hold is not kept over a restart or
 calculations in a row end the holds, like the other forced modes (see [fail-safe](#fail-safe)). A temperature stop is not
 changed. The hours of a hold are not judged by the [plan check](#does-the-battery-follow-the-action).
 
+## Choose the hours to charge in
+
+`battmind.choose_hours` does the same as [Choose an hour](rules/charging.md#-choose-an-hour) on the dashboard, for up to 24 hours at a
+time. Every user may call it, like `hold_battery` and `enforce_planning`. It is not one of the [AI tools](ai-tools.md).
+
+| Field | Meaning |
+|---|---|
+| `choice` | `charge` (charge from the grid whatever the price), `no_charge` (nothing from the grid) or `automatic` (the plan decides; takes a choice away). Required |
+| `start` | the first hour in local time; minutes are ignored. Without it, `automatic` takes every choice away |
+| `hours` | how many hours in a row, 1 to 24 (default 1) |
+| `config_entry_id` | the home battery entry; only needed with more than one battery |
+
+```yaml
+action: battmind.choose_hours
+data:
+  choice: "no_charge"
+  start: "2026-10-24 18:00:00"
+  hours: 2
+response_variable: answer
+```
+
+The plan is made again before the action answers. The answer has `choices`: every hour that is chosen now, each with `start`,
+`choice`, `result`, `kwh` (planned from the grid), `price_known` and `text` (the line of the overview). `result` is one of:
+
+- `charges`: it charges from the grid.
+- `battery_full`: the battery is full by then, so nothing is charged. `sun`: the sun fills it.
+- `main_fuse`, `temperature`: only for the hour going on, while the main fuse has no room for the charge, or the battery is stopped by
+  its temperature (or the temperature is not known).
+- `not_supported`: the battery [can't charge from the grid](#when-the-inverter-cant-run-an-action).
+- `no_charge`: nothing is charged from the grid. `storm`: it charges anyway, for a storm warning.
+- `waiting`: the second of the two hours in the autumn, planned when the first is over.
+- nothing: the plan could not be made again.
+
+When the choice is stored but the plan can't be calculated, the action gives an error that says so. The choice counts all the same: the
+attribute `choices` of `select.<prefix>_chosen_hour` shows it, and the next calculation, or the same call again, makes the plan.
+
+Only hours of the plan can be chosen, and all of them or none are taken: an hour that is over or after the end of the plan gives an
+error. The [main fuse](main-fuse.md) and the battery's own limits always hold, so an hour can give less than planned.
+
 ## Values for other consumers
 
 BattMind publishes four values for your own automations of other consumers, such as a heat pump, a water heater or a
@@ -652,6 +692,7 @@ A notification with the answer, in an automation:
 | ↳ `solar_correction` | only with the switch *Correct the solar forecast with measured production* on (empty again after it is turned off): the `factor` the forecast is multiplied by (1.0 with too little data: `status` `too_little`), whether it was capped (`capped`), the `days` and `hours` of the 14 days it is made from with their forecast and measured kWh, the `recent` figures of the last 4 days (`factor`, `status`, `capped`, `days`, `hours` and kWh; the 14 day `factor` is the one the recent factor is compared with, and the top-level `capped` belongs to the factor in use) and which of the two the factor comes from (`basis`: `recent` when the last days gave clearly less, under 90 % of the 14 day factor, else `long`), and how many hours were left out for each reason (`excluded`: `gap`, a lost solar sensor; with the setup option *The system limits export* also `full`, `blocked` and `unknown`); see [how it works](how-it-works.md#solar-forecast) |
 | ↳ `usage_reserve` | only with the switch *Larger reserve when the forecast is often off* on (empty again after it is turned off): the reserve the plan keeps (`level`, %), the extra part (`extra_percent`), how far the forecast was off (`buffer_percent`, and `buffer_from`: `measured`, `measured_before_holiday` or `default`), the house use it covers (`need_kwh` over `hours`, and `complete`: false when an hour has no forecast, so it is at least this much); see [selling](rules/selling.md#profit-requirements) |
 | ↳ `level_target` | only with the switch *Battery level target* on (empty again after it is turned off): the wanted `percent`, the `level` the plan aims at (at most the highest level), the `time`, `no_effect` (why it changes nothing: `minimum`, `no_time` or `null`), `targets` (per day `at`, `expected_percent` and `reached`), `waiting_for_prices` (the first day without a real price), `extra_cost` (what it costs extra until `until`, in the price currency, never below 0; `null`: not known) and `met_without` (the plan has the level by itself); see [battery level target](rules/charging.md#-battery-level-target) |
+| ↳ `grid_hours` | only with *Quiet hours* on or an hour chosen (empty again after it): `quiet_hours` as they count (`22:00-07:00`), `used_quiet_hours` (the closed hours the plan charges in all the same, each with `hour` and `for`: `storm` or `target`), `missed_targets` (the battery level targets the closed hours keep the battery from: `at`, `expected_percent`, `percent`) and `chosen`, the chosen hours as in the answer of [`choose_hours`](#choose-the-hours-to-charge-in) |
 | `sensor.<prefix>_automation_test` | the status of the [test of your automation](#test-your-automation) (idle, running, done, stopped, failed); the result is in `markdown` and `steps`; while the test runs `plan` lists every step and `current` the one that is measured now |
 | `switch.<prefix>_automation_test_run` | on while the test runs; turn it on to run the test and off to stop it |
 | `sensor.<prefix>_current_charging_rule` | why, as text. The attributes `worker_thread` and `calculation_seconds` show where and how fast the plan was calculated |

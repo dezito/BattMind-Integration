@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Storm warning",
-        "description": "Keep the battery charged for a storm warning. Choose MeteoAlarm's binary sensor; leave it empty to turn the function off. Only warnings of wind, snow/ice or thunderstorms at or above the chosen level count, and only warnings with a start time. The need is the expected house use during the warning with no solar, plus a buffer for a forecast that is off (at least 20 %). Without a backup power supply a full battery does not run the house in a power cut.",
+        "description": "Keep the battery charged for a storm warning. Choose MeteoAlarm's binary sensor; leave it empty to turn the function off. Only warnings of wind, snow/ice or thunderstorms at or above the chosen level count, and only warnings with a start time. The need is the expected house use during the warning with no solar, plus a buffer for a forecast that is off (at least 20 %). Or choose a weather entity: then strong wind gusts in its hourly forecast count as a storm too. You can use both; either of them is enough. Without a backup power supply a full battery does not run the house in a power cut.",
         "data": {
           "storm_warning_entity_id": "Storm warning (MeteoAlarm)",
-          "storm_min_level": "Lowest level that counts"
+          "storm_min_level": "Lowest level that counts",
+          "storm_gust_entity_id": "Weather forecast with wind gusts"
         },
         "data_description": {
           "storm_warning_entity_id": "MeteoAlarm's binary sensor for your region. Empty = off: the function, its sensor and its number are not made.",
-          "storm_min_level": "2 = yellow, 3 = orange, 4 = red."
+          "storm_min_level": "2 = yellow, 3 = orange, 4 = red.",
+          "storm_gust_entity_id": "A weather entity whose hourly forecast has wind gusts. Empty = off. The limit is on the next page."
+        }
+      },
+      "storm_gusts": {
+        "title": "Storm from forecast wind gusts",
+        "description": "From this gust speed the hourly forecast of {entity} counts as a storm, and the battery is kept charged for it.\n\nStrongest gust in the forecast right now: **{highest}**. With “–” the forecast has no wind gusts, and BattMind can't warn from it: the plain wind speed is never used instead. Then go back and choose another weather entity.",
+        "data": {
+          "storm_gust_limit": "Wind gusts from"
+        },
+        "data_description": {
+          "storm_gust_limit": "Shown in the unit of the weather entity. 25 m/s is 90 km/h, 56 mph or 49 kn: from there trees fall and power lines are at risk. A lower limit charges the battery more often."
         }
       },
       "notifications": {
@@ -1261,7 +1273,7 @@
         },
         "data_description": {
           "notify_list": "Notify services (notify.mobile_app_...) and notify entities. Empty = no push notifications.",
-          "notify_problems": "The battery level is lost, the plan is not followed, sensors are missing, frozen or unavailable, the battery is stopped by its temperature, or BattMind fails to start, to calculate or to save the charging history. A message when it is over as well.",
+          "notify_problems": "The battery level is lost, the plan is not followed, sensors are missing, frozen or unavailable, the battery is stopped by its temperature, or BattMind fails to start, to calculate or to save the charging history. Also when the battery level target can't be reached because of the quiet hours or the hours you have chosen. A message when it is over as well.",
           "notify_storm": "A storm warning is coming or going on, and when it is over.",
           "notify_learning": "Once each: the consumption forecast, the efficiency curves and the measured capacity are ready.",
           "notify_summary": "Once a day: what is planned for tomorrow (grid charging and sale). Sent when tomorrow's prices are known.",
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "None of the chosen price providers gives a price forecast, so planning could only use the prices of today and tomorrow. Choose another price provider as well.",
       "production_required": "A solar forecast requires a solar production sensor.",
       "phase_sensor_required": "Choose a phase sensor for every phase while the main fuse is protected.",
-      "fuse_below_margin": "The fuse must be larger than the margin."
+      "fuse_below_margin": "The fuse must be larger than the margin.",
+      "weather_no_hourly": "This weather entity has no hourly forecast. Choose another one, or leave the field empty."
     },
     "abort": {
       "backup_exported": "The backup was saved as **{file}**.",
@@ -1413,6 +1426,13 @@
         "battery_first": "Home battery first",
         "urgent_cars_first": "Urgent cars first, then the home battery",
         "cars_first": "Cars first"
+      }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Charge",
+        "no_charge": "Do not charge from the grid",
+        "automatic": "Automatic"
       }
     },
     "import_source": {
@@ -1501,6 +1521,28 @@
         "source": {
           "name": "Source",
           "description": "Who asks, for example degree_dealer.living_room. Each source holds on its own."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Choose hours to charge in",
+      "description": "Charges from the grid in hours of the plan, or keeps them free of it, whatever the price. The plan is worked out again around the choice, which ends with its hour. Answers with the hours that are chosen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Config entry",
+          "description": "The battery to plan for. Only needed with more than one battery."
+        },
+        "start": {
+          "name": "Start",
+          "description": "The first hour in local time (minutes are ignored). Leave it out with Automatic to take every choice away."
+        },
+        "hours": {
+          "name": "Hours",
+          "description": "The number of hours in a row."
+        },
+        "choice": {
+          "name": "Choice",
+          "description": "Charge, do not charge from the grid, or automatic (takes the choice away)."
         }
       }
     },
@@ -1661,6 +1703,12 @@
       "level_target": {
         "name": "Battery level target"
       },
+      "quiet_hours": {
+        "name": "Quiet hours"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Charge anyway when needed"
+      },
       "holiday_mode": {
         "name": "Holiday mode"
       },
@@ -1767,6 +1815,9 @@
     "number": {
       "export_stop_threshold": {
         "name": "Stop export when the sell price is below"
+      },
+      "month_fixed_cost": {
+        "name": "Fixed electricity cost per month"
       },
       "price_hours_per_day": {
         "name": "Cheap and expensive hours per day"
@@ -2019,11 +2070,28 @@
           "on": "On",
           "off": "Off"
         }
+      },
+      "chosen_hour": {
+        "name": "Chosen hour"
+      },
+      "chosen_hour_action": {
+        "name": "Choice for the hour",
+        "state": {
+          "charge": "Charge",
+          "no_charge": "Do not charge from the grid",
+          "automatic": "Automatic"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Ready by"
+      },
+      "quiet_hours_start": {
+        "name": "Quiet hours from"
+      },
+      "quiet_hours_end": {
+        "name": "Quiet hours to"
       }
     },
     "datetime": {
@@ -2063,6 +2131,12 @@
       },
       "extra_consumption_reset": {
         "name": "Reset extra consumption"
+      },
+      "apply_chosen_hour": {
+        "name": "Use the choice for the hour"
+      },
+      "clear_chosen_hours": {
+        "name": "Remove all chosen hours"
       }
     },
     "sensor": {
@@ -2171,7 +2245,9 @@
           "invalid": "End before start (ignored)",
           "later": "Starts after the plan",
           "coming": "Coming",
-          "active": "Active"
+          "active": "Active",
+          "no_gusts": "Forecast without wind gusts",
+          "forecast_unavailable": "Weather forecast unavailable"
         }
       },
       "extra_consumption": {
@@ -2187,6 +2263,9 @@
       },
       "analysis": {
         "name": "Savings this month"
+      },
+      "month_bill": {
+        "name": "Expected electricity bill this month"
       },
       "what_if": {
         "name": "What-if result"
@@ -2242,6 +2321,9 @@
       },
       "what_if_has_modules": {
         "name": "What-if result has a module comparison"
+      },
+      "problem": {
+        "name": "Needs attention"
       }
     }
   },
@@ -2347,6 +2429,21 @@
     },
     "what_if_module_invalid": {
       "message": "Module capacity must be greater than 0 and no more than 1000 kWh, price must be non-negative, and module_count must be from 1 to 12"
+    },
+    "choose_instance": {
+      "message": "Choose the BattMind battery (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "The hours could not be chosen. Give a start, 1 to 24 hours and a choice"
+    },
+    "hours_not_in_plan": {
+      "message": "Only hours of the plan that are not over can be chosen"
+    },
+    "hours_not_picked": {
+      "message": "Choose an hour first"
+    },
+    "hours_plan_failed": {
+      "message": "The choice is saved, but the plan could not be calculated. The log of Home Assistant says why"
     }
   },
   "issues": {
@@ -2424,6 +2521,10 @@
     "plan_not_followed": {
       "title": "The battery does not follow the plan ({prefix})",
       "description": "In the last {days} days BattMind judged {checked} hours in which the battery should do what the action of `sensor.{prefix}_powerwall_action` says. In {mismatches} of them the battery did not do it, and {percent} % matched. This repair is raised at {min_checked} or more judged hours with at least {min_mismatches} mismatches and a match below {max_percent} %.\n\nLatest mismatches (hour, action, charged / discharged kWh):\n{latest}\n\nCommon causes:\n- the automation does not run the step for that action: run *Test my automation* on the BattMind dashboard and read the result for each action\n- another app, another automation or the inverter's own schedule also controls the battery\n- a wrong sign: charging is measured as discharging, or the other way round (check the battery power sensor)\n- an inverter setting, such as its minimum state of charge or maximum power, stops the battery\n\nHours in which the battery could not follow are not counted: the battery was at a limit, the test ran, data was missing, or the action changed during the hour.\n\nThis repair disappears by itself when the battery follows the plan again: fewer than {min_mismatches} hours mismatch, or at least {max_percent} % match. The hours are counted over the last {days} days, so this can take several days."
+    },
+    "storm_gusts_missing": {
+      "title": "The weather forecast has no wind gusts ({prefix})",
+      "description": "The storm warning of BattMind ({prefix}) is to follow the wind gusts in the hourly forecast of `{entity}`, but that entity gives no hourly forecast with wind gusts. BattMind can't warn of a storm from it, and it never uses the plain wind speed instead. A MeteoAlarm warning still works if you have chosen one.\n\nChoose another weather entity, or leave the field empty, under **Configure → Solar panels, weather and storm warning → Storm warning**.\n\nThis repair disappears by itself when the forecast has wind gusts, or when the field is empty."
     }
   }
 }

@@ -9,7 +9,9 @@ every fifth house with overloads). The houses are tried without flexible loads t
 and a raise take at most 2 A of the car's current. In the busy houses more happens: the meter is late as well as slow, the car's plan
 asks for another current again and again, and the batteries discharge, charge from the sun, stand by and charge from the grid in
 turn. There a battery that is told to charge must also do it within HOLD_SECONDS of clear room: nothing may hold it back for longer
-than the sensors need. BATTMIND_SIM_SEEDS sets how many houses are tried."""
+than the sensors need. In the houses with late loads (busy ones too) three or four loads share L1, and most take all of their current
+only 15 to 25 minutes after their start, as a heat pump does: that must not be taken for a load started after them, also when Home
+Assistant is restarted in the middle (every other house). BATTMIND_SIM_SEEDS sets how many houses are tried."""
 from __future__ import annotations
 
 import datetime
@@ -36,8 +38,9 @@ SEEDS = int(os.environ.get("BATTMIND_SIM_SEEDS", "15"))
 KNOWN = {
     "cars_first": (15, 155, 187, 194, 323, 384),
     "battery_first": (64, 79, 155, 187, 340, 602, 669),
-    "busy_cars_first": (87, 101, 155, 435),
+    "busy_cars_first": (87, 101, 155, 435, 453),  # 453: what a load took late was taken for one started after it
     "busy_battery_first": (21, 99, 146, 191, 237),
+    "late_loads": (45, 47, 106, 147, 157, 159),
 }
 START = datetime.datetime(2026, 12, 17, 9, 0, tzinfo=datetime.UTC)
 V, FUSE, LIMIT = 230.0, 25.0, 24.0
@@ -74,9 +77,16 @@ class Load:
         self.slow_on, self.slow_off = rng.choice([1, 5, 30, 90]), rng.randint(1, 4)
         if not self.fuse.pausable and world.extra.random() < 0.5:  # a washing machine that takes its power long after its start
             self.slow_on = world.extra.randint(900, 1500)
+        self.part, self.ramp = 1.0, 0  # it takes this part of its current until so long after its start
+        if world.late is not None:
+            self.amps, self.on_phases = world.late.uniform(3.0, 8.0), BATTERY_PHASES["l1"]
+            self.fuse.power_kw, self.fuse.phases = self.amps * V / 1000, self.on_phases
+            if world.late.random() < 0.7:
+                self.part, self.ramp = world.late.choice([0.0, 0.0, 0.3, 0.6]), world.late.randint(850, 1500)
+            self.ends_at = self.starts_at + world.late.randint(1200, 2400)
         self.on = False  # what the binary sensor says
         self.told_at = -999.0
-        self.now_amps = 0.0
+        self.now_amps = self.shown_amps = 0.0
 
     def fuse_due(self, _now) -> bool:
         return self.starts_at <= self.world.t < self.ends_at
@@ -90,16 +100,23 @@ class Load:
     def fuse_changed(self) -> None:
         pass
 
-    def running_entity_on(self) -> None:
-        return None
+    def running_entity_on(self) -> bool | None:
+        return self.on if self.world.restart_at else None
+
+    def on_is_proof(self) -> bool:
+        return True
+
+    def on_since(self) -> datetime.datetime:
+        return START + datetime.timedelta(seconds=self.told_at)
 
     def restored_lock(self, _now) -> bool:
+        return self.world.restart_at is not None
+
+    def not_seen_off(self, _now=None) -> bool:
         return False
 
-    not_seen_off = restored_lock
-
     def device(self) -> None:
-        wanted = self.amps * self.draws if self.on else 0.0
+        wanted = self.amps * self.draws * (1.0 if self.world.t - self.told_at >= self.ramp else self.part) if self.on else 0.0
         if self.world.t - self.told_at >= (self.slow_on if self.on else self.slow_off):
             self.now_amps = wanted
 
@@ -108,7 +125,7 @@ class Load:
         it takes."""
         if self.on and (not self.fuse.pausable or self.world.t - self.told_at < rules.RESERVE_SECONDS):
             return max(self.amps, self.now_amps)
-        return self.now_amps
+        return min(self.now_amps, self.shown_amps) if self.on else self.now_amps  # (nobody knows of what it takes late before the meter)
 
 
 class Inverter:
@@ -260,11 +277,11 @@ class Cjp:
 
 
 class World:
-    def __init__(self, hass: HomeAssistant, seed: int, overloads: bool, priority: str = "cars_first", busy: bool = False) -> None:
+    def __init__(self, hass: HomeAssistant, seed: int, overloads: bool, priority: str = "cars_first", busy: bool = False, late: bool = False) -> None:
         rng = self.rng = random.Random(seed)
         self.busy, self.more = busy, random.Random(f"{seed} busy")
         self.lag = self.more.choice([0, 0, 2, 5, 10, 15]) if busy else 0  # how old what the meter reports is (s)
-        self.past: list[tuple[list[float], list[float]]] = []  # what it measured the last seconds: the phases, and the house in them
+        self.past: list[tuple[list[float], list[float], list[float]]] = []  # what it measured the last seconds: the phases, the house and the loads
         self.longest_hold = 0
         self.hass, self.t, self.overloads, self.seed = hass, 0, overloads, seed
         self.now = START
@@ -285,11 +302,15 @@ class World:
         self.period, self.offset = rng.choice([1, 5, 10, 15]), rng.randint(0, 9)
         self.pool, self.batteries_pool = FlexibleFusePool.of(hass), GridPool.of(hass)
         self.pool.clock = self.batteries_pool.clock = lambda: float(self.t)
-        self.loads = [Load(self, index, rng) for index in range(rng.randint(1, 4))]
+        self.late = random.Random(f"{seed} late") if late else None
+        self.loads = [Load(self, index, rng) for index in range(rng.randint(3, 4) if late else rng.randint(1, 4))]
+        # Home Assistant is restarted then: nothing is known of the loads but since when they are on
+        self.restart_at = random.Random(f"{seed} restart").randint(900, WORLD_SECONDS) if late and seed % 2 else None
+        self.seen_late = 0  # the seconds there was a load that may draw late
         self.batteries = [Inverter(self, index, rng) for index in range(max(rng.choice([0, 1, 1, 2]), int(self.hard)))]
         self.car = Cjp(self, rng) if rng.random() < 0.5 else None
         self.car_behind = priority == "battery_first"
-        if self.car_behind or (busy and seed % 3):
+        if self.car_behind or (busy and seed % 3 and not late):
             self.loads = []
         self.over = [0, 0, 0]  # the seconds a phase was over its limit at the meter with a load on, in this overload
         self.under: list[int | None] = [None, None, None]
@@ -303,6 +324,10 @@ class World:
 
     def house_now(self, phase: int) -> float:
         return self.house[phase] + (self.flicker_amps if self.flicker and phase == self.flicker[3] else 0.0)
+
+    def waited_for(self) -> bool:
+        """The meter has not shown a load yet that room is kept for."""
+        return any(group.loads for group in self.pool.rules._waiting())
 
     def flick(self) -> None:
         if self.flicker is None or self.t < 700:
@@ -370,12 +395,17 @@ class World:
     def step(self) -> None:
         self.now = START + datetime.timedelta(seconds=self.t)
         reports = (self.t + self.offset) % self.period == 0
+        self.seen_late += self.pool.rules._late is not None
+        if self.t == self.restart_at:
+            self.pool.rules = rules.FuseRules()
+            for load in self.loads:
+                load.fuse.new = True
         # a house load that comes in the same moment as a flexible load can't be told from it (docs): the house changes only at a
         # report, and rises only while no load is waited for; the overloads are the other test's
         if (self.overloads or reports) and not self.hard and self.rng.random() < 0.01:
             phase = self.rng.choice([0, 0, 1, 2])
             new = self.rng.uniform(1.0, 20.0 if self.overloads else 12.0)
-            if self.overloads or new < self.house[phase] or (self.pool.rules._group is None and not (self.lag and self.loads)):
+            if self.overloads or new < self.house[phase] or (not self.waited_for() and not (self.lag and self.loads)):
                 self.house[phase] = new
         self.flick()
         for device in (*self.batteries, *self.loads, *([self.car] if self.car else ())):
@@ -383,9 +413,11 @@ class World:
             self.look()
         for battery in self.batteries:
             battery.report()
-        self.past = [*self.past[-self.lag:], ([self.draw(phase) for phase in range(3)], [self.house_now(phase) for phase in range(3)])][-self.lag - 1:]
+        self.past = [*self.past[-self.lag:], ([self.draw(phase) for phase in range(3)], [self.house_now(phase) for phase in range(3)], [load.now_amps for load in self.loads])][-self.lag - 1:]
         if reports:
             self.shown[:], self.house_shown = list(self.past[0][0]), list(self.past[0][1])
+            for load, amps in zip(self.loads, self.past[0][2]):
+                load.shown_amps = amps
             for phase in range(3):
                 self.set(f"sensor.site_l{phase + 1}", self.shown[phase], "A")
         if self.t % 10 == 4:
@@ -419,23 +451,27 @@ class World:
 
 
 @pytest.mark.parametrize(
-    ("overloads", "priority", "busy"),
+    ("overloads", "priority", "busy", "late"),
     [
-        pytest.param(False, "cars_first", False, id="cars_first"),
-        pytest.param(True, "cars_first", False, id="overloads"),
-        pytest.param(False, "battery_first", False, id="battery_first"),
-        pytest.param(False, "cars_first", True, id="busy_cars_first"),
-        pytest.param(False, "battery_first", True, id="busy_battery_first"),
+        pytest.param(False, "cars_first", False, False, id="cars_first"),
+        pytest.param(True, "cars_first", False, False, id="overloads"),
+        pytest.param(False, "battery_first", False, False, id="battery_first"),
+        pytest.param(False, "cars_first", True, False, id="busy_cars_first"),
+        pytest.param(False, "battery_first", True, False, id="busy_battery_first"),
+        pytest.param(False, "cars_first", True, True, id="late_loads"),
     ],
 )
-async def test_random_houses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, overloads: bool, priority: str, busy: bool) -> None:
+async def test_random_houses(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, overloads: bool, priority: str, busy: bool, late: bool
+) -> None:
     sensors = {f"phase_l{i}_entity_id": f"sensor.site_l{i}" for i in (1, 2, 3)}
     site = MockConfigEntry(domain=DOMAIN, data={"site": True}, options={**SITE_DEFAULTS, **sensors, "home_battery_priority": priority})
     site.add_to_hass(hass)
-    wrong, left_out, starts, raises, overloaded, longest, hold = [], [], 0, 0, 0, 0, 0
-    seeds = [*range(SEEDS), *(seed for seed in KNOWN[f"busy_{priority}" if busy else priority] if seed >= SEEDS and not overloads)]
+    wrong, left_out, starts, raises, overloaded, longest, hold, seen_late = [], [], 0, 0, 0, 0, 0, 0
+    known = KNOWN["late_loads" if late else f"busy_{priority}" if busy else priority]
+    seeds = [*range(SEEDS), *(seed for seed in known if seed >= SEEDS and not overloads)]
     for seed in seeds:
-        world = World(hass, seed, overloads, priority, busy)
+        world = World(hass, seed, overloads, priority, busy, late)
         monkeypatch.setattr(dt_util, "utcnow", lambda world=world: world.now)
         hass.data.pop("cable_juice_planner", None)
         if world.car:
@@ -452,7 +488,7 @@ async def test_random_houses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
         for entity_id in hass.states.async_entity_ids("sensor"):
             hass.states.async_remove(entity_id)
         starts, raises, overloaded, longest = starts + world.starts, raises + world.raises, overloaded + world.overloaded, max(longest, world.longest)
-        hold = max(hold, world.longest_hold)
+        hold, seen_late = max(hold, world.longest_hold), seen_late + world.seen_late
         # starts are not checked in the houses with overloads: there the house changes at any time
         left_out += [line for line in world.wrong if overloads and " for " not in line]
         wrong += [line for line in world.wrong if not overloads or " for " in line]
@@ -462,3 +498,5 @@ async def test_random_houses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert raises >= SEEDS  # (a calculation that fails gives nothing, and nothing is wrong then)
     if priority == "cars_first" and not busy:
         assert starts >= (SEEDS // 2 if overloads else SEEDS) and (overloaded > 0 if overloads else True)
+    if late:
+        assert seen_late > 300 * SEEDS

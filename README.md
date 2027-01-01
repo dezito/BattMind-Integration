@@ -59,10 +59,10 @@ The full list is in [Features](docs/features.md).
 
 - **Charging plan for 1–7 days** from electricity prices, forecasts and your own consumption history
 - **Two ways to control the battery:** [whole period optimisation](docs/rules/optimizer.md) (default) or rules that decide each hour
-- **[Charging rules](docs/rules/charging.md):** cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell, a periodic full charge and an optional battery level at a fixed time
+- **[Charging rules](docs/rules/charging.md):** cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell, a periodic full charge and an optional battery level at a fixed time, with quiet hours and single hours you choose yourself
 - **[Discharging rules](docs/rules/discharging.md):** profit only, prioritise by energy cost, before the sun and max. age of kWh
 - **[Selling rules](docs/rules/selling.md):** maximise profit, sell excess kWh, minimum profit and excluded hours
-- **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning
+- **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning, or for strong wind gusts in the weather forecast
 - **[Extra consumption for a period](docs/how-it-works.md#extra-consumption-for-a-period):** tell BattMind that the house will use e.g. 5 kW or 50 % more today or between two times; it charges for it only where that pays off, shows per hour what the plan does and what a plan for the normal consumption would have cost
 - **[Solar](docs/rules/solar.md) (optional):** surplus charging, optimised solar charging and a solar forecast from one of these, and/or own history:
   - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
@@ -96,6 +96,8 @@ The full list is in [Features](docs/features.md).
     - [Nord Pool](https://github.com/custom-components/nordpool)
   - **With all of them:** the sell fee and the *Refund*, forecast prices corrected with their measured bias, and a [price database](docs/how-it-works.md#prices) as fail-safe.
     What each one needs for a sell price is under [Prices](docs/getting-started.md#prices)
+- **[Expected electricity bill](docs/dashboard-analysis.md#expected-electricity-bill-this-month):** what the month is expected to cost, from the hours so far, the plan and your usual days
+- **[One sensor for everything that needs attention](docs/faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention):** a failed plan, a lost sensor, missing prices or a repair, with the reason and since when
 - **[Analysis](docs/dashboard-analysis.md#analysis)** and a **[what-if simulator](docs/what-if-simulator.md)**
 - **[Ready-made dashboard](docs/dashboard-analysis.md)**, several instances, twelve languages (Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian)
 - **[Roadmap](docs/roadmap.md):** what may come, e.g. an electric car as a battery (V2H and V2G), and what has to be in place first
@@ -262,9 +264,9 @@ See [FAQ and troubleshooting](docs/faq-troubleshooting.md). In short:
 1. **Settings → Devices & services → BattMind**: delete each entry with **⋮ → Delete**. BattMind first saves the
    entry's data to `battmind_backups/<prefix>_<time>_deleted.json`, so it can be imported again in a new entry, and then
    removes its databases, its health-check data (`.storage/battmind.<entry id>.health`), its push notification state
-   (`.storage/battmind.<entry id>.notices`), the last battery action (`.storage/battmind.<entry id>.action`), its
-   repairs and its dashboard. Deleting a flexible load removes its run-time record
-   (`.storage/battmind.<entry id>.flexible`).
+   (`.storage/battmind.<entry id>.notices`), the last battery action (`.storage/battmind.<entry id>.action`), the hours
+   you have chosen (`.storage/battmind.<entry id>.chosen_hours`), its repairs and its dashboard. Deleting a flexible
+   load removes its run-time record (`.storage/battmind.<entry id>.flexible`).
 2. Delete the automations that control the home battery, or switch them to other entities: they stop working without
    BattMind's entities.
 3. **HACS** → BattMind → ⋮ → **Remove**, then restart Home Assistant.

@@ -57,6 +57,7 @@ CATEGORIES: dict[str, str] = {
     "consumption_frozen": "problems",
     "sensors_unavailable": "problems",
     "temperature_stop": "problems",
+    "level_target_closed": "problems",
     "startup_failed": "problems",
     "job_failing": "problems",
     "history_failing": "problems",
@@ -72,6 +73,7 @@ DEBOUNCE: dict[str, tuple[float, float]] = {
     "temperature_stop": (900.0, 900.0),
     "job_failing": (0.0, 600.0),
     "sensors_unavailable": (0.0, 600.0),
+    "level_target_closed": (0.0, 3600.0),  # (a target on the edge is not told again at every new forecast)
     "storm": (0.0, 1800.0),  # (a warning entity that says "off" for a moment is not the end of the storm)
 }
 RETRY_EVERY = datetime.timedelta(minutes=1)  # how often what is pending is looked at (RETRY_AFTER keeps a failed push waiting)
@@ -201,7 +203,7 @@ class PushNotifier:
 
     def _on(self, kind: str) -> bool:
         """Whether a push of this kind may go: a notify service is chosen and its category is on."""
-        return bool(self._targets) and self._enabled.get(CATEGORIES[kind], False)
+        return bool(self._targets) and self._enabled.get(CATEGORIES.get(kind, ""), False)  # (prices_missing: only for the problem sensor)
 
     def report(self, kind: str, active: bool | None, **params: Any) -> None:
         """A condition: True = it holds, False = it is over (an explicit answer), None = not evaluated, nothing changes."""
@@ -406,7 +408,9 @@ class PushNotifier:
         try:
             shown = {key: value for key, value in params.items() if not key.startswith("_")}
             title = self._t(f"ui.push.{kind}.title", f"BattMind ({self._prefix})", **shown)
-            message = self._t(f"ui.push.{kind}.{phase}", kind, **shown)
+            # a kind with more than one wording of its problem (the storm: a warning, the forecast gusts or both) names it in _text
+            wording = f"_{params['_text']}" if phase == "problem" and params.get("_text") else ""
+            message = self._t(f"ui.push.{kind}.{phase}{wording}", kind, **shown)
             if not await self._async_send(kind, title, message):
                 self._retry_at[kind] = self._now() + RETRY_AFTER
                 return

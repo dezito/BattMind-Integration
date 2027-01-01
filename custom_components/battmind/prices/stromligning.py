@@ -49,6 +49,14 @@ class StromligningPriceProvider(BasePriceProvider):
             self._distribution_prices = dict(self._rows(self.attributes[self.sell_distribution].get("prices")))
         super().update(price_data, now, tz)
 
+    def sell_history_entity_ids(self) -> dict[str, str]:
+        tariffs = {
+            "transmissions_nettarif": self.sell_nettariff, "systemtarif": self.sell_systemtariff, "elafgift": self.sell_electricity_tax,
+            "tariffs": self.sell_distribution, "surcharge": self.sell_surcharge,
+        }
+        price = super().sell_history_entity_ids()
+        return {**price, **{name: entity_id for name, entity_id in tariffs.items() if entity_id}} if price else {}
+
     def history_source(self, get_state: GetState) -> dict | None:
         source = super().history_source(get_state)
         if source:

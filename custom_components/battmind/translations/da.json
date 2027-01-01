@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Stormvarsel",
-        "description": "Hold batteriet opladet til et stormvarsel. Vælg MeteoAlarms binary sensor; lad feltet stå tomt for at slå funktionen fra. Kun varsler om vind, sne/is og torden på eller over det valgte niveau tæller, og kun varsler med et starttidspunkt. Behovet er det forventede husforbrug under varslet uden sol plus en buffer for en prognose, der rammer ved siden af (mindst 20 %). Uden nødstrøm driver et fuldt batteri ikke huset ved strømsvigt.",
+        "description": "Hold batteriet opladet til et stormvarsel. Vælg MeteoAlarms binary sensor; lad feltet stå tomt for at slå funktionen fra. Kun varsler om vind, sne/is og torden på eller over det valgte niveau tæller, og kun varsler med et starttidspunkt. Behovet er det forventede husforbrug under varslet uden sol plus en buffer for en prognose, der rammer ved siden af (mindst 20 %). Eller vælg en vejr-entitet: så tæller kraftige vindstød i dens timeprognose også som en storm. Du kan bruge begge; én af dem er nok. Uden nødstrøm driver et fuldt batteri ikke huset ved strømsvigt.",
         "data": {
           "storm_warning_entity_id": "Stormvarsel (MeteoAlarm)",
-          "storm_min_level": "Laveste niveau der tæller"
+          "storm_min_level": "Laveste niveau der tæller",
+          "storm_gust_entity_id": "Vejrudsigt med vindstød"
         },
         "data_description": {
           "storm_warning_entity_id": "MeteoAlarms binary sensor for din region. Tom = fra: funktionen, dens sensor og dens tal oprettes ikke.",
-          "storm_min_level": "2 = gul, 3 = orange, 4 = rød."
+          "storm_min_level": "2 = gul, 3 = orange, 4 = rød.",
+          "storm_gust_entity_id": "En vejr-entitet, hvis timeprognose har vindstød. Tom = fra. Grænsen kommer på næste side."
+        }
+      },
+      "storm_gusts": {
+        "title": "Storm ud fra vindstød i vejrudsigten",
+        "description": "Fra denne styrke tæller vindstød i timeprognosen fra {entity} som en storm, og batteriet holdes opladet til den.\n\nKraftigste vindstød i prognosen lige nu: **{highest}**. Står der “–”, har prognosen ingen vindstød, og BattMind kan ikke advare ud fra den: den almindelige vindhastighed bruges aldrig i stedet. Gå så tilbage, og vælg en anden vejr-entitet.",
+        "data": {
+          "storm_gust_limit": "Vindstød fra"
+        },
+        "data_description": {
+          "storm_gust_limit": "Vist i vejr-entitetens enhed. 25 m/s er 90 km/t, 56 mph eller 49 knob: derfra vælter træer, og elledninger er i fare. En lavere grænse oplader batteriet oftere."
         }
       },
       "notifications": {
@@ -1261,7 +1273,7 @@
         },
         "data_description": {
           "notify_list": "Notify-tjenester (notify.mobile_app_...) og notify-entiteter. Tom = ingen push-beskeder.",
-          "notify_problems": "Batteriniveauet er mistet, planen følges ikke, sensorer mangler, er frosset eller utilgængelige, batteriet er stoppet af temperaturen, eller BattMind kan ikke starte, regne eller gemme ladehistorikken. Der kommer også en besked, når det er forbi.",
+          "notify_problems": "Batteriniveauet er mistet, planen følges ikke, sensorer mangler, er frosset eller utilgængelige, batteriet er stoppet af temperaturen, eller BattMind kan ikke starte, regne eller gemme ladehistorikken. Også når det ønskede batteriniveau ikke kan nås på grund af de stille timer eller de timer, du har valgt. Der kommer også en besked, når det er forbi.",
           "notify_storm": "En stormadvarsel er på vej eller i gang, og når den er forbi.",
           "notify_learning": "Én gang hver: forbrugsprognosen, effektivitetskurverne og den målte kapacitet er klar.",
           "notify_summary": "Én gang om dagen: hvad der er planlagt til i morgen (opladning fra nettet og salg). Sendes, når morgendagens priser kendes.",
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "Ingen af de valgte prisudbydere giver en prisprognose, så planlægningen kun ville kunne bruge priserne for i dag og i morgen. Vælg også en anden prisudbyder.",
       "production_required": "En solprognose kræver en solproduktions-sensor.",
       "phase_sensor_required": "Vælg en fasesensor for hver fase, når hovedsikringen er beskyttet.",
-      "fuse_below_margin": "Sikringen skal være større end margenen."
+      "fuse_below_margin": "Sikringen skal være større end margenen.",
+      "weather_no_hourly": "Denne vejr-entitet har ingen timeprognose. Vælg en anden, eller lad feltet stå tomt."
     },
     "abort": {
       "backup_exported": "Backuppen blev gemt som **{file}**.",
@@ -1413,6 +1426,13 @@
         "battery_first": "Husbatteriet først",
         "urgent_cars_first": "Hastende biler først, så husbatteriet",
         "cars_first": "Bilerne først"
+      }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Lad",
+        "no_charge": "Lad ikke fra nettet",
+        "automatic": "Automatisk"
       }
     },
     "import_source": {
@@ -1501,6 +1521,28 @@
         "source": {
           "name": "Kilde",
           "description": "Hvem der spørger, fx degree_dealer.stue. Hver kilde holder for sig."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Vælg timer at lade i",
+      "description": "Lader fra nettet i timer i planen eller holder dem fri for det, uanset prisen. Planen regnes om med valget, som slutter med timen. Svarer med de timer, der er valgt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konfigurationspost",
+          "description": "Batteriet, der planlægges for. Kun nødvendig med mere end ét batteri."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Den første time i lokal tid (minutter ses der bort fra). Udelad den sammen med Automatisk for at fjerne alle valg."
+        },
+        "hours": {
+          "name": "Timer",
+          "description": "Antallet af timer i træk."
+        },
+        "choice": {
+          "name": "Valg",
+          "description": "Lad, lad ikke fra nettet, eller automatisk (fjerner valget)."
         }
       }
     },
@@ -1661,6 +1703,12 @@
       "level_target": {
         "name": "Ønsket batteriniveau"
       },
+      "quiet_hours": {
+        "name": "Stille timer"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Lad alligevel ved behov"
+      },
       "holiday_mode": {
         "name": "Ferietilstand"
       },
@@ -1767,6 +1815,9 @@
     "number": {
       "export_stop_threshold": {
         "name": "Stop eksport når salgsprisen er under"
+      },
+      "month_fixed_cost": {
+        "name": "Faste eludgifter pr. måned"
       },
       "price_hours_per_day": {
         "name": "Billige og dyre timer pr. døgn"
@@ -2019,11 +2070,28 @@
           "on": "Til",
           "off": "Fra"
         }
+      },
+      "chosen_hour": {
+        "name": "Valgt time"
+      },
+      "chosen_hour_action": {
+        "name": "Valg for timen",
+        "state": {
+          "charge": "Lad",
+          "no_charge": "Lad ikke fra nettet",
+          "automatic": "Automatisk"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Klar senest"
+      },
+      "quiet_hours_start": {
+        "name": "Stille timer fra"
+      },
+      "quiet_hours_end": {
+        "name": "Stille timer til"
       }
     },
     "datetime": {
@@ -2063,6 +2131,12 @@
       },
       "extra_consumption_reset": {
         "name": "Nulstil ekstra forbrug"
+      },
+      "apply_chosen_hour": {
+        "name": "Brug valget for timen"
+      },
+      "clear_chosen_hours": {
+        "name": "Fjern alle valgte timer"
       }
     },
     "sensor": {
@@ -2171,7 +2245,9 @@
           "invalid": "Slut før start (ignoreret)",
           "later": "Starter efter planen",
           "coming": "Kommer",
-          "active": "Aktivt"
+          "active": "Aktivt",
+          "no_gusts": "Prognose uden vindstød",
+          "forecast_unavailable": "Vejrudsigt utilgængelig"
         }
       },
       "extra_consumption": {
@@ -2187,6 +2263,9 @@
       },
       "analysis": {
         "name": "Besparelse denne måned"
+      },
+      "month_bill": {
+        "name": "Forventet elregning denne måned"
       },
       "what_if": {
         "name": "What-if-resultat"
@@ -2242,6 +2321,9 @@
       },
       "what_if_has_modules": {
         "name": "What-if-resultatet har en modulsammenligning"
+      },
+      "problem": {
+        "name": "Kræver opmærksomhed"
       }
     }
   },
@@ -2347,6 +2429,21 @@
     },
     "what_if_module_invalid": {
       "message": "Modulkapaciteten skal være større end 0 og højst 1000 kWh, prisen må ikke være negativ, og module_count skal være fra 1 til 12"
+    },
+    "choose_instance": {
+      "message": "Vælg BattMind-batteriet (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Timerne kunne ikke vælges. Angiv en start, 1 til 24 timer og et valg"
+    },
+    "hours_not_in_plan": {
+      "message": "Kun timer i planen, der ikke er slut, kan vælges"
+    },
+    "hours_not_picked": {
+      "message": "Vælg først en time"
+    },
+    "hours_plan_failed": {
+      "message": "Valget er gemt, men planen kunne ikke beregnes. Loggen i Home Assistant fortæller hvorfor"
     }
   },
   "issues": {
@@ -2424,6 +2521,10 @@
     "plan_not_followed": {
       "title": "Batteriet følger ikke planen ({prefix})",
       "description": "BattMind har de seneste {days} dage vurderet {checked} timer, hvor batteriet skulle gøre det, handlingen i `sensor.{prefix}_powerwall_action` siger. I {mismatches} af dem gjorde batteriet det ikke, og {percent} % passede. Reparationen vises ved {min_checked} eller flere vurderede timer med mindst {min_mismatches} uoverensstemmelser og en overensstemmelse under {max_percent} %.\n\nSeneste uoverensstemmelser (time, handling, opladet / afladet kWh):\n{latest}\n\nTypiske årsager:\n- automationen kører ikke trinnet for den handling: kør *Test min automation* på BattMind-dashboardet og læs resultatet for hver handling\n- en anden app, en anden automation eller inverterens egen plan styrer også batteriet\n- et forkert fortegn: opladning måles som afladning, eller omvendt (tjek sensoren for batteriets effekt)\n- en indstilling i inverteren, fx minimum ladetilstand eller maks. effekt, stopper batteriet\n\nTimer, hvor batteriet ikke kunne følge med, tælles ikke med: batteriet var ved en grænse, testen kørte, data manglede, eller handlingen ændrede sig i timen.\n\nDenne reparation forsvinder af sig selv, når batteriet følger planen igen: færre end {min_mismatches} uoverensstemmelser, eller mindst {max_percent} % overensstemmelse. Timerne tælles over de seneste {days} dage, så det kan tage flere dage."
+    },
+    "storm_gusts_missing": {
+      "title": "Vejrudsigten har ingen vindstød ({prefix})",
+      "description": "Stormvarslet i BattMind ({prefix}) skal følge vindstødene i timeprognosen fra `{entity}`, men den entitet giver ingen timeprognose med vindstød. BattMind kan ikke varsle en storm ud fra den og bruger aldrig den almindelige vindhastighed i stedet. Et varsel fra MeteoAlarm virker stadig, hvis du har valgt et.\n\nVælg en anden vejr-entitet, eller lad feltet stå tomt, under **Konfigurer → Solceller, vejr og stormvarsel → Stormvarsel**.\n\nReparationen forsvinder af sig selv, når prognosen har vindstød, eller når feltet er tomt."
     }
   }
 }

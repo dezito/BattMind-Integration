@@ -310,6 +310,12 @@ CHARGING_TYPES = {
         "emoji": "⏰",
         "group": "charge"
     },
+    # an hour the user has chosen to charge in (engine/grid_hours.py); no switch belongs to it
+    "chosen_hour": {
+        "priority": 3.48,
+        "emoji": "👆",
+        "group": "charge"
+    },
     "discharge_before_solar": {
         "priority": 4.3,
         "emoji": "🌄",

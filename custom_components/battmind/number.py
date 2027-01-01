@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import (
-    DOMAIN, EXTRA_CONSUMPTION_NUMBERS, NUMBER_SETTINGS, STORM_NUMBER, STORM_NUMBER_KEY, WHAT_IF_INPUT_NUMBERS, WHAT_IF_OVERRIDE_NUMBERS, price_decimals,
+    DOMAIN, EXTRA_CONSUMPTION_NUMBERS, MONTH_FIXED_COST_KEY, NUMBER_SETTINGS, STORM_NUMBER, STORM_NUMBER_KEY, WHAT_IF_INPUT_NUMBERS, WHAT_IF_OVERRIDE_NUMBERS, price_decimals,
 )
 from .coordinator import BattMindCoordinator
 from .entity import BattMindEntity, BattMindUpdatingEntity, remove_entity
@@ -72,6 +72,11 @@ class BattMindNumber(BattMindEntity, NumberEntity, RestoreEntity):
         self._default = self._valid(initial.get(key))
         if self._default is None:
             self._default = float(info["default"])
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        """The fixed amount is added to the expected bill, so it is in the same currency."""
+        return self.coordinator.price_currency() if self._key == MONTH_FIXED_COST_KEY else super().native_unit_of_measurement
 
     def _valid(self, value) -> float | None:
         value = float_or_none(value)

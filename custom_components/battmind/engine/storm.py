@@ -1,7 +1,8 @@
 """Storm warning: the hours a warning covers, the energy the house needs in them and the battery level that has to be kept.
 
 Pure functions, no Home Assistant objects. The warning is an entity the user chose (MeteoAlarm's binary sensor, see
-parse_alert()): its state and attributes are read on the event loop and handed to the engine as a dict.
+parse_alert()): its state and attributes are read on the event loop and handed to the engine as a dict. The wind gusts of an
+hourly weather forecast can give a window too, alone or next to the warning (storm_gusts.py finds it, join_windows() joins them).
 
 Rules (decided with the user):
  * Nothing happens without a start time: a warning whose onset is missing or unreadable is shown in the status and ignored.
@@ -18,6 +19,8 @@ import datetime
 import math
 import re
 from dataclasses import dataclass, field
+
+from ..utils.storm_gusts import STORM_GAP_HOURS
 
 STORM_MIN_BUFFER = 0.20  # the buffer is at least this part of the need
 STORM_MAX_BUFFER = 1.0  # and at most this part (a forecast that was off by more is not a reason to plan for double)
@@ -48,6 +51,14 @@ STATUS_INVALID = "invalid"  # the end is not after the start
 STATUS_LATER = "later"  # the warning starts after the hours the plan covers
 STATUS_COMING = "coming"  # a window ahead is planned for
 STATUS_ACTIVE = "active"  # the warning is going on now
+STATUS_NO_GUSTS = "no_gusts"  # the weather forecast has no wind gusts, so it says nothing about a storm (storm_gusts.py)
+STATUS_NO_FORECAST = "forecast_unavailable"  # the weather forecast can't be read (or not far enough ahead) and no warning says anything
+
+# where a window comes from
+SOURCE_WARNING = "warning"  # the warning entity
+SOURCE_GUSTS = "gusts"  # the wind gusts of the weather forecast
+# the statuses that say that the warning entity has no storm (the others do not know)
+NO_STORM = (STATUS_NONE, STATUS_EXPIRED, STATUS_WEAK, STATUS_OTHER, STATUS_OFF)
 
 _FIRST_NUMBER = re.compile(r"^\s*(\d+)")
 _SEVERITY_LEVEL = {"minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
@@ -64,7 +75,9 @@ class StormWindow:
     end: datetime.datetime | None = None
     level: int | None = None
     kind: int | None = None
-    end_from: str | None = None  # "entity" (the warning's own end) or "hours" (counted from the start)
+    end_from: str | None = None  # "entity" (the warning's own end), "hours" (counted from the start) or "gusts" (the forecast)
+    sources: tuple = (SOURCE_WARNING,)  # what says so: the warning entity, the forecast gusts or both
+    gust: float | None = None  # the strongest gust of the forecast in the window (m/s), None when it is not from the gusts
 
     @property
     def planned(self) -> bool:
@@ -85,6 +98,11 @@ class StormPlan:
     complete: bool = True  # False: an hour of the window has no consumption forecast, so the need is at least this much
     hours: int = 0  # plan hours that carry a level to keep
     floors: dict = field(default_factory=dict)  # hour timestamp -> % to have at the end of the hour
+    parts: list = field(default_factory=list)  # a StormPlan per window when there are several (this one is then the first), else empty
+
+    def part_at(self, hour: datetime.datetime) -> StormPlan:
+        """The window the level of an hour is for: the first one that still has a level to keep in it or later."""
+        return next((part for part in self.parts if part.floors and max(part.floors) >= hour), self.parts[-1] if self.parts else self)
 
 
 def _number(value) -> float | None:
@@ -184,6 +202,42 @@ def parse_alert(
         return StormWindow(STATUS_INVALID, start, end, level, kind, end_from)
     status = STATUS_ACTIVE if start <= now else STATUS_COMING
     return StormWindow(status, start, end, level, kind, end_from)
+
+
+def join_windows(windows: list[StormWindow], now: datetime.datetime) -> list[StormWindow]:
+    """The planned windows of all sources, in order, with the ones that overlap (or have at most STORM_GAP_HOURS between them)
+    joined to one: it starts with the first and ends with the last of them. A window on its own is returned as it is."""
+    gap = datetime.timedelta(hours=STORM_GAP_HOURS)
+    joined: list[StormWindow] = []
+    for window in sorted((window for window in windows if window.planned), key=lambda window: (window.start, window.end)):
+        last = joined[-1] if joined else None
+        if last is None or window.start - last.end > gap:
+            joined.append(window)
+            continue
+        later = window if window.end > last.end else last
+        start = min(last.start, window.start)
+        gusts = [each.gust for each in (last, window) if each.gust is not None]
+        joined[-1] = StormWindow(
+            STATUS_ACTIVE if start <= now else STATUS_COMING, start, later.end,
+            last.level if last.level is not None else window.level, last.kind if last.kind is not None else window.kind, later.end_from,
+            tuple(source for source in (SOURCE_WARNING, SOURCE_GUSTS) if source in (*last.sources, *window.sources)), max(gusts) if gusts else None,
+        )
+    return joined
+
+
+def join_plans(plans: list[StormPlan]) -> StormPlan:
+    """The plan of several windows: the first one, with the levels of all of them (an hour keeps the highest)."""
+    plan = plans[0]
+    if len(plans) == 1:
+        return plan
+    floors: dict = {}
+    for part in plans:
+        for hour, level in part.floors.items():
+            floors[hour] = max(level, floors.get(hour, level))
+    return StormPlan(
+        plan.window, plan.need_kwh, plan.buffer, plan.buffer_from, plan.need_percent, any(part.capped for part in plans),
+        all(part.complete for part in plans), len(floors), dict(sorted(floors.items())), plans,
+    )
 
 
 def forecast_buffer(errors: dict | None, forecast_type: str, min_days: int) -> tuple[float, str]:

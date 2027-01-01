@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,6 +20,7 @@ from pytest_homeassistant.common import mock_restore_cache
 from custom_components.battmind.management import backup
 from custom_components.battmind.management.backup import BACKUP_DIR, async_get_stored_state
 from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN
+from custom_components.battmind.engine.analysis.helpers import ANALYSIS_BACKFILL_VERSION, BILL_BACKFILL_KEY, BILL_BACKFILL_VERSION
 
 from .conftest import PREFIX, async_join_workers, async_unload_and_join, form_defaults, start_battery_flow
 
@@ -85,6 +87,46 @@ async def test_export_and_import_service(hass: HomeAssistant, config_dir: Path, 
     assert hass_storage[f"{DOMAIN}.{entry_id}.solar_available"]["data"] == backup["databases"]["solar_available"]
     # the replaced data was exported first
     assert any(name.endswith("_before_import.json") for name in (p.name for p in config_dir.iterdir()))
+
+
+async def test_the_storm_from_wind_gusts_and_the_fixed_cost_are_in_the_backup(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
+    number = f"number.{PREFIX}_month_fixed_cost"
+    gusts = {"storm_gust_entity_id": "weather.home", "storm_gust_limit": 22.5}
+    hass.config_entries.async_update_entry(loaded_entry, options={**loaded_entry.options, **gusts})
+    await _settle(hass)
+    await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 120}, blocking=True)
+    response = await hass.services.async_call(DOMAIN, "export_data", {}, blocking=True, return_response=True)
+    await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 0}, blocking=True)
+    hass.config_entries.async_update_entry(loaded_entry, options={key: value for key, value in loaded_entry.options.items() if key not in gusts})
+    await _settle(hass)
+    old_coordinator = loaded_entry.runtime_data
+    chosen = {"config_entry_id": loaded_entry.entry_id, "file": response["files"][PREFIX], "restore_configuration": True}
+    await hass.services.async_call(DOMAIN, "import_data", chosen, blocking=True)
+    await _settle(hass)
+    await async_join_workers(hass, old_coordinator)
+    assert gusts.items() <= loaded_entry.options.items()
+    assert float(hass.states.get(number).state) == 120.0
+
+
+async def test_a_restore_makes_the_bills_since_the_backup_and_never_reads_the_year_again(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:
+    """The bills of the days since are not in the backup. The energy of its days is kept: read again, a sensor without statistics (another
+    inverter) would count as 0."""
+    response = await hass.services.async_call(DOMAIN, "export_data", {}, blocking=True, return_response=True)
+    path = config_dir.parent / response["files"][PREFIX]
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    day = (dt_util.now().date() - timedelta(days=9)).isoformat()
+    stored["databases"]["analysis"] = {
+        "days": {day: {"final": True, "statistics": True, "solar": 12.0, "charged": 5.0, "bill": {"n": 24, "paid": 5.0, "earned": 0.0}}}, "hours": {}, "backfilled": ANALYSIS_BACKFILL_VERSION, BILL_BACKFILL_KEY: BILL_BACKFILL_VERSION,
+    }
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    old_coordinator = loaded_entry.runtime_data
+    await hass.services.async_call(DOMAIN, "import_data", {"config_entry_id": loaded_entry.entry_id, "file": response["files"][PREFIX]}, blocking=True)
+    await _settle(hass)
+    await async_join_workers(hass, old_coordinator)
+    engine = loaded_entry.runtime_data.engine
+    assert engine is not old_coordinator.engine and engine.analysis_db["days"][day]["bill"]["paid"] == 5.0
+    assert engine.analysis_db["days"][day]["solar"] == 12.0 and engine.analysis_db["days"][day]["charged"] == 5.0
+    assert engine.analysis_backfilled() and not engine.month_bill_backfilled()
 
 
 async def test_import_rejects_unknown_file(hass: HomeAssistant, config_dir: Path, loaded_entry) -> None:

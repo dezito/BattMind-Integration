@@ -5,6 +5,7 @@ from copy import deepcopy
 from typing import Any
 
 from ..utils.helpers import get_dict_value_with_path, set_dict_value_with_path
+from ..utils.storm_gusts import GUST_DEFAULT_LIMIT
 
 # Sidebar icon of the generated dashboard: "<set>:<name>", e.g. mdi:home-battery
 DEFAULT_DASHBOARD_ICON = "mdi:home-battery"
@@ -52,9 +53,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
             # a storm warning (MeteoAlarm's binary sensor): the battery is kept charged for it. "" = off, and then the
             # function, its sensor and its number are not made (engine/storm.py)
             "storm_warning_entity_id": "",
+            # a weather entity whose hourly forecast has wind gusts: gusts at or above storm_gust_limit are a storm too, alone or next
+            # to the warning. "" = off (utils/storm_gusts.py)
+            "storm_gust_entity_id": "",
         },
         # the lowest MeteoAlarm awareness level that counts as a storm: 2 yellow, 3 orange, 4 red
         "storm_min_level": 3,
+        # always in m/s, whatever unit the weather entity has (the page shows it in the entity's own)
+        "storm_gust_limit": GUST_DEFAULT_LIMIT,
         "power_consumption_entity_id_include_powerwall_charging": False,
         "power_consumption_entity_id_include_powerwall_discharging": False,
         "invert_powerwall_watt_flow_entity_id": False,
@@ -194,6 +200,8 @@ OPTION_PATHS: dict[str, str] = {
     "unsupported_actions": "home.unsupported_actions",
     "storm_warning_entity_id": "home.entity_ids.storm_warning_entity_id",
     "storm_min_level": "home.storm_min_level",
+    "storm_gust_entity_id": "home.entity_ids.storm_gust_entity_id",
+    "storm_gust_limit": "home.storm_gust_limit",
     # this battery behind the main fuse (the fuse itself is the site entry's)
     "grid_battery_phases": "grid.battery_phases",
     "grid_min_power": "grid.min_power",
@@ -327,7 +335,9 @@ FLOW_STEPS: dict[str, list[str]] = {
         "forecast_entity_id",
     ],
     "weather": ["hourly_service_entity_id", "daily_service_entity_id"],
-    "storm": ["storm_warning_entity_id", "storm_min_level"],
+    "storm": ["storm_warning_entity_id", "storm_min_level", "storm_gust_entity_id"],
+    # only with a weather entity chosen on the page before: the limit is shown in its unit
+    "storm_gusts": ["storm_gust_limit"],
     "notifications": ["notify_list", "notify_problems", "notify_storm", "notify_learning", "notify_summary", "notify_summary_hour", "notify_live_status"],
     "advanced": [
         "days_to_predict",
@@ -380,7 +390,7 @@ OPTIONS_MENU: dict[str, list[str]] = {
         "prices_stromligning_tariffs",
         "price_fees",
     ],
-    "solar": ["solar_forecast_source", "solar", "weather", "storm"],
+    "solar": ["solar_forecast_source", "solar", "weather", "storm", "storm_gusts"],
     "notifications": ["notifications"],
     "advanced": ["advanced", "database"],
 }

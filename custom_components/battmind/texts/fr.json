@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Chargée ou gardée pour le niveau de batterie souhaité"
     },
+    "chosen_hour": {
+      "description": "Une heure que vous avez choisie"
+    },
     "storm_warning": {
       "description": "Rechargé ou retenu pour une alerte tempête"
     }
@@ -128,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: capteurs indisponibles",
-        "problem": "Ces capteurs sont indisponibles depuis plus de 30 minutes:\n{entities}",
+        "problem": "Ces capteurs ne donnent aucun nombre depuis plus de 30 minutes :\n{entities}",
         "resolved": "Les capteurs sont à nouveau disponibles."
       },
       "temperature_stop": {
@@ -154,7 +157,14 @@
       "storm": {
         "title": "BattMind: alerte tempête",
         "problem": "Alerte tempête (niveau {level}) de {start} à {end}. La batterie est maintenue à {keep} % ou plus pour elle.",
+        "problem_gusts": "Des rafales de vent jusqu’à {gust} sont prévues de {start} à {end} (votre limite est de {limit}). La batterie est maintenue à {keep} % ou plus pour cela.",
+        "problem_both": "Alerte tempête (niveau {level}) et rafales de vent prévues jusqu’à {gust} de {start} à {end}. La batterie est maintenue à {keep} % ou plus pour cela.",
         "resolved": "L’alerte tempête est terminée."
+      },
+      "level_target_closed": {
+        "title": "BattMind: niveau de batterie souhaité",
+        "problem": "{level} % ne peut pas être atteint avant {time}, à cause des heures sans recharge depuis le réseau (heures calmes ou votre propre choix). Au maximum, environ {expected} % est possible.",
+        "resolved": "Les heures sans recharge depuis le réseau n’empêchent plus d’atteindre le niveau de batterie souhaité."
       },
       "learning_consumption": {
         "title": "BattMind a appris votre consommation",
@@ -172,6 +182,30 @@
         "title": "BattMind: plan pour {day}",
         "summary": "Recharge sur le réseau {grid} kWh ({hours}), vente {sale} kWh. La batterie est à {level} % maintenant. Le plan change avec les prix et la prévision."
       }
+    },
+    "storm": {
+      "cause_warning": "alerte tempête, niveau {level}",
+      "cause_gusts": "rafales de vent prévues jusqu’à {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind n’a pas pu démarrer. Consultez le journal.",
+      "plan_failed": "Le plan ne peut pas être calculé. Après deux échecs de suite, BattMind arrête une charge forcée ou une vente, mais pas un test en cours.",
+      "battery_level_lost": "Le niveau de la batterie ne donne aucun nombre: le plan ne sait pas ce qu’elle contient.",
+      "battery_stopped": "La batterie est arrêtée à cause de sa température.",
+      "sensors_unavailable": "Le capteur de la consommation de la maison ou celui de la puissance de la batterie ne donne aucun nombre depuis plus de 30 minutes.",
+      "sensors_missing": "Un capteur utilisé par BattMind est désactivé ou manquant. Voir Paramètres → Corrections.",
+      "consumption_frozen": "Le capteur de consommation de la maison affiche la même valeur depuis des heures. Voir Paramètres → Corrections.",
+      "sensor_units": "Un capteur a une unité ou une échelle que BattMind lit mal. Voir Paramètres → Corrections.",
+      "prices_missing": "Aucun prix d’aucune source. Le plan les estime à partir d’anciens prix.",
+      "sell_prices_missing": "Aucun prix de vente d’aucune source. La valeur d’une vente est estimée à partir d’anciens prix.",
+      "price_sensors": "Un capteur de prix est désactivé, manquant ou sans prix publiés. Voir Paramètres → Corrections.",
+      "solar_sensors": "Un capteur de prévision solaire est désactivé, manquant ou sans heures. Voir Paramètres → Corrections.",
+      "fuse_no_measurement": "Le fusible principal ne peut pas être mesuré: BattMind ne charge pas depuis le réseau.",
+      "plan_not_followed": "La batterie ne suit pas le plan. Voir Paramètres → Corrections.",
+      "automation_off": "L’automatisation qui commande la batterie est désactivée ou supprimée. Voir Paramètres → Corrections.",
+      "export_stop_failed": "L’exportation continue alors qu’elle devrait être arrêtée. Voir Paramètres → Corrections.",
+      "history_failed": "L’historique de charge ne peut pas être enregistré.",
+      "wind_gusts_missing": "Les prévisions météo ne contiennent pas de rafales: l’alerte tempête ne peut pas les utiliser. Voir Paramètres → Corrections."
     },
     "common": {
       "valuta": "€",
@@ -314,6 +348,7 @@
         "solar_saves": "Les panneaux solaires économisent",
         "together_saves": "Panneaux solaires et batterie économisent ensemble",
         "solar_note": "Sans solaire ni batterie, toute la consommation de la maison est achetée (sans voitures ni autres consommateurs ignorés). Le plan ne compte que le surplus solaire: les heures où le soleil ne couvre pas toute la maison comptent comme sans soleil, donc l’économie des panneaux solaires est un minimum. Ensemble = l’économie des panneaux solaires + le bénéfice du plan (après usure): ce n’est pas le même calcul que sur la page Analyse, qui utilise les heures mesurées déjà passées. ≈ devant un chiffre: les heures sans consommation prévue sont réglées sur la moyenne des autres.",
+        "without_price": "devant un chiffre: {kwh} kWh sont achetés pendant des heures sans prix connu et comptés au prix moyen du plan, le montant est donc une estimation.",
         "paid": "Payé pour l’électricité",
         "to_house": "Pour la maison",
         "to_battery": "Pour la batterie",
@@ -389,6 +424,25 @@
       "cost_met": "Le plan atteint le niveau de lui-même, cela ne coûte donc rien de plus.",
       "cost_unknown": "Le surcoût ne peut pas être calculé en ce moment.",
       "waiting": "{time} n’a pas encore de vrai prix de l’électricité: le niveau n’est planifié ce jour-là qu’une fois le prix connu."
+    },
+    "grid_hours": {
+      "quiet": "Heures calmes {hours}: aucune recharge depuis le réseau",
+      "quiet_none": "Les heures calmes sont activées, mais les deux horaires sont identiques ou manquants: il n’y en a donc aucune.",
+      "used_storm": "Heures sans recharge utilisées pour l’alerte tempête: {hours}",
+      "used_target": "Heures calmes utilisées pour atteindre le niveau de batterie souhaité: {hours}",
+      "missed": "Le niveau de batterie souhaité pour {time} ne sera pas atteint, à cause des heures sans recharge depuis le réseau.",
+      "result_charges": "recharge {kwh} kWh depuis le réseau",
+      "result_battery_full": "rien n’est rechargé: la batterie est pleine",
+      "result_sun": "rien n’est rechargé depuis le réseau: le soleil remplit la batterie",
+      "result_not_supported": "impossible: votre batterie ne peut pas se recharger depuis le réseau",
+      "result_no_charge": "rien n’est rechargé depuis le réseau",
+      "result_storm": "{kwh} kWh sont quand même rechargés pour l’alerte tempête",
+      "result_waiting": "attend son heure dans le plan",
+      "result_main_fuse": "rien n’est rechargé pour le moment: le fusible principal n’a pas de marge",
+      "result_temperature": "rien n’est rechargé pour le moment: la température de la batterie est trop basse, trop élevée ou inconnue",
+      "price_unknown": "(le prix n’est pas connu)",
+      "choice_charge": "Recharger",
+      "choice_no_charge": "Ne pas recharger depuis le réseau"
     },
     "extra_consumption": {
       "none": "Aucune consommation supplémentaire n’est définie.",
@@ -738,6 +792,8 @@
         "storm": "Alerte tempête",
         "level_target": "Niveau de batterie souhaité",
         "level_target_hold": "Gardée pour le niveau de batterie souhaité",
+        "chosen_hour": "Heure choisie",
+        "chosen_hour_hold": "Heure choisie: la batterie est pleine",
         "storm_hold": "Gardé pour l’alerte tempête"
       },
       "stopped_by": {
@@ -823,6 +879,7 @@
       "no_charging_history": "**Pas d’historique de recharge**",
       "full_charge_due": "Jours depuis la dernière recharge complète",
       "level_target_keep": "La batterie doit être à **{level}%** au moins avant {time}",
+      "chosen_hour": "Vous avez choisi de recharger depuis le réseau pendant cette heure",
       "storm_keep": "Garde au moins **{level} %** pour la tempête à partir de {time}: consommation prévue {kwh} kWh plus une marge de {buffer} %",
       "taper_limited": "Limité à {kwh} kWh: la batterie recharge plus lentement lorsqu’elle est presque pleine",
       "discharge_taper_limited": "Limité à {kwh} kWh: la batterie se décharge plus lentement lorsqu’elle est presque vide",
@@ -924,6 +981,7 @@
     "forecast": "Prévision",
     "debug_info": "Infos de débogage",
     "section_problem": "Problème ou erreur ?",
+    "section_attention": "Demande votre attention",
     "section_what_if": "Simulateur what-if",
     "what_if_baseline_note": "L’actuel est une estimation: la simulation suppose que la configuration actuelle a été utilisée pendant toute la période. Concentrez-vous surtout sur la différence entre l’actuel et le scénario; cette différence est aussi une estimation.",
     "what_if_dashboard_help": "Comparez ce que la batterie aurait économisé, avec différentes tailles et réglages, à partir de votre propre historique. Les résultats sont des estimations historiques, non une garantie pour l’avenir: la simulation connaît à l’avance la consommation et la production solaire réelles, si bien que les résultats réels sont généralement un peu plus bas. Le gain annuel et le temps de retour demandent une période de 365 jours; les heures manquantes sont estimées à partir du même mois ou du mois le plus proche. Les prix des modules n’incluent pas l’installation.",
@@ -1084,6 +1142,9 @@
     "section_charging": "Recharge: heures les moins chères",
     "section_charging_other": "Recharge: autres règles",
     "section_level_target": "Recharge: niveau de batterie souhaité",
+    "section_quiet_hours": "Recharge: heures calmes",
+    "section_chosen_hours": "Recharge: choisir une heure",
+    "chosen_hours_none": "Aucune heure n’est choisie",
     "section_full_charge": "Recharge: pleine charge",
     "section_discharging": "Décharge",
     "section_selling": "Vente",
@@ -1097,6 +1158,8 @@
     "help_charging_other": "* **Heures les plus chères**: recharge pour les heures les plus chères que la batterie ne couvre pas.\n* **Nécessaire avant le niveau maximal**: recharge le peu qui manque avant que le soleil remplisse la batterie.\n* **Prix négatifs**: remplit la batterie lorsque la recharge rapporte même si l’énergie n’est jamais utilisée.",
     "warning_level_target": "BattMind trouve lui-même le plan le moins cher. Ce réglage force le plan et le rend normalement plus cher. Ne l’utilisez que si vous avez besoin d’énergie dans la batterie à une heure précise.",
     "help_level_target": "BattMind trouve lui-même le plan le moins cher. Un niveau souhaité force le plan et le rend normalement plus cher. L’aperçu du plan montre ce que cela coûte en plus.\n\n* **Niveau de batterie souhaité**: lorsqu’il est activé, la batterie a chaque jour au moins le niveau choisi à l’heure choisie. Ensuite, la batterie est de nouveau utilisée librement. Désactivé, il ne change rien.\n* **Niveau souhaité**: le niveau en pourcentage. S’il dépasse le niveau maximal de la batterie, le maximum est utilisé. S’il ne dépasse pas le niveau minimal, ou s’il est inférieur à la réserve pour la maison, il ne change rien.\n* **Prêt avant**: l’heure à laquelle le niveau doit être atteint.\n\nLe niveau est atteint le moins cher possible: d’abord avec le soleil s’il suffit, sinon aux heures les moins chères avant l’heure choisie. La batterie peut toujours être utilisée ou vendre plus tôt dans la journée si cela rapporte et que le niveau est quand même atteint. Si le niveau ne peut pas être atteint, le plan s’en approche le plus possible et l’aperçu montre à quoi s’attendre. Un jour n’est pris en compte que lorsque l’heure a un vrai prix de l’électricité. What-if calcule sans le niveau souhaité.",
+    "help_quiet_hours": "Pendant les heures calmes, rien n’est rechargé depuis le réseau. Le plan utilise les autres heures, et une recharge en cours s’arrête au début des heures calmes.\n\n* **Heures calmes de** et **à**: les heures calmes peuvent passer minuit. Le plan compte en heures entières: une heure que les horaires ne font que toucher est donc calme en entier. Deux fois le même horaire signifie aucune heure calme. De 17:00 à 21:00 n’est qu’un point de départ, en général les heures chères du soir : réglez vous-même les heures que vous voulez.\n* **Recharger quand même si nécessaire** (activé par défaut): quand le niveau de batterie souhaité ne serait pas atteint, le moins d’heures calmes possible est utilisé, les moins chères d’abord. Si l’option est désactivée, les heures calmes sont respectées, et vous êtes prévenu une seule fois que le niveau ne sera pas atteint.\n\nLe soleil recharge toujours la batterie, et la batterie alimente toujours la maison et vend comme d’habitude. La préparation à une tempête et une heure que vous avez choisie pour recharger passent avant les heures calmes. Une pleine charge recommandée utilise les autres heures. What-if calcule sans heures calmes.",
+    "help_chosen_hours": "Choisissez une heure du plan et ce qui doit s’y passer, puis appuyez sur **Appliquer le choix à l’heure**. Le plan est recalculé avec ce choix.\n\n* **Recharger**: la batterie se recharge depuis le réseau à sa puissance habituelle quel que soit le prix. Le fusible principal, le niveau maximal de la batterie et l’arrêt en cas de température trop basse ou trop élevée s’appliquent toujours. Si la batterie est pleine, rien n’est rechargé, et le plan l’indique. La batterie est alors maintenue pendant l’heure: son énergie n’est pas utilisée entre-temps.\n* **Ne pas recharger depuis le réseau**: aucune électricité n’est achetée pour la batterie pendant cette heure, même si le niveau de batterie souhaité en a besoin. Vous êtes alors prévenu une seule fois que le niveau ne sera pas atteint. Le soleil recharge toujours la batterie.\n* **Automatique**: retire le choix, et le plan décide.\n\nUn choix se termine avec son heure. Seules les heures du plan peuvent être choisies. **Supprimer toutes les heures choisies** les retire toutes d’un coup. L’action *choose_hours* peut choisir jusqu’à 24 heures à la fois. La préparation à une tempête passe avant un choix, et un choix passe avant les heures calmes. What-if calcule sans vos choix.",
     "help_full_charge": "* **Recharge complète recommandée tous les**: certaines batteries LFP ont besoin d’une recharge complète de temps en temps pour que le système de gestion de la batterie se calibre. Lorsque plus de jours que cela se sont écoulés depuis que la batterie a atteint pour la dernière fois son niveau maximal (moins 1 %), BattMind la recharge depuis le réseau vers ce niveau aux heures les moins chères avant la fin de demain (avant la fin d’aujourd’hui une fois qu’elle est en retard d’un jour, aussi lorsqu’aucune recharge complète n’est enregistrée et qu’aucune n’est trouvée dans l’historique). Il attend que les prix jusqu’à cette échéance soient connus, ignore *Bénéfice minimal par kWh* et laisse le soleil recharger en premier. Si la batterie ne peut pas y arriver à temps, le plan le signale et abandonne la recharge. Avec *Jours à planifier* à 1, seule une recharge complète en retard est planifiée. 0 = désactivé.\n* **Dernière recharge complète**: quand la batterie a pour la dernière fois atteint son niveau maximal (moins 1 %); enregistré aussi lorsque le nombre vaut 0.",
     "help_discharging": "* **Bénéfice seulement**: bloque la décharge aux heures où le coût du kWh de la batterie (pertes et usure comprises) est plus élevé que le prix.\n* **Prioriser les heures chères**: garde la batterie pour les heures les plus chères jusqu’à ce qu’elle soit rechargée.\n* **Avant le soleil**: utilise ou vend la batterie avant le soleil lorsqu’elle se remplira de toute façon de solaire et que le surplus se vend mal.\n* **Âge max. des kWh**: l’énergie plus ancienne que cela est utilisée même sans bénéfice, et vendue lorsque cela rapporte davantage.",
     "help_selling": "* **Maximiser le bénéfice**: vend pendant les périodes les plus chères lorsque cela rapporte davantage que d’utiliser l’énergie soi-même.\n* **Vendre les kWh en excès**: vend l’énergie non utilisée avant que la batterie soit de nouveau vide ou pleine.\n* **Acheter pour vendre**: ne recharge bon marché depuis le réseau que pour revendre les kWh lorsque cela rapporte après la perte et l’usure.\n* **Utiliser le niveau de batterie de minuit**: ne regarde que jusqu’à minuit au lieu de toute la période de prévision.",
@@ -1131,6 +1194,21 @@
     "help_automation_test": "BattMind ne commande jamais votre batterie: c’est votre propre automatisation qui le fait, lorsque l’action de BattMind change. Ce test vérifie que l’automatisation fait réellement ce que chaque action doit faire.\n\n* **Tester mon automatisation**: activez-le pour démarrer. BattMind publie les actions l’une après l’autre (Recharge depuis le réseau, Décharge forcée, Décharge autorisée, Recharge solaire uniquement, Recharge solaire bloquée, Arrêter la batterie) et mesure la batterie. Une étape réussit dès que la batterie a montré ce qu’elle devait faire, et attend 5 minutes au maximum. Désactivez l’interrupteur pour arrêter; l’action propre à BattMind est alors publiée à nouveau.\n* **Test d’automatisation**: l’état du test: inactif, en cours, terminé, arrêté ou échoué.\n* Le tableau ci-dessous liste chaque action depuis le début et montre où en est le test (⏳ en attente, ▶️ en test maintenant); chaque action reçoit son résultat lorsqu’elle est terminée: ✅ réussi, ❌ la batterie n’a pas réagi ou a fonctionné dans le sens inverse, 🔧 non testé. Les actions qui dépendent du soleil ou de la charge de la maison ne peuvent être prouvées que lorsque les conditions sont bonnes (par exemple l’action qui bloque la recharge solaire a besoin d’un surplus solaire); elles sont donc affichées comme non testées, avec la raison, au lieu de réussir. *Arrêter la batterie* est l’arrêt de sécurité en cas de température de batterie trop haute, trop basse ou inconnue: sans capteur de température, BattMind ne l’envoie jamais, elle n’a donc pas besoin d’étapes. Elle est testée en dernier: un arrêt ne peut être prouvé que par un changement, donc lorsque la batterie est immobile, le test la fait d’abord bouger (il publie *Décharge forcée*, ou *Recharge depuis le réseau*, pendant un court moment). Cliquez sur *Afficher le résultat du test* pour voir le tableau; il est ouvert pendant que le test tourne.\n\n**À savoir:** le test recharge la batterie depuis le réseau et la décharge vers le réseau pendant quelques minutes, et il modifie ce que fait l’onduleur. Rien n’est testé pendant que la batterie est arrêtée pour cause de température, et le plan et les réglages ne sont pas modifiés. L’énergie déplacée par le test est comptée comme toute autre énergie dans l’historique de l’heure.",
     "consumption_forecast": "Prévision de consommation",
     "history_title": "Historique",
+    "section_month_bill": "Facture d’électricité prévue ce mois-ci",
+    "bill_so_far": "Jusqu’ici",
+    "bill_planned": "Planifié",
+    "bill_estimated": "Estimé",
+    "bill_fixed": "Montant fixe",
+    "bill_total": "Total prévu",
+    "bill_days": "Jours",
+    "bill_range": "Probablement entre",
+    "bill_wide": "La fourchette est plus large que le montant lui-même : le montant n’est qu’une indication approximative.",
+    "bill_average": "Prix moyen par kWh acheté jusqu’ici",
+    "bill_missing": "Il manque une mesure ou un prix à certaines heures passées. Elles sont estimées comme un jour habituel et ne comptent pas pour 0. Jours manquants :",
+    "bill_too_few": "Il y a trop peu de jours complets pour savoir ce que coûte un jour habituel. BattMind affichera la facture prévue dès qu’il y en aura assez. Jours complets :",
+    "bill_unsold": "Le prix de ce qui a été vendu manque à certaines heures de trop de jours, BattMind ne peut donc pas dire ce que coûte un jour habituel. Jours complets avec prix :",
+    "bill_batteries": "Une autre batterie BattMind lit le même capteur de la maison. Ce qu’elle prend et rend n’est pas mesuré ici, la facture ne peut donc pas être calculée.",
+    "month_bill_explain": "Ce que l’électricité **devrait** coûter ce mois-ci (≈) : la facture du réseau des heures passées, les heures du plan et un jour habituel pour le reste.\n\n- **Jusqu’ici :** les heures mesurées avec les prix que BattMind utilise (énergie, acheminement et taxes, tels que vous les avez réglés), moins ce que vous avez vendu. Tout ce qui est derrière le compteur de la maison compte, aussi les consommateurs que BattMind laisse hors de son plan. Une borne avec son propre compteur ne compte pas.\n- **Planifié :** les heures du plan et le coût habituel des consommateurs qui ne sont pas dans le plan.\n- **Estimé :** les jours après le plan, et les heures sans mesure ou sans prix. Elles comptent comme un jour habituel des 4 dernières semaines : les jours les plus récents pèsent le plus, les week-ends comptent à part, et les jours avec le mode vacances ou une consommation supplémentaire sont écartés. Il faut au moins 7 jours complets.\n- **Probablement entre :** environ 8 mois sur 10 devraient finir dans cette fourchette. Elle est large en début de mois.\n- **Avant l’enregistrement par BattMind :** les jours sans enregistrement sont établis à partir des statistiques horaires de Home Assistant, si tous les capteurs et les prix y figurent. Un jour enregistré passe toujours en premier. La moyenne d’une heure masque la charge et la décharge dans la même heure : avec des prix au quart d’heure, un tel jour est proche, mais pas exact.\n- **Non inclus :** l’abonnement et les autres coûts fixes, sauf si vous indiquez ci-dessous un montant fixe par mois.\n\nC’est seulement une information : ni la facture ni le montant fixe ne changent le plan.",
     "section_economy": "Économie par mois",
     "economy_intro": "Par mois, à partir de l’historique de recharge:",
     "month": "Mois",
@@ -1423,7 +1501,7 @@
     "what_if_reason_save_failed": "Le résultat n’a pas pu être enregistré.",
     "what_if_reason_internal_error": "La simulation a échoué; voir le journal de Home Assistant.",
     "section_storm": "Alerte tempête",
-    "help_storm": "BattMind maintient la batterie chargée pour une alerte tempête à partir de l’entité choisie dans les réglages (MeteoAlarm). Seules les alertes de vent, de neige/verglas ou d’orages au niveau choisi ou supérieur comptent, et seulement les alertes qui ont une heure de début: sans elle, rien n’est planifié et le statut l’indique.\n\n* **Alerte tempête**: le statut de l’alerte. *À venir* ou *Active* signifie que le plan maintient un niveau de batterie pour elle. En dessous: quand l’alerte commence et se termine, le niveau auquel la batterie est maintenue, la consommation prévue de la maison sans solaire, et la marge ajoutée pour une prévision fausse (ce que la prévision a manqué de plus de 30 derniers jours, au moins 20 %). Avec *Compter la consommation en veille dans le plan* activé, la consommation en veille du système de batterie fait partie de la consommation prévue.\n* **Heures couvertes par une alerte tempête sans heure de fin**: combien de temps une alerte est comptée lorsqu’elle a une heure de début mais pas d’heure de fin.\n\nLe niveau à maintenir baisse heure par heure à mesure que la tempête avance, et rien n’est vendu en dessous. La recharge est placée aux heures les moins chères avant que le niveau soit nécessaire; si la batterie ne peut pas y arriver à temps, elle est rechargée aussi haut qu’elle le peut. Sans alimentation de secours, une batterie pleine ne fait pas fonctionner la maison lors d’une coupure.",
+    "help_storm": "BattMind maintient la batterie chargée pour une alerte tempête à partir de l’entité choisie dans les réglages (MeteoAlarm). Seules les alertes de vent, de neige/verglas ou d’orages au niveau choisi ou supérieur comptent, et seulement les alertes qui ont une heure de début: sans elle, rien n’est planifié et le statut l’indique.\n\n* **Alerte tempête**: le statut de l’alerte. *À venir* ou *Active* signifie que le plan maintient un niveau de batterie pour elle. En dessous: quand l’alerte commence et se termine, le niveau auquel la batterie est maintenue, la consommation prévue de la maison sans solaire, et la marge ajoutée pour une prévision fausse (ce que la prévision a manqué de plus de 30 derniers jours, au moins 20 %). Avec *Compter la consommation en veille dans le plan* activé, la consommation en veille du système de batterie fait partie de la consommation prévue.\n* **Heures couvertes par une alerte tempête sans heure de fin**: combien de temps une alerte est comptée lorsqu’elle a une heure de début mais pas d’heure de fin.\n* **Raison** et **Rafale la plus forte des prévisions** (seulement avec une entité météo choisie pour les rafales): ce qui indique la tempête, l’alerte, les rafales ou les deux, et la rafale la plus forte des prévisions horaires avec son heure. Les rafales à partir de votre limite comptent comme une tempête, même sans alerte. Une tempête détectée reste jusqu’à ce que les rafales passent sous 90 % de la limite. Sans rafales dans les prévisions, le statut l’indique; la vitesse moyenne du vent n’est jamais utilisée à la place. Si les prévisions sont perdues, les dernières comptent pendant 24 heures au plus.\n\nLe niveau à maintenir baisse heure par heure à mesure que la tempête avance, et rien n’est vendu en dessous. La recharge est placée aux heures les moins chères avant que le niveau soit nécessaire; si la batterie ne peut pas y arriver à temps, elle est rechargée aussi haut qu’elle le peut. Sans alimentation de secours, une batterie pleine ne fait pas fonctionner la maison lors d’une coupure.",
     "section_holiday_mode": "Mode vacances",
     "help_holiday_mode": "Activez-le quand la maison est vide, par exemple en vacances. Les heures où il est activé ne sont pas une consommation normale : elles sont retirées de façon permanente de la consommation apprise, y compris après un redémarrage, pour que la prévision des jours normaux ne baisse pas à cause d'elles. La correction de la prévision sur 48 heures suit la consommation basse tant que l'interrupteur est activé, si bien que la prévision des vacances baisse. Quand l'interrupteur est désactivé, les heures de vacances sont aussi retirées de la correction, pour que les premiers jours à la maison partent de la consommation normale apprise. Une heure de vacances ne sert pas à juger la justesse de la prévision. Les coûts, les économies et l'historique comptent toujours les jours de vacances. Les périodes ne sont gardées que tant que l'historique de consommation conserve leurs jours.\n\nBattMind ne désactive jamais lui-même le mode vacances. Quand la consommation est de nouveau plus élevée depuis environ un jour, ou qu'elle est restée proche de la normale pendant trois jours, BattMind affiche seulement une réparation qui suggère de le désactiver.",
     "section_extra_consumption": "Consommation supplémentaire",
@@ -1435,6 +1513,8 @@
     "storm_keep_percent": "Niveau conservé",
     "storm_expected_use": "Consommation prévue",
     "storm_buffer": "Marge",
+    "storm_cause": "Raison",
+    "storm_highest_gust": "Rafale la plus forte des prévisions",
     "weekday": "Jour de la semaine",
     "forecast_weekday_intro": "Erreur par heure et par jour de la semaine en kWh, sur les {days} derniers jours (⭐ le type le plus précis pour ce jour de la semaine):",
     "monday": "Lundi",

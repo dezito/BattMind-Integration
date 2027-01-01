@@ -444,6 +444,35 @@ hold_battery:
       selector:
         text:
 
+choose_hours:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: battmind
+    start:
+      example: "2026-10-24 18:00:00"
+      selector:
+        datetime:
+    hours:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 24
+          step: 1
+          mode: box
+    choice:
+      required: true
+      default: charge
+      selector:
+        select:
+          options:
+            - charge
+            - no_charge
+            - automatic
+          translation_key: hour_choice
+
 cheapest_start:
   fields:
     config_entry_id:

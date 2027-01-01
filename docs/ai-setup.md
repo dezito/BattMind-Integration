@@ -105,7 +105,8 @@ Ask only when it is unclear:
   already have an automation, ask me to paste its YAML (*⋮ → Edit in YAML*) and fix that instead of starting
   over.
 - **Everything runs, but the battery does not do what I expect** → read faq-troubleshooting.md and the
-  `plan_check` part of actions.md, and ask what I see.
+  `plan_check` part of actions.md, look at `binary_sensor.<prefix>_problem` and its attribute `problems`, and ask
+  what I see.
 
 ## Step 1 – What I have
 
@@ -206,7 +207,8 @@ use_blueprint:
 3. After a day with the automation on, look at the attribute `plan_check` of the action sensor
    (`match_percent`, `latest_mismatches`). The hours from the days the automation was off count as mismatches
    for 14 days, so judge the hours since it was turned on.
-4. Look under *Settings → System → Repairs* for messages from BattMind.
+4. Look under *Settings → System → Repairs* for messages from BattMind, and check that
+   `binary_sensor.<prefix>_problem` (*Needs attention*) is off. Its attribute `problems` says what is wrong.
 
 ## Step 5 – Rules and settings
 

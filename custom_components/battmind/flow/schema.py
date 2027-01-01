@@ -28,6 +28,7 @@ from ..utils.efficiency import parse_efficiency_curve
 from ..utils.grid_limit import BATTERY_PHASES
 from ..utils.solar_forecast import KEY_SEMANTICS
 from ..utils.solcast import SOLCAST_PLATFORM
+from ..utils.storm_gusts import GUST_LIMITS
 
 
 PREFIX_RE = re.compile(r"^[a-z][a-z0-9_]{0,49}$")
@@ -235,6 +236,9 @@ SELECTORS: dict[str, Any] = {
     # storm warning: MeteoAlarm's binary sensor (device class safety), and the lowest level that counts
     "storm_warning_entity_id": _entity("binary_sensor", device_class="safety"),
     "storm_min_level": _number(2, 4, 1),
+    # the storm from forecast gusts: any weather entity, and the limit (the page shows it in the unit of the entity, flow/pages.py)
+    "storm_gust_entity_id": _entity("weather"),
+    "storm_gust_limit": _number(*GUST_LIMITS, 0.1, "m/s"),
     # push notifications: the notify services and entities (the options are made at the page, build_schema), what to send, the hour
     "notify_list": selector.SelectSelector(selector.SelectSelectorConfig(options=[], multiple=True, mode=selector.SelectSelectorMode.DROPDOWN)),
     "notify_problems": BOOLEAN,

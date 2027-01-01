@@ -92,14 +92,17 @@ class Overview:
         sales = sorted(ts for day in days for ts in charging_plan[day]["force_discharge_timestamps"])
         blocked = sum(len(charging_plan[day]["blocked_discharge_timestamps"]) for day in days)
         blocked_solar = sum(len(charging_plan[day]["blocked_solar_charge_timestamps"]) for day in days)
+        cost = charge_hours.get("total_cost", 0.0)
+        cost_text = "–" if cost is None else f"{cost:.2f}"  # "–": no charge of the plan has a price
+        if charge_hours.get("kwh_without_price"):
+            cost_text += f" + {charge_hours['kwh_without_price']:.2f} kWh without a price"
         _LOGGER.info(
-            "New plan: %s charge hours (%.2f kWh, %.2f), %s sell periods, %s blocked discharge hours, %s blocked solar hours",
-            len(charges), charge_hours.get("total_kwh", 0.0), charge_hours.get("total_cost", 0.0),
-            len(sales), blocked, blocked_solar,
+            "New plan: %s charge hours (%.2f kWh, %s), %s sell periods, %s blocked discharge hours, %s blocked solar hours",
+            len(charges), charge_hours.get("total_kwh", 0.0), cost_text, len(sales), blocked, blocked_solar,
         )
         for ts in charges:
             rules = [key for key, value in charge_hours[ts].items() if value is True]
-            _LOGGER.debug("  charge %s: %.2f kWh at %.2f/kWh (%s)", ts, charge_hours[ts]["kWh"], charge_hours[ts]["Price"], ", ".join(rules))
+            _LOGGER.debug("  charge %s: %.2f kWh at %s/kWh (%s)", ts, charge_hours[ts]["kWh"], charge_hours[ts]["Price"], ", ".join(rules))
         for day in days:
             for ts, data in sorted(charging_plan[day]["force_discharge_timestamps"].items()):
                 _LOGGER.debug("  sell %s: %.2f kWh, profit %.2f (%s)", ts, data["kwh"], data["profit"], data["title"])
@@ -127,6 +130,8 @@ class Overview:
                 overview.append(f"\n💯 {t(f'{prefix}.full_charge_dropped', level=level_text)}\n")
             # ⏰ the battery level target: that it is on, what to expect and what it costs extra
             overview.extend(f"\n{line}\n" for line in self.level_target_lines())
+            # 🤫 the quiet hours and 👆 the hours the user has chosen
+            overview.extend(f"\n{line}\n" for line in self.grid_hours_lines())
             level_key = "battery_level" if shadow.get("controls") else "rules_battery_level"  # the plan that controls the battery
             levels = {_naive(hour["hour"]): hour.get(level_key) for hour in shadow.get("hours", []) if isinstance(hour, dict) and hour.get("hour")}
             body: list[str] = []
@@ -316,19 +321,23 @@ class Overview:
         # front of the others, and what the sun saves on its own. Not without a figure (never a column of 0).
         bare = shadow.get("without_all") if isinstance(shadow.get("without_all"), dict) else None
 
-        def money(value: float, kwh: float | None = None, note: str = "") -> str:
-            text = f"{value:.2f} {valuta}"
+        # ≈: hours without a price (chosen by the user) are in the bill at the average price of the others; the line under it says so
+        estimate, unpriced = ("≈", f"{summary['kwh_without_price']:.1f}") if "kwh_without_price" in summary else ("", "")
+
+        def money(value: float, kwh: float | None = None, note: str = "", mark: str = "") -> str:
+            text = f"{mark}{value:.2f} {valuta}"
             if kwh is not None:
                 text += f" ({kwh:.1f} kWh)"
             return f"{text}<br>({note})" if note else text
 
         def row(label: str, without_value, with_value, bold: bool = False, difference: float | None = None, credit: bool = False,
-                bare_value=None) -> str:
+                bare_value=None, mark: str = "") -> str:
             """(value, kWh, note) per column, None = not there (–); the difference is with minus without (the column without
             solar and battery has no difference of its own: it is the first column, only when there is one).
 
             credit: money the period brings in (sales, energy left) is stored as a negative bill item; it is shown as a positive
             amount that is taken off the bill, and the difference is of the shown amounts (more income is +).
+            mark: "≈" when the amounts are estimated.
             """
             if credit:
                 without_value = (-without_value[0], *without_value[1:]) if without_value else None
@@ -336,9 +345,9 @@ class Overview:
             if difference is None:
                 difference = (with_value[0] if with_value else 0.0) - (without_value[0] if without_value else 0.0)
             cells = [
-                money(*without_value) if without_value else "–",
-                money(*with_value) if with_value else "–",
-                f"{difference:.2f}",
+                money(*without_value, mark=mark) if without_value else "–",
+                money(*with_value, mark=mark) if with_value else "–",
+                f"{mark}{difference:.2f}",
             ]
             if bare is not None:
                 cells.insert(0, f"{approx}{money(*bare_value)}" if bare_value else "–")
@@ -363,7 +372,7 @@ class Overview:
         solar_lines: list[str] = []
         # the head is the emoji of the history's column (a text would take the width of the table); ≈ marks a figure that is estimated
         # from the hours that have a forecast use (engine/optimizer.py without_solar_and_battery())
-        approx = "≈" if bare is not None and bare.get("estimated") else ""
+        approx = "≈" if estimate or (bare is not None and bare.get("estimated")) else ""
         without_all_head = f"{emoji_parse({'without_solar_battery': True})} | " if bare is not None else ""
         if bare is not None:
             solar_saving = bare["paid"] - without["paid"] - without["earned"]
@@ -372,18 +381,18 @@ class Overview:
                 f"| **💰 {t(f'{prefix}.together_saves')}** | {approx}{solar_saving + profit:.2f} {valuta} |",
             ]
         return [
-            f"\n<details><summary><b>💰 {t(f'{prefix}.total')}: {profit:.2f} {valuta} ({summary['profit_per_kwh']:.2f} {valuta_kwh})</b><br>"
+            f"\n<details><summary><b>💰 {t(f'{prefix}.total')}: {estimate}{profit:.2f} {valuta} ({estimate}{summary['profit_per_kwh']:.2f} {valuta_kwh})</b><br>"
             f"📈 {summary['charged_grid_kwh']:.1f} kWh · 📤 {with_battery['sold_kwh']:.1f} kWh · ☀️ {summary['charged_solar_kwh']:.1f} kWh</summary>\n",
             f"|  | {without_all_head}{t(f'{prefix}.without')} | {t(f'{prefix}.with')} | {t(f'{prefix}.difference')} |",
             "|:---|---:|---:|---:|---:|" if bare is not None else "|:---|---:|---:|---:|",
-            row(f"💸 {t(f'{prefix}.paid')}", (without["paid"],), (with_battery["paid"],), bold=True, bare_value=(bare["paid"],) if bare else None),
+            row(f"💸 {t(f'{prefix}.paid')}", (without["paid"],), (with_battery["paid"],), bold=True, bare_value=(bare["paid"],) if bare else None, mark=estimate),
             row(
                 f"↳ 🏠 {t(f'{prefix}.to_house')}", (without["house_cost"], without["house_kwh"]), (with_battery["house_cost"], with_battery["house_kwh"]),
-                bare_value=(bare["house_cost"], bare["house_kwh"]) if bare else None,
+                bare_value=(bare["house_cost"], bare["house_kwh"]) if bare else None, mark=estimate,
             ),
-            row(f"↳ 📈 {t(f'{prefix}.to_battery')}", None, (with_battery["battery_cost"], with_battery["battery_kwh"])),
+            row(f"↳ 📈 {t(f'{prefix}.to_battery')}", None, (with_battery["battery_cost"], with_battery["battery_kwh"]), mark=estimate),
             # the battery system's standby use bought from the grid (switch standby_drain_in_plan; only with a drain)
-            *([row(f"↳ 💤 {t(f'{prefix}.to_standby')}", None, (with_battery["standby_cost"], with_battery["standby_kwh"]))] if "standby_cost" in with_battery else []),
+            *([row(f"↳ 💤 {t(f'{prefix}.to_standby')}", None, (with_battery["standby_cost"], with_battery["standby_kwh"]), mark=estimate)] if "standby_cost" in with_battery else []),
             row(f"💵 {t(f'{prefix}.earned')}", (without["earned"],), (with_battery["earned"],), bold=True, credit=True),
             row(f"↳ ☀️ {t(f'{prefix}.solar_surplus')}", (without["solar_income"], without["solar_kwh"]), (with_battery["solar_income"], with_battery["solar_kwh"]), credit=True),
             row(f"↳ 📤 {t(f'{prefix}.from_battery')}", None, (with_battery["sold_income"], with_battery["sold_kwh"]), credit=True),
@@ -396,6 +405,7 @@ class Overview:
                 bold=True,
                 difference=-profit,  # the same as the title (not rounded twice)
                 bare_value=(bare["bill"],) if bare else None,
+                mark=estimate,
             ),
             "",
             "|  |  |",
@@ -409,8 +419,9 @@ class Overview:
             f"| **📆 {t(f'{prefix}.period')}** | {period} |",
             f"| **🧠 {t(f'{prefix}.controlled_by')}** | {t(f'{prefix}.optimizer') if controls else t(f'{prefix}.rules')} |",
             *requirements_line,
-            *self._ev_charging_lines(start, end, with_battery["bill"], valuta, valuta_kwh),
+            *self._ev_charging_lines(start, end, with_battery["bill"], valuta, valuta_kwh, estimate),
             f"\n*{t(f'{prefix}.note')}*",
+            *([f"\n*{estimate} {t(f'{prefix}.without_price', kwh=unpriced)}*"] if estimate else []),
             *([f"\n*{t(f'{prefix}.solar_note')}*"] if bare is not None else []),
             "</details>\n",
         ]
@@ -439,8 +450,9 @@ class Overview:
             cars.append({"name": name, "hours": len(hours), "kwh": kwh, "cost": cost} if valid else {"name": name, "hours": None, "kwh": None, "cost": None})
         return cars
 
-    def _ev_charging_lines(self, start, end, bill: float, valuta: str, valuta_kwh: str) -> list[str]:
-        """🚗 The cars' planned charging in the period and the bill incl. the cars (only with Cable Juice Planner cars)."""
+    def _ev_charging_lines(self, start, end, bill: float, valuta: str, valuta_kwh: str, estimate: str = "") -> list[str]:
+        """🚗 The cars' planned charging in the period and the bill incl. the cars (only with Cable Juice Planner cars).
+        estimate: "≈" when the bill is estimated."""
         cars = self._ev_charging_totals(start, end) if start and end else []
         if not cars:
             return []
@@ -469,7 +481,7 @@ class Overview:
             if len(shown) > 1:
                 total = cells(sum(car["hours"] for car in cars), sum(car["kwh"] for car in cars), total_cost)
                 lines.append(f"| **{t(f'{prefix}.total')}** | {' | '.join(f'**{cell}**' for cell in total)} |")
-            lines += ["", "|  |  |", "|:---|---:|", f"| **= {t(f'{prefix}.ev_bill')}** | **{bill + total_cost:.2f} {valuta}** |"]
+            lines += ["", "|  |  |", "|:---|---:|", f"| **= {t(f'{prefix}.ev_bill')}** | **{estimate}{bill + total_cost:.2f} {valuta}** |"]
         lines.append(f"\n*{t(f'{prefix}.ev_note')}*")
         return lines
 

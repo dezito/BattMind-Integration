@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Geladen oder gehalten für den gewünschten Batteriestand"
     },
+    "chosen_hour": {
+      "description": "Eine von dir gewählte Stunde"
+    },
     "storm_warning": {
       "description": "Für eine Sturmwarnung geladen oder zurückgehalten"
     }
@@ -128,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: Sensoren nicht verfügbar",
-        "problem": "Diese Sensoren sind seit mehr als 30 Minuten nicht verfügbar:\n{entities}",
+        "problem": "Diese Sensoren liefern seit mehr als 30 Minuten keine Zahl:\n{entities}",
         "resolved": "Die Sensoren sind wieder verfügbar."
       },
       "temperature_stop": {
@@ -154,7 +157,14 @@
       "storm": {
         "title": "BattMind: Sturmwarnung",
         "problem": "Sturmwarnung (Stufe {level}) von {start} bis {end}. Die Batterie wird dafür auf {keep} % oder mehr gehalten.",
+        "problem_gusts": "Von {start} bis {end} sind Windböen bis {gust} vorhergesagt (deine Grenze ist {limit}). Die Batterie wird dafür auf {keep} % oder mehr gehalten.",
+        "problem_both": "Sturmwarnung (Stufe {level}) und vorhergesagte Windböen bis {gust} von {start} bis {end}. Die Batterie wird dafür auf {keep} % oder mehr gehalten.",
         "resolved": "Die Sturmwarnung ist vorbei."
+      },
+      "level_target_closed": {
+        "title": "BattMind: gewünschter Batteriestand",
+        "problem": "{level} % sind bis {time} nicht erreichbar, wegen der Stunden ohne Laden aus dem Netz (Ruhezeiten oder deine eigene Wahl). Höchstens etwa {expected} % sind möglich.",
+        "resolved": "Die Stunden ohne Laden aus dem Netz verhindern den gewünschten Batteriestand nicht mehr."
       },
       "learning_consumption": {
         "title": "BattMind hat Ihren Verbrauch gelernt",
@@ -172,6 +182,30 @@
         "title": "BattMind: Plan für {day}",
         "summary": "Netzladung {grid} kWh ({hours}), Verkauf {sale} kWh. Die Batterie steht jetzt bei {level} %. Der Plan ändert sich mit den Preisen und der Prognose."
       }
+    },
+    "storm": {
+      "cause_warning": "Sturmwarnung, Stufe {level}",
+      "cause_gusts": "vorhergesagte Windböen bis {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind konnte nicht starten. Siehe Protokoll.",
+      "plan_failed": "Der Plan kann nicht berechnet werden. Nach zwei Fehlern in Folge beendet BattMind ein erzwungenes Laden oder einen Verkauf, aber keinen Test, den du gerade ausführst.",
+      "battery_level_lost": "Der Batteriestand liefert keine Zahl, daher weiß der Plan nicht, was in der Batterie ist.",
+      "battery_stopped": "Die Batterie ist wegen ihrer Temperatur gestoppt.",
+      "sensors_unavailable": "Der Sensor für den Hausverbrauch oder für die Batterieleistung liefert seit mehr als 30 Minuten keine Zahl.",
+      "sensors_missing": "Ein von BattMind verwendeter Sensor ist deaktiviert oder fehlt. Siehe Einstellungen → Reparaturen.",
+      "consumption_frozen": "Der Sensor für den Hausverbrauch zeigt seit Stunden denselben Wert. Siehe Einstellungen → Reparaturen.",
+      "sensor_units": "Ein Sensor hat eine Einheit oder Skala, die BattMind falsch liest. Siehe Einstellungen → Reparaturen.",
+      "prices_missing": "Keine Preise aus irgendeiner Quelle. Der Plan schätzt anhand früherer Preise.",
+      "sell_prices_missing": "Keine Verkaufspreise aus irgendeiner Quelle. Der Wert eines Verkaufs wird anhand früherer Preise geschätzt.",
+      "price_sensors": "Ein Preissensor ist deaktiviert, fehlt oder hat keine veröffentlichten Preise. Siehe Einstellungen → Reparaturen.",
+      "solar_sensors": "Ein Sensor der Solarprognose ist deaktiviert, fehlt oder hat keine Stundenwerte. Siehe Einstellungen → Reparaturen.",
+      "fuse_no_measurement": "Die Hauptsicherung kann nicht gemessen werden, daher lädt BattMind nicht aus dem Netz.",
+      "plan_not_followed": "Die Batterie folgt dem Plan nicht. Siehe Einstellungen → Reparaturen.",
+      "automation_off": "Die Automation, die die Batterie steuert, ist aus oder gelöscht. Siehe Einstellungen → Reparaturen.",
+      "export_stop_failed": "Es wird weiter Strom eingespeist, obwohl die Einspeisung gestoppt sein sollte. Siehe Einstellungen → Reparaturen.",
+      "history_failed": "Der Ladeverlauf kann nicht gespeichert werden.",
+      "wind_gusts_missing": "Die Wettervorhersage enthält keine Windböen, daher kann die Sturmwarnung sie nicht nutzen. Siehe Einstellungen → Reparaturen."
     },
     "common": {
       "valuta": "€",
@@ -314,6 +348,7 @@
         "solar_saves": "Die Solaranlage spart",
         "together_saves": "Solaranlage und Batterie sparen zusammen",
         "solar_note": "Ohne Solar und Batterie wird der gesamte Hausverbrauch gekauft (ohne Autos und andere ignorierte Verbraucher). Der Plan zählt nur den Solarüberschuss: Stunden, in denen die Sonne nicht das ganze Haus deckt, zählen als ohne Sonne, die Ersparnis der Solaranlage ist daher ein Minimum. Zusammen = Ersparnis der Solaranlage + Gewinn des Plans (nach Verschleiß): das ist nicht dieselbe Rechnung wie auf der Analyse-Seite, die die gemessenen vergangenen Stunden verwendet. ≈ vor einer Zahl: Stunden ohne erwarteten Verbrauch sind mit dem Durchschnitt der anderen angesetzt.",
+        "without_price": "vor einer Zahl: {kwh} kWh werden in Stunden ohne bekannten Preis gekauft und mit dem Durchschnittspreis des Plans gerechnet, der Betrag ist also eine Schätzung.",
         "paid": "Für Strom bezahlt",
         "to_house": "Für das Haus",
         "to_battery": "Für die Batterie",
@@ -389,6 +424,25 @@
       "cost_met": "Der Plan erreicht den Stand von selbst, es kostet also nichts extra.",
       "cost_unknown": "Die Mehrkosten lassen sich im Moment nicht berechnen.",
       "waiting": "Für {time} gibt es noch keinen echten Strompreis. Für diesen Tag wird der Stand erst eingeplant, wenn der Preis bekannt ist."
+    },
+    "grid_hours": {
+      "quiet": "Ruhezeiten {hours}: Es wird nicht aus dem Netz geladen",
+      "quiet_none": "Ruhezeiten sind eingeschaltet, aber die beiden Uhrzeiten sind gleich oder fehlen, daher gibt es keine.",
+      "used_storm": "Stunden ohne Laden, die für die Sturmwarnung genutzt werden: {hours}",
+      "used_target": "Ruhestunden, die für den gewünschten Batteriestand genutzt werden: {hours}",
+      "missed": "Der gewünschte Batteriestand um {time} wird wegen der Stunden ohne Laden aus dem Netz nicht erreicht.",
+      "result_charges": "lädt {kwh} kWh aus dem Netz",
+      "result_battery_full": "es wird nicht geladen: die Batterie ist voll",
+      "result_sun": "es wird nicht aus dem Netz geladen: die Sonne füllt die Batterie",
+      "result_not_supported": "nicht möglich: deine Batterie kann nicht aus dem Netz laden",
+      "result_no_charge": "es wird nicht aus dem Netz geladen",
+      "result_storm": "für die Sturmwarnung werden trotzdem {kwh} kWh geladen",
+      "result_waiting": "wartet auf ihre Stunde im Plan",
+      "result_main_fuse": "es wird gerade nicht geladen: Die Hauptsicherung hat keinen Platz dafür",
+      "result_temperature": "es wird gerade nicht geladen: Die Temperatur der Batterie ist zu niedrig, zu hoch oder unbekannt",
+      "price_unknown": "(der Preis ist nicht bekannt)",
+      "choice_charge": "Laden",
+      "choice_no_charge": "Nicht aus dem Netz laden"
     },
     "extra_consumption": {
       "none": "Es ist kein zusätzlicher Verbrauch eingestellt.",
@@ -738,6 +792,8 @@
         "storm": "Sturmwarnung",
         "level_target": "Gewünschter Batteriestand",
         "level_target_hold": "Für den gewünschten Batteriestand gehalten",
+        "chosen_hour": "Gewählte Stunde",
+        "chosen_hour_hold": "Gewählte Stunde: die Batterie ist voll",
         "storm_hold": "Für die Sturmwarnung zurückgehalten"
       },
       "stopped_by": {
@@ -823,6 +879,7 @@
       "no_charging_history": "**Kein Ladeverlauf**",
       "full_charge_due": "Tage seit der letzten Vollladung",
       "level_target_keep": "Die Batterie muss bis {time} bei mindestens **{level}%** sein",
+      "chosen_hour": "Du hast gewählt, in dieser Stunde aus dem Netz zu laden",
       "storm_keep": "Hält mindestens **{level}%** für den Sturm ab {time}: erwarteter Verbrauch {kwh} kWh plus {buffer}% Puffer",
       "taper_limited": "Auf {kwh} kWh begrenzt: der Akku lädt langsamer, wenn er fast voll ist",
       "discharge_taper_limited": "Auf {kwh} kWh begrenzt: der Akku entlädt langsamer, wenn er fast leer ist",
@@ -924,6 +981,7 @@
     "forecast": "Prognose",
     "debug_info": "Debug-Info",
     "section_problem": "Problem oder Fehler?",
+    "section_attention": "Braucht deine Aufmerksamkeit",
     "section_what_if": "What-if-Simulator",
     "what_if_baseline_note": "Aktuell ist eine Schätzung: Die Simulation nimmt an, dass die aktuelle Konfiguration während des gesamten Zeitraums verwendet wurde. Achten Sie vor allem auf den Unterschied zwischen Aktuell und Szenario; auch dieser Unterschied ist eine Schätzung.",
     "what_if_dashboard_help": "Vergleichen Sie anhand Ihres eigenen Verlaufs, was die Batterie mit verschiedenen Größen und Einstellungen gespart hätte. Die Ergebnisse sind historische Schätzungen, keine Garantie für die Zukunft: Die Simulation kennt den tatsächlichen Verbrauch und die tatsächliche Solarproduktion im Voraus, daher fallen reale Ergebnisse meist etwas schlechter aus. Jahresgewinn und Amortisation erfordern einen Zeitraum von 365 Tagen; fehlende Stunden werden aus demselben oder dem nächstgelegenen Monat geschätzt. Modulpreise enthalten keine Installation.",
@@ -1084,6 +1142,9 @@
     "section_charging": "Laden: günstigste Stunden",
     "section_charging_other": "Laden: weitere Regeln",
     "section_level_target": "Laden: gewünschter Batteriestand",
+    "section_quiet_hours": "Laden: Ruhezeiten",
+    "section_chosen_hours": "Laden: eine Stunde wählen",
+    "chosen_hours_none": "Keine Stunden gewählt",
     "section_full_charge": "Laden: Vollladung",
     "section_discharging": "Entladen",
     "section_selling": "Verkauf",
@@ -1097,6 +1158,8 @@
     "help_charging_other": "* **Teuerste Stunden**: für die teuersten Stunden laden, die die Batterie nicht abdeckt.\n* **Bedarf vor Max-Level**: das wenige laden, das fehlt, bevor die Sonne die Batterie füllt.\n* **Negative Preise**: Batterie füllen, wenn sich das Laden lohnt, auch wenn der Strom nie genutzt wird.",
     "warning_level_target": "BattMind findet den günstigsten Plan von selbst. Diese Einstellung erzwingt den Plan und macht ihn normalerweise teurer. Nutze sie nur, wenn du zu einer bestimmten Zeit Energie in der Batterie brauchst.",
     "help_level_target": "BattMind findet den günstigsten Plan von selbst. Ein gewünschter Stand erzwingt den Plan und macht ihn normalerweise teurer. Die Planübersicht zeigt, was es extra kostet.\n\n* **Gewünschter Batteriestand**: Ist er eingeschaltet, hat die Batterie jeden Tag zur gewählten Uhrzeit mindestens den gewählten Stand. Danach wird die Batterie wieder frei genutzt. Ausgeschaltet ändert er nichts.\n* **Gewünschter Stand**: der Stand in Prozent. Liegt er über dem Höchststand der Batterie, gilt der Höchststand. Liegt er nicht über dem Mindeststand oder unter der Reserve für das Haus, ändert er nichts.\n* **Bereit bis**: die Uhrzeit, bis zu der der Stand erreicht sein muss.\n\nDer Stand wird so günstig wie möglich erreicht: zuerst mit der Sonne, wenn sie reicht, sonst in den günstigsten Stunden vor der Uhrzeit. Die Batterie darf früher am Tag weiterhin genutzt werden oder verkaufen, wenn es sich lohnt und der Stand trotzdem erreicht wird. Ist der Stand nicht erreichbar, kommt der Plan so nah wie möglich heran, und die Übersicht zeigt, was zu erwarten ist. Ein Tag zählt erst mit, wenn es für die Uhrzeit einen echten Strompreis gibt. What-if rechnet ohne den gewünschten Stand.",
+    "help_quiet_hours": "In den Ruhezeiten wird nicht aus dem Netz geladen. Der Plan nutzt die anderen Stunden, und eine laufende Ladung stoppt, wenn die Ruhezeiten beginnen.\n\n* **Ruhezeiten von** und **bis**: Die Ruhezeiten können über Mitternacht gehen. Der Plan rechnet in ganzen Stunden, deshalb ist eine Stunde, die die Uhrzeiten nur berühren, ganz ruhig. Dieselbe Uhrzeit in beiden Feldern bedeutet keine Ruhezeiten. 17:00 bis 21:00 Uhr ist nur ein Ausgangspunkt, typischerweise die teuren Stunden am Abend: Stelle die Stunden ein, die du möchtest.\n* **Bei Bedarf trotzdem laden** (standardmäßig an): Wenn der gewünschte Batteriestand sonst nicht erreicht würde, werden so wenige Ruhestunden wie möglich genutzt, die günstigsten zuerst. Ist es aus, werden die Ruhezeiten eingehalten, und du bekommst eine einzige Nachricht, dass der Stand nicht erreicht wird.\n\nDie Sonne lädt die Batterie weiterhin, und die Batterie versorgt weiterhin das Haus und verkauft wie gewohnt. Die Sturmvorbereitung und eine Stunde, in der du laden willst, gehen den Ruhezeiten vor. Eine empfohlene Vollladung nutzt die anderen Stunden. What-if rechnet ohne Ruhezeiten.",
+    "help_chosen_hours": "Wähle eine Stunde des Plans und was in ihr geschehen soll, und drücke **Wahl für die Stunde anwenden**. Der Plan wird mit der Wahl neu berechnet.\n\n* **Laden**: Die Batterie lädt mit ihrer üblichen Leistung aus dem Netz, egal zu welchem Preis. Die Hauptsicherung, der maximale Stand der Batterie und der Stopp bei zu niedriger oder zu hoher Temperatur gelten weiterhin. Ist die Batterie voll, wird nicht geladen, und der Plan zeigt das an. Die Batterie wird dann in der Stunde gehalten: Ihre Energie wird währenddessen nicht verbraucht.\n* **Nicht aus dem Netz laden**: In der Stunde wird kein Strom für die Batterie gekauft, auch wenn der gewünschte Batteriestand ihn braucht. Du bekommst dann eine einzige Nachricht, dass der Stand nicht erreicht wird. Die Sonne lädt die Batterie weiterhin.\n* **Automatisch**: nimmt die Wahl zurück, sodass der Plan bestimmt.\n\nEine Wahl endet mit ihrer Stunde. Nur Stunden des Plans können gewählt werden. **Alle gewählten Stunden entfernen** nimmt alle auf einmal zurück. Die Aktion *choose_hours* kann bis zu 24 Stunden auf einmal wählen. Die Sturmvorbereitung geht einer Wahl vor, und eine Wahl geht den Ruhezeiten vor. What-if rechnet ohne deine Wahl.",
     "help_full_charge": "* **Empfohlene Vollladung alle**: Manche LFP-Batterien brauchen ab und zu eine Vollladung, damit das Batteriemanagementsystem kalibrieren kann. Sind mehr Tage als hier eingestellt vergangen, seit die Batterie zuletzt ihren maximalen Stand (minus 1 %) erreicht hat, lädt BattMind sie in den günstigsten Stunden vor Ende von morgen aus dem Netz in Richtung dieses Stands (vor Ende von heute, sobald sie einen Tag überfällig ist, auch wenn keine Vollladung erfasst ist und im Verlauf keine gefunden wird). Es wartet, bis die Preise bis zu dieser Frist bekannt sind, ignoriert *Min. Gewinn pro kWh*, und die Sonne lädt zuerst. Erreicht die Batterie den Stand nicht rechtzeitig, sagt der Plan das und verwirft die Ladung. Bei *Zu planende Tage* = 1 wird nur eine überfällige Vollladung geplant. 0 = aus.\n* **Letzte Vollladung**: wann die Batterie zuletzt ihren maximalen Stand (minus 1 %) erreicht hat; auch erfasst, solange die Zahl 0 ist.",
     "help_discharging": "* **Nur mit Gewinn**: Entladung in Stunden sperren, in denen die kWh-Kosten der Batterie (inkl. Verlust und Verschleiß) über dem Preis liegen.\n* **Teuerste Stunden priorisieren**: Batterie für die teuersten Stunden aufsparen, bis sie wieder geladen wird.\n* **Vor der Sonne**: Batterie vor der Sonne nutzen/verkaufen, wenn sie ohnehin voll Solarstrom wird und der Überschuss billig verkauft wird.\n* **Max. Stunden alte kWh**: älterer Strom wird auch ohne Gewinn genutzt und verkauft, wenn das mehr bringt.",
     "help_selling": "* **Gewinn maximieren**: in den teuersten Perioden verkaufen, wenn das mehr bringt als selbst nutzen.\n* **Überschüssige kWh verkaufen**: den Strom verkaufen, der nicht genutzt wird, bevor die Batterie leer oder wieder voll ist.\n* **Kaufen um zu verkaufen**: günstig aus dem Netz laden, nur um die kWh wieder zu verkaufen, wenn es sich nach Verlust und Verschleiß lohnt.\n* **Batteriestand um Mitternacht**: nur bis Mitternacht statt über den ganzen Prognosezeitraum schauen.",
@@ -1131,6 +1194,21 @@
     "help_automation_test": "BattMind steuert deine Batterie nie selbst: das macht deine eigene Automation, wenn sich BattMinds Aktion ändert. Der Test prüft, ob deine Automation wirklich das tut, was jede Aktion verlangt.\n\n* **Meine Automation testen**: einschalten, um zu starten. BattMind veröffentlicht die Aktionen nacheinander (Aus dem Netz laden, Erzwungene Entladung, Entladung erlaubt, Nur Solarladung, Solarladung blockiert, Batterie stoppen) und misst die Batterie. Ein Schritt gilt als bestanden, sobald die Batterie gezeigt hat, was sie tun soll, und wartet höchstens 5 Minuten. Schalte den Schalter aus, um zu stoppen; danach wird wieder BattMinds eigene Aktion veröffentlicht.\n* **Automationstest**: der Status des Tests: inaktiv, läuft, fertig, gestoppt oder fehlgeschlagen.\n* Die Tabelle darunter listet von Anfang an jede Aktion auf und zeigt, wie weit der Test ist (⏳ wartet, ▶️ wird jetzt getestet); jede Aktion bekommt ihr Ergebnis, sobald sie fertig ist: ✅ funktioniert, ❌ die Batterie hat nicht reagiert oder sich in die Gegenrichtung bewegt, 🔧 nicht getestet. Aktionen, die von der Sonne oder vom Hausverbrauch abhängen, lassen sich nur beweisen, wenn die Bedingungen passen (z. B. braucht die Aktion, die die Solarladung blockiert, einen Solarüberschuss); sie werden daher mit dem Grund als nicht getestet angezeigt, statt zu bestehen. *Batterie stoppen* ist der Sicherheitsstopp bei einer Batterietemperatur, die zu hoch, zu niedrig oder unbekannt ist: ohne Temperatursensor sendet BattMind sie nie, sie braucht dann keine Schritte. Sie wird zuletzt getestet: Ein Stopp lässt sich nur an einer Änderung beweisen, deshalb bringt der Test die Batterie zuerst in Bewegung, wenn sie still steht (er veröffentlicht kurz *Erzwungene Entladung* oder *Aus dem Netz laden*). Klicke auf *Testergebnis anzeigen*, um die Tabelle zu sehen; während der Test läuft, ist sie aufgeklappt.\n\n**Beachte:** Der Test lädt die Batterie einige Minuten aus dem Netz und entlädt sie ins Netz, und er ändert, was der Wechselrichter tut. Solange die Batterie wegen der Temperatur gestoppt ist, wird nichts getestet; Plan und Einstellungen werden nicht geändert. Energie, die der Test bewegt, wird wie jede andere Energie im Verlauf der Stunde gezählt.",
     "consumption_forecast": "Verbrauchsprognose",
     "history_title": "Verlauf",
+    "section_month_bill": "Erwartete Stromrechnung diesen Monat",
+    "bill_so_far": "Bisher",
+    "bill_planned": "Geplant",
+    "bill_estimated": "Geschätzt",
+    "bill_fixed": "Fester Betrag",
+    "bill_total": "Erwartet insgesamt",
+    "bill_days": "Tage",
+    "bill_range": "Wahrscheinlich zwischen",
+    "bill_wide": "Die Spanne ist größer als der Betrag selbst: Der Betrag ist nur ein grober Anhaltspunkt.",
+    "bill_average": "Durchschnittspreis pro gekaufter kWh bisher",
+    "bill_missing": "Einigen vergangenen Stunden fehlt eine Messung oder ein Preis. Sie sind wie ein üblicher Tag geschätzt und zählen nicht als 0. Fehlende Tage:",
+    "bill_too_few": "Es gibt zu wenige ganze Tage, um zu sagen, was ein Tag üblicherweise kostet. BattMind zeigt die erwartete Rechnung, sobald es genug sind. Ganze Tage:",
+    "bill_unsold": "In zu vielen Tagen fehlt in einigen Stunden der Preis des Verkauften, daher kann BattMind nicht sagen, was ein Tag üblicherweise kostet. Ganze Tage mit Preis:",
+    "bill_batteries": "Eine andere BattMind-Batterie liest denselben Haussensor. Was sie aufnimmt und abgibt, wird hier nicht gemessen, daher lässt sich die Rechnung nicht berechnen.",
+    "month_bill_explain": "Was der Strom diesen Monat **voraussichtlich** kostet (≈): die Netzrechnung der vergangenen Stunden, die Stunden des Plans und ein üblicher Tag für den Rest.\n\n- **Bisher:** die gemessenen Stunden mit den Preisen, die BattMind verwendet (Energie, Netzentgelte und Abgaben, wie du sie eingerichtet hast), abzüglich des Verkaufs. Alles hinter dem Hauszähler zählt, auch die Verbraucher, die BattMind aus dem Plan lässt. Ein Ladegerät mit eigenem Zähler zählt nicht.\n- **Geplant:** die Stunden des Plans und die üblichen Kosten der Verbraucher, die nicht im Plan sind.\n- **Geschätzt:** die Tage nach dem Plan und Stunden ohne Messung oder Preis. Sie zählen wie ein üblicher Tag der letzten 4 Wochen: die neuesten Tage wiegen am meisten, Wochenenden zählen für sich, und Tage mit Urlaubsmodus oder Mehrverbrauch sind ausgelassen. Dafür braucht es mindestens 7 ganze Tage.\n- **Wahrscheinlich zwischen:** etwa 8 von 10 Monaten sollten in diesem Bereich enden. Am Monatsanfang ist er breit.\n- **Vor der Aufzeichnung durch BattMind:** Tage ohne Aufzeichnung werden aus der Stundenstatistik von Home Assistant gebildet, soweit alle Sensoren und die Preise darin vorhanden sind. Ein aufgezeichneter Tag geht immer vor. Der Mittelwert einer Stunde verdeckt Laden und Entladen in derselben Stunde, daher ist ein solcher Tag bei Viertelstundenpreisen nah dran, aber nicht genau.\n- **Nicht enthalten:** Grundgebühr und andere feste Kosten, außer du gibst unten einen festen Betrag pro Monat ein.\n\nEs ist nur eine Information: Weder die Rechnung noch der feste Betrag ändert den Plan.",
     "section_economy": "Wirtschaftlichkeit pro Monat",
     "economy_intro": "Pro Monat aus dem Ladeverlauf:",
     "month": "Monat",
@@ -1423,7 +1501,7 @@
     "what_if_reason_save_failed": "Das Ergebnis konnte nicht gespeichert werden.",
     "what_if_reason_internal_error": "Die Simulation ist fehlgeschlagen; siehe das Home-Assistant-Protokoll.",
     "section_storm": "Sturmwarnung",
-    "help_storm": "BattMind hält den Akku für eine Sturmwarnung geladen, und zwar nach der Entität, die in den Einstellungen gewählt ist (MeteoAlarm). Es zählen nur Warnungen vor Wind, Schnee/Eis oder Gewitter ab der gewählten Stufe und nur Warnungen mit Startzeit: ohne Startzeit wird nichts geplant, und der Status zeigt das.\n\n* **Sturmwarnung**: der Status der Warnung. *Bevorstehend* oder *Aktiv* bedeutet, dass der Plan dafür einen Ladestand hält. Darunter: wann die Warnung beginnt und endet, der gehaltene Ladestand, der erwartete Hausverbrauch ohne Solar und der Puffer für eine danebenliegende Prognose (wie stark die Prognose in den letzten 30 Tagen danebenlag, mindestens 20 %). Mit *Standby-Verbrauch im Plan berücksichtigen* eingeschaltet ist der Standby-Verbrauch des Akkusystems im erwarteten Verbrauch enthalten.\n* **Stunden, die eine Sturmwarnung ohne Endzeit abdeckt**: wie lange eine Warnung gezählt wird, wenn sie eine Startzeit, aber keine Endzeit hat.\n\nDer zu haltende Ladestand sinkt Stunde für Stunde, solange der Sturm dauert, und darunter wird nichts verkauft. Das Laden wird in die günstigsten Stunden vor dem Bedarf gelegt; erreicht der Akku den Stand nicht rechtzeitig, wird er so hoch wie möglich geladen. Ohne Notstromversorgung versorgt ein voller Akku das Haus bei einem Stromausfall nicht.",
+    "help_storm": "BattMind hält den Akku für eine Sturmwarnung geladen, und zwar nach der Entität, die in den Einstellungen gewählt ist (MeteoAlarm). Es zählen nur Warnungen vor Wind, Schnee/Eis oder Gewitter ab der gewählten Stufe und nur Warnungen mit Startzeit: ohne Startzeit wird nichts geplant, und der Status zeigt das.\n\n* **Sturmwarnung**: der Status der Warnung. *Bevorstehend* oder *Aktiv* bedeutet, dass der Plan dafür einen Ladestand hält. Darunter: wann die Warnung beginnt und endet, der gehaltene Ladestand, der erwartete Hausverbrauch ohne Solar und der Puffer für eine danebenliegende Prognose (wie stark die Prognose in den letzten 30 Tagen danebenlag, mindestens 20 %). Mit *Standby-Verbrauch im Plan berücksichtigen* eingeschaltet ist der Standby-Verbrauch des Akkusystems im erwarteten Verbrauch enthalten.\n* **Stunden, die eine Sturmwarnung ohne Endzeit abdeckt**: wie lange eine Warnung gezählt wird, wenn sie eine Startzeit, aber keine Endzeit hat.\n* **Grund** und **Stärkste Böe in der Vorhersage** (nur mit einer für die Windböen gewählten Wetter-Entität): was auf den Sturm hinweist, die Warnung, die Böen oder beides, und die stärkste Böe der stündlichen Vorhersage mit ihrer Zeit. Böen ab deiner Grenze zählen als Sturm, auch ohne Warnung. Ein erkannter Sturm bleibt bestehen, bis die Böen unter 90 % der Grenze liegen. Ohne Böen in der Vorhersage zeigt der Status das; die normale Windgeschwindigkeit wird nie ersatzweise verwendet. Fällt die Vorhersage aus, gilt die letzte bis zu 24 Stunden.\n\nDer zu haltende Ladestand sinkt Stunde für Stunde, solange der Sturm dauert, und darunter wird nichts verkauft. Das Laden wird in die günstigsten Stunden vor dem Bedarf gelegt; erreicht der Akku den Stand nicht rechtzeitig, wird er so hoch wie möglich geladen. Ohne Notstromversorgung versorgt ein voller Akku das Haus bei einem Stromausfall nicht.",
     "section_holiday_mode": "Urlaubsmodus",
     "help_holiday_mode": "Schalten Sie das ein, wenn das Haus leer steht, z. B. im Urlaub. Die Stunden, in denen der Schalter an ist, zählen nicht als normaler Verbrauch: Sie werden dauerhaft aus dem gelernten Verbrauch herausgenommen, auch nach einem Neustart, damit die Prognose normaler Tage nicht durch sie sinkt. Die Korrektur der Prognose über 48 Stunden folgt dem niedrigen Verbrauch, solange der Schalter an ist, so sinkt die Prognose für den Urlaub. Ist der Schalter aus, werden die Urlaubsstunden auch aus der Korrektur herausgenommen, damit die ersten Tage zu Hause vom normal gelernten Verbrauch ausgehen. Eine Urlaubsstunde dient nicht dazu, die Treffsicherheit der Prognose zu beurteilen. Kosten, Ersparnisse und Verlauf zählen die Urlaubstage weiterhin mit. Die Zeiträume werden nur so lange gespeichert, wie der Verbrauchsverlauf ihre Tage hat.\n\nBattMind schaltet den Urlaubsmodus nie selbst aus. Ist der Verbrauch seit etwa einem Tag wieder höher oder lag er drei Tage lang nahe am normalen, zeigt BattMind nur eine Reparatur, die vorschlägt, ihn auszuschalten.",
     "section_extra_consumption": "Zusätzlicher Verbrauch",
@@ -1435,6 +1513,8 @@
     "storm_keep_percent": "Gehaltener Ladestand",
     "storm_expected_use": "Erwarteter Verbrauch",
     "storm_buffer": "Puffer",
+    "storm_cause": "Grund",
+    "storm_highest_gust": "Stärkste Böe in der Vorhersage",
     "weekday": "Wochentag",
     "forecast_weekday_intro": "Fehler pro Stunde nach Wochentag in kWh, die letzten {days} Tage (⭐ der genaueste Typ an diesem Wochentag):",
     "monday": "Montag",

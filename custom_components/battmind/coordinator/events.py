@@ -250,6 +250,7 @@ class CoordinatorEvents:
             result = await self.async_run_job("hour_end", timestamp, include_forecast=True)
             if result.error is None:
                 self.notice("history_failing", False)
+                self.start_history_backfills()  # (only until the statistics have been read)
                 return
             if attempt < 3:
                 _LOGGER.warning("Hour end job failed (%s/3): %s. Retrying in %ss", attempt, result.error, delay)
@@ -289,6 +290,7 @@ class CoordinatorEvents:
         await self.async_run_job("charge_if_needed", force, include_forecast=True)
         # a period of extra consumption whose end has passed is cleared (coordinator/extra_consumption.py)
         await self.async_expire_extra_consumption()
+        await self.async_expire_grid_choices()
 
     @callback
     def async_set_setting(self, key: str, value: Any, initial: bool = False) -> None:

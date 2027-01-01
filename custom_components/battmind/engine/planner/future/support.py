@@ -50,18 +50,20 @@ class FutureSupport:
                 session = ctx.charge_hours[ts]
                 kwh = round(session["kWh"] * factor, 2)
                 if kwh < 0.1:  # a few Wh is not worth a charge hour: all of it goes
-                    delta_cost += session["Cost"]
+                    delta_cost += session["Cost"] or 0.0  # (None: the hour has no price)
                     delta_kwh += session["kWh"]
                     self._scale_paired_charges(ts, 0.0)
                     del ctx.charge_hours[ts]
                     if plan_day is not None:
                         plan_day["charging_sessions"].pop(ts, None)
                     continue
-                delta_cost += session["Cost"] - round(session["Cost"] * factor, price_decimals(self.config))
+                if session["Cost"] is not None:
+                    cost = round(session["Cost"] * factor, price_decimals(self.config))
+                    delta_cost += session["Cost"] - cost
+                    session["Cost"] = cost
                 delta_kwh += session["kWh"] - kwh
                 self._scale_paired_charges(ts, factor)
                 session["battery_level"] = round(session["battery_level"] * factor, 2)
-                session["Cost"] = round(session["Cost"] * factor, price_decimals(self.config))
                 session["kWh"] = kwh
                 if isinstance(session.get("reason"), str) and "</details>" in session["reason"]:
                     session["reason"] = session["reason"].replace("</details>", f"<br>{ctx.r('taper_limited', kwh=f'{kwh:.2f}')}</details>", 1)
@@ -213,7 +215,9 @@ class FutureSupport:
                 steps.append((
                     ctx.percentage_to_kwh(sum(flow) - flow[0]) / ctx.efficiency,
                     grid_kwh,
-                    sum(session["Cost"] for session in sessions) / grid_kwh if grid_kwh > 0.0 else 0.0,
+                    # None: a chosen hour without a price (its kWh are then left out of the price of the energy, never free)
+                    None if any(session["Cost"] is None for session in sessions)
+                    else sum(session["Cost"] for session in sessions) / grid_kwh if grid_kwh > 0.0 else 0.0,
                     self.sell_price_in_hour(ctx, timestamp),
                 ))
             timestamp += datetime.timedelta(hours=1)

@@ -517,6 +517,9 @@ With *Control the battery with the whole period optimisation* off, the plan is b
 5. ⏰ [Battery level target](rules/charging.md#-battery-level-target), only while it is on: the cheapest hours before the time
    are changed (a sale is cancelled, the energy is held, or the grid charges) until the level is there in time.
 
+The [hours you have chosen](rules/charging.md#-choose-an-hour) to charge in are booked before the first rule, so the rules only buy
+what is still missing. No rule books a charge from the grid in a [quiet hour](rules/charging.md#-quiet-hours) or in an hour you have closed.
+
 After every rule the battery level forecast is recalculated, so the next rule builds on what the earlier
 ones planned. The order matters:
 
@@ -579,6 +582,10 @@ What each action should make the inverter do is described under [Actions](action
 - **A rule fails:** the other rules still run, and you get a notification with the error.
 - **The battery level target can't be reached in time:** the plan comes as close as it can and the overview shows the level to
   expect. It is never dropped.
+- **The battery level target is missed because of the quiet hours or an hour you have closed:** the overview says so, and you get one
+  push notification.
+- **An hour you have chosen to charge in can't charge** (the battery is full, the main fuse has no room, or the temperature stops the
+  battery, for example): nothing is charged in it, and the overview says why.
 - **A full charge can't be reached before the deadline** (for example too little charge power or too little
   time): the overview says so and drops it. Without prices up to the deadline it waits instead. With grid
   charging unsupported by the inverter the full charge is simply off. Solar charging is not blocked before
@@ -589,7 +596,8 @@ What each action should make the inverter do is described under [Actions](action
 - **The whole calculation fails:** after the second failure in a row a forced mode (charge from grid, forced
   discharge, solar charging only or solar charging blocked) is replaced with normal operation (*Discharge
   allowed*), or with *Stop battery* when the battery temperature is unsafe or unknown. Other actions are kept, and
-  so is an [automation test](actions.md#test-your-automation) that is running. Under a storm warning normal operation lets
+  so is an [automation test](actions.md#test-your-automation) that is running. Charging from the grid ends at the first failure in a
+  [quiet hour](rules/charging.md#-quiet-hours) or an hour you have closed, unless the last plan needed the hour. Under a storm warning normal operation lets
   the house use the stored energy too. After 3 failures in a row the integration is reloaded.
 - **The battery level is lost** (no number for 2 hours): the plan counts on 100 %, and nothing is sold from the
   battery.

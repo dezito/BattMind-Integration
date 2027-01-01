@@ -234,6 +234,19 @@ views:
             price_unit: '@@valuta@@'
             grid_options:
               columns: full
+          # only shown while something needs the user's attention (coordinator/problems.py). No heading and no Read more on the overview
+          - type: custom:battmind-markdown-card
+            content: |-
+              **@@section_attention@@**
+              {% for problem in state_attr('binary_sensor.battmind_problem', 'problems') or [] %}
+              - ⚠️ {{ problem.text }} ({{ as_timestamp(problem.since) | timestamp_custom('%d/%m %H:%M') }})
+              {% endfor %}
+            grid_options:
+              columns: full
+            visibility:
+              - condition: state
+                entity: binary_sensor.battmind_problem
+                state: 'on'
           - type: vertical-stack
             cards:
               - type: custom:battmind-markdown-card
@@ -450,6 +463,71 @@ views:
                 name:
                   type: entity
               - entity: time.battmind_level_target_time
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_quiet_hours@@'
+            heading_style: subtitle
+            icon: mdi:bell-sleep
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_quiet_hours@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: switch.battmind_quiet_hours
+                name:
+                  type: entity
+              - entity: time.battmind_quiet_hours_start
+                name:
+                  type: entity
+              - entity: time.battmind_quiet_hours_end
+                name:
+                  type: entity
+              - entity: switch.battmind_quiet_hours_charge_when_needed
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_chosen_hours@@'
+            heading_style: subtitle
+            icon: mdi:gesture-tap-hold
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@help_chosen_hours@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% for choice in state_attr('select.battmind_chosen_hour', 'choices') or [] %}
+              - {{ choice.text }}
+              {% else %}
+              @@chosen_hours_none@@
+              {% endfor %}
+            grid_options:
+              columns: full
+          - type: entities
+            state_color: true
+            show_header_toggle: false
+            entities:
+              - entity: select.battmind_chosen_hour
+                name:
+                  type: entity
+              - entity: select.battmind_chosen_hour_action
+                name:
+                  type: entity
+              - entity: button.battmind_apply_chosen_hour
+                name:
+                  type: entity
+              - entity: button.battmind_clear_chosen_hours
                 name:
                   type: entity
             grid_options:
@@ -730,6 +808,14 @@ views:
                 name:
                   type: entity
               - type: attribute
+                entity: sensor.battmind_storm_warning_gusts
+                attribute: cause
+                name: '@@storm_cause@@'
+              - type: attribute
+                entity: sensor.battmind_storm_warning_gusts
+                attribute: highest_gust_text
+                name: '@@storm_highest_gust@@'
+              - type: attribute
                 entity: sensor.battmind_storm_warning
                 attribute: start
                 name: '@@storm_start@@'
@@ -792,6 +878,44 @@ views:
               - entity: sensor.battmind_flexible_surplus
                 name:
                   type: entity
+            grid_options:
+              columns: full
+      # the fixed amount of the expected bill (the bill itself is on the analysis page)
+      - type: grid
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_month_bill@@'
+            heading_style: subtitle
+            icon: mdi:invoice-text-clock-outline
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@month_bill_explain@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: number.battmind_month_fixed_cost
+                name:
+                  type: entity
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% macro n(v, d=2) %}{{ ('%.' ~ d ~ 'f') | format(v) if v is number else '–' }}{% endmacro %}
+              {% set a = states.sensor.battmind_month_bill.attributes %}
+              {% set c = state_attr('sensor.battmind_month_bill', 'unit_of_measurement') or '@@valuta@@' %}
+              {% set v = states('sensor.battmind_month_bill') | float(none) %}
+              {% if v is number and a.get('low') is number -%}
+              **@@bill_total@@:** ≈ {{ n(v) }} {{ c }}
+
+              @@bill_range@@ ≈ {{ n(a.low) }} – {{ n(a.high) }} {{ c }}
+              {%- if a.high - a.low > v | abs %}
+
+              @@bill_wide@@
+              {%- endif %}
+              {%- else -%}
+              **@@bill_total@@:** –
+              {%- endif %}
             grid_options:
               columns: full
       # group: group_flexible (a full-width heading; removed with the group when no enabled flexible load uses this battery,
@@ -989,6 +1113,66 @@ views:
             heading: '@@group_results@@'
             heading_style: title
             icon: mdi:chart-box-outline
+      # the expected electricity bill of the month (engine/analysis/month_bill.py)
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:battmind-heading-card
+            heading: '@@section_month_bill@@'
+            heading_style: subtitle
+            icon: mdi:invoice-text-clock-outline
+          - type: custom:battmind-markdown-card
+            content: "<details><summary>@@read_more@@</summary>\n\n@@month_bill_explain@@\n\n</details>"
+            grid_options:
+              columns: full
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% macro n(v, d=2) %}{{ ('%.' ~ d ~ 'f') | format(v) if v is number else '–' }}{% endmacro %}
+              {% set a = states.sensor.battmind_month_bill.attributes %}
+              {% set c = state_attr('sensor.battmind_month_bill', 'unit_of_measurement') or '@@valuta@@' %}
+              {% if a.get('low') is number -%}
+              ## ≈ {{ n(states('sensor.battmind_month_bill') | float(none)) }} {{ c }}
+
+              @@bill_range@@ ≈ {{ n(a.low) }} – {{ n(a.high) }} {{ c }}
+              {%- if a.high - a.low > states('sensor.battmind_month_bill') | float(0) | abs %}
+
+              @@bill_wide@@
+              {%- endif %}
+
+              | {{ a.month_name }} | {{ c }} | @@bill_days@@ |
+              |:---|---:|---:|
+              | @@bill_so_far@@ | {{ n(a.so_far) }} | {{ a.days_known }} |
+              | @@bill_planned@@ | ≈ {{ n(a.planned) }} | {{ a.days_planned }} |
+              | @@bill_estimated@@ | ≈ {{ n(a.estimated) }} | {{ a.days_estimated }} |
+              {% if a.fixed -%}
+              | @@bill_fixed@@ | {{ n(a.fixed) }} | |
+              {% endif -%}
+              | **@@bill_total@@** | **≈ {{ n(states('sensor.battmind_month_bill') | float(none)) }}** | |
+              {% if a.average_price is number %}
+              @@bill_average@@: {{ n(a.average_price, 2 if a.average_price >= 1 else 3) }} {{ c }}/kWh
+              {% endif %}
+              {%- if a.data_missing %}
+              <ha-alert alert-type="warning">@@bill_missing@@ {{ a.days_missing }}</ha-alert>
+              {%- endif %}
+              {%- elif a.get('reason') == 'other_batteries' -%}
+              <ha-alert alert-type="info">@@bill_batteries@@</ha-alert>
+              {%- elif a.get('reason') in ('too_few_days', 'no_sell_price') -%}
+              <ha-alert alert-type="info">{% if a.reason == 'no_sell_price' %}@@bill_unsold@@{% else %}@@bill_too_few@@{% endif %} {{ a.usual_days }} / {{ a.usual_days + (a.days_without_sell_price or 0) if a.reason == 'no_sell_price' else a.usual_days_needed }}</ha-alert>
+
+              **@@bill_so_far@@:** {{ n(a.so_far) }} {{ c }} · @@bill_days@@: {{ a.days_known }}
+              {%- else -%}
+              <ha-alert alert-type="info">@@no_data@@</ha-alert>
+              {%- endif %}
+            grid_options:
+              columns: full
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: number.battmind_month_fixed_cost
+                name:
+                  type: entity
+            grid_options:
+              columns: full
       # economy per month (engine/analysis: the charging history per month)
       - type: grid
         column_span: 3

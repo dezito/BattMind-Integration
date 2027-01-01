@@ -1188,14 +1188,26 @@
       },
       "storm": {
         "title": "Ostrzeżenie przed burzą",
-        "description": "Utrzymuje baterię naładowaną na czas ostrzeżenia przed burzą. Wybierz czujnik binarny MeteoAlarm; pozostaw puste, aby wyłączyć funkcję. Liczą się tylko ostrzeżenia o wietrze, śniegu/lodzie lub burzy z piorunami na wybranym poziomie lub wyższym oraz tylko ostrzeżenia z czasem rozpoczęcia. Zapotrzebowanie to oczekiwane zużycie domu w czasie ostrzeżenia bez energii słonecznej plus zapas na wypadek błędnej prognozy (co najmniej 20 %). Bez zasilania awaryjnego pełna bateria nie zasili domu podczas przerwy w dostawie prądu.",
+        "description": "Utrzymuje baterię naładowaną na czas ostrzeżenia przed burzą. Wybierz czujnik binarny MeteoAlarm; pozostaw puste, aby wyłączyć funkcję. Liczą się tylko ostrzeżenia o wietrze, śniegu/lodzie lub burzy z piorunami na wybranym poziomie lub wyższym oraz tylko ostrzeżenia z czasem rozpoczęcia. Zapotrzebowanie to oczekiwane zużycie domu w czasie ostrzeżenia bez energii słonecznej plus zapas na wypadek błędnej prognozy (co najmniej 20 %). Albo wybierz encję pogody: wtedy silne porywy wiatru w jej prognozie godzinowej też liczą się jako wichura. Możesz używać obu; wystarczy jedno z nich. Bez zasilania awaryjnego pełna bateria nie zasili domu podczas przerwy w dostawie prądu.",
         "data": {
           "storm_warning_entity_id": "Ostrzeżenie przed burzą (MeteoAlarm)",
-          "storm_min_level": "Najniższy poziom, który się liczy"
+          "storm_min_level": "Najniższy poziom, który się liczy",
+          "storm_gust_entity_id": "Prognoza pogody z porywami wiatru"
         },
         "data_description": {
           "storm_warning_entity_id": "Czujnik binarny MeteoAlarm dla Twojego regionu. Puste = wyłączone: funkcja, jej czujnik i liczba nie są tworzone.",
-          "storm_min_level": "2 = żółty, 3 = pomarańczowy, 4 = czerwony."
+          "storm_min_level": "2 = żółty, 3 = pomarańczowy, 4 = czerwony.",
+          "storm_gust_entity_id": "Encja pogody, której prognoza godzinowa zawiera porywy wiatru. Puste = wyłączone. Limit jest na następnej stronie."
+        }
+      },
+      "storm_gusts": {
+        "title": "Wichura na podstawie prognozowanych porywów wiatru",
+        "description": "Od tej prędkości porywy w prognozie godzinowej encji {entity} liczą się jako wichura, a bateria jest na nią utrzymywana naładowana.\n\nNajsilniejszy poryw w prognozie w tej chwili: **{highest}**. Jeśli widać “–”, prognoza nie zawiera porywów wiatru i BattMind nie może na jej podstawie ostrzegać: zwykła prędkość wiatru nigdy nie jest używana zamiast nich. Wróć wtedy i wybierz inną encję pogody.",
+        "data": {
+          "storm_gust_limit": "Porywy wiatru od"
+        },
+        "data_description": {
+          "storm_gust_limit": "W jednostce encji pogody. 25 m/s to 90 km/h, 56 mph lub 49 węzłów: od tej wartości przewracają się drzewa i zagrożone są linie energetyczne. Niższy limit oznacza częstsze ładowanie baterii."
         }
       },
       "notifications": {
@@ -1212,7 +1224,7 @@
         },
         "data_description": {
           "notify_list": "Usługi notify (notify.mobile_app_...) i encje notify. Puste = brak powiadomień push.",
-          "notify_problems": "Utracono poziom baterii, plan nie jest wykonywany, brakuje czujników, są zamrożone lub niedostępne, bateria jest zatrzymana przez temperaturę albo BattMind nie może wystartować, liczyć ani zapisać historii ładowania. Wiadomość przychodzi też, gdy problem minie.",
+          "notify_problems": "Utracono poziom baterii, plan nie jest wykonywany, brakuje czujników, są zamrożone lub niedostępne, bateria jest zatrzymana przez temperaturę albo BattMind nie może wystartować, liczyć ani zapisać historii ładowania. Także gdy żądanego poziomu baterii nie da się osiągnąć z powodu cichych godzin lub wybranych przez Ciebie godzin. Wiadomość przychodzi też, gdy problem minie.",
           "notify_storm": "Ostrzeżenie o burzy nadchodzi lub trwa, oraz gdy minie.",
           "notify_learning": "Po jednym razie: prognoza zużycia, krzywe sprawności i zmierzona pojemność są gotowe.",
           "notify_summary": "Raz dziennie: co zaplanowano na jutro (ładowanie z sieci i sprzedaż). Wysyłane, gdy znane są jutrzejsze ceny.",
@@ -1377,7 +1389,8 @@
       "prefix_in_use": "Ten prefiks jest już używany przez inny wpis BattMind.",
       "production_required": "Prognoza słoneczna wymaga czujnika produkcji słonecznej.",
       "phase_sensor_required": "Wybierz czujnik fazy dla każdej fazy, gdy zabezpieczenie główne jest chronione.",
-      "fuse_below_margin": "Zabezpieczenie musi być większe niż zapas."
+      "fuse_below_margin": "Zabezpieczenie musi być większe niż zapas.",
+      "weather_no_hourly": "Ta encja pogody nie ma prognozy godzinowej. Wybierz inną lub pozostaw pole puste."
     }
   },
   "entity": {
@@ -1387,6 +1400,12 @@
       },
       "level_target": {
         "name": "Żądany poziom baterii"
+      },
+      "quiet_hours": {
+        "name": "Ciche godziny"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Ładuj mimo to w razie potrzeby"
       },
       "holiday_mode": {
         "name": "Tryb urlopowy"
@@ -1494,6 +1513,9 @@
     "number": {
       "export_stop_threshold": {
         "name": "Zatrzymaj eksport, gdy cena sprzedaży jest poniżej"
+      },
+      "month_fixed_cost": {
+        "name": "Stałe koszty prądu na miesiąc"
       },
       "price_hours_per_day": {
         "name": "Tanie i drogie godziny na dobę"
@@ -1746,11 +1768,28 @@
           "on": "Wł.",
           "off": "Wył."
         }
+      },
+      "chosen_hour": {
+        "name": "Wybrana godzina"
+      },
+      "chosen_hour_action": {
+        "name": "Wybór dla godziny",
+        "state": {
+          "charge": "Ładuj",
+          "no_charge": "Nie ładuj z sieci",
+          "automatic": "Automatycznie"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Gotowe do"
+      },
+      "quiet_hours_start": {
+        "name": "Ciche godziny od"
+      },
+      "quiet_hours_end": {
+        "name": "Ciche godziny do"
       }
     },
     "datetime": {
@@ -1790,6 +1829,12 @@
       },
       "extra_consumption_reset": {
         "name": "Resetuj dodatkowe zużycie"
+      },
+      "apply_chosen_hour": {
+        "name": "Zastosuj wybór dla godziny"
+      },
+      "clear_chosen_hours": {
+        "name": "Usuń wszystkie wybrane godziny"
       }
     },
     "sensor": {
@@ -1898,7 +1943,9 @@
           "invalid": "Koniec przed początkiem (zignorowano)",
           "later": "Zaczyna się po planie",
           "coming": "Nadchodzące",
-          "active": "Aktywne"
+          "active": "Aktywne",
+          "no_gusts": "Prognoza bez porywów wiatru",
+          "forecast_unavailable": "Prognoza pogody niedostępna"
         }
       },
       "extra_consumption": {
@@ -1914,6 +1961,9 @@
       },
       "analysis": {
         "name": "Oszczędności w tym miesiącu"
+      },
+      "month_bill": {
+        "name": "Przewidywany rachunek za prąd w tym miesiącu"
       },
       "what_if": {
         "name": "Wynik what-if"
@@ -1969,6 +2019,9 @@
       },
       "what_if_has_modules": {
         "name": "Wynik what-if zawiera porównanie modułów"
+      },
+      "problem": {
+        "name": "Wymaga uwagi"
       }
     }
   },
@@ -2074,6 +2127,21 @@
     },
     "what_if_module_invalid": {
       "message": "Pojemność modułu musi być większa od 0 i nie większa niż 1000 kWh, cena nie może być ujemna, a module_count musi wynosić od 1 do 12"
+    },
+    "choose_instance": {
+      "message": "Wybierz baterię BattMind (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "Nie udało się wybrać godzin. Podaj początek, od 1 do 24 godzin i wybór"
+    },
+    "hours_not_in_plan": {
+      "message": "Można wybrać tylko godziny planu, które się nie skończyły"
+    },
+    "hours_not_picked": {
+      "message": "Najpierw wybierz godzinę"
+    },
+    "hours_plan_failed": {
+      "message": "Wybór został zapisany, ale nie udało się obliczyć planu. Przyczyna jest w dzienniku Home Assistant"
     }
   },
   "issues": {
@@ -2151,6 +2219,10 @@
     "plan_not_followed": {
       "title": "Bateria nie podąża za planem ({prefix})",
       "description": "W ciągu ostatnich {days} dni BattMind ocenił {checked} godzin, w których bateria powinna zrobić to, czego wymaga działanie z `sensor.{prefix}_powerwall_action`. W {mismatches} z nich bateria tego nie zrobiła, a zgodnych było {percent} %. Naprawa pojawia się przy {min_checked} lub więcej ocenionych godzinach, z co najmniej {min_mismatches} niezgodnościami i zgodnością poniżej {max_percent} %.\n\nOstatnie niezgodności (godzina, działanie, naładowane / rozładowane kWh):\n{latest}\n\nNajczęstsze przyczyny:\n- automatyzacja nie wykonuje kroku dla tego działania: uruchom *Przetestuj moją automatyzację* na pulpicie BattMind i przeczytaj wynik dla każdego działania\n- inna aplikacja, inna automatyzacja albo harmonogram samego falownika też steruje baterią\n- zły znak: ładowanie mierzone jako rozładowanie albo odwrotnie (sprawdź czujnik mocy baterii)\n- ustawienie falownika, np. minimalny poziom naładowania albo maksymalna moc, zatrzymuje baterię\n\nGodziny, w których bateria nie mogła podążyć za planem, nie są liczone: bateria była na granicy, trwał test, brakowało danych albo działanie zmieniło się w ciągu godziny.\n\nTa naprawa zniknie sama, gdy bateria znowu podąża za planem: mniej niż {min_mismatches} niezgodności albo zgodność co najmniej {max_percent} %. Godziny liczone są z ostatnich {days} dni, więc może to potrwać kilka dni."
+    },
+    "storm_gusts_missing": {
+      "title": "Prognoza pogody nie zawiera porywów wiatru ({prefix})",
+      "description": "Ostrzeżenie przed burzą w BattMind ({prefix}) ma korzystać z porywów wiatru w prognozie godzinowej encji `{entity}`, ale ta encja nie podaje prognozy godzinowej z porywami wiatru. BattMind nie może na jej podstawie ostrzegać przed wichurą i nigdy nie używa zamiast tego zwykłej prędkości wiatru. Ostrzeżenie z MeteoAlarm nadal działa, jeśli je wybrano.\n\nWybierz inną encję pogody lub pozostaw pole puste w **Konfiguruj → Panele słoneczne, pogoda i ostrzeżenie przed burzą → Ostrzeżenie przed burzą**.\n\nTa naprawa zniknie sama, gdy prognoza będzie zawierać porywy wiatru lub gdy pole będzie puste."
     }
   },
   "selector": {
@@ -2186,6 +2258,13 @@
         "battery_first": "Najpierw magazyn energii",
         "urgent_cars_first": "Najpierw pilne auta, potem magazyn energii",
         "cars_first": "Najpierw auta"
+      }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Ładuj",
+        "no_charge": "Nie ładuj z sieci",
+        "automatic": "Automatycznie"
       }
     },
     "restore_backup": {
@@ -2402,6 +2481,28 @@
         "source": {
           "name": "Źródło",
           "description": "Kto pyta, np. degree_dealer.salon. Każde źródło wstrzymuje osobno."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Wybierz godziny ładowania",
+      "description": "Ładuje z sieci w godzinach planu albo pozostawia je wolne od ładowania, bez względu na cenę. Plan jest obliczany na nowo z wyborem, który kończy się wraz z godziną. Odpowiada wybranymi godzinami.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Wpis konfiguracji",
+          "description": "Bateria, dla której powstaje plan. Potrzebne tylko przy więcej niż jednej baterii."
+        },
+        "start": {
+          "name": "Początek",
+          "description": "Pierwsza godzina czasu lokalnego (minuty są pomijane). Pomiń przy wyborze Automatycznie, aby usunąć wszystkie wybory."
+        },
+        "hours": {
+          "name": "Godziny",
+          "description": "Liczba kolejnych godzin."
+        },
+        "choice": {
+          "name": "Wybór",
+          "description": "Ładuj, nie ładuj z sieci albo automatycznie (usuwa wybór)."
         }
       }
     },

@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Stormwaarschuwing",
-        "description": "Houd de accu geladen voor een stormwaarschuwing. Kies de binaire sensor van MeteoAlarm; laat die leeg om de functie uit te zetten. Alleen waarschuwingen voor wind, sneeuw/ijs of onweer op of boven het gekozen niveau tellen mee, en alleen waarschuwingen met een starttijd. De behoefte is het verwachte huisgebruik tijdens de waarschuwing zonder zon, plus een buffer voor een prognose die naast zit (minstens 20 %). Zonder noodstroomvoorziening draait een volle accu het huis bij een stroomuitval niet.",
+        "description": "Houd de accu geladen voor een stormwaarschuwing. Kies de binaire sensor van MeteoAlarm; laat die leeg om de functie uit te zetten. Alleen waarschuwingen voor wind, sneeuw/ijs of onweer op of boven het gekozen niveau tellen mee, en alleen waarschuwingen met een starttijd. De behoefte is het verwachte huisgebruik tijdens de waarschuwing zonder zon, plus een buffer voor een prognose die naast zit (minstens 20 %). Of kies een weer-entiteit: dan tellen ook zware windstoten in de uurverwachting daarvan als storm. Je kunt beide gebruiken; één ervan is genoeg. Zonder noodstroomvoorziening draait een volle accu het huis bij een stroomuitval niet.",
         "data": {
           "storm_warning_entity_id": "Stormwaarschuwing (MeteoAlarm)",
-          "storm_min_level": "Laagste niveau dat telt"
+          "storm_min_level": "Laagste niveau dat telt",
+          "storm_gust_entity_id": "Weersverwachting met windstoten"
         },
         "data_description": {
           "storm_warning_entity_id": "De binaire sensor van MeteoAlarm voor jouw regio. Leeg = uit: de functie, zijn sensor en zijn getal worden niet aangemaakt.",
-          "storm_min_level": "2 = geel, 3 = oranje, 4 = rood."
+          "storm_min_level": "2 = geel, 3 = oranje, 4 = rood.",
+          "storm_gust_entity_id": "Een weer-entiteit waarvan de uurverwachting windstoten heeft. Leeg = uit. De grens staat op de volgende pagina."
+        }
+      },
+      "storm_gusts": {
+        "title": "Storm op basis van verwachte windstoten",
+        "description": "Vanaf deze snelheid tellen windstoten in de uurverwachting van {entity} als storm en wordt de accu daarvoor geladen gehouden.\n\nZwaarste windstoot in de verwachting op dit moment: **{highest}**. Staat er “–”, dan heeft de verwachting geen windstoten en kan BattMind er niet mee waarschuwen: de gewone windsnelheid wordt nooit in plaats daarvan gebruikt. Ga dan terug en kies een andere weer-entiteit.",
+        "data": {
+          "storm_gust_limit": "Windstoten vanaf"
+        },
+        "data_description": {
+          "storm_gust_limit": "In de eenheid van de weer-entiteit. 25 m/s is 90 km/u, 56 mph of 49 knopen: vanaf daar vallen bomen om en lopen stroomkabels gevaar. Een lagere grens laadt de accu vaker."
         }
       },
       "notifications": {
@@ -1261,7 +1273,7 @@
         },
         "data_description": {
           "notify_list": "Notify-diensten (notify.mobile_app_...) en notify-entiteiten. Leeg = geen pushmeldingen.",
-          "notify_problems": "De accustand gaat verloren, het plan wordt niet gevolgd, sensoren ontbreken, staan vast of zijn onbeschikbaar, de accu wordt gestopt door zijn temperatuur, of BattMind kan niet starten, berekenen of de laadgeschiedenis opslaan. Ook een bericht wanneer het voorbij is.",
+          "notify_problems": "De accustand gaat verloren, het plan wordt niet gevolgd, sensoren ontbreken, staan vast of zijn onbeschikbaar, de accu wordt gestopt door zijn temperatuur, of BattMind kan niet starten, berekenen of de laadgeschiedenis opslaan. Ook wanneer het gewenste accuniveau niet haalbaar is door de stille uren of de uren die je hebt gekozen. Ook een bericht wanneer het voorbij is.",
           "notify_storm": "Er komt een stormwaarschuwing of er loopt er een, en wanneer die voorbij is.",
           "notify_learning": "Eén keer per stuk: de verbruiksvoorspelling, de rendementscurves en de gemeten capaciteit zijn klaar.",
           "notify_summary": "Eens per dag: wat voor morgen is gepland (netladen en verkoop). Wordt verstuurd wanneer de prijzen van morgen bekend zijn.",
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "Geen van de gekozen prijsaanbieders geeft een prijsprognose, dus de planning kan alleen de prijzen van vandaag en morgen gebruiken. Kies ook een andere prijsaanbieder.",
       "production_required": "Een zonneprognose heeft een sensor voor zonneproductie nodig.",
       "phase_sensor_required": "Kies voor elke fase een fase-sensor zolang de hoofdzekering beschermd wordt.",
-      "fuse_below_margin": "De zekering moet groter zijn dan de marge."
+      "fuse_below_margin": "De zekering moet groter zijn dan de marge.",
+      "weather_no_hourly": "Deze weer-entiteit heeft geen uurverwachting. Kies een andere of laat het veld leeg."
     },
     "abort": {
       "backup_exported": "De back-up is opgeslagen als **{file}**.",
@@ -1413,6 +1426,13 @@
         "battery_first": "Thuisbatterij eerst",
         "urgent_cars_first": "Dringende auto’s eerst, daarna de thuisbatterij",
         "cars_first": "Auto’s eerst"
+      }
+    },
+    "hour_choice": {
+      "options": {
+        "charge": "Laden",
+        "no_charge": "Niet laden van het net",
+        "automatic": "Automatisch"
       }
     },
     "import_source": {
@@ -1501,6 +1521,28 @@
         "source": {
           "name": "Bron",
           "description": "Wie vraagt, bijvoorbeeld degree_dealer.woonkamer. Elke bron houdt apart vast."
+        }
+      }
+    },
+    "choose_hours": {
+      "name": "Uren kiezen om te laden",
+      "description": "Laadt van het net in uren van het plan of houdt ze daarvan vrij, wat de prijs ook is. Het plan wordt opnieuw berekend met de keuze, die met het uur eindigt. Antwoordt met de gekozen uren.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuratie-item",
+          "description": "De accu waarvoor wordt gepland. Alleen nodig met meer dan één accu."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Het eerste uur in lokale tijd (minuten worden genegeerd). Laat het weg bij Automatisch om alle keuzes te verwijderen."
+        },
+        "hours": {
+          "name": "Uren",
+          "description": "Het aantal uren achter elkaar."
+        },
+        "choice": {
+          "name": "Keuze",
+          "description": "Laden, niet laden van het net, of automatisch (haalt de keuze weg)."
         }
       }
     },
@@ -1811,6 +1853,12 @@
       "level_target": {
         "name": "Gewenst accuniveau"
       },
+      "quiet_hours": {
+        "name": "Stille uren"
+      },
+      "quiet_hours_charge_when_needed": {
+        "name": "Toch laden als het nodig is"
+      },
       "holiday_mode": {
         "name": "Vakantiemodus"
       },
@@ -1917,6 +1965,9 @@
     "number": {
       "export_stop_threshold": {
         "name": "Export stoppen als de verkoopprijs lager is dan"
+      },
+      "month_fixed_cost": {
+        "name": "Vaste elektriciteitskosten per maand"
       },
       "price_hours_per_day": {
         "name": "Goedkope en dure uren per dag"
@@ -2169,11 +2220,28 @@
           "on": "Aan",
           "off": "Uit"
         }
+      },
+      "chosen_hour": {
+        "name": "Gekozen uur"
+      },
+      "chosen_hour_action": {
+        "name": "Keuze voor het uur",
+        "state": {
+          "charge": "Laden",
+          "no_charge": "Niet laden van het net",
+          "automatic": "Automatisch"
+        }
       }
     },
     "time": {
       "level_target_time": {
         "name": "Klaar om"
+      },
+      "quiet_hours_start": {
+        "name": "Stille uren van"
+      },
+      "quiet_hours_end": {
+        "name": "Stille uren tot"
       }
     },
     "datetime": {
@@ -2213,6 +2281,12 @@
       },
       "extra_consumption_reset": {
         "name": "Extra verbruik terugzetten"
+      },
+      "apply_chosen_hour": {
+        "name": "Keuze voor het uur gebruiken"
+      },
+      "clear_chosen_hours": {
+        "name": "Alle gekozen uren verwijderen"
       }
     },
     "sensor": {
@@ -2321,7 +2395,9 @@
           "invalid": "Einde vóór begin (genegeerd)",
           "later": "Begint na het plan",
           "coming": "Komend",
-          "active": "Actief"
+          "active": "Actief",
+          "no_gusts": "Verwachting zonder windstoten",
+          "forecast_unavailable": "Weersverwachting onbeschikbaar"
         }
       },
       "extra_consumption": {
@@ -2337,6 +2413,9 @@
       },
       "analysis": {
         "name": "Besparing deze maand"
+      },
+      "month_bill": {
+        "name": "Verwachte elektriciteitsrekening deze maand"
       },
       "what_if": {
         "name": "Wat-als-resultaat"
@@ -2392,6 +2471,9 @@
       },
       "what_if_has_modules": {
         "name": "Wat-als-resultaat heeft een modulevergelijking"
+      },
+      "problem": {
+        "name": "Vraagt aandacht"
       }
     }
   },
@@ -2497,6 +2579,21 @@
     },
     "what_if_module_invalid": {
       "message": "De capaciteit van een module moet groter zijn dan 0 en hoogstens 1000 kWh, de prijs moet niet-negatief zijn, en module_count moet van 1 tot 12 zijn"
+    },
+    "choose_instance": {
+      "message": "Kies de accu van BattMind (config_entry_id)"
+    },
+    "hours_not_valid": {
+      "message": "De uren konden niet worden gekozen. Geef een start, 1 tot 24 uren en een keuze op"
+    },
+    "hours_not_in_plan": {
+      "message": "Alleen uren van het plan die niet voorbij zijn, kunnen worden gekozen"
+    },
+    "hours_not_picked": {
+      "message": "Kies eerst een uur"
+    },
+    "hours_plan_failed": {
+      "message": "De keuze is opgeslagen, maar het plan kon niet worden berekend. Het logboek van Home Assistant zegt waarom"
     }
   },
   "issues": {
@@ -2574,6 +2671,10 @@
     "plan_not_followed": {
       "title": "De accu volgt het plan niet ({prefix})",
       "description": "In de afgelopen {days} dagen beoordeelde BattMind {checked} uren waarin de accu moet doen wat de actie van `sensor.{prefix}_powerwall_action` zegt. In {mismatches} daarvan deed de accu dat niet, en {percent} % kwam overeen. Deze melding komt bij {min_checked} of meer beoordeelde uren met minstens {min_mismatches} afwijkingen en een overeenkomst onder {max_percent} %.\n\nLaatste afwijkingen (uur, actie, geladen / ontladen kWh):\n{latest}\n\nVeelvoorkomende oorzaken:\n- de automatisering voert de stap voor die actie niet uit: voer *Mijn automatisering testen* uit op het BattMind-dashboard en lees het resultaat per actie\n- een andere app, een andere automatisering of het eigen schema van de omvormer bestuurt de accu ook\n- een verkeerd teken: laden wordt als ontladen gemeten, of andersom (controleer de sensor voor het vermogen van de accu)\n- een instelling van de omvormer, zoals zijn minimale laadniveau of maximumvermogen, stopt de accu\n\nUren waarin de accu niet kon volgen, tellen niet mee: de accu zat op een grens, de test liep, gegevens ontbraken, of de actie veranderde tijdens het uur.\n\nDeze melding verdwijnt vanzelf wanneer de accu het plan weer volgt: minder dan {min_mismatches} uren wijken af, of minstens {max_percent} % komt overeen. De uren worden over de afgelopen {days} dagen geteld, dus dit kan meerdere dagen duren."
+    },
+    "storm_gusts_missing": {
+      "title": "De weersverwachting heeft geen windstoten ({prefix})",
+      "description": "De stormwaarschuwing van BattMind ({prefix}) moet de windstoten in de uurverwachting van `{entity}` volgen, maar die entiteit geeft geen uurverwachting met windstoten. BattMind kan er niet mee voor een storm waarschuwen en gebruikt nooit de gewone windsnelheid in plaats daarvan. Een waarschuwing van MeteoAlarm werkt nog steeds als je er een hebt gekozen.\n\nKies een andere weer-entiteit, of laat het veld leeg, onder **Configureren → Zonnepanelen, weer en stormwaarschuwing → Stormwaarschuwing**.\n\nDeze reparatie verdwijnt vanzelf als de verwachting windstoten heeft of als het veld leeg is."
     }
   }
 }

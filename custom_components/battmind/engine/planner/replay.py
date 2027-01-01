@@ -110,6 +110,11 @@ class ReplayInputs:
         # switch, and the replay's price list would make every day of the past a target.)
         return None
 
+    def grid_hours_status(self) -> None:
+        # The quiet hours and the hours the user has chosen are off in the replay: a scenario compares batteries and rules, and a
+        # choice for one hour says nothing about another week. (The settings copy the switch.)
+        return None
+
     def reserve_setup(self, ctx) -> None:
         """The replay keeps the user's reserve: its empty databases would make the buffer the minimum, whatever the live ones measured."""
         self.reserve_state = None
@@ -137,6 +142,9 @@ class ReplayInputs:
         """Never in the replay: it counts the standby on its own (the what-if's standby power), and its engine has no measurement
         of its own (switch standby_drain_in_plan is not a what-if setting)."""
         return {"enabled": False, "kwh": 0.0, "reason": "off"}
+
+    def grid_costs_of_plans(self, hours, start_level, cfg, plans, ctx=None) -> None:
+        """The replay has no month to pay for."""
 
     def shadow_optimize(self, hours, start_level, cfg, end_value):
         if self.enabled("optimizer_control"):

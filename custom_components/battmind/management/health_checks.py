@@ -14,6 +14,8 @@ no service and switches nothing. Its repairs are:
 - blueprint_automation_lost: the automation made from the BattMind blueprint was switched on, and is now off or deleted
 - plan_not_followed: the battery did not do what the published action asked (engine/analysis/plan_check.py)
 - holiday_forgotten: the holiday mode is still on, but the use of the house looks as if somebody is home (engine/holiday.py)
+- storm_gusts_missing: the weather entity chosen for the storm warning gives no hourly forecast with wind gusts (utils/storm_gusts.py),
+  so it can not warn. Judged by the engine (attribute gusts_missing of the storm warning sensor)
 - consumption_frozen: the house consumption sensor has shown the same value for FROZEN_AFTER or longer (only that sensor:
   the plan uses it, and a frozen value is not an error the other sensors show). Nothing is deleted or replaced during the
   CONSUMPTION_GRACE after a start.
@@ -66,6 +68,7 @@ from .dependency_checks import (
     ISSUE_POWER_WITHOUT_UNIT,
     ISSUE_PRICE_UNIT,
     ISSUE_SELL_NEAR_BUY,
+    ISSUE_STORM_GUSTS,
     NOTHING,
     RECHECK_DELAY,
     _lines,
@@ -284,12 +287,14 @@ class HealthWatcher:
         price_units: Callable[[], tuple[list[tuple[str, str]], bool] | None] | None = None,
         sell_near_buy: Callable[[], tuple[int, int] | None] | None = None,
         notifier: Any = None,
+        gusts_missing: Callable[[], bool | None] | None = None,
     ) -> None:
         """config: the BattMind configuration (build_config); entities: the configured entities of the entry;
         covered: the sensors the Strømligning and Solcast repairs already judge (called at each check); text: the
         translation of a key from texts/<language>.json (coordinator.t), for the words in the repair texts; price_units:
         the price entities in a unit the prices are not read in, as (problems, all judged) (CombinedPriceProvider
-        .price_unit_problems); None when there is no price provider yet, so nothing is judged."""
+        .price_unit_problems); None when there is no price provider yet, so nothing is judged; gusts_missing: whether the weather
+        entity of the storm warning has given no gusts for too long (None: can't be judged now)."""
         self.hass = hass
         self.entry = entry
         self.prefix = prefix
@@ -298,6 +303,8 @@ class HealthWatcher:
         self._text = text
         self._price_units = price_units
         self._sell_near_buy = sell_near_buy
+        self._gusts_missing = gusts_missing
+        self._gust_entity: str = config["home"]["entity_ids"].get("storm_gust_entity_id") or ""
         # the push notifications (management/notifier.py): None without (the repairs are the same)
         self._notifier = notifier
         self.configured = set(entities)
@@ -364,6 +371,8 @@ class HealthWatcher:
         self._rerun = False
         self._started = False
         self._stopped = False
+        # every check has run once since the start (coordinator/problems.py: a repair that is not there says nothing before that)
+        self.checked = False
 
     async def async_load(self) -> None:
         """Read the store (in the executor, by Store): what a restart can't learn again. A store that can't be read is
@@ -498,6 +507,7 @@ class HealthWatcher:
             ("plan_not_followed", self._check_plan),
             ("holiday_forgotten", self._check_holiday),
             ("consumption_frozen", self._check_consumption_frozen),
+            ("storm_gusts_missing", self._check_storm_gusts),
             ("sensors_unavailable", self._check_unavailable),
         )
         for name, check in checks:
@@ -507,6 +517,7 @@ class HealthWatcher:
                 await check()
             except Exception:  # noqa: BLE001 - logged with the name of the check; the next check still runs
                 _LOGGER.exception("BattMind health check %s failed (%s)", name, self.prefix)
+        self.checked = True
 
     # ------------------------------------------------------------------ #
     # The repairs
@@ -530,13 +541,19 @@ class HealthWatcher:
                 missing.append(entity_id)
         self._set_issue(ISSUE_ENTITIES_MISSING, bool(disabled or missing), {"disabled": _lines(disabled), "missing": _lines(missing)})
 
-    async def _check_unavailable(self) -> None:
-        """sensors_unavailable (a push notification, no repair): the house consumption or the battery power sensor has been unavailable
-        for UNAVAILABLE_AFTER. Only those two: the plan can not be made without them (the hindsight score treats them as essential
-        too). The prices have their own checks, a solar sensor is unavailable every night for many inverters, and the battery level
-        has battery_level_lost. A sensor that is not there at all is entities_missing, not this."""
-        if self._notifier is None:
+    async def _check_storm_gusts(self) -> None:
+        """storm_gusts_missing: the storm warning is to follow the wind gusts of a weather forecast that has none. It goes when the
+        forecast has a gust or the option is cleared; while the forecast can't be read nothing is judged."""
+        if not self._gust_entity:
+            self._delete(ISSUE_STORM_GUSTS)
             return
+        missing = self._gusts_missing() if self._gusts_missing is not None else None
+        if missing is not None:
+            self._set_issue(ISSUE_STORM_GUSTS, missing, {"entity": self._gust_entity})
+
+    def unavailable_sensors(self) -> tuple[list[str], bool]:
+        """(the essential sensors that have been unavailable or unknown for UNAVAILABLE_AFTER, whether another one can't be judged now).
+        Also asked by the problem sensor (coordinator/problems.py)."""
         now = dt_util.utcnow()
         waiting: list[str] = []
         unsure = False
@@ -544,12 +561,24 @@ class HealthWatcher:
             state = self.hass.states.get(entity_id)
             if state is None:
                 continue  # (not there at all: entities_missing)
-            if state.state == "unavailable" and now - state.last_changed >= UNAVAILABLE_AFTER:
+            if state.state not in ("unavailable", "unknown"):
+                continue
+            if now - state.last_changed >= UNAVAILABLE_AFTER:
                 waiting.append(entity_id)
-            elif state.state in ("unavailable", "unknown"):
-                # unavailable for less than that (also after a restart: last_changed starts again then), or unknown: nothing can be
-                # said, so a push that was sent is not called over
+            else:
+                # for less than that (also after a restart: last_changed starts again then): nothing can be said, so a push that was
+                # sent is not called over
                 unsure = True
+        return waiting, unsure
+
+    async def _check_unavailable(self) -> None:
+        """sensors_unavailable (a push notification, no repair): the house consumption or the battery power sensor has been unavailable
+        or unknown for UNAVAILABLE_AFTER. Only those two: the plan can not be made without them (the hindsight score treats them as essential
+        too). The prices have their own checks, a solar sensor is unavailable every night for many inverters, and the battery level
+        has battery_level_lost. A sensor that is not there at all is entities_missing, not this."""
+        if self._notifier is None:
+            return
+        waiting, unsure = self.unavailable_sensors()
         if waiting:
             self._notifier.report("sensors_unavailable", True, entities=_lines(waiting))
         else:

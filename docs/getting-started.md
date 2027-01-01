@@ -374,8 +374,8 @@ integration works:
 ### Storm warning (optional)
 
 Under **Configure → Solar panels, weather and storm warning**. Choose MeteoAlarm's binary sensor to keep the
-battery charged for a storm warning, or leave it empty (default) and the function, its sensor and its number are not
-made. See [Storm warning](rules/storm.md).
+battery charged for a storm warning, and/or a weather entity whose hourly forecast has wind gusts. Leave both empty
+(default) and the function, its sensor and its number are not made. See [Storm warning](rules/storm.md).
 
 ### Push notifications (optional)
 
@@ -393,9 +393,10 @@ A message is sent when something **changes**, never on a timer:
 | | Sensors missing | the repair *entities missing* is raised (the battery level sensor is left out: *battery level lost* says it) |
 | | House consumption frozen | the repair *consumption frozen* is raised |
 | | Sensors unavailable | the house consumption or the battery power sensor has been unavailable for more than 30 minutes (checked hourly; the prices, the solar sensors and the battery level, which has its own message, are not part of it) |
+| | The battery level target can't be reached | the [quiet hours](rules/charging.md#-quiet-hours) or an hour you have closed keep the battery from the level (once) |
 | | The battery is stopped | the battery temperature is out of range, or unavailable, for 15 minutes |
 | | Could not start / the plan cannot be calculated / the charging history fails | BattMind stops while starting, the plan fails three times in a row, or the history of an hour cannot be saved after three tries |
-| Storm warning | Storm warning | a storm warning is coming or going on (once) |
+| Storm warning | Storm warning | a storm warning, or strong wind gusts in the forecast, is coming or going on (once); the message says which |
 | Learning finished | Consumption, efficiency, capacity | once each: the consumption forecast has enough history, the efficiency curves are measured, the usable capacity is measured |
 | Daily summary | Plan for tomorrow | once a day, at the end of the first hour from the one you choose in which tomorrow's prices are all known: grid charging (kWh and hours), sale, the battery level now |
 

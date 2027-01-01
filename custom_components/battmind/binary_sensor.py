@@ -1,11 +1,11 @@
-"""BattMind binary sensors: the cheapest and dearest hours of the day, the export stop at negative sell prices, and which parts the
+"""BattMind binary sensors: what needs the user's attention, the cheapest and dearest hours of the day, the export stop at negative sell prices, and which parts the
 last what-if result has."""
 from __future__ import annotations
 
 import datetime
 from typing import Any
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -13,9 +13,10 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoredExtraData, RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, EXPORT_STOP_KEY, FLEXIBLE_RUN_NOW_KEY, MANUFACTURER, PRICE_HOURS_KEYS, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
+from .const import DOMAIN, EXPORT_STOP_KEY, FLEXIBLE_RUN_NOW_KEY, MANUFACTURER, PRICE_HOURS_KEYS, PROBLEM_KEY, SIGNAL_SITE_VALUES, SITE_ISLANDED_KEY, SITE_TITLE, WHAT_IF_FLAGS
 from .coordinator import BattMindCoordinator
 from .coordinator.flexible import BattMindFlexibleLoad
 from .utils.flexible import STATUS_PAUSED
@@ -35,10 +36,46 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         return
     coordinator: BattMindCoordinator = entry.runtime_data
     async_add_entities([
+        BattMindProblem(coordinator),
         *(BattMindPriceHours(coordinator, key) for key in PRICE_HOURS_KEYS),
         BattMindExportStop(coordinator),
         *(BattMindWhatIfFlag(coordinator, key, part) for key, part in WHAT_IF_FLAGS.items()),
     ])
+
+
+class BattMindProblem(BattMindUpdatingEntity, BinarySensorEntity, RestoreEntity):
+    """On while something needs the user's attention (coordinator/problems.py), with the list in the attributes. Unknown until the
+    checks have run after a start. The list is kept over a restart, so a problem that goes on keeps its time."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
+    def __init__(self, coordinator: BattMindCoordinator) -> None:
+        super().__init__(coordinator, "binary_sensor", PROBLEM_KEY)
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+): nothing set up in
+        async_added_to_hass is keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_extra_data()) is not None:
+            self.coordinator.problems.restore(last.as_dict(), dt_util.utcnow().timestamp())
+
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData:
+        return RestoredExtraData(self.coordinator.problems.as_dict(dt_util.utcnow().timestamp()))
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.problems.state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self.coordinator.problem_attributes
 
 
 class BattMindSiteIslanded(BinarySensorEntity):

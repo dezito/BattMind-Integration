@@ -63,6 +63,10 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # the battery has at least level_target_percent at level_target_time every day (engine/level_target.py). Off by default: it forces
     # the plan and normally makes it dearer. Not a what-if setting: the simulator has the target off
     "level_target": {"default": False},
+    # no charging from the grid from quiet_hours_start to quiet_hours_end (engine/grid_hours.py); the second lets a battery level target
+    # have the quiet hours it can't do without. Not what-if settings: the simulator has no quiet hours
+    "quiet_hours": {"default": False},
+    "quiet_hours_charge_when_needed": {"default": True},
 }
 
 # the most cheap or dear hours a day (number price_hours_per_day): 11 of each never meet in the 23 hours of the shortest day
@@ -173,7 +177,18 @@ NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
         "unit": "{valuta_kwh}",
         "default": 0.0,
     },
+    # what the electricity costs a month besides the kWh (a subscription), added to the expected bill of the month
+    # (engine/analysis/month_bill.py). The user's own amount in the price currency: never scaled with price_scale
+    "month_fixed_cost": {
+        "min": 0.0,
+        "max": 100000.0,
+        "step": 0.01,
+        "mode": "box",
+        "unit": "{valuta}",
+        "default": 0.0,
+    },
 }
+MONTH_FIXED_COST_KEY = "month_fixed_cost"
 
 FORECAST_TYPE_OPTIONS = ["Average", "EMA (Exponential Moving Average)", "Trend"]
 SELECT_SETTINGS: dict[str, dict[str, Any]] = {
@@ -194,6 +209,9 @@ TEXT_SETTINGS: dict[str, dict[str, Any]] = {
 TIME_SETTINGS: dict[str, dict[str, Any]] = {
     # when the battery has level_target_percent (switch level_target)
     "level_target_time": {"default": "07:00"},
+    # the quiet hours (switch quiet_hours): no grid charging from the first to the second (utils/grid_hours.py)
+    "quiet_hours_start": {"default": "17:00"},
+    "quiet_hours_end": {"default": "21:00"},
 }
 
 # Settings the what-if simulator can change for its scenario (the rest is planning only:
@@ -409,8 +427,8 @@ WHAT_IF_FLAGS = {
 # the state of the what_if_status sensor
 WHAT_IF_STATUSES = ("idle", "running", "stopping", "stopped", "failed")
 
-# Storm warning (option storm_warning_entity_id): the status sensor and the number only exist while the option is set, so they
-# are not in SENSOR_KEYS and NUMBER_SETTINGS (every entity of those is always made)
+# Storm warning (options storm_warning_entity_id and storm_gust_entity_id): the status sensor only exists while one of them is set and
+# the number (a warning without an end) while the first one is, so they are not in SENSOR_KEYS and NUMBER_SETTINGS (every entity of those is always made)
 STORM_SENSOR_KEY = "storm_warning"
 STORM_NUMBER_KEY = "storm_cover_hours"
 # hours a warning without an end time covers, counted from its start (engine/storm.py STORM_DEFAULT_HOURS)
@@ -435,6 +453,8 @@ STORM_STATUSES = (
     "later",
     "coming",
     "active",
+    "no_gusts",
+    "forecast_unavailable",
 )
 
 # Extra consumption for a period (engine/extra_consumption.py): the house will use more than its forecast, e.g. a sauna or guests.
@@ -479,15 +499,19 @@ SENSOR_KEYS = (
     "analysis",
     # when the battery last reached its max. level (full charge), stored in the analysis database
     "last_full_charge",
+    # what the electricity is expected to cost this month (engine/analysis/month_bill.py)
+    "month_bill",
 )
+MONTH_BILL_SENSOR_KEY = "month_bill"
 
-# The values for the user's other consumers (engine/live_values.py). They are not part of the plan: their settings are left out of
+# The values for the user's other consumers (engine/live_values.py), and the fixed amount of the month's bill. They are not part of the plan: their settings are left out of
 # plan_inputs_hash, and the entities enforce how long a value counts themselves (a job that fails never leaves an old value)
 LIVE_SETTINGS = (
     "price_hours_per_day",
     "surplus_battery_first",
     "export_stop_enabled",
     "export_stop_threshold",
+    MONTH_FIXED_COST_KEY,
 )
 # binary sensors: on in the x cheapest / dearest hours of the day, from real prices only
 PRICE_HOURS_KEYS = ("cheap_now", "expensive_now")
@@ -495,3 +519,5 @@ PRICE_HOURS_KEYS = ("cheap_now", "expensive_now")
 LIVE_SENSOR_KEYS = ("price_now", "flexible_surplus")
 # binary sensor: on while the export should be stopped (the real sell price is below the threshold), engine/export_stop.py
 EXPORT_STOP_KEY = "export_stop"
+# the binary sensor with everything that needs the user's attention (management/problems.py)
+PROBLEM_KEY = "problem"

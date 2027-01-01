@@ -93,6 +93,9 @@
     "level_target": {
       "description": "Charged or held for the battery level target"
     },
+    "chosen_hour": {
+      "description": "An hour you have chosen"
+    },
     "storm_warning": {
       "description": "Charged or held for a storm warning"
     }
@@ -128,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: sensors unavailable",
-        "problem": "These sensors have been unavailable for more than 30 minutes:\n{entities}",
+        "problem": "These sensors have given no number for more than 30 minutes:\n{entities}",
         "resolved": "The sensors are available again."
       },
       "temperature_stop": {
@@ -154,7 +157,14 @@
       "storm": {
         "title": "BattMind: storm warning",
         "problem": "Storm warning (level {level}) from {start} to {end}. The battery is kept at {keep} % or more for it.",
+        "problem_gusts": "Wind gusts of up to {gust} are forecast from {start} to {end} (your limit is {limit}). The battery is kept at {keep} % or more for it.",
+        "problem_both": "Storm warning (level {level}) and forecast wind gusts of up to {gust} from {start} to {end}. The battery is kept at {keep} % or more for it.",
         "resolved": "The storm warning is over."
+      },
+      "level_target_closed": {
+        "title": "BattMind: the battery level target",
+        "problem": "{level} % can't be reached by {time}, because of the hours without charging from the grid (quiet hours or your own choice). At most about {expected} % is possible.",
+        "resolved": "The hours without charging from the grid no longer keep the battery from the level target."
       },
       "learning_consumption": {
         "title": "BattMind has learned your consumption",
@@ -172,6 +182,30 @@
         "title": "BattMind: plan for {day}",
         "summary": "Grid charging {grid} kWh ({hours}), sale {sale} kWh. The battery is at {level} % now. The plan changes with the prices and the forecast."
       }
+    },
+    "storm": {
+      "cause_warning": "storm warning, level {level}",
+      "cause_gusts": "forecast wind gusts of up to {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind could not start. See the log.",
+      "plan_failed": "The plan can't be calculated. After two failures in a row BattMind ends a forced charge or sale, but not a test you are running.",
+      "battery_level_lost": "The battery level gives no number, so the plan does not know what is in the battery.",
+      "battery_stopped": "The battery is stopped because of its temperature.",
+      "sensors_unavailable": "The house consumption or the battery power sensor has given no number for more than 30 minutes.",
+      "sensors_missing": "A sensor BattMind uses is disabled or missing. See Settings → Repairs.",
+      "consumption_frozen": "The house consumption sensor has shown the same value for hours. See Settings → Repairs.",
+      "sensor_units": "A sensor has a unit or a scale that BattMind reads wrong. See Settings → Repairs.",
+      "prices_missing": "No prices from any source. The plan guesses from earlier prices.",
+      "sell_prices_missing": "No sell prices from any source. What a sale is worth is guessed from earlier prices.",
+      "price_sensors": "A price sensor is disabled, missing or without published prices. See Settings → Repairs.",
+      "solar_sensors": "A solar forecast sensor is disabled, missing or without hours. See Settings → Repairs.",
+      "fuse_no_measurement": "The main fuse can't be measured, so BattMind does not charge from the grid.",
+      "plan_not_followed": "The battery does not follow the plan. See Settings → Repairs.",
+      "automation_off": "The automation that controls the battery is off or deleted. See Settings → Repairs.",
+      "export_stop_failed": "Power is still exported although the export should be stopped. See Settings → Repairs.",
+      "history_failed": "The charging history can't be saved.",
+      "wind_gusts_missing": "The weather forecast has no wind gusts, so the storm warning can't use it. See Settings → Repairs."
     },
     "common": {
       "valuta": "£",
@@ -314,6 +348,7 @@
         "solar_saves": "The solar panels save",
         "together_saves": "Solar panels and battery save together",
         "solar_note": "Without solar and battery, all of the house's use is bought (without cars and other ignored consumers). The plan counts only the solar surplus: hours where the sun does not cover the whole house count as without sun, so the saving of the solar panels is a minimum. Together = the saving of the solar panels + the profit of the plan (after wear): this is not the same calculation as on the Analysis page, which uses the measured hours that have passed. ≈ in front of a figure: hours without an expected use are set to the average of the others.",
+        "without_price": "in front of a figure: {kwh} kWh is bought in hours without a known price and counted at the average price of the plan, so the amount is an estimate.",
         "paid": "Paid for electricity",
         "to_house": "For the house",
         "to_battery": "For the battery",
@@ -389,6 +424,25 @@
       "cost_met": "The plan reaches the level by itself, so it costs nothing extra.",
       "cost_unknown": "What it costs extra can't be calculated right now.",
       "waiting": "{time} has no real electricity price yet, so the target is not planned for that day until the price is known."
+    },
+    "grid_hours": {
+      "quiet": "Quiet hours {hours}: nothing is charged from the grid",
+      "quiet_none": "Quiet hours are on, but the two times are the same or missing, so there are none.",
+      "used_storm": "Hours without charging that are used for the storm warning: {hours}",
+      "used_target": "Quiet hours that are used to reach the battery level target: {hours}",
+      "missed": "The battery level target at {time} will not be reached because of the hours without charging from the grid.",
+      "result_charges": "charges {kwh} kWh from the grid",
+      "result_battery_full": "nothing is charged: the battery is full",
+      "result_sun": "nothing is charged from the grid: the sun fills the battery",
+      "result_not_supported": "not possible: your battery can't charge from the grid",
+      "result_no_charge": "nothing is charged from the grid",
+      "result_storm": "{kwh} kWh is charged anyway for the storm warning",
+      "result_waiting": "waits for its hour in the plan",
+      "result_main_fuse": "nothing is charged right now: the main fuse has no room for it",
+      "result_temperature": "nothing is charged right now: the battery's temperature is too low, too high or not known",
+      "price_unknown": "(the price is not known)",
+      "choice_charge": "Charge",
+      "choice_no_charge": "Do not charge from the grid"
     },
     "extra_consumption": {
       "none": "No extra consumption is set.",
@@ -738,6 +792,8 @@
         "storm": "Storm warning",
         "level_target": "Battery level target",
         "level_target_hold": "Held for the battery level target",
+        "chosen_hour": "Chosen hour",
+        "chosen_hour_hold": "Chosen hour: the battery is full",
         "storm_hold": "Kept for the storm warning"
       },
       "stopped_by": {
@@ -823,6 +879,7 @@
       "no_charging_history": "**No charging history**",
       "full_charge_due": "Days since the last full charge",
       "level_target_keep": "The battery has to be at **{level}%** or more by {time}",
+      "chosen_hour": "You have chosen to charge from the grid in this hour",
       "storm_keep": "Keeps at least **{level}%** for the storm from {time}: expected use {kwh} kWh plus a {buffer}% buffer",
       "taper_limited": "Limited to {kwh} kWh: the battery charges more slowly when it is nearly full",
       "discharge_taper_limited": "Limited to {kwh} kWh: the battery discharges more slowly when it is nearly empty",
@@ -924,6 +981,7 @@
     "forecast": "Forecast",
     "debug_info": "Debug info",
     "section_problem": "Problem or error?",
+    "section_attention": "Needs your attention",
     "section_what_if": "What-if simulator",
     "what_if_baseline_note": "Current is an estimate: the simulation assumes the current configuration was used throughout the period. Focus especially on the difference between current and scenario; that difference is also an estimate.",
     "what_if_dashboard_help": "Compare what the battery would have saved, with different sizes and settings, using your own history. Results are historical estimates, not a guarantee for the future: the simulation knows the actual consumption and solar production in advance, so real results are usually somewhat lower. Annual gain and payback need a 365-day period; missing hours are estimated from the same or the nearest month. Module prices do not include installation.",
@@ -1084,6 +1142,9 @@
     "section_charging": "Charging: cheapest hours",
     "section_charging_other": "Charging: other rules",
     "section_level_target": "Charging: battery level target",
+    "section_quiet_hours": "Charging: quiet hours",
+    "section_chosen_hours": "Charging: choose an hour",
+    "chosen_hours_none": "No hours are chosen",
     "section_full_charge": "Charging: full charge",
     "section_discharging": "Discharging",
     "section_selling": "Selling",
@@ -1097,6 +1158,8 @@
     "help_charging_other": "* **Most expensive hours**: charge for the most expensive hours the battery doesn't cover.\n* **Needed before max level**: charge the little that is missing before the sun fills the battery.\n* **Negative prices**: fill the battery when charging pays even if the energy is never used.",
     "warning_level_target": "BattMind finds the cheapest plan by itself. This setting forces the plan and normally makes it more expensive. Only use it if you need energy in the battery at a certain time.",
     "help_level_target": "BattMind finds the cheapest plan by itself. A target forces the plan and normally makes it more expensive. The plan overview shows what it costs extra.\n\n* **Battery level target**: while it is on, the battery is at the chosen level or higher at the chosen time every day. After that the battery is used freely again. While it is off, it changes nothing.\n* **Target level**: the level in percent. If it is above the battery's maximum level, the maximum is used. If it is not above the minimum level, or is below the reserve for the house, it changes nothing.\n* **Ready by**: the time the level has to be reached by.\n\nThe level is reached as cheaply as possible: with the sun first when it is enough, otherwise in the cheapest hours before the time. The battery may still be used or sell earlier in the day when that pays and the level is still reached. If the level can't be reached, the plan comes as close as it can and the overview shows what to expect. A day is only included once the time has a real electricity price. What-if calculates without the target.",
+    "help_quiet_hours": "In the quiet hours nothing is charged from the grid. The plan uses the other hours, and a charge that is running stops when the quiet hours begin.\n\n* **Quiet hours from** and **to**: the quiet hours can go past midnight. The plan works in whole hours, so an hour the times only touch is quiet in full. The same time in both means no quiet hours. 17:00 to 21:00 is only a starting point, typically the expensive hours of the evening: set the hours you want yourself.\n* **Charge anyway when needed** (on by default): when the battery level target would not be reached, as few quiet hours as possible are used, the cheapest first. When it is off, the quiet hours are kept, and you are told once that the level will not be reached.\n\nThe sun still charges the battery, and the battery is still used in the house and sells as usual. Storm preparation and an hour you have chosen to charge in come before the quiet hours. A recommended full charge uses the other hours. What-if calculates without quiet hours.",
+    "help_chosen_hours": "Choose an hour of the plan and what is to happen in it, and press **Use the choice for the hour**. The plan is worked out again around the choice.\n\n* **Charge**: the battery charges from the grid at its usual power whatever the price. The main fuse, the battery's maximum level and the stop at too low or high a temperature still apply. If the battery is full, nothing is charged, and the plan says so. The battery is then held in the hour: its energy is not used meanwhile.\n* **Do not charge from the grid**: nothing is bought for the battery in the hour, also when the battery level target needs it. You are then told once that the level will not be reached. The sun still charges the battery.\n* **Automatic**: takes the choice away, so the plan decides.\n\nA choice ends with its hour. Only hours of the plan can be chosen. **Remove all chosen hours** takes them all away at once. The action *choose_hours* can choose up to 24 hours in one go. Storm preparation comes before a choice, and a choice comes before the quiet hours. What-if calculates without your choices.",
     "help_full_charge": "* **Recommended full charge every**: some LFP batteries need a full charge now and then so the battery management system can calibrate. When more days than this have passed since the battery last reached its maximum level (minus 1 %), BattMind charges it from the grid up towards that level in the cheapest hours before the end of tomorrow (before the end of today once it is a day overdue, also when no full charge is recorded and none is found in the history). It waits until the prices up to that deadline are known, ignores *Min. profit per kWh* and lets the sun charge first. If the battery cannot get there in time, the plan says so and drops the charge. With *Days to plan* of 1 only an overdue full charge is planned. 0 = off.\n* **Last full charge**: when the battery last reached its maximum level (minus 1 %); recorded also while the number is 0.",
     "help_discharging": "* **Profit only**: block discharging in hours where the battery's kWh cost (incl. loss and wear) is higher than the price.\n* **Prioritise expensive hours**: save the battery for the most expensive hours until it is charged again.\n* **Before the sun**: use/sell the battery before the sun when it gets full of solar anyway and the surplus is sold cheaply.\n* **Max. hours old kWh**: energy older than this is used even without profit, and sold when that pays more.",
     "help_selling": "* **Maximise profit**: sell in the most expensive periods when that pays more than using the energy yourself.\n* **Sell excess kWh**: sell the energy that isn't used before the battery is empty or full again.\n* **Buy to sell**: charge cheaply from the grid only to sell the kWh again when it pays after loss and wear.\n* **Use midnight battery level**: only look until midnight instead of the whole forecast period.",
@@ -1131,6 +1194,21 @@
     "help_automation_test": "BattMind never controls your battery: your own automation does, when BattMind's action changes. This test checks that the automation really does what each action should.\n\n* **Test my automation**: turn it on to start. BattMind publishes the actions one after the other (Charge from grid, Forced discharge, Discharge allowed, Solar charging only, Solar charging blocked, Stop battery) and measures the battery. A step passes as soon as the battery has shown what it should do, and waits at most 5 minutes. Turn the switch off to stop; BattMind's own action is then published again.\n* **Automation test**: the status of the test: idle, running, done, stopped or failed.\n* The table below lists every action from the start and shows how far the test is (⏳ waiting, ▶️ testing now); each action gets its result when it is done: ✅ worked, ❌ the battery did not react or moved the other way, 🔧 not tested. Actions that depend on the sun or the house load can only be proven when the conditions are right (e.g. the action that blocks solar charging needs a solar surplus), so they are shown as not tested, with the reason, instead of passing. *Stop battery* is the safety stop for a battery temperature that is too high, too low or unknown: without a temperature sensor BattMind never sends it, so it needs no steps. It is tested last: a stop can only be proven by a change, so when the battery stands still the test first makes it move (it publishes *Forced discharge*, or *Charge from grid*, for a short time). Click *Show the test result* to see the table; it is open while the test runs.\n\n**Be aware:** the test charges the battery from the grid and discharges it to the grid for a few minutes, and it changes what the inverter does. Nothing is tested while the battery is stopped for temperature, and the plan and the settings are not changed. Energy the test moves is counted like any other energy in the history of the hour.",
     "consumption_forecast": "Consumption forecast",
     "history_title": "History",
+    "section_month_bill": "Expected electricity bill this month",
+    "bill_so_far": "So far",
+    "bill_planned": "Planned",
+    "bill_estimated": "Estimated",
+    "bill_fixed": "Fixed amount",
+    "bill_total": "Expected total",
+    "bill_days": "Days",
+    "bill_range": "Most likely between",
+    "bill_wide": "The range is wider than the amount itself: the amount is only a rough guide.",
+    "bill_average": "Average price per bought kWh so far",
+    "bill_missing": "Some hours that are over have no measurement or no price. They are estimated like a usual day, not counted as 0. Days missing:",
+    "bill_too_few": "There are too few whole days to tell what a day usually costs. BattMind shows the expected bill when it has enough of them. Whole days:",
+    "bill_unsold": "The price of what was sold is missing in some hours of too many days, so BattMind can't tell what a day usually costs. Whole days with a price:",
+    "bill_batteries": "Another BattMind battery reads the same house sensor. What it takes and gives is not measured here, so the bill can't be calculated.",
+    "month_bill_explain": "What the electricity is **expected** to cost this month (≈): the grid bill of the hours that are over, the hours of the plan, and a usual day for the rest.\n\n- **So far:** the measured hours with the prices BattMind uses (energy, tariffs and taxes, as you have set them up), less what you sold. Everything behind the house meter counts, also the consumers BattMind leaves out of its plan. A charger on its own meter does not count.\n- **Planned:** the hours of the plan, and the usual cost of the consumers that are not in the plan.\n- **Estimated:** the days after the plan, and hours without a measurement or a price. They count as a usual day of the last 4 weeks: the newest days weigh the most, weekends count on their own, and days with holiday mode or extra consumption are left out. It takes at least 7 whole days.\n- **Most likely between:** about 8 of 10 months should end in this range. It is wide at the start of the month.\n- **Before BattMind recorded:** days without a recording are made from Home Assistant's hourly statistics, where every sensor and the prices have them. A recorded day always goes first. The mean of an hour hides charging and discharging in the same hour, so with prices per quarter such a day is close, not exact.\n- **Not included:** a subscription and other fixed costs, unless you enter a fixed amount per month below.\n\nIt is only information: neither the bill nor the fixed amount changes the plan.",
     "section_economy": "Economy per month",
     "economy_intro": "Per month from the charging history:",
     "month": "Month",
@@ -1423,7 +1501,7 @@
     "what_if_reason_save_failed": "The result could not be saved.",
     "what_if_reason_internal_error": "The simulation failed; see the Home Assistant log.",
     "section_storm": "Storm warning",
-    "help_storm": "BattMind keeps the battery charged for a storm warning from the entity chosen in the settings (MeteoAlarm). Only warnings of wind, snow/ice or thunderstorms at or above the chosen level count, and only warnings that have a start time: without one nothing is planned and the status says so.\n\n* **Storm warning**: the status of the warning. *Coming* or *Active* means the plan keeps a battery level for it. Below it: when the warning starts and ends, the level the battery is kept at, the expected house use with no solar and the buffer added for a forecast that is off (what the forecast missed by over the last 30 days, at least 20 %). With *Count standby use in the plan* on, the battery system's standby use is part of the expected use.\n* **Hours a storm warning without an end time covers**: how long a warning is counted when it has a start time but no end time.\n\nThe level to keep falls hour by hour as the storm goes on, and nothing is sold under it. Charging is placed in the cheapest hours before the level is needed; if the battery cannot get there in time it is charged as high as it can. Without a backup power supply a full battery does not run the house in a power cut.",
+    "help_storm": "BattMind keeps the battery charged for a storm warning from the entity chosen in the settings (MeteoAlarm). Only warnings of wind, snow/ice or thunderstorms at or above the chosen level count, and only warnings that have a start time: without one nothing is planned and the status says so.\n\n* **Storm warning**: the status of the warning. *Coming* or *Active* means the plan keeps a battery level for it. Below it: when the warning starts and ends, the level the battery is kept at, the expected house use with no solar and the buffer added for a forecast that is off (what the forecast missed by over the last 30 days, at least 20 %). With *Count standby use in the plan* on, the battery system's standby use is part of the expected use.\n* **Hours a storm warning without an end time covers**: how long a warning is counted when it has a start time but no end time.\n* **Reason** and **Strongest gust in the forecast** (only with a weather entity chosen for the wind gusts): what says that there is a storm, the warning, the gusts or both, and the strongest gust in the hourly forecast with its time. Gusts from your limit count as a storm, also without a warning. A storm that has been found stays until the gusts are below 90 % of the limit. Without gusts in the forecast the status says so; the plain wind speed is never used instead. If the forecast is lost, the last one counts for up to 24 hours.\n\nThe level to keep falls hour by hour as the storm goes on, and nothing is sold under it. Charging is placed in the cheapest hours before the level is needed; if the battery cannot get there in time it is charged as high as it can. Without a backup power supply a full battery does not run the house in a power cut.",
     "section_holiday_mode": "Holiday mode",
     "help_holiday_mode": "Turn this on while the house is empty, e.g. on holiday. The hours while it is on are not normal use: they are left out of the learned consumption for good, also after a restart, so the forecast of normal days is not lowered by them. The 48 hour correction of the forecast follows the low use while the switch is on, so the forecast of the holiday comes down. When the switch is off, the holiday hours are left out of the correction too, so the first days at home start from the normal learned use. A holiday hour is not used to judge how well the forecast hits. Costs, savings and the history still include the holiday days. The periods are kept only as long as the consumption history keeps their days.\n\nBattMind never turns the holiday mode off by itself. When the use has been up again for about a day, or has stayed near normal for three days, BattMind only shows a repair that suggests turning it off.",
     "section_extra_consumption": "Extra consumption",
@@ -1435,6 +1513,8 @@
     "storm_keep_percent": "Level kept",
     "storm_expected_use": "Expected use",
     "storm_buffer": "Buffer",
+    "storm_cause": "Reason",
+    "storm_highest_gust": "Strongest gust in the forecast",
     "weekday": "Weekday",
     "forecast_weekday_intro": "Error per hour by weekday in kWh, the last {days} days (⭐ the most accurate type on that weekday):",
     "monday": "Monday",

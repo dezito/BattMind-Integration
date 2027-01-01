@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.json import load_json
 
 from ..const import CONF_ENTITY_PREFIX, DOMAIN, OPTIONS_VERSION, default_options, is_battery_entry, strip_removed_options, upgrade_options
+from ..engine.analysis.helpers import BILL_BACKFILL_KEY
 from ..engine.holiday import DB_KEY, SWITCH_KEY, clean_periods, merge_periods, open_watch, store_periods
 from ..utils.codec import decode, encode
 from .storage import DB_NAMES, BattMindStorage
@@ -78,8 +79,8 @@ def _collect_settings(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         if key in NOT_RESTORED_SETTINGS:
             continue
         # the what-if inputs only feed a simulation, they are not settings of the planner; a period of extra consumption is
-        # for one day or a few, never a setting to restore
-        if key.split(".", 1)[1].startswith(("what_if_", "extra_consumption_")):
+        # for one day or a few, never a setting to restore, and the selects chosen_hour are what the button works on
+        if key.split(".", 1)[1].startswith(("what_if_", "extra_consumption_", "chosen_hour")):
             continue
         state = hass.states.get(reg_entry.entity_id)
         if state is None or state.state in ("unknown", "unavailable"):
@@ -236,6 +237,10 @@ async def async_restore_databases(storage: BattMindStorage, backup: dict[str, An
         if name in DB_NAMES and raw is not None:
             if name == "analysis":
                 raw = await _async_with_holiday_periods(storage, raw, backup.get("created"))
+                if isinstance(raw, dict) and BILL_BACKFILL_KEY in raw:
+                    # the bills of the days since the backup are made from the statistics (start_history_backfills()). Never the year
+                    # ("backfilled"): its days would be read again, with 0 for a sensor that has no statistics any more
+                    raw = {key: value for key, value in raw.items() if key != BILL_BACKFILL_KEY}
             await storage.async_save(name, raw)
             restored.append(name)
     return sorted(restored)

@@ -58,13 +58,14 @@ from ..export_stop import DB_KEY as EXPORT_STOP_KEY, clean_export_stop
 from ..history.imported import DB_KEY as IMPORTED_HISTORY_KEY, clean_imported_history
 from ...utils.standby import clean_standby
 from ...utils.power import unique_entity_ids, unit_factor_to_w
+from .month_bill import AnalysisMonthBill
 from .plan_check import PlanCheck
 from .publishing import AnalysisPublishing
 from ...utils.solar_correction import clean_solar_correction
 from ...utils.solar_forecast import forecast_solar_keys_by_start
 from .reasons import AnalysisReasons
 from .recording import AnalysisRecording
-from .helpers import ANALYSIS_DAYS, ANALYSIS_BACKFILL_VERSION, DAY_SUMS, FLOWS_SCORE_TOLERANCE_KWH, FLOWS_VERSION, FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_CORRECTION_MAX, _num, _is_num, _r, auto_forecast_choice, forecast_errors, summarize_day
+from .helpers import ANALYSIS_DAYS, ANALYSIS_BACKFILL_VERSION, BILL_BACKFILL_KEY, DAY_SUMS, FLOWS_SCORE_TOLERANCE_KWH, FLOWS_VERSION, FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, PRICE_FORECAST_DAYS, PRICE_CORRECTION_DAYS, PRICE_CORRECTION_MIN_DAYS, PRICE_CORRECTION_MAX, _num, _is_num, _r, auto_forecast_choice, forecast_errors, summarize_day
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,7 +102,7 @@ def clean_forecast_backtest(known: Any) -> dict | None:
         return None
     return known
 
-class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck):
+class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, AnalysisMonthBill, PlanCheck):
     """The analysis database and sensor.<prefix>_analysis."""
 
     def load_analysis_db(self, database) -> None:
@@ -290,7 +291,10 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
                         known["flows"] = FLOWS_VERSION
                         corrected += 1
             elif date not in days or days[date].get("statistics"):
+                bill = days.get(date, {}).get("bill")
                 days[date] = {**summarize_day(self._analysis_valued([rows[key] for key in sorted(rows)]), previous_soc, minimum), "final": True, "statistics": True}
+                if bill is not None:
+                    days[date]["bill"] = bill  # (month_bill_backfill(): with the sell prices, which are not read here)
             elif days[date].get("flows") != FLOWS_VERSION:
                 if self._analysis_correct_flows(date, days[date], rows, flow_hours & solar_hours & ignored_hours, previous_soc, minimum, tz):
                     corrected += 1
@@ -352,6 +356,8 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, PlanCheck
         if any(abs(_num(fresh[key]) - _num(day.get(key))) > FLOWS_SCORE_TOLERANCE_KWH for key in ("charged", "discharged")):
             for key in DAY_SUMS:
                 day[key] = fresh[key]
+            if day.pop("bill", None) is not None:
+                self.analysis_db.pop(BILL_BACKFILL_KEY, None)  # made again from the statistics (month_bill_backfill())
             day.pop("money", None)  # the money was made from the hours as recorded, which the new sums no longer match
             if day.pop("self_use", None) is not None:
                 day["no_self_use"] = "history"
