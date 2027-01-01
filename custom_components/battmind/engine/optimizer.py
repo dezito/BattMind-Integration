@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import datetime
 import math
+from collections.abc import Container
 from dataclasses import dataclass, field, replace
 
 from ..const import PRICE_TIE_MARGIN
 from ..utils.efficiency import EfficiencyCurve, efficiency_at_power
 from ..utils.discharge_taper import discharge_energy_kwh
 from ..utils.grid_hours import FOR_STORM, FOR_TARGET
+from ..utils.month_bill import SALE_NOISE_KWH
 from ..utils.taper import charge_energy_kwh, level_before_charge
 from .storm import STORM_RULE, STORM_SHORTFALL_PENALTY
 
@@ -1864,6 +1866,25 @@ def breakdown(
         "end": hours[-1].timestamp if hours else None,
         **({"kwh_without_price": round(unpriced, 2)} if unpriced >= 0.005 else {}),  # the bills are then an estimate
     }
+
+
+def grid_costs(
+    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, actions: list[str], limits: list[float | None] | None = None,
+    no_sell_price: Container = (),
+) -> dict:
+    """{hour timestamp: what the plan pays the grid in the hour less what it sells for}: the paid and earned of breakdown() hour by
+    hour, without wear and without the value of the energy left. The hour going on counts as a whole hour at the pace of the part that
+    is left; None when less than a quarter of it is left, for an hour without a price, and for one that sells in no_sell_price (the
+    timestamps without a sell price: a sale there is not worth 0)."""
+    level, costs = start_level, {}
+    for index, (hour, action) in enumerate(zip(hours, actions)):
+        details: dict = {}
+        level, _, _, _ = _step_in_plan(hour, level, action, cfg, limits[index] if limits else None, details)
+        bought = hour.consumption - details["house"] + details["grid"] + (details.get("standby_grid", 0.0) if cfg.standby_drain > 0.0 else 0.0)
+        sold = hour.solar - details["solar_in"] - details.get("standby_sun", 0.0) + details["sold"]
+        known = hour.priced and hour.fraction >= 0.25 and not (hour.timestamp in no_sell_price and sold / hour.fraction > SALE_NOISE_KWH)
+        costs[hour.timestamp] = (bought * hour.buy - sold * hour.sell) / hour.fraction if known else None
+    return costs
 
 
 def without_solar_and_battery(hours: list[OptimizerHour], gross_kwh: dict) -> dict | None:

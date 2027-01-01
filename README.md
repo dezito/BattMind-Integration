@@ -62,7 +62,7 @@ The full list is in [Features](docs/features.md).
 - **[Charging rules](docs/rules/charging.md):** cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell, a periodic full charge and an optional battery level at a fixed time, with quiet hours and single hours you choose yourself
 - **[Discharging rules](docs/rules/discharging.md):** profit only, prioritise by energy cost, before the sun and max. age of kWh
 - **[Selling rules](docs/rules/selling.md):** maximise profit, sell excess kWh, minimum profit and excluded hours
-- **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning
+- **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning, or for strong wind gusts in the weather forecast
 - **[Extra consumption for a period](docs/how-it-works.md#extra-consumption-for-a-period):** tell BattMind that the house will use e.g. 5 kW or 50 % more today or between two times; it charges for it only where that pays off, shows per hour what the plan does and what a plan for the normal consumption would have cost
 - **[Solar](docs/rules/solar.md) (optional):** surplus charging, optimised solar charging and a solar forecast from one of these, and/or own history:
   - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
@@ -96,6 +96,8 @@ The full list is in [Features](docs/features.md).
     - [Nord Pool](https://github.com/custom-components/nordpool)
   - **With all of them:** the sell fee and the *Refund*, forecast prices corrected with their measured bias, and a [price database](docs/how-it-works.md#prices) as fail-safe.
     What each one needs for a sell price is under [Prices](docs/getting-started.md#prices)
+- **[Expected electricity bill](docs/dashboard-analysis.md#expected-electricity-bill-this-month):** what the month is expected to cost, from the hours so far, the plan and your usual days
+- **[One sensor for everything that needs attention](docs/faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention):** a failed plan, a lost sensor, missing prices or a repair, with the reason and since when
 - **[Analysis](docs/dashboard-analysis.md#analysis)** and a **[what-if simulator](docs/what-if-simulator.md)**
 - **[Ready-made dashboard](docs/dashboard-analysis.md)**, several instances, twelve languages (Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian)
 - **[Roadmap](docs/roadmap.md):** what may come, e.g. an electric car as a battery (V2H and V2G), and what has to be in place first

@@ -2,7 +2,9 @@
 (utils/grid_limit.py): when a due load may start, what a load just started keeps free, and who gives way in an overload."""
 from __future__ import annotations
 
+import dataclasses
 import datetime
+import random
 
 import pytest
 
@@ -218,6 +220,322 @@ def test_a_load_that_leaves_right_after_its_start_does_not_eat_the_others_reserv
     assert fuse.reserve(_supply((9.0, 0.0, 0.0)))[0] == pytest.approx(6.0)
     fuse.step([gone, second], _supply((5.0, 0.0, 0.0)), 30.0)  # gone from the meter
     assert fuse.reserve(_supply((10.0, 0.0, 0.0)))[0] == pytest.approx(1.0)  # b's own 5 A
+
+
+def _late_pump(starts: float) -> tuple[FuseRules, Demand, Demand]:
+    """A heat pump (7 A) that has taken nothing for a quarter of an hour, and a washing machine (4 A, may not be paused) started at
+    `starts`, not on the meter yet either."""
+    fuse, quiet = FuseRules(), _supply((5.0, 0.0, 0.0))
+    pump, wash = _load("pump", amps=7.0), _load("wash", amps=4.0, pausable=False)
+    fuse.step([pump, _load("wash", due=False)], quiet, 0.0)
+    for now in sorted({starts, float(rules.RESERVE_SECONDS), 1000.0}):
+        fuse.step([pump, wash if now >= starts else _load("wash", due=False)], quiet, now)
+    assert _status(fuse, "wash") == ("running", None) and fuse.reserve(quiet)[0] == pytest.approx(5.0)  # no room for the pump any more
+    return fuse, pump, wash
+
+
+@pytest.mark.parametrize("starts", [800.0, 1000.0])  # before and after the pump's time ran out
+def test_a_load_that_draws_late_is_not_taken_for_one_started_after_it(starts: float) -> None:
+    fuse, pump, wash = _late_pump(starts)
+    late = _supply((12.0, 0.0, 0.0))
+    for now in (1100.0, 1140.0, 1500.0):
+        fuse.step([pump, wash], late, now)
+        assert fuse.reserve(late)[0] == pytest.approx(5.0), now
+    both = _supply((16.0, 0.0, 0.0))
+    for now in (1600.0, 1600.0 + rules.SHOWN_SECONDS):
+        fuse.step([pump, wash], both, now)
+    assert fuse.reserve(both)[0] == 0.0
+    # both were seen: the next load only has to be seen itself
+    pool = _load("pool", amps=5.0)
+    fuse.step([pump, wash, pool], _supply((9.0, 0.0, 0.0)), 1700.0)  # (the two take less for a while)
+    for now in (1710.0, 1710.0 + rules.SHOWN_SECONDS):
+        fuse.step([pump, wash, pool], _supply((14.0, 0.0, 0.0)), now)
+    assert fuse.reserve(_supply((14.0, 0.0, 0.0)))[0] == 0.0
+
+
+def test_a_load_that_drew_late_and_is_off_again_leaves_the_others_reserve_alone() -> None:
+    fuse, _pump, wash = _late_pump(800.0)
+    pump = _load("pump", amps=7.0, due=False)
+    fuse.step([_load("pump", amps=7.0), wash], _supply((12.0, 0.0, 0.0)), 1100.0)
+    fuse.step([pump, wash], _supply((12.0, 0.0, 0.0)), 1110.0)  # off, still on the meter
+    assert fuse.reserve(_supply((12.0, 0.0, 0.0)))[0] == pytest.approx(5.0)
+    fuse.step([pump, wash], _supply((5.0, 0.0, 0.0)), 1120.0)
+    assert fuse.reserve(_supply((5.0, 0.0, 0.0)))[0] == pytest.approx(5.0)
+    for now in (1200.0, 1200.0 + rules.SHOWN_SECONDS):  # its own 4 A are enough now
+        fuse.step([pump, wash], _supply((9.0, 0.0, 0.0)), now)
+    assert fuse.reserve(_supply((9.0, 0.0, 0.0)))[0] == 0.0
+
+
+def test_a_late_load_on_another_phase_is_not_forgotten_when_the_others_are_shown() -> None:
+    fuse, quiet = FuseRules(), _supply((5.0, 5.0, 5.0))
+    pump, pool, wash = _load("pump", phases=(1,), amps=7.0), _load("pool", amps=5.0), _load("wash", phases=(1,), amps=4.0, pausable=False)
+    fuse.step([pump], quiet, 0.0)
+    fuse.step([pump, pool], quiet, 1000.0)
+    shown = _supply((10.0, 5.0, 5.0))
+    for now in (1010.0, 1010.0 + rules.SHOWN_SECONDS):
+        fuse.step([pump, pool], shown, now)
+    assert fuse.reserve(shown) == [0.0, 0.0, 0.0]
+    fuse.step([pump, pool, wash], shown, 1100.0)
+    late = _supply((10.0, 12.0, 5.0))
+    for now in (1110.0, 1110.0 + rules.SHOWN_SECONDS):
+        fuse.step([pump, pool, wash], late, now)
+    assert fuse.reserve(late)[1] == pytest.approx(5.0)
+
+
+def test_a_load_that_never_draws_keeps_no_other_room_for_longer_than_a_quarter_of_an_hour() -> None:
+    """A warm water heater: the pool after it is counted twice at most as long as if it was not on the meter."""
+    fuse, quiet, more = FuseRules(), _supply((5.0, 0.0, 0.0)), _supply((10.0, 0.0, 0.0))
+    warm, pool = _load("heater", amps=7.0), _load("pool", amps=5.0)
+    fuse.step([warm], quiet, 0.0)
+    fuse.step([warm, pool], quiet, 1000.0)
+    fuse.step([warm, pool], more, 1000.0 + rules.RESERVE_SECONDS - 1.0)
+    assert fuse.reserve(more)[0] == pytest.approx(6.0)
+    fuse.step([warm, pool], more, 1000.0 + rules.RESERVE_SECONDS)
+    assert fuse.reserve(more)[0] == 0.0
+
+
+@pytest.mark.parametrize(("begins", "before"), [(5.0, 12.0), (12.0, 5.0)])  # something else on L1 came on, or went off, before the pool
+def test_what_a_phase_showed_before_a_load_started_on_it_is_not_that_load(begins: float, before: float) -> None:
+    """The pump on L2 is still waited for, so the group is older than the pool on L1."""
+    fuse, pump, pool = FuseRules(), _load("pump", phases=(1,), amps=5.0), _load("pool", amps=5.0)
+    fuse.step([pump], _supply((begins, 5.0, 0.0)), 0.0)
+    fuse.step([pump, pool], _supply((before, 5.0, 0.0)), 100.0)
+    assert _status(fuse) == ("running", None)
+    now_on = _supply((12.0, 5.0, 0.0))
+    assert fuse.reserve(now_on)[0] == pytest.approx(6.0)
+
+
+def test_a_large_load_on_the_meter_does_not_stand_for_a_small_one_too() -> None:
+    fuse, loads = FuseRules(), [_load("pool", amps=10.0), _load("fan", amps=2.0, spare=1.0)]
+    fuse.step(loads, _supply((5.0, 0.0, 0.0)), 0.0)
+    fuse.step(loads, _supply((5.0, 0.0, 0.0)), 20.0)
+    assert _status(fuse) == _status(fuse, "fan") == ("running", None)
+    only_pool = _supply((15.0, 0.0, 0.0))  # 10 of the 12 A
+    for now in (30.0, 30.0 + rules.SHOWN_SECONDS, 100.0):
+        fuse.step(loads, only_pool, now)
+        assert fuse.reserve(only_pool)[0] == pytest.approx(5.0)
+    for now in (110.0, 110.0 + rules.SHOWN_SECONDS):
+        fuse.step(loads, _supply((16.7, 0.0, 0.0)), now)
+    assert fuse.reserve(_supply((16.7, 0.0, 0.0)))[0] == 0.0
+
+
+def _follow(fuse: FuseRules, loads: list[Demand], supply: Supply, begin: float, end: float) -> None:
+    """The same supply every ten seconds from begin to end, both included."""
+    now = begin
+    while now < end:
+        fuse.step(loads, supply, now)
+        now += 10.0
+    fuse.step(loads, supply, end)
+
+
+def _steady_pump(draws: float) -> tuple[FuseRules, Demand]:
+    """A heat pump of 7 A that has taken `draws` steadily for more than a quarter of an hour; the house 5 A."""
+    fuse, pump = FuseRules(), _load("pump", amps=7.0)
+    fuse.step([pump], _supply((5.0, 0.0, 0.0)), 0.0)
+    _follow(fuse, [pump], _supply((5.0 + draws, 0.0, 0.0)), 10.0, 1000.0)
+    assert fuse.reserve(_supply((5.0 + draws, 0.0, 0.0)))[0] == 0.0
+    return fuse, pump
+
+
+@pytest.mark.parametrize("draws", [7.0, 5.0, 3.0])
+def test_a_load_that_draws_less_than_its_power_does_not_hold_the_room_of_a_later_one(draws: float) -> None:
+    """The base of the washing machine has the pump's current in it, so only what the pump never took is asked for beside its own."""
+    fuse, pump = _steady_pump(draws)
+    wash = _load("wash", amps=9.0, pausable=False)
+    fuse.step([pump, wash], _supply((5.0 + draws, 0.0, 0.0)), 1000.0)
+    both = _supply((14.0 + draws, 0.0, 0.0))
+    _follow(fuse, [pump, wash], both, 1010.0, 1010.0 + rules.SHOWN_SECONDS)
+    assert fuse.reserve(both)[0] == 0.0
+
+
+def test_a_load_started_before_the_pump_was_seen_long_enough_is_shown_with_it() -> None:
+    fuse, pump, wash = FuseRules(), _load("pump", amps=7.0), _load("wash", amps=9.0, pausable=False)
+    fuse.step([pump], _supply((2.0, 0.0, 0.0)), 0.0)
+    fuse.step([pump, wash], _supply((7.0, 0.0, 0.0)), 25.0)  # it takes 5 A, for less than SHOWN_SECONDS
+    assert _status(fuse, "wash") == ("running", None)
+    both = _supply((16.0, 0.0, 0.0))
+    _follow(fuse, [pump, wash], both, 40.0, 40.0 + rules.SHOWN_SECONDS)
+    assert fuse.reserve(both)[0] == 0.0
+
+
+def test_beside_a_load_that_never_draws_the_room_of_a_later_one_is_kept_for_a_limited_time() -> None:
+    """A pump on the meter and a warm water heater, both running for long: the heater may be what the meter shows, but not for hours."""
+    fuse, pump, warm = FuseRules(), _load("pump", amps=7.0), _load("heater", amps=7.0)
+    fuse.step([pump, warm], _supply((3.0, 0.0, 0.0)), 0.0)
+    _follow(fuse, [pump, warm], _supply((10.0, 0.0, 0.0)), 10.0, 1000.0)
+    wash = _load("wash", amps=9.0, pausable=False)
+    fuse.step([pump, warm, wash], _supply((10.0, 0.0, 0.0)), 1000.0)
+    assert _status(fuse, "wash") == ("running", None)
+    both = _supply((19.0, 0.0, 0.0))
+    shown = 1010.0 + rules.SHOWN_SECONDS
+    _follow(fuse, [pump, warm, wash], both, 1010.0, shown + rules.DOUBT_SECONDS - 1.0)
+    assert fuse.reserve(both)[0] == pytest.approx(8.8)  # 10.8 less the 2 A that can't be the heater's 7 A
+    fuse.step([pump, warm, wash], both, shown + rules.DOUBT_SECONDS)
+    assert fuse.reserve(both)[0] == 0.0
+
+
+@pytest.mark.parametrize("share", [0.7, 0.74, 0.79])
+@pytest.mark.parametrize("restart", [False, True])
+@pytest.mark.parametrize("cycle", [0, 300])  # seconds on and off in turn, as a washing machine that heats
+def test_a_load_that_is_never_shown_holds_room_for_a_late_one_for_a_limited_time(share: float, restart: bool, cycle: int) -> None:
+    """A washing machine that draws less than SHOWN_SHARE of its power is waited for as long as it runs: what a late load adds to
+    its room is not. Without a restart a warm water heater runs beside it, after one a heat pump that takes all of its current."""
+    fuse, late, wash = FuseRules(), _load("late", amps=7.0), _load("wash", amps=9.0, pausable=False)
+    before = 12.0 if restart else 5.0
+    if restart:
+        fuse.adopt("late", -1200.0)
+        fuse.step([late], _supply((before, 0.0, 0.0)), 1000.0)
+    else:
+        fuse.step([late], _supply((before, 0.0, 0.0)), 0.0)
+        _follow(fuse, [late], _supply((before, 0.0, 0.0)), 10.0, 1000.0)
+    fuse.step([late, wash], _supply((before, 0.0, 0.0)), 1010.0)
+    assert _status(fuse, "wash") == ("running", None)
+    held = 0.0
+    for now in range(1020, 1020 + 4 * 3600, 10):
+        rise = 0.0 if cycle and (now - 1020) // cycle % 2 else share * 9.0
+        supply = _supply((before + rise, 0.0, 0.0))
+        fuse.step([late, wash], supply, float(now))
+        alone = 10.8 - rise  # what is kept for it without a late load
+        assert fuse.reserve(supply)[0] >= alone - 1e-9
+        held += 10.0 if fuse.reserve(supply)[0] > alone + 1e-9 else 0.0
+    assert 0.0 < held <= rules.DOUBT_SECONDS
+    assert fuse.reserve(supply)[0] == pytest.approx(alone)
+
+
+def test_the_time_a_late_load_adds_room_begins_with_what_the_meter_shows_and_anew_with_another_start() -> None:
+    fuse, _pump, wash = _late_pump(1000.0)
+    pump, iron = _load("pump", amps=7.0), _load("iron", amps=6.0, pausable=False)
+    _follow(fuse, [pump, wash], _supply((5.4, 0.0, 0.0)), 1010.0, 4000.0)  # the washing machine waits; the house takes a little more
+    assert fuse.reserve(_supply((5.4, 0.0, 0.0)))[0] == pytest.approx(4.6)  # not worth more room
+    low = _supply((8.0, 0.0, 0.0))  # 3 of its 4 A, not enough
+    _follow(fuse, [pump, wash], low, 4010.0, 4800.0)
+    assert fuse.reserve(low)[0] == pytest.approx(5.0)
+    _follow(fuse, [pump, wash], low, 4810.0, 4920.0)
+    assert fuse.reserve(low)[0] == pytest.approx(2.0)
+    fuse.step([pump, wash, iron], low, 4930.0)
+    assert _status(fuse, "iron") == ("running", None)
+    late = _supply((15.0, 0.0, 0.0))  # the pump at last, not the iron
+    _follow(fuse, [pump, wash, iron], late, 4940.0, 5100.0)
+    assert fuse.reserve(late)[0] == pytest.approx(12.2 - 3.0)
+
+
+def test_a_late_load_that_stops_without_having_drawn_leaves_the_rise_to_the_later_one() -> None:
+    fuse, _pump, wash = _late_pump(1000.0)
+    off = _load("pump", amps=7.0, due=False)
+    drawn = _supply((9.0, 0.0, 0.0))  # the washing machine's 4 A
+    _follow(fuse, [_load("pump", amps=7.0), wash], drawn, 1010.0, 1100.0)
+    assert fuse.reserve(drawn)[0] == pytest.approx(5.0)  # it may be the pump's
+    _follow(fuse, [off, wash], drawn, 1110.0, 1110.0 + rules.SETTLE_SECONDS - 1.0)
+    assert fuse.reserve(drawn)[0] == pytest.approx(5.0)
+    # the meter did not fall after the stop: it was not the pump's
+    _follow(fuse, [off, wash], drawn, 1110.0 + rules.SETTLE_SECONDS, 1110.0 + rules.SETTLE_SECONDS + rules.SHOWN_SECONDS)
+    assert fuse.reserve(drawn)[0] == 0.0
+
+
+def test_what_a_stopped_load_took_does_not_count_for_the_late_one() -> None:
+    fuse, pump, wash = _late_pump(1000.0)
+    off = _load("wash", amps=4.0, pausable=False, due=False)
+    fan, iron = _load("fan", amps=2.0), _load("iron", amps=5.0, pausable=False)
+    fuse.step([pump, wash], _supply((9.0, 0.0, 0.0)), 1010.0)
+    fuse.step([pump, off, fan], _supply((9.0, 0.0, 0.0)), 1020.0)  # the fan starts while the meter still shows the washing machine
+    assert _status(fuse, "fan") == ("running", None)
+    quiet = _supply((5.0, 0.0, 0.0))
+    fuse.step([pump, off, dataclasses.replace(fan, due=False)], quiet, 1040.0)
+    fuse.step([pump, off, dataclasses.replace(fan, due=False), iron], quiet, 1100.0)
+    late = _supply((12.0, 0.0, 0.0))  # the pump's 7 A
+    _follow(fuse, [pump, off, dataclasses.replace(fan, due=False), iron], late, 1110.0, 1200.0)
+    assert fuse.reserve(late)[0] == pytest.approx(6.0)
+
+
+def test_an_old_reading_does_not_say_that_a_stopped_load_took_nothing() -> None:
+    fuse, _pump, wash = _late_pump(1000.0)
+    off = _load("pump", amps=7.0, due=False)
+    old = _supply((12.0, 0.0, 0.0), ages=[60.0, 0.0, 0.0])
+    fuse.step([_load("pump", amps=7.0), wash], _supply((12.0, 0.0, 0.0)), 1100.0)
+    for now in (1110.0, 1140.0, 1185.0):
+        fuse.step([off, wash], old, now)
+        assert fuse.reserve(old)[0] == pytest.approx(5.0), now
+
+
+def test_a_load_that_ran_for_long_when_it_was_taken_over_may_draw_late_too() -> None:
+    """A restart: the pump started 20 minutes ago and has taken nothing yet."""
+    fuse, pump, wash = FuseRules(), _load("pump", amps=7.0), _load("wash", amps=4.0, pausable=False)
+    fuse.adopt("pump", -1200.0)
+    quiet, late, both = _supply((5.0, 0.0, 0.0)), _supply((12.0, 0.0, 0.0)), _supply((16.0, 0.0, 0.0))
+    fuse.step([pump], quiet, 0.0)
+    assert fuse.reserve(quiet)[0] == 0.0  # no room is kept for it
+    fuse.step([pump, wash], quiet, 100.0)
+    _follow(fuse, [pump, wash], late, 110.0, 500.0)
+    assert fuse.reserve(late)[0] == pytest.approx(5.0)
+    _follow(fuse, [pump, wash], both, 510.0, 510.0 + rules.SHOWN_SECONDS)
+    assert fuse.reserve(both)[0] == 0.0
+
+
+@pytest.mark.parametrize(
+    ("draws", "smallest_kept"),
+    [((9.5, 1.9), False), ((9.2, 1.85), False), ((10.0, 0.0), True), ((10.4, 0.0), True), ((0.0, 2.0), True)],
+)
+def test_a_missing_small_load_is_told_from_large_ones_that_take_a_little_less(draws, smallest_kept) -> None:
+    """10 and 2 A: 5 % less of both is not a load that is missing, and 10 A for the large one is not the small one as well."""
+    fuse, loads = FuseRules(), [_load("pool", amps=10.0, spare=0.0), _load("fan", amps=2.0, spare=1.0)]
+    fuse.step(loads, _supply((5.0, 0.0, 0.0)), 0.0)
+    fuse.step(loads, _supply((5.0, 0.0, 0.0)), 20.0)
+    drawn = _supply((5.0 + sum(draws), 0.0, 0.0))
+    _follow(fuse, loads, drawn, 30.0, 30.0 + rules.SHOWN_SECONDS)
+    assert (fuse.reserve(drawn)[0] > 0.0) is smallest_kept
+
+
+def test_a_small_late_load_is_not_forgotten_beside_a_large_one() -> None:
+    fuse, fan, pool, wash = FuseRules(), _load("fan", amps=1.8), _load("pool", amps=10.0), _load("wash", amps=2.0, pausable=False)
+    quiet, on = _supply((2.0, 0.0, 0.0)), _supply((12.0, 0.0, 0.0))
+    fuse.step([fan], quiet, 0.0)
+    fuse.step([fan, pool], quiet, 1000.0)
+    _follow(fuse, [fan, pool], on, 1010.0, 2100.0)  # the pool's 10 A; the fan never drew
+    assert fuse.reserve(on)[0] == 0.0
+    fuse.step([fan, pool, wash], on, 2100.0)
+    late = _supply((13.8, 0.0, 0.0))  # the fan at last
+    _follow(fuse, [fan, pool, wash], late, 2110.0, 2200.0)
+    assert fuse.reserve(late)[0] > 2.0
+
+
+def test_a_load_that_may_draw_late_does_not_change_which_loads_are_paused() -> None:
+    """What the meter shows of the load just started is counted for it, so pausing it alone covers the overload."""
+    fuse, pump, pool = FuseRules(), _load("pump", amps=12.0), _load("pool", amps=9.0)
+    fuse.step([pump], _supply((9.0, 0.0, 0.0)), 0.0)
+    _follow(fuse, [pump], _supply((9.0, 0.0, 0.0)), 10.0, 1000.0)
+    fuse.step([pump, pool], _supply((13.0, 0.0, 0.0)), 1010.0)
+    assert _status(fuse) == ("running", None)
+    fuse.step([pump, pool], _supply((26.0, 0.0, 0.0)), 1020.0)
+    assert _status(fuse) == ("paused", "overload") and _status(fuse, "pump") == ("running", None)
+
+
+def test_loads_the_meter_shows_hold_no_room_for_hours() -> None:
+    """Three hours of heat pumps that draw steadily below their power, warm water heaters and washing machines, in many random
+    houses: some time after the last start nothing is kept free for them any more. (The washing machines start when the others' time
+    is over: one started beside a warm heater whose room is still kept can hold its own for its whole run, see the docs.)"""
+    settled = rules.DOUBT_SECONDS + 200.0  # and the time until the meter shows them
+    checked = 0
+    for seed in range(60):
+        rng = random.Random(seed)
+        house = rng.uniform(1.0, 6.0)
+        loads = [_load("pump", amps=rng.uniform(4.0, 9.0)), _load("heater", amps=rng.uniform(4.0, 9.0))]
+        loads += [_load(f"wash{index}", amps=rng.uniform(3.0, 9.0), pausable=False) for index in range(2)]
+        part = {"pump": rng.uniform(0.5, 1.0), "heater": rng.choice([0.0, 0.0, 1.0]), "wash0": rng.uniform(0.85, 1.0), "wash1": rng.uniform(0.85, 1.0)}
+        begins = {"pump": 0.0, "heater": rng.uniform(0.0, 3000.0), "wash0": rng.uniform(4000.0, 5000.0), "wash1": rng.uniform(4000.0, 8000.0)}
+        slow = {load.key: rng.choice([5.0, 30.0, 90.0]) for load in loads}
+        fuse, on_at, now = FuseRules(), {}, 0.0
+        while now < 10800.0:
+            drawn = [load.amps * part[load.key] for load in loads if now - on_at.get(load.key, now) >= slow[load.key]]
+            supply = _supply((house + sum(drawn), 0.0, 0.0), fuses=(63.0, 63.0, 63.0))
+            fuse.step([dataclasses.replace(load, due=now >= begins[load.key]) for load in loads], supply, now)
+            for load in loads:
+                if _status(fuse, load.key)[0] == "running":
+                    on_at.setdefault(load.key, now)
+            if now - max(on_at.values()) > settled:
+                checked += 1
+                assert fuse.reserve(supply)[0] == 0.0, (seed, now)
+            now += 10.0
+    assert checked > 60 * 100
 
 
 # --------------------------------------------------------------------------- #

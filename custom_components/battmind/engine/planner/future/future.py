@@ -134,6 +134,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         # always calculated: it controls the battery, or it is compared with the rules
         self.optimizer_shadow = None
         self.shadow_plan_actions = None
+        self.plan_grid_costs = None
         self.rule_old_energy = {}
         self.rule_storm = {}
         self.rule_storm_old = set()

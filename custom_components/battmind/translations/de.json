@@ -1188,14 +1188,26 @@
       },
       "storm": {
         "title": "Sturmwarnung",
-        "description": "Hält den Akku für eine Sturmwarnung geladen. Wähle den Binärsensor von MeteoAlarm; leer lassen schaltet die Funktion aus. Es zählen nur Warnungen vor Wind, Schnee/Eis oder Gewitter ab der gewählten Stufe und nur Warnungen mit Startzeit. Der Bedarf ist der erwartete Hausverbrauch während der Warnung ohne Solar plus ein Puffer für eine danebenliegende Prognose (mindestens 20 %). Ohne Notstromversorgung versorgt ein voller Akku das Haus bei einem Stromausfall nicht.",
+        "description": "Hält den Akku für eine Sturmwarnung geladen. Wähle den Binärsensor von MeteoAlarm; leer lassen schaltet die Funktion aus. Es zählen nur Warnungen vor Wind, Schnee/Eis oder Gewitter ab der gewählten Stufe und nur Warnungen mit Startzeit. Der Bedarf ist der erwartete Hausverbrauch während der Warnung ohne Solar plus ein Puffer für eine danebenliegende Prognose (mindestens 20 %). Oder wähle eine Wetter-Entität: Dann zählen auch starke Windböen in ihrer stündlichen Vorhersage als Sturm. Beides zusammen ist möglich; eines davon genügt. Ohne Notstromversorgung versorgt ein voller Akku das Haus bei einem Stromausfall nicht.",
         "data": {
           "storm_warning_entity_id": "Sturmwarnung (MeteoAlarm)",
-          "storm_min_level": "Niedrigste zählende Stufe"
+          "storm_min_level": "Niedrigste zählende Stufe",
+          "storm_gust_entity_id": "Wettervorhersage mit Windböen"
         },
         "data_description": {
           "storm_warning_entity_id": "Binärsensor von MeteoAlarm für deine Region. Leer = aus: Die Funktion, ihr Sensor und ihre Zahl werden nicht angelegt.",
-          "storm_min_level": "2 = gelb, 3 = orange, 4 = rot."
+          "storm_min_level": "2 = gelb, 3 = orange, 4 = rot.",
+          "storm_gust_entity_id": "Eine Wetter-Entität, deren stündliche Vorhersage Windböen enthält. Leer = aus. Die Grenze kommt auf der nächsten Seite."
+        }
+      },
+      "storm_gusts": {
+        "title": "Sturm aus vorhergesagten Windböen",
+        "description": "Ab dieser Stärke zählen Böen in der stündlichen Vorhersage von {entity} als Sturm, und der Akku wird dafür geladen gehalten.\n\nStärkste Böe in der Vorhersage im Moment: **{highest}**. Steht dort “–”, enthält die Vorhersage keine Windböen und BattMind kann damit nicht warnen: Die normale Windgeschwindigkeit wird nie ersatzweise verwendet. Geh dann zurück und wähle eine andere Wetter-Entität.",
+        "data": {
+          "storm_gust_limit": "Windböen ab"
+        },
+        "data_description": {
+          "storm_gust_limit": "In der Einheit der Wetter-Entität. 25 m/s sind 90 km/h, 56 mph oder 49 Knoten: Ab da stürzen Bäume um und Stromleitungen sind gefährdet. Eine niedrigere Grenze lädt den Akku öfter."
         }
       },
       "notifications": {
@@ -1377,7 +1389,8 @@
       "prefix_in_use": "Dieses Präfix wird bereits von einem anderen BattMind-Eintrag genutzt.",
       "production_required": "Eine Solarprognose braucht einen Sensor für die Solarproduktion.",
       "phase_sensor_required": "Wähle einen Phasensensor für jede Phase, solange die Hauptsicherung geschützt ist.",
-      "fuse_below_margin": "Die Sicherung muss größer als die Reserve sein."
+      "fuse_below_margin": "Die Sicherung muss größer als die Reserve sein.",
+      "weather_no_hourly": "Diese Wetter-Entität hat keine stündliche Vorhersage. Wähle eine andere oder lass das Feld leer."
     }
   },
   "entity": {
@@ -1500,6 +1513,9 @@
     "number": {
       "export_stop_threshold": {
         "name": "Einspeisung stoppen bei Verkaufspreis unter"
+      },
+      "month_fixed_cost": {
+        "name": "Feste Stromkosten pro Monat"
       },
       "price_hours_per_day": {
         "name": "Günstige und teure Stunden pro Tag"
@@ -1927,7 +1943,9 @@
           "invalid": "Ende vor Beginn (ignoriert)",
           "later": "Beginnt nach dem Plan",
           "coming": "Bevorstehend",
-          "active": "Aktiv"
+          "active": "Aktiv",
+          "no_gusts": "Vorhersage ohne Windböen",
+          "forecast_unavailable": "Wettervorhersage nicht verfügbar"
         }
       },
       "extra_consumption": {
@@ -1943,6 +1961,9 @@
       },
       "analysis": {
         "name": "Ersparnis diesen Monat"
+      },
+      "month_bill": {
+        "name": "Erwartete Stromrechnung diesen Monat"
       },
       "what_if": {
         "name": "What-if-Ergebnis"
@@ -1998,6 +2019,9 @@
       },
       "what_if_has_modules": {
         "name": "What-if-Ergebnis hat einen Modulvergleich"
+      },
+      "problem": {
+        "name": "Braucht Aufmerksamkeit"
       }
     }
   },
@@ -2195,6 +2219,10 @@
     "plan_not_followed": {
       "title": "Der Akku folgt dem Plan nicht ({prefix})",
       "description": "BattMind hat in den letzten {days} Tagen {checked} Stunden beurteilt, in denen der Akku tun sollte, was die Aktion von `sensor.{prefix}_powerwall_action` verlangt. In {mismatches} davon tat er es nicht, und {percent} % stimmten überein. Diese Reparatur erscheint bei {min_checked} oder mehr beurteilten Stunden mit mindestens {min_mismatches} Abweichungen und einer Übereinstimmung unter {max_percent} %.\n\nNeueste Abweichungen (Stunde, Aktion, geladene / entladene kWh):\n{latest}\n\nHäufige Ursachen:\n- die Automation führt den Schritt für diese Aktion nicht aus: starte *Meine Automation testen* im BattMind-Dashboard und lies das Ergebnis für jede Aktion\n- eine andere App, eine andere Automation oder der eigene Zeitplan des Wechselrichters steuert den Akku ebenfalls\n- ein falsches Vorzeichen: Laden wird als Entladen gemessen oder umgekehrt (prüfe den Sensor für die Akkuleistung)\n- eine Einstellung des Wechselrichters, etwa der minimale Ladestand oder die maximale Leistung, stoppt den Akku\n\nStunden, in denen der Akku nicht folgen konnte, zählen nicht: der Akku war an einer Grenze, der Test lief, Daten fehlten oder die Aktion änderte sich während der Stunde.\n\nDiese Reparatur verschwindet von selbst, wenn der Akku dem Plan wieder folgt: weniger als {min_mismatches} Abweichungen oder mindestens {max_percent} % Übereinstimmung. Die Stunden werden über die letzten {days} Tage gezählt, daher kann es einige Tage dauern."
+    },
+    "storm_gusts_missing": {
+      "title": "Die Wettervorhersage enthält keine Windböen ({prefix})",
+      "description": "Die Sturmwarnung von BattMind ({prefix}) soll den Windböen in der stündlichen Vorhersage von `{entity}` folgen, aber diese Entität liefert keine stündliche Vorhersage mit Windböen. BattMind kann damit nicht vor einem Sturm warnen und verwendet nie ersatzweise die normale Windgeschwindigkeit. Eine Warnung von MeteoAlarm funktioniert weiterhin, wenn du eine gewählt hast.\n\nWähle eine andere Wetter-Entität oder lass das Feld leer unter **Konfigurieren → Solarmodule, Wetter und Sturmwarnung → Sturmwarnung**.\n\nDiese Reparatur verschwindet von selbst, wenn die Vorhersage Windböen enthält oder das Feld leer ist."
     }
   },
   "selector": {

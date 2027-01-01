@@ -34,6 +34,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
 - **Discharging power at a low battery level** – BattMind measures how much slower the battery discharges when it is nearly empty and the plan only counts on the energy it gives ([read more](dashboard-analysis.md#discharging-power-at-a-low-battery-level))
 - **[Storm warning](rules/storm.md) (optional)**
   - Choose MeteoAlarm's binary sensor under *Configure → Solar panels, weather and storm warning* (off by default): for a wind, snow/ice or thunderstorm warning with a start time at or above the chosen level, the battery is kept at the level the house needs during the warning with no solar plus a buffer for a forecast that is off (at least 20 %), and nothing is sold under it
+  - Or choose a weather entity: [strong wind gusts in its hourly forecast](rules/storm.md#wind-gusts-in-the-forecast) (from 25 m/s, or your own limit) count as a storm too. One of the two is enough, and the dashboard says which one it is
 - **[Extra consumption for a period](how-it-works.md#extra-consumption-for-a-period)** – the house will use e.g. 5 kW or 50 % more today or between two times: the plan adds it to the forecast, charges for it only where that pays off, and shows per hour the normal and the new forecast and what the plan does, with the price difference to a plan for the normal consumption; the hours are kept out of the consumption history afterwards
 - **[Solar](rules/solar.md) (optional)**
   - **Solar surplus charging:** include the solar surplus in the plan
@@ -93,6 +94,8 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
 - **Fail-safe for the battery action:** when BattMind stops renewing its action, the included blueprint ends a
   forced mode with normal operation, and runs normal operation when BattMind is not loaded after a start. Only in
   that last case can a temperature stop be lifted ([read more](actions.md#fail-safe))
+- **[Expected electricity bill](dashboard-analysis.md#expected-electricity-bill-this-month):** what the month is expected to cost, from the hours so far, the plan and your usual days, with a range
+- **[One sensor for everything that needs attention](faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention):** a binary sensor, and a card on the dashboard, that say what is wrong and since when
 - **Multiple instances:** each instance has its own prefix (e.g. one per battery)
 - **Languages:** Danish, English, German, Polish, Ukrainian, Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian
 - **Does not run in Home Assistant's main thread:** all calculations run in BattMind's own worker threads (the what-if

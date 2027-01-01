@@ -18,6 +18,7 @@ from ...optimizer import (
     discharge_taper_cuts,
     enforce_max_age,
     enforce_storm_floor,
+    grid_costs,
     optimize_chosen,
     taper_cuts,
     optimize_per_day,
@@ -286,6 +287,9 @@ class FutureOptimizer:
             "rules": {hour.timestamp: (action, limit) for hour, action, limit in zip(hours, rule_actions, rule_limits)},
             "optimal": {hour.timestamp: (action, limit) for hour, action, limit in zip(hours, optimal.actions, optimal_limits)},
         }
+        self.plan_grid_costs = self.grid_costs_of_plans(
+            hours, start_level, optimizer_config, {"rules": (rule_actions, rule_limits), "optimal": (optimal.actions, optimal_limits)}, ctx,
+        )
         self.optimizer_shadow = {
             # totals of the plan for the overview (the one that controls the battery is shown)
             "summary_rules": breakdown(hours, start_level, optimizer_config, rule_actions, end_value, rule_limits),
@@ -362,6 +366,16 @@ class FutureOptimizer:
             _LOGGER.exception("The worth of the sales used instead could not be calculated")
             sale_use = {}
         return hours, optimal, explanations, sale_use
+
+    def grid_costs_of_plans(self, hours, start_level: float, cfg: OptimizerConfig, plans: dict, ctx) -> dict | None:
+        """What each hour of both plans costs on the grid bill. Only the expected bill of the month reads it (engine/analysis/month_bill.py),
+        so a failure must not hand the battery to the rules."""
+        try:
+            unpriced = {hour.timestamp for hour in hours if not self.has_sell_price(ctx, hour.timestamp)}
+            return {name: grid_costs(hours, start_level, cfg, actions, limits, unpriced) for name, (actions, limits) in plans.items()}
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The grid cost of the plan's hours could not be calculated")
+            return None
 
     def optimal_battery_steps(self, ctx, hours, optimal) -> list[tuple[float, float, float | None, float]]:
         """The content of the battery per hour of the optimal plan, for the price of the energy in it.

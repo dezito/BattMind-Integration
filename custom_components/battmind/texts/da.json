@@ -131,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: sensorer er utilgængelige",
-        "problem": "Disse sensorer har været utilgængelige i mere end 30 minutter:\n{entities}",
+        "problem": "Disse sensorer har ikke givet noget tal i mere end 30 minutter:\n{entities}",
         "resolved": "Sensorerne er tilgængelige igen."
       },
       "temperature_stop": {
@@ -157,6 +157,8 @@
       "storm": {
         "title": "BattMind: stormadvarsel",
         "problem": "Stormadvarsel (niveau {level}) fra {start} til {end}. Batteriet holdes på {keep} % eller mere til den.",
+        "problem_gusts": "Der er udsigt til vindstød på op til {gust} fra {start} til {end} (din grænse er {limit}). Batteriet holdes på {keep} % eller mere til dem.",
+        "problem_both": "Stormadvarsel (niveau {level}) og udsigt til vindstød på op til {gust} fra {start} til {end}. Batteriet holdes på {keep} % eller mere til det.",
         "resolved": "Stormadvarslen er forbi."
       },
       "level_target_closed": {
@@ -180,6 +182,30 @@
         "title": "BattMind: plan for {day}",
         "summary": "Opladning fra nettet {grid} kWh ({hours}), salg {sale} kWh. Batteriet står på {level} % nu. Planen ændrer sig med priserne og prognosen."
       }
+    },
+    "storm": {
+      "cause_warning": "stormvarsel, niveau {level}",
+      "cause_gusts": "vindstød i prognosen på op til {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind kunne ikke starte. Se loggen.",
+      "plan_failed": "Planen kan ikke beregnes. Efter to fejl i træk afslutter BattMind en tvungen opladning eller et salg, men ikke en test, du har i gang.",
+      "battery_level_lost": "Batteriniveauet giver intet tal, så planen ved ikke, hvad der er på batteriet.",
+      "battery_stopped": "Batteriet er stoppet på grund af temperaturen.",
+      "sensors_unavailable": "Sensoren for husets forbrug eller for batteriets effekt har ikke givet noget tal i mere end 30 minutter.",
+      "sensors_missing": "En sensor, BattMind bruger, er deaktiveret eller mangler. Se Indstillinger → Reparationer.",
+      "consumption_frozen": "Sensoren for husforbruget har vist den samme værdi i timevis. Se Indstillinger → Reparationer.",
+      "sensor_units": "En sensor har en enhed eller skala, som BattMind læser forkert. Se Indstillinger → Reparationer.",
+      "prices_missing": "Der er ingen priser fra nogen kilde. Planen gætter ud fra tidligere priser.",
+      "sell_prices_missing": "Der er ingen salgspriser fra nogen kilde. Værdien af et salg er et gæt ud fra tidligere priser.",
+      "price_sensors": "En prissensor er deaktiveret, mangler eller har ingen offentliggjorte priser. Se Indstillinger → Reparationer.",
+      "solar_sensors": "En sensor for solprognosen er deaktiveret, mangler eller har ingen timer. Se Indstillinger → Reparationer.",
+      "fuse_no_measurement": "Hovedsikringen kan ikke måles, så BattMind oplader ikke fra nettet.",
+      "plan_not_followed": "Batteriet følger ikke planen. Se Indstillinger → Reparationer.",
+      "automation_off": "Automationen, der styrer batteriet, er slået fra eller slettet. Se Indstillinger → Reparationer.",
+      "export_stop_failed": "Der eksporteres stadig strøm, selvom eksporten skulle være stoppet. Se Indstillinger → Reparationer.",
+      "history_failed": "Ladehistorikken kan ikke gemmes.",
+      "wind_gusts_missing": "Vejrudsigten har ingen vindstød, så stormvarslet kan ikke bruge den. Se Indstillinger → Reparationer."
     },
     "common": {
       "valuta": "kr",
@@ -955,6 +981,7 @@
     "forecast": "Prognose",
     "debug_info": "Debug info",
     "section_problem": "Problem eller fejl?",
+    "section_attention": "Kræver din opmærksomhed",
     "section_what_if": "What-if-simulator",
     "what_if_baseline_note": "Nuværende er et estimat: simuleringen antager, at den nuværende opsætning blev brugt gennem hele perioden. Fokusér især på forskellen mellem nuværende og scenariet; også forskellen er et estimat.",
     "what_if_dashboard_help": "Sammenlign, hvad batteriet ville have sparet med forskellige størrelser og indstillinger, ud fra din egen historik. Resultaterne er historiske estimater, ikke en garanti for fremtiden: simuleringen kender det faktiske forbrug og den faktiske solproduktion på forhånd, så virkeligheden bliver typisk lidt dårligere. Årlig gevinst og tilbagebetaling kræver en periode på 365 dage; manglende timer estimeres ud fra samme eller nærmeste måned. Modulpriser omfatter ikke installation.",
@@ -1167,6 +1194,21 @@
     "help_automation_test": "BattMind styrer aldrig dit batteri: det gør din egen automation, når BattMinds handling skifter. Testen tjekker, at din automation virkelig gør det, hver handling skal.\n\n* **Test min automation**: slå den til for at starte. BattMind udsender handlingerne én ad gangen (Lad fra nettet, Tvungen afladning, Afladning tilladt, Kun solopladning, Solopladning blokeret, Stop batteri) og måler batteriet. Et trin består, så snart batteriet har vist, hvad det skal, og venter højst 5 minutter. Slå kontakten fra for at stoppe; BattMinds egen handling udsendes så igen.\n* **Automationstest**: testens status: inaktiv, kører, færdig, stoppet eller mislykket.\n* Tabellen under viser alle handlinger fra start og hvor langt testen er nået (⏳ venter, ▶️ testes nu); hver handling får sit resultat, når den er færdig: ✅ virkede, ❌ batteriet reagerede ikke eller bevægede sig den modsatte vej, 🔧 ikke testet. Handlinger, der afhænger af solen eller husets forbrug, kan kun bevises, når forholdene passer (fx kræver handlingen, der blokerer solopladning, solcelleoverskud), så de vises som ikke testet med årsagen i stedet for at bestå. *Stop batteri* er sikkerhedsstoppet ved en batteritemperatur, der er for høj, for lav eller ukendt: uden en temperatursensor sender BattMind den aldrig, så den behøver ingen trin. Den testes sidst: et stop kan kun bevises ved en ændring, så når batteriet står stille, får testen det først til at bevæge sig (den udsender kort *Tvungen afladning* eller *Lad fra nettet*). Klik på *Vis testresultatet* for at se tabellen; den er foldet ud, mens testen kører.\n\n**Vær opmærksom:** testen lader batteriet fra nettet og aflader det til nettet i nogle minutter, og den ændrer, hvad inverteren gør. Intet testes, mens batteriet er stoppet på grund af temperaturen, og planen og indstillingerne ændres ikke. Energi, som testen flytter, tælles som al anden energi i timens historik.",
     "consumption_forecast": "Forbrugsprognose",
     "history_title": "Historik",
+    "section_month_bill": "Forventet elregning denne måned",
+    "bill_so_far": "Indtil nu",
+    "bill_planned": "Planlagt",
+    "bill_estimated": "Skønnet",
+    "bill_fixed": "Fast beløb",
+    "bill_total": "Forventet i alt",
+    "bill_days": "Dage",
+    "bill_range": "Sandsynligvis mellem",
+    "bill_wide": "Intervallet er bredere end beløbet selv: beløbet er kun et groft skøn.",
+    "bill_average": "Gennemsnitspris pr. købt kWh indtil nu",
+    "bill_missing": "Nogle timer, der er gået, mangler en måling eller en pris. De er skønnet som en almindelig dag og tæller ikke som 0. Dage, der mangler:",
+    "bill_too_few": "Der er for få hele dage til at sige, hvad en dag plejer at koste. BattMind viser den forventede regning, når der er nok. Hele dage:",
+    "bill_unsold": "Prisen på det solgte mangler i nogle timer i for mange dage, så BattMind kan ikke sige, hvad en dag plejer at koste. Hele dage med pris:",
+    "bill_batteries": "Et andet BattMind-batteri læser den samme sensor for huset. Det, det tager og giver, måles ikke her, så regningen kan ikke beregnes.",
+    "month_bill_explain": "Hvad strømmen **forventes** at koste denne måned (≈): elregningen for de timer, der er gået, timerne i planen og en almindelig dag for resten.\n\n- **Indtil nu:** de målte timer med de priser, BattMind bruger (energi, tariffer og afgifter, som du har sat dem op), minus det, du har solgt. Alt bag husets måler tæller med, også de forbrugere, BattMind holder uden for planen. En lader på sin egen måler tæller ikke med.\n- **Planlagt:** timerne i planen og det, som forbrugerne uden for planen plejer at koste.\n- **Skønnet:** dagene efter planen og timer uden måling eller pris. De tæller som en almindelig dag i de seneste 4 uger: de nyeste dage vejer mest, weekender regnes for sig, og dage med ferietilstand eller ekstra forbrug er udeladt. Det kræver mindst 7 hele dage.\n- **Sandsynligvis mellem:** omkring 8 ud af 10 måneder bør ende i dette interval. Det er bredt først på måneden.\n- **Før BattMind registrerede:** dage uden registrering laves ud fra Home Assistants timestatistik, hvor alle sensorer og priserne findes i den. En registreret dag går altid forud. Timens gennemsnit skjuler opladning og afladning i samme time, så med priser pr. kvarter er sådan en dag tæt på, men ikke præcis.\n- **Ikke med:** abonnement og andre faste udgifter, medmindre du skriver et fast beløb pr. måned herunder.\n\nDet er kun oplysning: hverken regningen eller det faste beløb ændrer planen.",
     "section_economy": "Økonomi pr. måned",
     "economy_intro": "Pr. måned fra ladehistorikken:",
     "month": "Måned",
@@ -1459,7 +1501,7 @@
     "what_if_reason_save_failed": "Resultatet kunne ikke gemmes.",
     "what_if_reason_internal_error": "Simuleringen mislykkedes; se Home Assistants log.",
     "section_storm": "Stormvarsel",
-    "help_storm": "BattMind holder batteriet opladet til et stormvarsel fra den entitet, der er valgt i indstillingerne (MeteoAlarm). Kun varsler om vind, sne/is eller torden på eller over det valgte niveau tæller, og kun varsler med et starttidspunkt: uden starttid planlægges der intet, og status viser det.\n\n* **Stormvarsel**: varslets status. *Kommer* eller *Aktivt* betyder, at planen holder et batteriniveau til det. Under den: hvornår varslet starter og slutter, det niveau batteriet holdes på, det forventede husforbrug uden sol og den buffer, der lægges på, fordi prognosen rammer ved siden af (hvor meget prognosen ramte forkert de seneste 30 dage, mindst 20 %). Med *Medregn standbyforbrug i planen* slået til er batterisystemets standbyforbrug med i det forventede forbrug.\n* **Timer et stormvarsel uden sluttid dækker**: hvor længe et varsel tælles, når det har et starttidspunkt men intet sluttidspunkt.\n\nNiveauet aftager time for time, mens stormen varer, og der sælges ikke under det. Opladningen lægges i de billigste timer, før niveauet skal bruges; når batteriet ikke kan nå det i tide, lades det så højt som muligt. Uden nødstrøm driver et fuldt batteri ikke huset ved strømsvigt.",
+    "help_storm": "BattMind holder batteriet opladet til et stormvarsel fra den entitet, der er valgt i indstillingerne (MeteoAlarm). Kun varsler om vind, sne/is eller torden på eller over det valgte niveau tæller, og kun varsler med et starttidspunkt: uden starttid planlægges der intet, og status viser det.\n\n* **Stormvarsel**: varslets status. *Kommer* eller *Aktivt* betyder, at planen holder et batteriniveau til det. Under den: hvornår varslet starter og slutter, det niveau batteriet holdes på, det forventede husforbrug uden sol og den buffer, der lægges på, fordi prognosen rammer ved siden af (hvor meget prognosen ramte forkert de seneste 30 dage, mindst 20 %). Med *Medregn standbyforbrug i planen* slået til er batterisystemets standbyforbrug med i det forventede forbrug.\n* **Timer et stormvarsel uden sluttid dækker**: hvor længe et varsel tælles, når det har et starttidspunkt men intet sluttidspunkt.\n* **Årsag** og **Kraftigste vindstød i prognosen** (kun når der er valgt en vejr-entitet til vindstød): hvad der siger, at der er storm, varslet, vindstødene eller begge, og det kraftigste vindstød i timeprognosen med tidspunkt. Vindstød fra din grænse tæller som en storm, også uden et varsel. En fundet storm bliver stående, til vindstødene er under 90 % af grænsen. Har prognosen ingen vindstød, siger status det; den almindelige vindhastighed bruges aldrig i stedet. Forsvinder prognosen, gælder den sidste i op til 24 timer.\n\nNiveauet aftager time for time, mens stormen varer, og der sælges ikke under det. Opladningen lægges i de billigste timer, før niveauet skal bruges; når batteriet ikke kan nå det i tide, lades det så højt som muligt. Uden nødstrøm driver et fuldt batteri ikke huset ved strømsvigt.",
     "section_holiday_mode": "Ferie",
     "help_holiday_mode": "Slå den til, når huset er tomt, fx på ferie. Timerne, mens den er til, er ikke normalt forbrug: de tages for altid ud af det lærte forbrug, også efter en genstart, så prognosen for normale dage ikke sænkes af dem. Prognosens korrektion for de sidste 48 timer følger det lave forbrug, mens kontakten er til, så prognosen for ferien falder. Når kontakten er slået fra, tages ferietimerne også ud af korrektionen, så de første dage hjemme starter fra det normale lærte forbrug. En ferietime bruges ikke til at vurdere, hvor godt prognosen rammer. Omkostninger, besparelser og historikken tæller stadig feriedagene med. Perioderne gemmes kun, så længe forbrugshistorikken har deres dage.\n\nBattMind slukker aldrig selv for ferietilstanden. Når forbruget har været højere igen i omkring et døgn, eller når det har ligget tæt på det normale i tre døgn, viser BattMind kun en reparation, der foreslår at slukke den.",
     "section_extra_consumption": "Ekstra forbrug",
@@ -1471,6 +1513,8 @@
     "storm_keep_percent": "Niveau der holdes",
     "storm_expected_use": "Forventet forbrug",
     "storm_buffer": "Buffer",
+    "storm_cause": "Årsag",
+    "storm_highest_gust": "Kraftigste vindstød i prognosen",
     "weekday": "Ugedag",
     "forecast_weekday_intro": "Fejl pr. time pr. ugedag i kWh, de sidste {days} dage (⭐ den mest præcise type på den ugedag):",
     "monday": "Mandag",

@@ -191,7 +191,8 @@ class GridHours:
         if self.grid_charge_allowed_now():
             return False
         if getattr(self, "grid_hours_done", None) is None:
-            return not self.config["home"]["entity_ids"].get("storm_warning_entity_id")
+            entities = self.config["home"]["entity_ids"]
+            return not (entities.get("storm_warning_entity_id") or entities.get("storm_gust_entity_id"))
         return True
 
     # ------------------------------------------------------------------ #

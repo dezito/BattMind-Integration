@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Alerte tempête",
-        "description": "Gardez la batterie chargée en cas d’alerte tempête. Choisissez le capteur binaire de MeteoAlarm; laissez-le vide pour désactiver la fonction. Seules les alertes de vent, de neige/verglas ou d’orages au niveau choisi ou supérieur comptent, et seulement celles qui ont une heure de début. Le besoin est la consommation prévue de la maison pendant l’alerte sans solaire, plus une marge pour une prévision qui est fausse (au moins 20 %). Sans alimentation de secours, une batterie pleine ne fait pas fonctionner la maison lors d’une coupure.",
+        "description": "Gardez la batterie chargée en cas d’alerte tempête. Choisissez le capteur binaire de MeteoAlarm; laissez-le vide pour désactiver la fonction. Seules les alertes de vent, de neige/verglas ou d’orages au niveau choisi ou supérieur comptent, et seulement celles qui ont une heure de début. Le besoin est la consommation prévue de la maison pendant l’alerte sans solaire, plus une marge pour une prévision qui est fausse (au moins 20 %). Ou choisissez une entité météo: les fortes rafales de vent de ses prévisions horaires comptent alors aussi comme une tempête. Vous pouvez utiliser les deux; une seule suffit. Sans alimentation de secours, une batterie pleine ne fait pas fonctionner la maison lors d’une coupure.",
         "data": {
           "storm_warning_entity_id": "Alerte tempête (MeteoAlarm)",
-          "storm_min_level": "Niveau le plus bas pris en compte"
+          "storm_min_level": "Niveau le plus bas pris en compte",
+          "storm_gust_entity_id": "Prévisions météo avec rafales de vent"
         },
         "data_description": {
           "storm_warning_entity_id": "Capteur binaire de MeteoAlarm pour votre région. Vide = désactivé: la fonction, son capteur et son nombre ne sont pas créés.",
-          "storm_min_level": "2 = jaune, 3 = orange, 4 = rouge."
+          "storm_min_level": "2 = jaune, 3 = orange, 4 = rouge.",
+          "storm_gust_entity_id": "Une entité météo dont les prévisions horaires contiennent les rafales de vent. Vide = désactivé. La limite est sur la page suivante."
+        }
+      },
+      "storm_gusts": {
+        "title": "Tempête d’après les rafales prévues",
+        "description": "À partir de cette vitesse, les rafales des prévisions horaires de {entity} comptent comme une tempête et la batterie est maintenue chargée pour elle.\n\nRafale la plus forte dans les prévisions en ce moment: **{highest}**. Si “–” s’affiche, les prévisions ne contiennent pas de rafales et BattMind ne peut pas avertir à partir d’elles: la vitesse moyenne du vent n’est jamais utilisée à la place. Revenez alors en arrière et choisissez une autre entité météo.",
+        "data": {
+          "storm_gust_limit": "Rafales à partir de"
+        },
+        "data_description": {
+          "storm_gust_limit": "Dans l’unité de l’entité météo. 25 m/s font 90 km/h, 56 mph ou 49 nœuds: à partir de là, des arbres tombent et les lignes électriques sont menacées. Une limite plus basse charge la batterie plus souvent."
         }
       },
       "notifications": {
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "Aucun des fournisseurs de prix choisis ne donne une prévision de prix: la planification ne pourrait donc utiliser que les prix d’aujourd’hui et de demain. Choisissez aussi un autre fournisseur de prix.",
       "production_required": "Une prévision solaire nécessite un capteur de production solaire.",
       "phase_sensor_required": "Choisissez un capteur de phase pour chaque phase tant que le fusible principal est protégé.",
-      "fuse_below_margin": "Le fusible doit être plus grand que la marge."
+      "fuse_below_margin": "Le fusible doit être plus grand que la marge.",
+      "weather_no_hourly": "Cette entité météo n’a pas de prévisions horaires. Choisissez-en une autre ou laissez le champ vide."
     },
     "abort": {
       "backup_exported": "La sauvegarde a été enregistrée sous **{file}**.",
@@ -1953,6 +1966,9 @@
       "export_stop_threshold": {
         "name": "Arrêter l’export quand le prix de vente est inférieur à"
       },
+      "month_fixed_cost": {
+        "name": "Coût fixe d’électricité par mois"
+      },
       "price_hours_per_day": {
         "name": "Heures bon marché et chères par jour"
       },
@@ -2379,7 +2395,9 @@
           "invalid": "Fin avant le début (ignorée)",
           "later": "Commence après le plan",
           "coming": "À venir",
-          "active": "Active"
+          "active": "Active",
+          "no_gusts": "Prévisions sans rafales de vent",
+          "forecast_unavailable": "Prévisions météo indisponibles"
         }
       },
       "extra_consumption": {
@@ -2395,6 +2413,9 @@
       },
       "analysis": {
         "name": "Économies ce mois-ci"
+      },
+      "month_bill": {
+        "name": "Facture d’électricité prévue ce mois-ci"
       },
       "what_if": {
         "name": "Résultat what-if"
@@ -2450,6 +2471,9 @@
       },
       "what_if_has_modules": {
         "name": "Le résultat what-if contient une comparaison de modules"
+      },
+      "problem": {
+        "name": "Demande votre attention"
       }
     }
   },
@@ -2647,6 +2671,10 @@
     "plan_not_followed": {
       "title": "La batterie ne suit pas le plan ({prefix})",
       "description": "Au cours des {days} derniers jours, BattMind a jugé {checked} heures où la batterie devait faire ce que dit l’action de `sensor.{prefix}_powerwall_action`. Dans {mismatches} de ces heures, la batterie ne l’a pas fait, et {percent} % correspondaient. Cette réparation est déclenchée à partir de {min_checked} heures jugées ou plus, avec au moins {min_mismatches} écarts et une correspondance inférieure à {max_percent} %.\n\nDerniers écarts (heure, action, kWh rechargés / déchargés):\n{latest}\n\nCauses fréquentes:\n- l’automatisation n’exécute pas l’étape de cette action: lancez *Tester mon automatisation* sur le tableau de bord BattMind et lisez le résultat pour chaque action\n- une autre application, une autre automatisation ou le planning propre de l’onduleur commande aussi la batterie\n- un mauvais signe: la recharge est mesurée comme une décharge, ou l’inverse (vérifiez le capteur de puissance de la batterie)\n- un réglage de l’onduleur, comme son état de charge minimal ou sa puissance maximale, arrête la batterie\n\nLes heures où la batterie ne pouvait pas suivre ne sont pas comptées: la batterie était à une limite, le test était en cours, des données manquaient, ou l’action a changé pendant l’heure.\n\nCette réparation disparaît d’elle-même lorsque la batterie suit à nouveau le plan: moins de {min_mismatches} heures en écart, ou au moins {max_percent} % de correspondance. Les heures sont comptées sur les {days} derniers jours, cela peut donc prendre plusieurs jours."
+    },
+    "storm_gusts_missing": {
+      "title": "Les prévisions météo ne contiennent pas de rafales ({prefix})",
+      "description": "L’alerte tempête de BattMind ({prefix}) doit suivre les rafales de vent des prévisions horaires de `{entity}`, mais cette entité ne donne pas de prévisions horaires avec des rafales. BattMind ne peut pas avertir d’une tempête à partir d’elle et n’utilise jamais la vitesse moyenne du vent à la place. Une alerte MeteoAlarm fonctionne toujours si vous en avez choisi une.\n\nChoisissez une autre entité météo, ou laissez le champ vide, sous **Configurer → Panneaux solaires, météo et alerte tempête → Alerte tempête**.\n\nCette réparation disparaît d’elle-même lorsque les prévisions contiennent des rafales ou lorsque le champ est vide."
     }
   }
 }

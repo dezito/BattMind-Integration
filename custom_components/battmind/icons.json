@@ -28,6 +28,9 @@
       "analysis": {
         "default": "mdi:chart-box-outline"
       },
+      "month_bill": {
+        "default": "mdi:invoice-text-clock-outline"
+      },
       "what_if": {
         "default": "mdi:flask-outline"
       },
@@ -356,6 +359,9 @@
       "export_stop_threshold": {
         "default": "mdi:cash-minus"
       },
+      "month_fixed_cost": {
+        "default": "mdi:cash-lock"
+      },
       "price_hours_per_day": {
         "default": "mdi:clock-time-four-outline"
       }
@@ -510,6 +516,12 @@
         "default": "mdi:power-plug-off-outline",
         "state": {
           "on": "mdi:power-plug-outline"
+        }
+      },
+      "problem": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:alert-circle-outline"
         }
       }
     }

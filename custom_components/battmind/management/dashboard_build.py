@@ -215,7 +215,7 @@ def external_entities(config: dict[str, Any], forecast_platform: str | None = No
     prices = config["prices"]["entity_ids"]
     home = config["home"]["entity_ids"]
     production = config["solar"]["entity_ids"]["production_entity_id"]
-    storm_warning = home.get("storm_warning_entity_id")
+    storm_warning, storm_gusts = home.get("storm_warning_entity_id"), home.get("storm_gust_entity_id")
     mapping = {
         # status section on the overview
         "sensor.powerwall_charge": home["powerwall_battery_level_entity_id"],
@@ -224,8 +224,10 @@ def external_entities(config: dict[str, Any], forecast_platform: str | None = No
         "sensor.solar_power_production": production,
         # only created with solar production (sensor.py); the prefix is replaced afterwards
         "sensor.battmind_kwh_charged_by_solar": "sensor.battmind_kwh_charged_by_solar" if production else "",
-        # only created with a storm warning entity (sensor.py, number.py): without it the storm section is left out
-        "sensor.battmind_storm_warning": "sensor.battmind_storm_warning" if storm_warning else "",
+        # only created with a storm warning entity or a weather entity for its gusts (sensor.py; the number needs the first one):
+        # without them the storm section is left out. storm_warning_gusts is no entity: the rows that only the gusts fill
+        "sensor.battmind_storm_warning": "sensor.battmind_storm_warning" if storm_warning or storm_gusts else "",
+        "sensor.battmind_storm_warning_gusts": "sensor.battmind_storm_warning" if storm_gusts else "",
         "number.battmind_storm_cover_hours": "number.battmind_storm_cover_hours" if storm_warning else "",
         **price_dashboard_entities(prices),
     }

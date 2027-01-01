@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Myrskyvaroitus",
-        "description": "Pidä akku ladattuna myrskyvaroituksen varalta. Valitse MeteoAlarmin binäärianturi; jätä tyhjäksi, jos haluat kytkeä toiminnon pois. Vain tuulen, lumen/jään tai ukkosen varoitukset valitulla tasolla tai sitä korkeammat lasketaan, ja vain varoitukset, joilla on alkuaika. Tarve on odotettu talon käyttö varoituksen aikana ilman aurinkoa, ja lisäksi puskuri ennusteelle, joka on pois päältä (vähintään 20 %). Ilman varavirtalähdettä täysi akku ei pyöritä taloa sähkökatkon aikana.",
+        "description": "Pidä akku ladattuna myrskyvaroituksen varalta. Valitse MeteoAlarmin binäärianturi; jätä tyhjäksi, jos haluat kytkeä toiminnon pois. Vain tuulen, lumen/jään tai ukkosen varoitukset valitulla tasolla tai sitä korkeammat lasketaan, ja vain varoitukset, joilla on alkuaika. Tarve on odotettu talon käyttö varoituksen aikana ilman aurinkoa, ja lisäksi puskuri ennusteelle, joka on pois päältä (vähintään 20 %). Tai valitse sääentiteetti: silloin myös sen tuntiennusteen voimakkaat tuulenpuuskat lasketaan myrskyksi. Voit käyttää molempia; jompikumpi riittää. Ilman varavirtalähdettä täysi akku ei pyöritä taloa sähkökatkon aikana.",
         "data": {
           "storm_warning_entity_id": "Myrskyvaroitus (MeteoAlarm)",
-          "storm_min_level": "Pienin taso, joka lasketaan"
+          "storm_min_level": "Pienin taso, joka lasketaan",
+          "storm_gust_entity_id": "Sääennuste, jossa on tuulenpuuskat"
         },
         "data_description": {
           "storm_warning_entity_id": "MeteoAlarmin binäärianturi alueellesi. Tyhjä = pois: toimintoa, sen anturia ja sen numeroa ei luoda.",
-          "storm_min_level": "2 = keltainen, 3 = oranssi, 4 = punainen."
+          "storm_min_level": "2 = keltainen, 3 = oranssi, 4 = punainen.",
+          "storm_gust_entity_id": "Sääentiteetti, jonka tuntiennusteessa on tuulenpuuskat. Tyhjä = pois. Raja on seuraavalla sivulla."
+        }
+      },
+      "storm_gusts": {
+        "title": "Myrsky ennustetuista tuulenpuuskista",
+        "description": "Tästä nopeudesta alkaen entiteetin {entity} tuntiennusteen puuskat lasketaan myrskyksi, ja akku pidetään ladattuna sitä varten.\n\nVoimakkain puuska ennusteessa juuri nyt: **{highest}**. Jos tässä on “–”, ennusteessa ei ole tuulenpuuskia eikä BattMind voi varoittaa sen perusteella: tavallista tuulennopeutta ei koskaan käytetä sen sijaan. Palaa silloin takaisin ja valitse toinen sääentiteetti.",
+        "data": {
+          "storm_gust_limit": "Tuulenpuuskat alkaen"
+        },
+        "data_description": {
+          "storm_gust_limit": "Sääentiteetin yksikössä. 25 m/s on 90 km/h, 56 mph tai 49 solmua: siitä alkaen puita kaatuu ja sähkölinjat ovat vaarassa. Matalampi raja lataa akkua useammin."
         }
       },
       "notifications": {
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "Yksikään valituista hintapalveluista ei anna hintaennustetta, joten suunnittelu voisi käyttää vain tämän päivän ja huomisen hintoja. Valitse myös toinen hintapalvelu.",
       "production_required": "Aurinkoennuste vaatii aurinkosähkön tuotannon anturin.",
       "phase_sensor_required": "Valitse vaiheanturi jokaiselle vaiheelle, kun pääsulake on suojattu.",
-      "fuse_below_margin": "Sulakkeen täytyy olla suurempi kuin marginaali."
+      "fuse_below_margin": "Sulakkeen täytyy olla suurempi kuin marginaali.",
+      "weather_no_hourly": "Tällä sääentiteetillä ei ole tuntiennustetta. Valitse toinen tai jätä kenttä tyhjäksi."
     },
     "abort": {
       "backup_exported": "Varmuuskopio tallennettiin nimellä **{file}**.",
@@ -1953,6 +1966,9 @@
       "export_stop_threshold": {
         "name": "Pysäytä vienti, kun myyntihinta on alle"
       },
+      "month_fixed_cost": {
+        "name": "Kiinteät sähkökulut kuukaudessa"
+      },
       "price_hours_per_day": {
         "name": "Halvat ja kalliit tunnit päivässä"
       },
@@ -2379,7 +2395,9 @@
           "invalid": "Loppu ennen alkua (ohitettu)",
           "later": "Alkaa suunnitelman jälkeen",
           "coming": "Tulossa",
-          "active": "Aktiivinen"
+          "active": "Aktiivinen",
+          "no_gusts": "Ennusteessa ei ole tuulenpuuskia",
+          "forecast_unavailable": "Sääennuste ei käytettävissä"
         }
       },
       "extra_consumption": {
@@ -2395,6 +2413,9 @@
       },
       "analysis": {
         "name": "Säästöt tässä kuussa"
+      },
+      "month_bill": {
+        "name": "Tämän kuukauden odotettu sähkölasku"
       },
       "what_if": {
         "name": "Mitä jos -tulos"
@@ -2450,6 +2471,9 @@
       },
       "what_if_has_modules": {
         "name": "Mitä jos -tuloksessa on moduulivertailu"
+      },
+      "problem": {
+        "name": "Vaatii huomiota"
       }
     }
   },
@@ -2647,6 +2671,10 @@
     "plan_not_followed": {
       "title": "Akku ei noudata suunnitelmaa ({prefix})",
       "description": "Viimeisten {days} päivän aikana BattMind arvioi {checked} tuntia, joina akun pitäisi tehdä se, mitä `sensor.{prefix}_powerwall_action`-toiminto sanoo. Niistä {mismatches} tunnissa akku ei tehnyt sitä, ja {percent} % osui. Tämä korjaus nostetaan, kun arvioituja tunteja on vähintään {min_checked}, joista vähintään {min_mismatches} ei täsmää ja osuvuus on alle {max_percent} %.\n\nViimeisimmät poikkeamat (tunti, toiminto, ladattu / purettu kWh):\n{latest}\n\nYleisiä syitä:\n- automaatio ei aja vaihetta kyseiselle toiminnolle: aja BattMindin koontinäkymässä *Testaa automaatio* ja lue tulos jokaiselle toiminnolle\n- toinen sovellus, toinen automaatio tai invertterin oma aikataulu ohjaa myös akkua\n- väärä etumerkki: lataus mitataan purkuna tai päinvastoin (tarkista akun tehoanturi)\n- invertterin asetus, kuten sen vähimmäisvaraustaso tai enimmäisteho, pysäyttää akun\n\nTunteja, joina akku ei voinut seurata, ei lasketa: akku oli rajassa, testi ajoi, data puuttui tai toiminto muuttui tunnin aikana.\n\nTämä korjaus poistuu itsestään, kun akku seuraa suunnitelmaa taas: alle {min_mismatches} tuntia ei täsmää tai vähintään {max_percent} % osuu. Tunnit lasketaan viimeisten {days} päivän ajalta, joten tähän voi mennä useita päiviä."
+    },
+    "storm_gusts_missing": {
+      "title": "Sääennusteessa ei ole tuulenpuuskia ({prefix})",
+      "description": "BattMindin ({prefix}) myrskyvaroituksen pitäisi seurata entiteetin `{entity}` tuntiennusteen tuulenpuuskia, mutta entiteetti ei anna tuntiennustetta, jossa on tuulenpuuskat. BattMind ei voi varoittaa myrskystä sen perusteella eikä koskaan käytä sen sijaan tavallista tuulennopeutta. MeteoAlarmin varoitus toimii edelleen, jos olet valinnut sellaisen.\n\nValitse toinen sääentiteetti tai jätä kenttä tyhjäksi kohdassa **Määritä → Aurinkopaneelit, sää ja myrskyvaroitus → Myrskyvaroitus**.\n\nTämä korjausilmoitus poistuu itsestään, kun ennusteessa on tuulenpuuskia tai kun kenttä on tyhjä."
     }
   }
 }

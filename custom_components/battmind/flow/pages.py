@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 
 from ..const import ENTITY_OPTION_KEYS, FLOW_STEPS, OPTIONS_MENU, PRICE_PROVIDER_KEYS, PRICE_PROVIDER_PRIORITY, default_options, price_scale
 from ..management.dependency_checks import NOTHING, disabled_sensors, sensors_registered, solcast_flow_problems
@@ -16,6 +17,8 @@ from ..prices import STROMLIGNING_PAGE_PREFIXES, STROMLIGNING_PLATFORM, STROMLIG
 from ..utils.cjp import cjp_charger_power_entities
 from ..utils.solcast import solcast_endings_for_days
 from ..utils.solar_sources import CONFIRMED_SOLAR_SOURCES, NO_SOLAR_SOURCE, SOLAR_SOURCES
+from ..utils.storm_gusts import GUST_DEFAULT_LIMIT, GUST_LIMITS, hourly_gusts, shown_speed, shown_unit, to_ms
+from ..utils.weather_gusts import async_gust_forecast, has_hourly_forecast
 from .detection import Detection, async_detect, evidence_placeholders, verdict_values
 from .schema import BOOLEAN, ENERGIDATASERVICE_URL, PRICE_PROVIDER_NAMES, PRICE_PROVIDERS, SELECTORS, REQUIRED_KEYS, SPOT_PRICE_PROVIDERS, UNCONFIRMED_SUFFIX, ProviderSelector, build_schema, forecast_selector, normalize_input, provider_of, validate_step
 
@@ -74,6 +77,8 @@ class BattMindFlowPages:
             return "stromligning" in self._providers and has_stromligning_sell_prices(self._options)
         if step == "weather":
             return bool(self._options.get("production_entity_id"))
+        if step == "storm_gusts":
+            return bool(self._options.get("storm_gust_entity_id"))
         return True
 
     async def _async_next(self) -> ConfigFlowResult:
@@ -145,6 +150,8 @@ class BattMindFlowPages:
             errors = validate_step(step, values)
             if step == "solar":
                 errors = {**self._solar_errors(values), **errors}
+            if step == "storm" and values.get("storm_gust_entity_id") and has_hourly_forecast(self.hass.states.get(values["storm_gust_entity_id"])) is False:  # type: ignore[attr-defined]
+                errors["storm_gust_entity_id"] = "weather_no_hourly"
             if step.startswith("prices_"):
                 get_state = self.hass.states.get  # type: ignore[attr-defined]
                 registry = er.async_get(self.hass)  # type: ignore[attr-defined]
@@ -500,6 +507,38 @@ class BattMindFlowPages:
 
     async def async_step_storm(self, user_input=None) -> ConfigFlowResult:
         return await self._async_page("storm", user_input)
+
+    # the limit and the unit the page of the gusts was last shown with
+    _gust_shown: tuple[float, str] = (GUST_DEFAULT_LIMIT, "m/s")
+
+    async def async_step_storm_gusts(self, user_input=None) -> ConfigFlowResult:
+        """The gust limit, in the unit of the weather entity and stored in m/s, with the strongest gust its forecast has now: "–" says
+        that it has none, before the user relies on it."""
+        if user_input is not None:
+            limit, unit = self._gust_shown
+            if (value := float(user_input["storm_gust_limit"])) != limit:  # (left as it is: the stored one is not rounded)
+                # (the lowest and the highest that can be entered are rounded to whole mph or kn: a little outside the limits in m/s)
+                self._options["storm_gust_limit"] = min(max(to_ms(value, unit), GUST_LIMITS[0]), GUST_LIMITS[1])
+            return await self._async_next()
+        entity_id = self._options["storm_gust_entity_id"]
+        forecast = await async_gust_forecast(self.hass, entity_id)  # type: ignore[attr-defined]
+        state = self.hass.states.get(entity_id)  # type: ignore[attr-defined]
+        unit = shown_unit(forecast["unit"] or (state.attributes.get("wind_speed_unit") if state else None))
+        stored = self._options.get("storm_gust_limit")
+        limit = shown_speed(stored if isinstance(stored, (int, float)) and GUST_LIMITS[0] <= stored <= GUST_LIMITS[1] else GUST_DEFAULT_LIMIT, unit)
+        self._gust_shown = (limit, unit)
+        gusts, _ = hourly_gusts(forecast["rows"], forecast["unit"], dt_util.get_default_time_zone())
+        lowest, most = (shown_speed(value, unit) for value in GUST_LIMITS)
+        field = selector.NumberSelector(selector.NumberSelectorConfig(
+            min=lowest, max=most, step=0.1 if unit == "m/s" else 1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement=unit,
+        ))
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="storm_gusts",
+            data_schema=vol.Schema({vol.Required("storm_gust_limit", default=limit): field}),
+            description_placeholders={
+                **self._placeholders(), "entity": entity_id, "highest": f"{shown_speed(max(gusts.values()), unit):g} {unit}" if gusts else NOTHING,
+            },
+        )
 
     async def async_step_notifications(self, user_input=None) -> ConfigFlowResult:
         return await self._async_page("notifications", user_input)

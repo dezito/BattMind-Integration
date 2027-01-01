@@ -24,7 +24,7 @@ every rule does, and how to connect it to your inverter.
 | [Charging from the grid](rules/charging.md) | cheapest periods, fill up, most expensive periods, required before max level, negative prices, buy to sell, full charge, battery level target, quiet hours, choose an hour |
 | [Discharging](rules/discharging.md) | profit only, prioritise by energy cost, before the sun, max. age of kWh |
 | [Selling](rules/selling.md) | maximise profit, sell excess kWh, use midnight battery level, profit requirements, excluded sell hours |
-| [Storm warning](rules/storm.md) | keep the battery charged for a MeteoAlarm storm warning (optional) |
+| [Storm warning](rules/storm.md) | keep the battery charged for a MeteoAlarm storm warning or for strong wind gusts in the forecast (optional) |
 | [Solar](rules/solar.md) | solar surplus charging, optimised solar charging, the solar forecast |
 
 ## Inverters

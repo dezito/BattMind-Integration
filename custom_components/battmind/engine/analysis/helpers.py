@@ -17,6 +17,15 @@ ANALYSIS_DAYS = 400  # days kept in the database
 ANALYSIS_BACKFILL_VERSION = 3
 
 
+# analysis_db[BILL_BACKFILL_KEY]: the grid bills of the days without one have been made from the hourly statistics (month_bill.py). Its own
+# marker, so the days above are not read again
+BILL_BACKFILL_KEY = "bill_backfilled"
+BILL_BACKFILL_VERSION = 1
+# analysis_db[BILL_DAYS_KEY]: {date: the grid bill} of a day that has no entry in "days" (after a restored backup). Not in "days": a day
+# with only a bill would count as one with an energy of 0 there
+BILL_DAYS_KEY = "bill_days"
+
+
 # the energy of a recorded day (charged, discharged ...) is measured with the states held until the next change;
 # days without this marker were measured with lines between the rows, which counted a battery that blinks on a
 # full battery as hours of charging: the backfill corrects them from the long-term statistics (the hourly means)

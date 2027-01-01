@@ -46,12 +46,14 @@ from ..management.debug_export import DebugRecorder
 from ..management.notifier import PushNotifier
 from ..management.storage import BattMindStorage
 from ..prices import CombinedPriceProvider
+from ..prices.currency import price_currency_of
 from .data import CoordinatorData
 from .events import CoordinatorEvents
 from .grid_hours import CoordinatorGridHours
 from .extra_consumption import CoordinatorExtraConsumption
 from .holiday import CoordinatorHoliday
 from .lifecycle import CoordinatorLifecycle
+from .problems import CoordinatorProblems
 from .automation_test import CoordinatorAutomationTest
 from .battery_hold import CoordinatorBatteryHold
 from .history_import import CoordinatorHistoryImport
@@ -62,7 +64,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class BattMindCoordinator(
     CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorWhatIf, CoordinatorAutomationTest, CoordinatorExtraConsumption, CoordinatorHoliday,
-    CoordinatorBatteryHold, CoordinatorHistoryImport, CoordinatorGridHours,
+    CoordinatorBatteryHold, CoordinatorHistoryImport, CoordinatorGridHours, CoordinatorProblems,
 ):
     """Owns the engine, the worker thread (and the what-if thread) and all scheduling for one config entry."""
 
@@ -81,6 +83,7 @@ class BattMindCoordinator(
         self._init_battery_hold()
         self._init_grid_hours()
         self._init_history_import()
+        self._init_problems()
 
         self.data: dict[str, Any] = {}
         self.attributes: dict[str, dict[str, Any]] = {}
@@ -122,6 +125,13 @@ class BattMindCoordinator(
         # why the last read of a Forecast.Solar / Helios Forecast forecast gave no rows (None: it gave rows), logged once
         self._solar_forecast_problem: str | None = None
         self._sun_cache: dict[datetime.date, dict] = {}
+        # the statistics the analysis reads once (start_history_backfills())
+        self._backfill_task: asyncio.Task | None = None
+        self._backfill_tries = 0
+        # the last gust forecast for the storm warning (option storm_gust_entity_id) and when it is read again (monotonic)
+        self._gust_forecast: dict[str, Any] | None = None
+        self._gust_next_read = 0.0
+        self._gust_failures = 0  # reads in a row that failed
 
         # The ignored consumption: the sensors the user listed plus (unless switched off) the chargers of the CJP cars, once
         # each. The engine reads this list, so every place that subtracts it sees the same one.
@@ -177,6 +187,10 @@ class BattMindCoordinator(
     # ------------------------------------------------------------------ #
     # Configured entities
     # ------------------------------------------------------------------ #
+
+    def price_currency(self) -> str:
+        """The currency of the prices, from the unit of the price sensors; Home Assistant's currency only when no unit tells it."""
+        return price_currency_of(self.entry.options, self.hass.states.get, self.hass.config.currency) or self.hass.config.currency
 
     @property
     def legacy_prefix(self) -> str | None:
@@ -317,7 +331,11 @@ class BattMindCoordinator(
         return state is not None and state.state == action
 
     def _push_notices(self, result: JobResult) -> None:
-        """What the job found for the push notifications (conditions, something learned, the daily summary), and what is pending."""
+        """What the job found for the push notifications (conditions, something learned, the daily summary), and what is pending. The
+        conditions are for the problem sensor too (coordinator/problems.py), which does not ask what the user wants to be told."""
+        for kind, (active, _params) in result.conditions.items():
+            self._problem_condition(kind, active)
+        self.check_problems()
         notifier = self.notifier
         if notifier is None:
             return
@@ -332,7 +350,9 @@ class BattMindCoordinator(
         notifier.tick()
 
     def notice(self, kind: str, active: bool | None, **params) -> None:
-        """A push notification condition found outside the engine (the start, the hour end)."""
+        """A push notification condition found outside the engine (the start, the hour end), also for the problem sensor."""
+        self._problem_condition(kind, active)
+        self.check_problems()
         if self.notifier is not None:
             self.notifier.report(kind, active, **params)
 

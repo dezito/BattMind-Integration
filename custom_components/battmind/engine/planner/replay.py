@@ -143,6 +143,9 @@ class ReplayInputs:
         of its own (switch standby_drain_in_plan is not a what-if setting)."""
         return {"enabled": False, "kwh": 0.0, "reason": "off"}
 
+    def grid_costs_of_plans(self, hours, start_level, cfg, plans, ctx=None) -> None:
+        """The replay has no month to pay for."""
+
     def shadow_optimize(self, hours, start_level, cfg, end_value):
         if self.enabled("optimizer_control"):
             return super().shadow_optimize(hours, start_level, cfg, end_value)

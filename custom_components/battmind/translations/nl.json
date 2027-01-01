@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Stormwaarschuwing",
-        "description": "Houd de accu geladen voor een stormwaarschuwing. Kies de binaire sensor van MeteoAlarm; laat die leeg om de functie uit te zetten. Alleen waarschuwingen voor wind, sneeuw/ijs of onweer op of boven het gekozen niveau tellen mee, en alleen waarschuwingen met een starttijd. De behoefte is het verwachte huisgebruik tijdens de waarschuwing zonder zon, plus een buffer voor een prognose die naast zit (minstens 20 %). Zonder noodstroomvoorziening draait een volle accu het huis bij een stroomuitval niet.",
+        "description": "Houd de accu geladen voor een stormwaarschuwing. Kies de binaire sensor van MeteoAlarm; laat die leeg om de functie uit te zetten. Alleen waarschuwingen voor wind, sneeuw/ijs of onweer op of boven het gekozen niveau tellen mee, en alleen waarschuwingen met een starttijd. De behoefte is het verwachte huisgebruik tijdens de waarschuwing zonder zon, plus een buffer voor een prognose die naast zit (minstens 20 %). Of kies een weer-entiteit: dan tellen ook zware windstoten in de uurverwachting daarvan als storm. Je kunt beide gebruiken; één ervan is genoeg. Zonder noodstroomvoorziening draait een volle accu het huis bij een stroomuitval niet.",
         "data": {
           "storm_warning_entity_id": "Stormwaarschuwing (MeteoAlarm)",
-          "storm_min_level": "Laagste niveau dat telt"
+          "storm_min_level": "Laagste niveau dat telt",
+          "storm_gust_entity_id": "Weersverwachting met windstoten"
         },
         "data_description": {
           "storm_warning_entity_id": "De binaire sensor van MeteoAlarm voor jouw regio. Leeg = uit: de functie, zijn sensor en zijn getal worden niet aangemaakt.",
-          "storm_min_level": "2 = geel, 3 = oranje, 4 = rood."
+          "storm_min_level": "2 = geel, 3 = oranje, 4 = rood.",
+          "storm_gust_entity_id": "Een weer-entiteit waarvan de uurverwachting windstoten heeft. Leeg = uit. De grens staat op de volgende pagina."
+        }
+      },
+      "storm_gusts": {
+        "title": "Storm op basis van verwachte windstoten",
+        "description": "Vanaf deze snelheid tellen windstoten in de uurverwachting van {entity} als storm en wordt de accu daarvoor geladen gehouden.\n\nZwaarste windstoot in de verwachting op dit moment: **{highest}**. Staat er “–”, dan heeft de verwachting geen windstoten en kan BattMind er niet mee waarschuwen: de gewone windsnelheid wordt nooit in plaats daarvan gebruikt. Ga dan terug en kies een andere weer-entiteit.",
+        "data": {
+          "storm_gust_limit": "Windstoten vanaf"
+        },
+        "data_description": {
+          "storm_gust_limit": "In de eenheid van de weer-entiteit. 25 m/s is 90 km/u, 56 mph of 49 knopen: vanaf daar vallen bomen om en lopen stroomkabels gevaar. Een lagere grens laadt de accu vaker."
         }
       },
       "notifications": {
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "Geen van de gekozen prijsaanbieders geeft een prijsprognose, dus de planning kan alleen de prijzen van vandaag en morgen gebruiken. Kies ook een andere prijsaanbieder.",
       "production_required": "Een zonneprognose heeft een sensor voor zonneproductie nodig.",
       "phase_sensor_required": "Kies voor elke fase een fase-sensor zolang de hoofdzekering beschermd wordt.",
-      "fuse_below_margin": "De zekering moet groter zijn dan de marge."
+      "fuse_below_margin": "De zekering moet groter zijn dan de marge.",
+      "weather_no_hourly": "Deze weer-entiteit heeft geen uurverwachting. Kies een andere of laat het veld leeg."
     },
     "abort": {
       "backup_exported": "De back-up is opgeslagen als **{file}**.",
@@ -1953,6 +1966,9 @@
       "export_stop_threshold": {
         "name": "Export stoppen als de verkoopprijs lager is dan"
       },
+      "month_fixed_cost": {
+        "name": "Vaste elektriciteitskosten per maand"
+      },
       "price_hours_per_day": {
         "name": "Goedkope en dure uren per dag"
       },
@@ -2379,7 +2395,9 @@
           "invalid": "Einde vóór begin (genegeerd)",
           "later": "Begint na het plan",
           "coming": "Komend",
-          "active": "Actief"
+          "active": "Actief",
+          "no_gusts": "Verwachting zonder windstoten",
+          "forecast_unavailable": "Weersverwachting onbeschikbaar"
         }
       },
       "extra_consumption": {
@@ -2395,6 +2413,9 @@
       },
       "analysis": {
         "name": "Besparing deze maand"
+      },
+      "month_bill": {
+        "name": "Verwachte elektriciteitsrekening deze maand"
       },
       "what_if": {
         "name": "Wat-als-resultaat"
@@ -2450,6 +2471,9 @@
       },
       "what_if_has_modules": {
         "name": "Wat-als-resultaat heeft een modulevergelijking"
+      },
+      "problem": {
+        "name": "Vraagt aandacht"
       }
     }
   },
@@ -2647,6 +2671,10 @@
     "plan_not_followed": {
       "title": "De accu volgt het plan niet ({prefix})",
       "description": "In de afgelopen {days} dagen beoordeelde BattMind {checked} uren waarin de accu moet doen wat de actie van `sensor.{prefix}_powerwall_action` zegt. In {mismatches} daarvan deed de accu dat niet, en {percent} % kwam overeen. Deze melding komt bij {min_checked} of meer beoordeelde uren met minstens {min_mismatches} afwijkingen en een overeenkomst onder {max_percent} %.\n\nLaatste afwijkingen (uur, actie, geladen / ontladen kWh):\n{latest}\n\nVeelvoorkomende oorzaken:\n- de automatisering voert de stap voor die actie niet uit: voer *Mijn automatisering testen* uit op het BattMind-dashboard en lees het resultaat per actie\n- een andere app, een andere automatisering of het eigen schema van de omvormer bestuurt de accu ook\n- een verkeerd teken: laden wordt als ontladen gemeten, of andersom (controleer de sensor voor het vermogen van de accu)\n- een instelling van de omvormer, zoals zijn minimale laadniveau of maximumvermogen, stopt de accu\n\nUren waarin de accu niet kon volgen, tellen niet mee: de accu zat op een grens, de test liep, gegevens ontbraken, of de actie veranderde tijdens het uur.\n\nDeze melding verdwijnt vanzelf wanneer de accu het plan weer volgt: minder dan {min_mismatches} uren wijken af, of minstens {max_percent} % komt overeen. De uren worden over de afgelopen {days} dagen geteld, dus dit kan meerdere dagen duren."
+    },
+    "storm_gusts_missing": {
+      "title": "De weersverwachting heeft geen windstoten ({prefix})",
+      "description": "De stormwaarschuwing van BattMind ({prefix}) moet de windstoten in de uurverwachting van `{entity}` volgen, maar die entiteit geeft geen uurverwachting met windstoten. BattMind kan er niet mee voor een storm waarschuwen en gebruikt nooit de gewone windsnelheid in plaats daarvan. Een waarschuwing van MeteoAlarm werkt nog steeds als je er een hebt gekozen.\n\nKies een andere weer-entiteit, of laat het veld leeg, onder **Configureren → Zonnepanelen, weer en stormwaarschuwing → Stormwaarschuwing**.\n\nDeze reparatie verdwijnt vanzelf als de verwachting windstoten heeft of als het veld leeg is."
     }
   }
 }

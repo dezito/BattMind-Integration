@@ -250,6 +250,7 @@ class CoordinatorEvents:
             result = await self.async_run_job("hour_end", timestamp, include_forecast=True)
             if result.error is None:
                 self.notice("history_failing", False)
+                self.start_history_backfills()  # (only until the statistics have been read)
                 return
             if attempt < 3:
                 _LOGGER.warning("Hour end job failed (%s/3): %s. Retrying in %ss", attempt, result.error, delay)

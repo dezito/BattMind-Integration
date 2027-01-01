@@ -78,7 +78,7 @@ def test_the_analysis_sections_are_grouped_under_full_width_headings(language: s
         else:
             groups[-1][1].extend(headings)
     expected = [
-        ("group_results", ["section_economy", "section_rules", "section_score", "section_self_use", "section_cycles", "section_sufficiency"]),
+        ("group_results", ["section_month_bill", "section_economy", "section_rules", "section_score", "section_self_use", "section_cycles", "section_sufficiency"]),
         ("group_plan", ["section_planned", "section_expensive"]),
         ("group_forecasts", ["section_forecast", "consumption_forecast", "section_solar_forecast", "section_price_forecast"]),
         ("group_battery", ["section_loss", "section_efficiency_curve"]),
@@ -96,6 +96,7 @@ def test_the_analysis_page_has_the_layout_for_a_pc_screen() -> None:
     ]
     assert layout == [
         (4, ["group_results"]),
+        (4, ["month_bill"]),
         (3, ["economy"]),
         (1, ["rules", "score"]),
         (4, ["savings_total"]),
@@ -1118,7 +1119,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
     assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Charging: battery level target", "Charging: quiet hours", "Charging: choose an hour", "Discharging", "Selling", "Export stop", "Solar"]
     # (the storm warning follows Battery when one is chosen; the values for other consumers are last: they are not part of the plan)
-    assert groups["Plan settings"] == ["Control", "Extra consumption", "Holiday mode", "Forecasts", "Battery", "Power for other consumers"]
+    assert groups["Plan settings"] == ["Control", "Extra consumption", "Holiday mode", "Forecasts", "Battery", "Power for other consumers", "Expected electricity bill this month"]
     assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
     view = yaml.safe_load(rendered("en"))["views"][1]
     shown = _entities_by_heading(view)
@@ -1132,6 +1133,10 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert shown["Power for other consumers"] == {
         "price_hours_per_day", "cheap_now", "expensive_now", "price_now", "surplus_battery_first", "flexible_surplus",
     }
+    assert shown["Expected electricity bill this month"] == {"month_fixed_cost"}
+    bill = next(section for section in view["sections"] if section["cards"][0].get("heading") == "Expected electricity bill this month")
+    figure = bill["cards"][-1]["content"]  # the estimate with its range, never as a bare number
+    assert "sensor.battmind_month_bill" in figure and "a.low" in figure and "a.high" in figure and "The range is wider than the amount" in figure
     assert shown["Export stop"] == {"export_stop_enabled", "export_stop_threshold", "export_stop"}
     assert shown["Solar"] == {"solar_charging", "optimize_solar_charging"}
     assert shown["Charging: full charge"] == {"full_charge_recommended", "last_full_charge"}

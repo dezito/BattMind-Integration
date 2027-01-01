@@ -131,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: sensoren onbeschikbaar",
-        "problem": "Deze sensoren zijn meer dan 30 minuten onbeschikbaar geweest:\n{entities}",
+        "problem": "Deze sensoren geven al meer dan 30 minuten geen getal:\n{entities}",
         "resolved": "De sensoren zijn weer beschikbaar."
       },
       "temperature_stop": {
@@ -157,6 +157,8 @@
       "storm": {
         "title": "BattMind: stormwaarschuwing",
         "problem": "Stormwaarschuwing (niveau {level}) van {start} tot {end}. De accu wordt daarvoor op {keep} % of hoger gehouden.",
+        "problem_gusts": "Er worden windstoten tot {gust} verwacht van {start} tot {end} (jouw grens is {limit}). De accu wordt daarvoor op {keep} % of hoger gehouden.",
+        "problem_both": "Stormwaarschuwing (niveau {level}) en verwachte windstoten tot {gust} van {start} tot {end}. De accu wordt daarvoor op {keep} % of hoger gehouden.",
         "resolved": "De stormwaarschuwing is voorbij."
       },
       "level_target_closed": {
@@ -180,6 +182,30 @@
         "title": "BattMind: plan voor {day}",
         "summary": "Netladen {grid} kWh ({hours}), verkoop {sale} kWh. De accu staat nu op {level} %. Het plan verandert met de prijzen en de prognose."
       }
+    },
+    "storm": {
+      "cause_warning": "stormwaarschuwing, niveau {level}",
+      "cause_gusts": "verwachte windstoten tot {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind kon niet starten. Zie het logboek.",
+      "plan_failed": "Het plan kan niet worden berekend. Na twee fouten op rij beëindigt BattMind geforceerd laden of een verkoop, maar niet een test die loopt.",
+      "battery_level_lost": "Het accuniveau geeft geen getal, dus het plan weet niet wat er in de accu zit.",
+      "battery_stopped": "De accu is gestopt vanwege de temperatuur.",
+      "sensors_unavailable": "De sensor voor het verbruik van het huis of voor het vermogen van de accu geeft al meer dan 30 minuten geen getal.",
+      "sensors_missing": "Een sensor die BattMind gebruikt, is uitgeschakeld of ontbreekt. Zie Instellingen → Reparaties.",
+      "consumption_frozen": "De sensor voor het huisverbruik toont al uren dezelfde waarde. Zie Instellingen → Reparaties.",
+      "sensor_units": "Een sensor heeft een eenheid of schaal die BattMind verkeerd leest. Zie Instellingen → Reparaties.",
+      "prices_missing": "Geen prijzen uit welke bron dan ook. Het plan schat ze op basis van eerdere prijzen.",
+      "sell_prices_missing": "Geen verkoopprijzen uit welke bron dan ook. De waarde van een verkoop wordt geschat op basis van eerdere prijzen.",
+      "price_sensors": "Een prijssensor is uitgeschakeld, ontbreekt of heeft geen gepubliceerde prijzen. Zie Instellingen → Reparaties.",
+      "solar_sensors": "Een sensor van de zonneverwachting is uitgeschakeld, ontbreekt of heeft geen uren. Zie Instellingen → Reparaties.",
+      "fuse_no_measurement": "De hoofdzekering kan niet worden gemeten, dus BattMind laadt niet van het net.",
+      "plan_not_followed": "De accu volgt het plan niet. Zie Instellingen → Reparaties.",
+      "automation_off": "De automatisering die de accu aanstuurt, is uit of verwijderd. Zie Instellingen → Reparaties.",
+      "export_stop_failed": "Er wordt nog steeds stroom teruggeleverd terwijl dat gestopt zou moeten zijn. Zie Instellingen → Reparaties.",
+      "history_failed": "De laadgeschiedenis kan niet worden opgeslagen.",
+      "wind_gusts_missing": "De weersverwachting heeft geen windstoten, dus de stormwaarschuwing kan die niet gebruiken. Zie Instellingen → Reparaties."
     },
     "common": {
       "valuta": "€",
@@ -955,6 +981,7 @@
     "forecast": "Prognose",
     "debug_info": "Debug-info",
     "section_problem": "Probleem of fout?",
+    "section_attention": "Vraagt je aandacht",
     "section_what_if": "Wat-als-simulator",
     "what_if_baseline_note": "Huidig is een schatting: de simulatie gaat ervan uit dat de huidige configuratie de hele periode is gebruikt. Let vooral op het verschil tussen huidig en scenario; dat verschil is ook een schatting.",
     "what_if_dashboard_help": "Vergelijk wat de accu zou hebben bespaard, met verschillende maten en instellingen, met je eigen geschiedenis. De resultaten zijn historische schattingen, geen garantie voor de toekomst: de simulatie kent het werkelijke verbruik en de werkelijke zonneproductie vooraf, dus echte resultaten zijn meestal iets lager. Een jaarlijkse winst en terugverdientijd hebben een periode van 365 dagen nodig; ontbrekende uren worden geschat uit dezelfde of de dichtstbijzijnde maand. Moduleprijzen bevatten geen installatie.",
@@ -1167,6 +1194,21 @@
     "help_automation_test": "BattMind bestuurt je accu nooit zelf: jouw eigen automatisering doet dat, wanneer de actie van BattMind verandert. Deze test controleert of de automatisering echt doet wat elke actie moet doen.\n\n* **Mijn automatisering testen**: zet hem aan om te starten. BattMind publiceert de acties na elkaar (Laden van het net, Geforceerd ontladen, Ontladen toegestaan, Alleen zonneladen, Zonneladen geblokkeerd, Accu stoppen) en meet de accu. Een stap slaagt zodra de accu heeft laten zien wat hij moet doen, en wacht hoogstens 5 minuten. Zet de schakelaar uit om te stoppen; daarna wordt de eigen actie van BattMind weer gepubliceerd.\n* **Automatiseringstest**: de status van de test: inactief, bezig, klaar, gestopt of mislukt.\n* De tabel hieronder toont elke actie vanaf het begin en laat zien hoe ver de test is (⏳ wachten, ▶️ nu testen); elke actie krijgt zijn resultaat wanneer hij klaar is: ✅ werkt, ❌ de accu reageerde niet of bewoog de andere kant op, 🔧 niet getest. Acties die van de zon of het huisverbruik afhangen, kunnen alleen worden bewezen wanneer de omstandigheden goed zijn (bijvoorbeeld de actie die zonneladen blokkeert, heeft een zonne-overschot nodig), dus die worden getoond als niet getest, met de reden, in plaats van te slagen. *Accu stoppen* is de veiligheidsstop voor een accutemperatuur die te hoog, te laag of onbekend is: zonder temperatuursensor verstuurt BattMind hem nooit, dus hij heeft geen stappen nodig. Hij wordt als laatste getest: een stop kan alleen worden bewezen door een verandering, dus wanneer de accu stilstaat, laat de test hem eerst bewegen (hij publiceert kort *Geforceerd ontladen* of *Laden van het net*). Klik op *Het testresultaat tonen* om de tabel te zien; hij staat open terwijl de test loopt.\n\n**Let op:** de test laadt de accu een paar minuten van het net en ontlaadt hem naar het net, en hij verandert wat de omvormer doet. Er wordt niets getest zolang de accu gestopt is vanwege de temperatuur, en het plan en de instellingen worden niet gewijzigd. Energie die de test verplaatst, wordt geteld zoals elke andere energie in de geschiedenis van het uur.",
     "consumption_forecast": "Verbruiksprognose",
     "history_title": "Geschiedenis",
+    "section_month_bill": "Verwachte elektriciteitsrekening deze maand",
+    "bill_so_far": "Tot nu toe",
+    "bill_planned": "Gepland",
+    "bill_estimated": "Geschat",
+    "bill_fixed": "Vast bedrag",
+    "bill_total": "Verwacht totaal",
+    "bill_days": "Dagen",
+    "bill_range": "Waarschijnlijk tussen",
+    "bill_wide": "Het bereik is breder dan het bedrag zelf: het bedrag is slechts een ruwe indicatie.",
+    "bill_average": "Gemiddelde prijs per gekochte kWh tot nu toe",
+    "bill_missing": "Van sommige uren die voorbij zijn, ontbreekt een meting of een prijs. Ze zijn geschat als een gewone dag en tellen niet als 0. Ontbrekende dagen:",
+    "bill_too_few": "Er zijn te weinig hele dagen om te zeggen wat een dag gewoonlijk kost. BattMind toont de verwachte rekening zodra er genoeg zijn. Hele dagen:",
+    "bill_unsold": "Op te veel dagen ontbreekt in sommige uren de prijs van wat is verkocht, dus BattMind kan niet zeggen wat een dag gewoonlijk kost. Hele dagen met prijs:",
+    "bill_batteries": "Een andere BattMind-accu leest dezelfde sensor van het huis. Wat die opneemt en levert wordt hier niet gemeten, dus de rekening kan niet worden berekend.",
+    "month_bill_explain": "Wat de elektriciteit deze maand **naar verwachting** kost (≈): de netrekening van de uren die voorbij zijn, de uren van het plan en een gewone dag voor de rest.\n\n- **Tot nu toe:** de gemeten uren met de prijzen die BattMind gebruikt (energie, nettarieven en belastingen, zoals je ze hebt ingesteld), min wat je hebt verkocht. Alles achter de huismeter telt mee, ook de verbruikers die BattMind buiten het plan houdt. Een lader met een eigen meter telt niet mee.\n- **Gepland:** de uren van het plan en de gewone kosten van de verbruikers die niet in het plan zitten.\n- **Geschat:** de dagen na het plan en uren zonder meting of prijs. Ze tellen als een gewone dag van de laatste 4 weken: de nieuwste dagen wegen het zwaarst, weekenden tellen apart, en dagen met vakantiemodus of extra verbruik zijn weggelaten. Daarvoor zijn minstens 7 hele dagen nodig.\n- **Waarschijnlijk tussen:** ongeveer 8 van de 10 maanden horen in dit bereik te eindigen. Aan het begin van de maand is het breed.\n- **Voordat BattMind registreerde:** dagen zonder registratie worden gemaakt uit de uurstatistieken van Home Assistant, als alle sensoren en de prijzen daarin staan. Een geregistreerde dag gaat altijd voor. Het gemiddelde van een uur verbergt laden en ontladen in hetzelfde uur, dus met kwartierprijzen is zo’n dag dichtbij, maar niet exact.\n- **Niet inbegrepen:** vastrecht en andere vaste kosten, tenzij je hieronder een vast bedrag per maand invult.\n\nHet is alleen informatie: de rekening en het vaste bedrag veranderen het plan niet.",
     "section_economy": "Besparing per maand",
     "economy_intro": "Per maand uit de laadgeschiedenis:",
     "month": "Maand",
@@ -1459,7 +1501,7 @@
     "what_if_reason_save_failed": "Het resultaat kon niet worden opgeslagen.",
     "what_if_reason_internal_error": "De simulatie is mislukt; zie het Home Assistant-logboek.",
     "section_storm": "Stormwaarschuwing",
-    "help_storm": "BattMind houdt de accu geladen voor een stormwaarschuwing van de entiteit die je in de instellingen kiest (MeteoAlarm). Alleen waarschuwingen voor wind, sneeuw/ijs of onweer op of boven het gekozen niveau tellen mee, en alleen waarschuwingen die een starttijd hebben: zonder die wordt niets gepland en zegt de status dat.\n\n* **Stormwaarschuwing**: de status van de waarschuwing. *Komend* of *Actief* betekent dat het plan er een accuniveau voor aanhoudt. Daaronder: wanneer de waarschuwing begint en eindigt, het niveau waarop de accu wordt gehouden, het verwachte huisverbruik zonder zon en de buffer die is opgeteld voor een prognose die naast zit (wat de prognose de laatste 30 dagen meer miste, minstens 20 %). Met *Stand-byverbruik meerekenen in het plan* aan, is het stand-byverbruik van het accusysteem onderdeel van het verwachte verbruik.\n* **Uren die een stormwaarschuwing zonder eindtijd beslaat**: hoe lang een waarschuwing wordt geteld wanneer die een starttijd maar geen eindtijd heeft.\n\nHet niveau dat moet worden gehouden daalt uur voor uur naarmate de storm voortduurt, en er wordt niets verkocht onder dat niveau. Laden wordt gepland in de goedkoopste uren vóór het niveau nodig is; kan de accu er op tijd niet komen, dan wordt hij zo hoog geladen als mogelijk. Zonder noodstroomvoorziening draait een volle accu het huis bij een stroomuitval niet.",
+    "help_storm": "BattMind houdt de accu geladen voor een stormwaarschuwing van de entiteit die je in de instellingen kiest (MeteoAlarm). Alleen waarschuwingen voor wind, sneeuw/ijs of onweer op of boven het gekozen niveau tellen mee, en alleen waarschuwingen die een starttijd hebben: zonder die wordt niets gepland en zegt de status dat.\n\n* **Stormwaarschuwing**: de status van de waarschuwing. *Komend* of *Actief* betekent dat het plan er een accuniveau voor aanhoudt. Daaronder: wanneer de waarschuwing begint en eindigt, het niveau waarop de accu wordt gehouden, het verwachte huisverbruik zonder zon en de buffer die is opgeteld voor een prognose die naast zit (wat de prognose de laatste 30 dagen meer miste, minstens 20 %). Met *Stand-byverbruik meerekenen in het plan* aan, is het stand-byverbruik van het accusysteem onderdeel van het verwachte verbruik.\n* **Uren die een stormwaarschuwing zonder eindtijd beslaat**: hoe lang een waarschuwing wordt geteld wanneer die een starttijd maar geen eindtijd heeft.\n* **Reden** en **Zwaarste windstoot in de verwachting** (alleen met een weer-entiteit die voor de windstoten is gekozen): wat aangeeft dat er storm is, de waarschuwing, de windstoten of beide, en de zwaarste windstoot in de uurverwachting met het tijdstip. Windstoten vanaf jouw grens tellen als storm, ook zonder waarschuwing. Een gevonden storm blijft staan tot de windstoten onder 90 % van de grens zijn. Heeft de verwachting geen windstoten, dan zegt de status dat; de gewone windsnelheid wordt nooit in plaats daarvan gebruikt. Valt de verwachting weg, dan geldt de laatste nog maximaal 24 uur.\n\nHet niveau dat moet worden gehouden daalt uur voor uur naarmate de storm voortduurt, en er wordt niets verkocht onder dat niveau. Laden wordt gepland in de goedkoopste uren vóór het niveau nodig is; kan de accu er op tijd niet komen, dan wordt hij zo hoog geladen als mogelijk. Zonder noodstroomvoorziening draait een volle accu het huis bij een stroomuitval niet.",
     "section_holiday_mode": "Vakantiemodus",
     "help_holiday_mode": "Zet dit aan wanneer het huis leeg staat, bijvoorbeeld op vakantie. De uren waarin het aan staat, zijn geen normaal verbruik: ze worden blijvend uit het geleerde verbruik gehaald, ook na een herstart, zodat de prognose van gewone dagen er niet door daalt. De correctie van de prognose over 48 uur volgt het lage verbruik zolang de schakelaar aan staat, zodat de prognose voor de vakantie daalt. Staat de schakelaar uit, dan worden de vakantie-uren ook uit de correctie gehaald, zodat de eerste dagen thuis starten vanuit het normale geleerde verbruik. Een vakantie-uur wordt niet gebruikt om te beoordelen hoe goed de prognose klopt. Kosten, besparingen en de geschiedenis tellen de vakantiedagen nog mee. De periodes blijven alleen bewaard zolang de verbruiksgeschiedenis hun dagen heeft.\n\nBattMind zet de vakantiemodus nooit zelf uit. Als het verbruik ongeveer een dag weer hoger is, of drie dagen dicht bij normaal lag, toont BattMind alleen een melding die voorstelt hem uit te zetten.",
     "section_extra_consumption": "Extra verbruik",
@@ -1471,6 +1513,8 @@
     "storm_keep_percent": "Niveau behouden",
     "storm_expected_use": "Verwacht gebruik",
     "storm_buffer": "Buffer",
+    "storm_cause": "Reden",
+    "storm_highest_gust": "Zwaarste windstoot in de verwachting",
     "weekday": "Weekdag",
     "forecast_weekday_intro": "Fout per uur per weekdag in kWh, de laatste {days} dagen (⭐ het meest nauwkeurige type op die weekdag):",
     "monday": "maandag",

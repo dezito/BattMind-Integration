@@ -12,10 +12,20 @@ plan is never changed: a load is due when its plan says so.
   moment after the hour the load starts in too). One load starts at a time (START_GAP_SECONDS); the one with the least time to
   spare goes first, a smaller one may pass one that does not fit.
 * Reserve: the loads started and not seen on the meter yet are one group. What the phases show when the group begins, with and
-  without the batteries and the cars, is its base; the smaller rise above it is what the meter shows of the group, the rest is
-  kept free. While a battery or a car can't be told apart from the group (``Supply.use`` None) no base is taken and nothing is
-  shown. The group is over once the rise has been there for SHOWN_SECONDS; a load leaves it RESERVE_SECONDS after its start, one
-  that may not be paused only when it is off: nothing would stop it when it draws at last.
+  without the batteries and the cars, is its base (raised to what a phase shows when a load is added where the group had none: that
+  is not of the load); the smaller rise above it is what the meter shows of the group, the rest is kept free. While a battery or a
+  car can't be told apart from the group (``Supply.use`` None) no base is taken and nothing is shown. The group is over once the
+  rise has been there for SHOWN_SECONDS; a load leaves it RESERVE_SECONDS after its start, one that may not be paused only when it
+  is off: nothing would stop it when it draws at last.
+* Late: a load whose time ran out before the meter showed all of it (a heat pump that takes its current after 20 minutes), or that
+  ran for longer than that when the protection took it over. No room is kept for it, but what the meter has not shown of it
+  (``missing``) may be what the meter shows next, and not a load started after it. That adds room to a group for at most
+  DOUBT_SECONDS in all, counted again from a new start or when a load of the group becomes late itself: a load
+  that never draws SHOWN_SHARE of its power would else hold it for its whole run.
+* Doubt: a group that is over, but whose rise could be there without one of its loads: a late one, or a large one beside a small one.
+  Its room is kept on, beside what the next group keeps, until the rise is more than all the others can take (SURE_SHARE), at most
+  DOUBT_SECONDS: a load that draws steadily below its power would else hold it for hours. So more room is kept than without the late
+  loads and the doubts, never less.
 * Overload (the sensor above the fuse less the margin): first the batteries' grid charging gives way (for at most
   BATTERY_SECONDS), then the cars (for at most CARS_SECONDS), the loads last: a load is paused at once for what those two
   can't cover, for all of it once their time is over. What a load takes now is not known (a water heater may be warm), so when
@@ -67,6 +77,12 @@ START_AGE_SECONDS = 60
 SHOWN_SHARE = 0.8
 SHOWN_SECONDS = 30
 RESERVE_SECONDS = 900
+# no doubt about a group when it rose by all that the others may take and this share of its smallest load, also for SHOWN_SECONDS;
+# and no longer than this (so long, too, the late loads add room to a group that is not shown)
+SURE_SHARE = 0.5
+DOUBT_SECONDS = 900
+# a smaller rise is the house's, not a late load's
+RISE_AMPS = 0.5
 
 STATUS_READY = "ready"  # not due now
 STATUS_WAITING = "waiting"  # due, kept off
@@ -211,7 +227,9 @@ class LoadState:
 
 @dataclass
 class _Group:
-    """The loads started and not seen on the meter yet (see the module). base and floor: per meter (_meters()) and phase."""
+    """The loads started and not seen on the meter yet (see the module). base and floor: per meter (_meters()) and phase. others: the
+    loads that may draw first, the late ones and in a doubt the ones started after it; missing: how much more they may take than
+    the base holds, per phase. The late loads are kept as a group too, with `missing` for themselves."""
 
     with_cars: bool
     base: list[list[float | None]]
@@ -219,6 +237,116 @@ class _Group:
     loads: dict[str, Demand] = field(default_factory=dict)
     started: dict[str, float] = field(default_factory=dict)
     shown_since: float | None = None
+    others: dict[str, Demand] = field(default_factory=dict)
+    missing: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
+    missing_for: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])  # how long that added room (seconds)
+    followed_at: float | None = None
+    sure_since: float | None = None
+    doubt_since: float | None = None
+
+    @classmethod
+    def begin(cls, supply: Supply) -> _Group:
+        group = cls(supply.with_cars, [[None, None, None], [None, None, None]], [[None, None, None], [None, None, None]])
+        group.take_base(supply)
+        return group
+
+    def take_base(self, supply: Supply) -> None:
+        """The base of every phase that has none and can be told now. Taken late it may hold some of the group already: then the
+        meter shows less of it than there is, and more is kept free."""
+        for phase in range(3):
+            if self.base[0][phase] is None and all(shows[phase] is not None for shows in _meters(supply)):
+                for shows, base, floor in zip(_meters(supply), self.base, self.floor):
+                    base[phase] = floor[phase] = shows[phase]
+
+    def drop_base(self, *phases: int) -> None:
+        for values in (*self.base, *self.floor):
+            for phase in phases:
+                values[phase] = None
+
+    def follow(self, supply: Supply) -> None:
+        """The base now: another one when the cars are taken off now, or no longer (another meter); and what a load that left the group
+        took goes from the meter: the base goes down with it."""
+        if self.with_cars != supply.with_cars:
+            self.with_cars, self.shown_since, self.sure_since = supply.with_cars, None, None
+            self.drop_base(0, 1, 2)
+        self.take_base(supply)
+        for shows, base, floor in zip(_meters(supply), self.base, self.floor):
+            for phase in range(3):
+                value, begin, least = shows[phase], base[phase], floor[phase]
+                if value is not None and begin is not None and least is not None and begin > least:
+                    base[phase] = max(least, min(begin, value))
+
+    def rise(self, supply: Supply | None, phase: int) -> float | None:
+        """What the meter surely shows since the base; None while that can't be told."""
+        if supply is None or self.with_cars != supply.with_cars:
+            return None
+        rises = []
+        for shows, base in zip(_meters(supply), self.base):
+            value, begin = shows[phase], base[phase]
+            if value is None or begin is None:
+                return None
+            rises.append(value - begin)
+        return max(min(rises) - supply.unsure[phase], 0.0)
+
+    def amps(self, phase: int) -> float:
+        return sum(load.amps for load in self.loads.values() if phase in load.phases)
+
+    def reserve(self, supply: Supply | None, phase: int) -> float:
+        """What its loads may still take: the others may be the first to draw."""
+        needed = sum(load.needed for load in self.loads.values() if phase in load.phases)
+        rise = self.rise(supply, phase) or 0.0
+        return max(needed - (max(rise - self.missing[phase], 0.0) if rise > RISE_AMPS else rise), 0.0)
+
+    def limit_missing(self, supply: Supply, now: float) -> None:
+        """What is missing of the others is forgotten when it added room for DOUBT_SECONDS in all."""
+        passed = 0.0 if self.followed_at is None else now - self.followed_at
+        self.followed_at = now
+        for phase in range(3):
+            if self.missing[phase] > 0 and (self.rise(supply, phase) or 0.0) > RISE_AMPS:
+                self.missing_for[phase] += passed
+                if self.missing_for[phase] >= DOUBT_SECONDS:
+                    self.missing[phase] = 0.0
+
+    def leave(self, key: str, supply: Supply | None) -> dict[int, float]:
+        """A load is no part of it any more: what the meter shows of it (returned) belongs to the base until it is gone there too."""
+        load = self.loads.pop(key)
+        self.started.pop(key, None)
+        shown = {}
+        for phase in load.phases:
+            rise = self.rise(supply, phase)
+            # while it can't be told all of it (the others' reserve is then the larger one)
+            amps = load.amps if rise is None else min(rise, load.amps)
+            shown[phase] = 0.0 if rise is None else amps
+            for base in self.base:
+                if base[phase] is not None:
+                    base[phase] += amps  # type: ignore[operator]
+        return shown
+
+    def since(self, holds: bool | None, before: float | None, now: float) -> float | None:
+        """Since when something holds: while that can't be told (None) nothing begins, and what was before is not forgotten."""
+        return None if holds is False else before if holds is None or before is not None else now
+
+    def judge(self, supply: Supply, now: float) -> None:
+        """Since when the meter shows it (SHOWN_SHARE of its loads), and since when that can't be the others alone."""
+        shown: bool | None = True
+        sure: bool | None = True
+        for phase in {phase for load in self.loads.values() for phase in load.phases}:
+            amps, rise = self.amps(phase), self.rise(supply, phase)
+            if rise is None:
+                shown, sure = shown and None, sure and None
+                continue
+            if rise < SHOWN_SHARE * amps:
+                shown = False
+            smallest = min(load.amps for load in self.loads.values() if phase in load.phases)
+            if rise < self.missing[phase] + amps - (1 - SURE_SHARE) * smallest - 1e-9:
+                sure = False
+        self.shown_since, self.sure_since = self.since(shown, self.shown_since, now), self.since(sure, self.sure_since, now)
+
+    def forget_other(self, key: str) -> None:
+        if self.others.pop(key, None) is not None:
+            for phase in range(3):
+                most = sum(load.amps for load in self.others.values() if phase in load.phases)
+                self.missing[phase] = min(self.missing[phase], most)
 
 
 def _meters(supply: Supply) -> tuple[list[float | None], list[float | None]]:
@@ -233,6 +361,9 @@ class FuseRules:
     def __init__(self) -> None:
         self.states: dict[str, LoadState] = {}
         self._group: _Group | None = None
+        self._doubts: list[_Group] = []
+        self._late: _Group | None = None  # (its loads are its `others`, too)
+        self._gone: dict[str, float] = {}  # loads that are off among the others, and since when
         self._last_start = -math.inf
         self._over_for = [0.0, 0.0, 0.0]  # how long the overload going on was over the limit in all (seconds)
         self._over_at: list[float | None] = [None, None, None]  # the last step, when the phase was over its limit then
@@ -256,6 +387,7 @@ class FuseRules:
     def forget(self, key: str) -> None:
         """The load is gone."""
         self._leave(key, None)
+        self._forget_other(key)
         self.states.pop(key, None)
         self._adopted.pop(key, None)
         self._taken_over.discard(key)
@@ -264,99 +396,163 @@ class FuseRules:
     # What the loads just started may still take
     # ------------------------------------------------------------------ #
 
-    def _rise(self, supply: Supply | None, phase: int) -> float | None:
-        """What the meter surely shows of the group; None while that can't be told."""
-        group = self._group
-        if group is None or supply is None or group.with_cars != supply.with_cars:
-            return None
-        rises = []
-        for shows, base in zip(_meters(supply), group.base):
-            value, begin = shows[phase], base[phase]
-            if value is None or begin is None:
-                return None
-            rises.append(value - begin)
-        return max(min(rises) - supply.unsure[phase], 0.0)
-
     def _shown(self, supply: Supply | None, load: Demand, phase: int) -> float:
         """What the meter shows of a running load on a phase: all of it, but for a load just started only the rise."""
         if self._group is None or load.key not in self._group.loads:
             return load.amps
-        return min(self._rise(supply, phase) or 0.0, load.amps)
+        return min(self._group.rise(supply, phase) or 0.0, load.amps)
+
+    def _waiting(self) -> list[_Group]:
+        return [*self._doubts, *([self._group] if self._group else [])]
 
     def reserve(self, supply: Supply | None) -> list[float]:
         """What the loads just started may still take per phase (all of it while that can't be told)."""
-        if self._group is None:
-            return [0.0, 0.0, 0.0]
-        reserved = []
-        for phase in range(3):
-            needed = sum(load.needed for load in self._group.loads.values() if phase in load.phases)
-            reserved.append(max(needed - (self._rise(supply, phase) or 0.0), 0.0))
-        return reserved
+        return [sum((group.reserve(supply, phase) for group in self._waiting()), 0.0) for phase in range(3)]
 
     def _join(self, load: Demand, supply: Supply, started: float) -> None:
-        if self._group is None:
-            unknown: list[float | None] = [None, None, None]
-            self._group = _Group(supply.with_cars, [list(unknown), list(unknown)], [list(unknown), list(unknown)])
-            self._take_base(supply)
-        self._group.loads[load.key] = load
-        self._group.started[load.key] = started
-        self._group.shown_since = None
-
-    def _take_base(self, supply: Supply) -> None:
-        """The base of every phase that has none and can be told now. Taken late it may hold some of the group already: then the
-        meter shows less of it than there is, and more is kept free."""
+        self._forget_other(load.key)
+        self._see_late(supply)
+        for doubt in self._doubts:
+            doubt.others[load.key] = load
+            for phase in load.phases:
+                doubt.missing[phase] += load.amps
         group = self._group
         if group is None:
+            group = self._group = _Group.begin(supply)
+        for phase in load.phases:
+            if any(phase in other.phases for other in group.loads.values()):
+                continue
+            # what the phase showed before is not of this load. The base is only raised for that: a higher one shows less of the load
+            for shows, base, floor in zip(_meters(supply), group.base, group.floor):
+                value, begin = shows[phase], base[phase]
+                if value is not None and begin is not None and value > begin:
+                    base[phase] = floor[phase] = value
+        if self._late is not None:
+            group.others.update(self._late.loads)
+            for phase in range(3):
+                if not any(phase in other.phases for other in group.loads.values()):
+                    group.missing[phase] = self._late.missing[phase]
+                elif phase in load.phases:  # (its time may be over: it begins anew with this load)
+                    group.missing[phase] = max(group.missing[phase], self._late.missing[phase])
+        for phase in load.phases:
+            group.missing_for[phase] = 0.0
+        group.loads[load.key] = load
+        group.started[load.key] = started
+        group.shown_since = group.sure_since = None
+
+    def _see_late(self, supply: Supply) -> None:
+        """What the meter shows of the late loads by now, on the phases where it can't be another load's: that is not missing."""
+        late = self._late
+        if late is None:
             return
         for phase in range(3):
-            if group.base[0][phase] is None and all(shows[phase] is not None for shows in _meters(supply)):
-                for shows, base, floor in zip(_meters(supply), group.base, group.floor):
-                    base[phase] = floor[phase] = shows[phase]
+            if any(phase in load.phases for group in self._waiting() for load in group.loads.values()):
+                continue
+            late.missing[phase] = max(late.missing[phase] - (late.rise(supply, phase) or 0.0), 0.0)
+            late.drop_base(phase)
+        late.take_base(supply)
+
+    def _make_late(self, load: Demand, supply: Supply, shown: dict[int, float]) -> None:
+        """No room is kept for a running load any more. `shown`: what the meter showed of it."""
+        self._see_late(supply)
+        if self._late is None:
+            self._late = _Group.begin(supply)
+        self._late.loads[load.key] = load
+        for group in (self._late, *self._waiting()):
+            if load.key not in group.others:
+                group.others[load.key] = load
+                for phase in load.phases:
+                    group.missing[phase] += load.amps - shown.get(phase, 0.0)
+                    group.missing_for[phase] = 0.0
+
+    def _forget_other(self, key: str) -> None:
+        """A load that may have drawn before others is off, or starts anew."""
+        self._gone.pop(key, None)
+        for group in (*self._waiting(), *([self._late] if self._late else [])):
+            group.forget_other(key)
+        if self._late is not None:
+            self._late.loads.pop(key, None)
+            if not self._late.loads:
+                self._late = None
 
     def _leave(self, key: str, supply: Supply | None) -> None:
-        """A load of the group is off again: what the meter shows of it belongs to the base until it is gone there too."""
-        group = self._group
-        if group is None or key not in group.loads:
-            return
-        load = group.loads[key]
-        # while it can't be told all of it (the others' reserve is then the larger one)
-        rises = {phase: self._rise(supply, phase) for phase in load.phases}
-        shown = {phase: load.amps if rise is None else min(rise, load.amps) for phase, rise in rises.items()}
-        del group.loads[key], group.started[key]
-        if not group.loads:
+        """A load of a group is off again."""
+        for group in self._waiting():
+            if key in group.loads:
+                group.leave(key, supply)
+        self._drop_empty()
+
+    def _drop_empty(self) -> None:
+        before = len(self._waiting())
+        self._doubts = [group for group in self._doubts if group.loads]
+        if self._group is not None and not self._group.loads:
             self._group = None
-            return
-        for phase, amps in shown.items():
-            for base in group.base:
-                if base[phase] is not None:
-                    base[phase] += amps  # type: ignore[operator]
+        if self._late is not None and len(self._waiting()) < before:  # what the meter still shows of it is not of the late ones
+            self._late.drop_base(0, 1, 2)
+
+    def _follow_others(self, supply: Supply, now: float) -> None:
+        """The others that are off. What one took is gone from the meter with a reading taken SETTLE_SECONDS after it stopped; what the
+        meter still shows then is not of it."""
+        groups = (*self._waiting(), *([self._late] if self._late else []))
+        for key, load in {key: load for group in groups for key, load in group.others.items()}.items():
+            state = self.states.get(key)
+            if state is not None and state.status == STATUS_RUNNING:
+                self._gone.pop(key, None)
+                continue
+            since = self._gone.setdefault(key, now)
+            ages = [supply.ages[phase] for phase in load.phases]
+            if all(age is not None and now - age >= since + SETTLE_SECONDS for age in ages):
+                self._forget_other(key)
 
     def _follow_group(self, supply: Supply, now: float) -> None:
-        started = dict(self._group.started) if self._group else {}
-        for key in [key for key, since in started.items() if now - since >= RESERVE_SECONDS and self._group.loads[key].pausable]:  # type: ignore[union-attr]
-            self._leave(key, supply)
-        group = self._group
-        if group is None:
+        for group in self._waiting():
+            for key in [key for key, since in group.started.items() if now - since >= RESERVE_SECONDS and group.loads[key].pausable]:
+                load = group.loads[key]
+                shown = group.leave(key, supply)
+                self._drop_empty()
+                self._make_late(load, supply, shown)
+        self._follow_others(supply, now)
+        for group in self._waiting():
+            group.follow(supply)
+            if group is self._group:
+                group.limit_missing(supply, now)
+            group.judge(supply, now)
+            if group is self._group and group.shown_since is not None and now - group.shown_since >= SHOWN_SECONDS and self._told(group, supply):
+                self._group, group.doubt_since = None, now
+                self._doubts.append(group)
+            sure = group.sure_since is not None and now - group.sure_since >= SHOWN_SECONDS and self._told(group, supply)
+            if group.doubt_since is not None and (sure or now - group.doubt_since >= DOUBT_SECONDS):
+                self._doubts.remove(group)
+                if self._late is not None:  # what is more than its loads and the ones started after it is of the late ones
+                    for phase in range(3):
+                        after = sum(other.amps for key, other in group.others.items() if key not in self._late.loads and phase in other.phases)
+                        seen = max((group.rise(supply, phase) or 0.0) - group.amps(phase) - after, 0.0)
+                        self._late.missing[phase] = max(self._late.missing[phase] - seen, 0.0)
+                    self._late.drop_base(0, 1, 2)
+        self._follow_late(supply, now)
+
+    @staticmethod
+    def _told(group: _Group, supply: Supply) -> bool:
+        """It can be told now what the meter shows of it."""
+        return all(group.rise(supply, phase) is not None for load in group.loads.values() for phase in load.phases)
+
+    def _follow_late(self, supply: Supply, now: float) -> None:
+        """The late loads are late no more when the meter showed them (SHOWN_SHARE of the smallest) while no other load was waited for."""
+        late = self._late
+        if late is None:
             return
-        if group.with_cars != supply.with_cars:  # the cars are taken off now, or no longer: another meter, another base
-            group.with_cars, group.shown_since = supply.with_cars, None
-            for values in (*group.base, *group.floor):
-                values[:] = [None, None, None]
-        self._take_base(supply)
-        for shows, base, floor in zip(_meters(supply), group.base, group.floor):
-            for phase in range(3):  # what a load that left the group took goes from the meter: the base goes down with it
-                value, begin, least = shows[phase], base[phase], floor[phase]
-                if value is not None and begin is not None and least is not None and begin > least:
-                    base[phase] = max(least, min(begin, value))
-        amps = [sum(load.amps for load in group.loads.values() if phase in load.phases) for phase in range(3)]
-        rises = [self._rise(supply, phase) if amps[phase] > 0 else math.inf for phase in range(3)]
-        if any(rise is not None and rise < SHOWN_SHARE * amps[phase] for phase, rise in enumerate(rises)):
-            group.shown_since = None
-        elif None not in rises:  # (while it can't be told nothing is shown, and what was shown before is not forgotten)
-            if group.shown_since is None:
-                group.shown_since = now
-            elif now - group.shown_since >= SHOWN_SECONDS:
-                self._group = None
+        late.follow(supply)
+        shown: bool | None = not self._waiting()
+        for phase in {phase for load in late.loads.values() for phase in load.phases}:
+            rise = late.rise(supply, phase)
+            smallest = min(load.amps for load in late.loads.values() if phase in load.phases)
+            if rise is None:
+                shown = shown and None
+            elif rise < late.missing[phase] - (1 - SHOWN_SHARE) * smallest - 1e-9:
+                shown = False
+        late.shown_since = late.since(shown, late.shown_since, now)
+        if shown and late.shown_since is not None and now - late.shown_since >= SHOWN_SECONDS:
+            self._late = None
 
     def reserved(self, demands: list[Demand], supply: Supply | None, now: float) -> list[float]:
         """What the batteries' starts and raises must leave free per phase: the reserve, and the room of the loads that are
@@ -421,8 +617,11 @@ class FuseRules:
         self._follow_group(supply, now)
         for load in demands:
             started = self._adopted.pop(load.key, None)
-            if load.due and started is not None and (not load.pausable or now - started < RESERVE_SECONDS):
-                self._join(load, supply, started)
+            if load.due and started is not None:
+                if not load.pausable or now - started < RESERVE_SECONDS:
+                    self._join(load, supply, started)
+                else:  # nobody knows whether the meter shows it
+                    self._make_late(load, supply, {})
         self._hold_running(demands, supply, now)
         self._overload(demands, supply, now)
         self._start(demands, supply, now)

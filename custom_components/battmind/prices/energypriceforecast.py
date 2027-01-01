@@ -35,6 +35,9 @@ class EnergyPriceForecastPriceProvider(BasePriceProvider):
             source["sell_entity_id"] = self.sell_entity_id
         return source
 
+    def sell_history_entity_ids(self) -> dict[str, str]:
+        return {"price": self.sell_entity_id} if self.records_history and self.sell_entity_id else {}  # (the buy sensor without a sell sensor, as live)
+
     @classmethod
     def dashboard_entities(cls, prices: dict[str, str]) -> dict[str, str]:
         return {"sensor.energy_price_forecast": prices["energypriceforecast_buy_entity_id"]}

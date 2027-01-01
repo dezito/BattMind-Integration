@@ -102,6 +102,9 @@ Like CJP, the integration was built together with Claude, Anthropic's AI assista
 - A second, separate set of [AI assistant tools](ai-tools.md#changing-the-battery-separate-api) (**BattMind (may make changes)**) can hold the battery for 5 to 180 minutes, release that hold, and set or clear extra consumption. Every change is a preview first and needs a single-use code from that preview; it is read back before it is reported as changed, limited to 10 applied changes per hour per battery, and logged in memory.
 - A [flexible load](flexible-load.md#under-the-main-fuse) can wait for room under the main fuse: *Run now* turns on only when its phases have room, and the load is paused when the fuse is overloaded and the batteries and the cars do not give way enough. It is off by default and needs the load's power and phases, and your automation must also turn the device off when *Run now* goes off. The time a load is kept off is planned later in its window.
 - The history can be saved as [CSV files for a spreadsheet](history-csv.md), and hours from an earlier export or from another system can be added to it. An import only adds days without a history, and it does not change the plan or the price of the energy in the battery.
+- The [storm warning](rules/storm.md#wind-gusts-in-the-forecast) can also follow the wind gusts in a weather forecast, alone or together with MeteoAlarm. It is off until you choose a weather entity.
+- [One sensor](faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention) says when something needs your attention, with the reason and since when. The dashboard shows the same list.
+- The dashboard shows what the electricity is [expected to cost this month](dashboard-analysis.md#expected-electricity-bill-this-month), with a range and what it is made of.
 
 ### v1.0.0 – v1.0.9 (23 October – 10 November 2026)
 

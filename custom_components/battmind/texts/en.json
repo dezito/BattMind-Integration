@@ -131,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: sensors unavailable",
-        "problem": "These sensors have been unavailable for more than 30 minutes:\n{entities}",
+        "problem": "These sensors have given no number for more than 30 minutes:\n{entities}",
         "resolved": "The sensors are available again."
       },
       "temperature_stop": {
@@ -157,6 +157,8 @@
       "storm": {
         "title": "BattMind: storm warning",
         "problem": "Storm warning (level {level}) from {start} to {end}. The battery is kept at {keep} % or more for it.",
+        "problem_gusts": "Wind gusts of up to {gust} are forecast from {start} to {end} (your limit is {limit}). The battery is kept at {keep} % or more for it.",
+        "problem_both": "Storm warning (level {level}) and forecast wind gusts of up to {gust} from {start} to {end}. The battery is kept at {keep} % or more for it.",
         "resolved": "The storm warning is over."
       },
       "level_target_closed": {
@@ -180,6 +182,30 @@
         "title": "BattMind: plan for {day}",
         "summary": "Grid charging {grid} kWh ({hours}), sale {sale} kWh. The battery is at {level} % now. The plan changes with the prices and the forecast."
       }
+    },
+    "storm": {
+      "cause_warning": "storm warning, level {level}",
+      "cause_gusts": "forecast wind gusts of up to {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind could not start. See the log.",
+      "plan_failed": "The plan can't be calculated. After two failures in a row BattMind ends a forced charge or sale, but not a test you are running.",
+      "battery_level_lost": "The battery level gives no number, so the plan does not know what is in the battery.",
+      "battery_stopped": "The battery is stopped because of its temperature.",
+      "sensors_unavailable": "The house consumption or the battery power sensor has given no number for more than 30 minutes.",
+      "sensors_missing": "A sensor BattMind uses is disabled or missing. See Settings → Repairs.",
+      "consumption_frozen": "The house consumption sensor has shown the same value for hours. See Settings → Repairs.",
+      "sensor_units": "A sensor has a unit or a scale that BattMind reads wrong. See Settings → Repairs.",
+      "prices_missing": "No prices from any source. The plan guesses from earlier prices.",
+      "sell_prices_missing": "No sell prices from any source. What a sale is worth is guessed from earlier prices.",
+      "price_sensors": "A price sensor is disabled, missing or without published prices. See Settings → Repairs.",
+      "solar_sensors": "A solar forecast sensor is disabled, missing or without hours. See Settings → Repairs.",
+      "fuse_no_measurement": "The main fuse can't be measured, so BattMind does not charge from the grid.",
+      "plan_not_followed": "The battery does not follow the plan. See Settings → Repairs.",
+      "automation_off": "The automation that controls the battery is off or deleted. See Settings → Repairs.",
+      "export_stop_failed": "Power is still exported although the export should be stopped. See Settings → Repairs.",
+      "history_failed": "The charging history can't be saved.",
+      "wind_gusts_missing": "The weather forecast has no wind gusts, so the storm warning can't use it. See Settings → Repairs."
     },
     "common": {
       "valuta": "£",
@@ -955,6 +981,7 @@
     "forecast": "Forecast",
     "debug_info": "Debug info",
     "section_problem": "Problem or error?",
+    "section_attention": "Needs your attention",
     "section_what_if": "What-if simulator",
     "what_if_baseline_note": "Current is an estimate: the simulation assumes the current configuration was used throughout the period. Focus especially on the difference between current and scenario; that difference is also an estimate.",
     "what_if_dashboard_help": "Compare what the battery would have saved, with different sizes and settings, using your own history. Results are historical estimates, not a guarantee for the future: the simulation knows the actual consumption and solar production in advance, so real results are usually somewhat lower. Annual gain and payback need a 365-day period; missing hours are estimated from the same or the nearest month. Module prices do not include installation.",
@@ -1167,6 +1194,21 @@
     "help_automation_test": "BattMind never controls your battery: your own automation does, when BattMind's action changes. This test checks that the automation really does what each action should.\n\n* **Test my automation**: turn it on to start. BattMind publishes the actions one after the other (Charge from grid, Forced discharge, Discharge allowed, Solar charging only, Solar charging blocked, Stop battery) and measures the battery. A step passes as soon as the battery has shown what it should do, and waits at most 5 minutes. Turn the switch off to stop; BattMind's own action is then published again.\n* **Automation test**: the status of the test: idle, running, done, stopped or failed.\n* The table below lists every action from the start and shows how far the test is (⏳ waiting, ▶️ testing now); each action gets its result when it is done: ✅ worked, ❌ the battery did not react or moved the other way, 🔧 not tested. Actions that depend on the sun or the house load can only be proven when the conditions are right (e.g. the action that blocks solar charging needs a solar surplus), so they are shown as not tested, with the reason, instead of passing. *Stop battery* is the safety stop for a battery temperature that is too high, too low or unknown: without a temperature sensor BattMind never sends it, so it needs no steps. It is tested last: a stop can only be proven by a change, so when the battery stands still the test first makes it move (it publishes *Forced discharge*, or *Charge from grid*, for a short time). Click *Show the test result* to see the table; it is open while the test runs.\n\n**Be aware:** the test charges the battery from the grid and discharges it to the grid for a few minutes, and it changes what the inverter does. Nothing is tested while the battery is stopped for temperature, and the plan and the settings are not changed. Energy the test moves is counted like any other energy in the history of the hour.",
     "consumption_forecast": "Consumption forecast",
     "history_title": "History",
+    "section_month_bill": "Expected electricity bill this month",
+    "bill_so_far": "So far",
+    "bill_planned": "Planned",
+    "bill_estimated": "Estimated",
+    "bill_fixed": "Fixed amount",
+    "bill_total": "Expected total",
+    "bill_days": "Days",
+    "bill_range": "Most likely between",
+    "bill_wide": "The range is wider than the amount itself: the amount is only a rough guide.",
+    "bill_average": "Average price per bought kWh so far",
+    "bill_missing": "Some hours that are over have no measurement or no price. They are estimated like a usual day, not counted as 0. Days missing:",
+    "bill_too_few": "There are too few whole days to tell what a day usually costs. BattMind shows the expected bill when it has enough of them. Whole days:",
+    "bill_unsold": "The price of what was sold is missing in some hours of too many days, so BattMind can't tell what a day usually costs. Whole days with a price:",
+    "bill_batteries": "Another BattMind battery reads the same house sensor. What it takes and gives is not measured here, so the bill can't be calculated.",
+    "month_bill_explain": "What the electricity is **expected** to cost this month (≈): the grid bill of the hours that are over, the hours of the plan, and a usual day for the rest.\n\n- **So far:** the measured hours with the prices BattMind uses (energy, tariffs and taxes, as you have set them up), less what you sold. Everything behind the house meter counts, also the consumers BattMind leaves out of its plan. A charger on its own meter does not count.\n- **Planned:** the hours of the plan, and the usual cost of the consumers that are not in the plan.\n- **Estimated:** the days after the plan, and hours without a measurement or a price. They count as a usual day of the last 4 weeks: the newest days weigh the most, weekends count on their own, and days with holiday mode or extra consumption are left out. It takes at least 7 whole days.\n- **Most likely between:** about 8 of 10 months should end in this range. It is wide at the start of the month.\n- **Before BattMind recorded:** days without a recording are made from Home Assistant's hourly statistics, where every sensor and the prices have them. A recorded day always goes first. The mean of an hour hides charging and discharging in the same hour, so with prices per quarter such a day is close, not exact.\n- **Not included:** a subscription and other fixed costs, unless you enter a fixed amount per month below.\n\nIt is only information: neither the bill nor the fixed amount changes the plan.",
     "section_economy": "Economy per month",
     "economy_intro": "Per month from the charging history:",
     "month": "Month",
@@ -1459,7 +1501,7 @@
     "what_if_reason_save_failed": "The result could not be saved.",
     "what_if_reason_internal_error": "The simulation failed; see the Home Assistant log.",
     "section_storm": "Storm warning",
-    "help_storm": "BattMind keeps the battery charged for a storm warning from the entity chosen in the settings (MeteoAlarm). Only warnings of wind, snow/ice or thunderstorms at or above the chosen level count, and only warnings that have a start time: without one nothing is planned and the status says so.\n\n* **Storm warning**: the status of the warning. *Coming* or *Active* means the plan keeps a battery level for it. Below it: when the warning starts and ends, the level the battery is kept at, the expected house use with no solar and the buffer added for a forecast that is off (what the forecast missed by over the last 30 days, at least 20 %). With *Count standby use in the plan* on, the battery system's standby use is part of the expected use.\n* **Hours a storm warning without an end time covers**: how long a warning is counted when it has a start time but no end time.\n\nThe level to keep falls hour by hour as the storm goes on, and nothing is sold under it. Charging is placed in the cheapest hours before the level is needed; if the battery cannot get there in time it is charged as high as it can. Without a backup power supply a full battery does not run the house in a power cut.",
+    "help_storm": "BattMind keeps the battery charged for a storm warning from the entity chosen in the settings (MeteoAlarm). Only warnings of wind, snow/ice or thunderstorms at or above the chosen level count, and only warnings that have a start time: without one nothing is planned and the status says so.\n\n* **Storm warning**: the status of the warning. *Coming* or *Active* means the plan keeps a battery level for it. Below it: when the warning starts and ends, the level the battery is kept at, the expected house use with no solar and the buffer added for a forecast that is off (what the forecast missed by over the last 30 days, at least 20 %). With *Count standby use in the plan* on, the battery system's standby use is part of the expected use.\n* **Hours a storm warning without an end time covers**: how long a warning is counted when it has a start time but no end time.\n* **Reason** and **Strongest gust in the forecast** (only with a weather entity chosen for the wind gusts): what says that there is a storm, the warning, the gusts or both, and the strongest gust in the hourly forecast with its time. Gusts from your limit count as a storm, also without a warning. A storm that has been found stays until the gusts are below 90 % of the limit. Without gusts in the forecast the status says so; the plain wind speed is never used instead. If the forecast is lost, the last one counts for up to 24 hours.\n\nThe level to keep falls hour by hour as the storm goes on, and nothing is sold under it. Charging is placed in the cheapest hours before the level is needed; if the battery cannot get there in time it is charged as high as it can. Without a backup power supply a full battery does not run the house in a power cut.",
     "section_holiday_mode": "Holiday mode",
     "help_holiday_mode": "Turn this on while the house is empty, e.g. on holiday. The hours while it is on are not normal use: they are left out of the learned consumption for good, also after a restart, so the forecast of normal days is not lowered by them. The 48 hour correction of the forecast follows the low use while the switch is on, so the forecast of the holiday comes down. When the switch is off, the holiday hours are left out of the correction too, so the first days at home start from the normal learned use. A holiday hour is not used to judge how well the forecast hits. Costs, savings and the history still include the holiday days. The periods are kept only as long as the consumption history keeps their days.\n\nBattMind never turns the holiday mode off by itself. When the use has been up again for about a day, or has stayed near normal for three days, BattMind only shows a repair that suggests turning it off.",
     "section_extra_consumption": "Extra consumption",
@@ -1471,6 +1513,8 @@
     "storm_keep_percent": "Level kept",
     "storm_expected_use": "Expected use",
     "storm_buffer": "Buffer",
+    "storm_cause": "Reason",
+    "storm_highest_gust": "Strongest gust in the forecast",
     "weekday": "Weekday",
     "forecast_weekday_intro": "Error per hour by weekday in kWh, the last {days} days (⭐ the most accurate type on that weekday):",
     "monday": "Monday",

@@ -27,6 +27,7 @@ from .const import (
     FLEXIBLE_SENSOR_KEYS,
     LIVE_SENSOR_KEYS,
     MANUFACTURER,
+    MONTH_BILL_SENSOR_KEY,
     POWERWALL_ACTION_STATES,
     SENSOR_KEYS,
     SIGNAL_SITE_VALUES,
@@ -77,8 +78,10 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     ]
     if coordinator.config["solar"]["entity_ids"]["production_entity_id"]:
         entities.append(BattMindSolarKwhSensor(coordinator))
-    # the storm warning status: only with a storm warning entity (option storm_warning_entity_id)
-    if coordinator.config["home"]["entity_ids"].get("storm_warning_entity_id"):
+    # the storm warning status: only with a storm warning entity or a weather entity for its gusts (options storm_warning_entity_id
+    # and storm_gust_entity_id)
+    home_entities = coordinator.config["home"]["entity_ids"]
+    if home_entities.get("storm_warning_entity_id") or home_entities.get("storm_gust_entity_id"):
         entities.append(BattMindSensor(coordinator, STORM_SENSOR_KEY))
     else:
         remove_entity(hass, "sensor", coordinator, STORM_SENSOR_KEY)
@@ -419,8 +422,8 @@ class BattMindSensor(BattMindUpdatingEntity, SensorEntity):
         elif key == EXTRA_CONSUMPTION_SENSOR_KEY:
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = list(EXTRA_CONSUMPTION_STATUSES)
-        elif key == "analysis":
-            # state: savings this month
+        elif key in ("analysis", MONTH_BILL_SENSOR_KEY):
+            # state: savings this month, or what the electricity is expected to cost this month
             self._attr_device_class = SensorDeviceClass.MONETARY
             self._attr_suggested_display_precision = 2
         elif key == "last_full_charge":
@@ -429,6 +432,8 @@ class BattMindSensor(BattMindUpdatingEntity, SensorEntity):
 
     @property
     def native_unit_of_measurement(self):
+        if self._key == MONTH_BILL_SENSOR_KEY and self.hass:
+            return self.coordinator.price_currency()
         if self._key == "analysis":
             return self.hass.config.currency if self.hass else None
         return super().native_unit_of_measurement

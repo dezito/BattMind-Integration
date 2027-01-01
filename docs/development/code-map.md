@@ -22,7 +22,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   │   ├── replay.py                    What-if replay of the planner on the history
 │   │   └── future/                      Future-period planning rules and context
 │   ├── pricing.py                       Price helpers, incl. `sell_value()`
-│   ├── storm.py / storm_warning.py      Storm warning: pure rules (window, need, level per hour) and the engine part (snapshot alert, floors, status, the rules' fix)
+│   ├── storm.py / storm_warning.py      Storm warning: pure rules (window, need, level per hour) and the engine part (snapshot alert and gust forecast, the windows of both joined, floors, status, the rules' fix)
 │   ├── live_status.py                   The window of the live notification: the grid charging or sale periods in a row from the one going on (end, level now, end level from the plan); reported in `JobResult.live`, sent by the notifier
 │   ├── live_values.py                   The values for other consumers: the x cheapest / dearest hours of the day (real prices only), the price of the power used now and the flexible solar surplus (settings left out of the plan hash; the entities enforce how long a value counts)
 │   ├── export_stop.py                   The export stop at negative sell prices (binary sensor `export_stop`, switch `export_stop_enabled`): the real sell price of the period going on from the provider, the hours with a stop in `analysis_db["export_stop"]` (left out of the solar history and the solar correction); the pure rules are in `utils/export_stop.py`, published with the live values, not part of the plan
@@ -41,6 +41,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   │   ├── plan_check.py                Plan vs reality: observation only, stored in `analysis_db["plan_check"]`
 │   │   ├── reasons.py                   The Reason column of the hindsight score: the dearest hours and what happened,
 │   │   │                                calculated over the next day from `analysis_db["why_work"]`
+│   │   ├── month_bill.py                The expected bill of the month: records `day["bill"]` (the grid bill of all the house meter measures), publishes sensor `month_bill`; reads `plan_grid_costs` of the plan and is never read by it. `month_bill_backfill()` makes the bills of days without one from the hourly statistics once (marker `analysis_db["bill_backfilled"]`, `"statistics"` in the bill; `coordinator/data.py start_history_backfills()` reads them). A day without an entry in `days` (after a restored backup) has its bill in `analysis_db["bill_days"]`; a restore drops only that marker, never `backfilled`
 │   │   └── self_use.py                  Pure: a closed day against plain self-use on the rows of the score (`replay_day`), and the
 │   │                                    energy difference carried from day to day (`carried_value`); `day["self_use"]` / `day["no_self_use"]`
 │   ├── automation_test.py               Test of the user's automation: step verdicts, held action, markdown result
@@ -60,6 +61,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   └── chart_rows.py                    The prices of the plan per price period for the price chart of every provider (the same file in both repositories)
 ├── management/                          Storage, backups, dashboard, and blueprint setup
 │   ├── health_checks.py                 HealthWatcher: the health repairs of an entry (sensors, units, value scale, prices, plan, frozen consumption)
+│   ├── problems.py                      Pure: the list of problems of the problem sensor (keys, delays, what a restart keeps); fed by `coordinator/problems.py`, which asks the repairs, the push conditions, the last calculation and the main fuse
 │   ├── downloads.py                     The signed link and the view that serves an exported file (debug export, history as CSV). `admin_only` is for a file that is not anonymised. The same file as in Cable Juice Planner, apart from its first line
 │   ├── history_files.py                 The history as CSV: the export files in `battmind_history/` and their notification; the import (dry run, backup, report; stored and read back, or taken back, in `coordinator/history_import.py`) for the service and the options flow; `history_lock()`: one export or import per entry, which the unload and the removal wait for, with a limit (`async_close_history()` in `coordinator/history_import.py`)
 │   ├── export_watch.py                  Pure: the timing of `export_stop_not_working` (raise after 15 minutes above the limit, clear after 15 minutes at or below it with the stop on; a stop off up to 3 minutes keeps the timing)
@@ -71,6 +73,9 @@ custom_components/battmind/             The HA integration (HACS payload)
 ├── frontend/                            The dashboard cards (`battmind-cards.js`): one JavaScript module, no build step; served and loaded by `management/frontend.py`
 ├── utils/                               Shared codecs, formatting, and calculations
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with Cable Juice Planner)
+│   ├── month_bill.py                    Pure: the bill of a day, the usual day (weights, weekends, spread) and the month (known + planned + estimated, range)
+│   ├── storm_gusts.py                   Pure: the storm of a forecast's wind gusts (units, hours, hysteresis, what counts when a forecast is lost; state in `analysis_db["storm_gusts"]`)
+│   ├── weather_gusts.py                 Reads the gusts of a weather entity's hourly forecast; never raises (the coordinator decides when, `_async_storm_gusts()`)
 │   ├── solar_sources.py                 The solar forecast sources, which are confirmed, and the facts of the dashboard's check (shared)
 │   ├── consumption_history.py           The rows of an hour's consumption history the forecast reads: the same weekday's from 4 of them, else every day's (`weekday_rows()`; byte-identical with Cable Juice Planner, test `tests/test_consumption_history.py` too)
 │   ├── history_csv.py                   Pure: the columns of the history CSV files, how they are written per language, and the strict reading of a file (`parse_history()`: every problem with its line); the format for users is `docs/history-csv.md`, whose examples are tested
@@ -97,6 +102,10 @@ tests/                                   Pytest suite
 ├── test_quarter_charging.py             15 minute prices: hours chosen on hourly averages, charged in their cheapest quarters that have not ended, a session runs in its own period, a run at every quarter start, the period going on takes only what is left of it, the periods published with their ends
 ├── test_price_chart_marks.py           The price chart's charge and sale marks over their own price period (its JavaScript run in Node)
 ├── test_solar_optimizer.py / test_efficiency.py  Solar and efficiency calculations
+├── test_storm_gusts.py                  The storm from forecast wind gusts: the rules, with a warning, the plan, the reading, the settings page, the repair
+├── test_problems.py                    The problem sensor: delays, restart, every repair and push condition classified, the entity, the dashboard card
+├── test_month_bill_statistics.py       The bills made from the hourly statistics: the hours that count, the sell prices of the past, when they are read and tried again
+├── test_month_bill.py                  The expected bill of the month: a day's bill, the usual day, missing data, clock changes, a backtest on synthetic months, the sensor, the card
 ├── test_live_status.py                  The live notification: the window of the plan, the notifier (start, update, removal, restart, late phone), the option
 ├── test_live_values.py / test_live_entities.py  Values for other consumers: hours from real prices only, DST days, price now shares, surplus and battery reserve, missing data; the entities follow the clock and expire
 ├── test_export_stop.py / test_export_stop_entity.py  The export stop: the order of the checks, real vs forecast vs missing prices, the threshold, fixed price, a planned sale, the hours left out of the solar history and correction; the entity off at its period's end and unavailable after valid_until

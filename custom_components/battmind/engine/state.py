@@ -37,6 +37,9 @@ class Snapshot:
     # the storm warning entity (option storm_warning_entity_id): {"entity_id", "state", "attributes"} with only the attributes
     # engine/storm.py reads; None without the option
     storm_alert: dict | None = None
+    # the wind gusts of the hourly weather forecast (option storm_gust_entity_id): {"entity_id", "unit", "problem", "fetched", "rows"}
+    # (utils/weather_gusts.py), kept by the coordinator between its reads; None without the option
+    storm_gusts: dict | None = None
     # the main fuse protection: seconds per hour (plan_check.hour_key) in which grid charging was held at 0 by the limit
     # (coordinator/grid_limit.py held_seconds); the plan check doesn't judge such an hour as not followed
     fuse_held: dict[str, float] = field(default_factory=dict)

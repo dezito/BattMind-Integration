@@ -131,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: anturit eivät ole käytettävissä",
-        "problem": "Nämä anturit eivät ole olleet käytettävissä yli 30 minuuttiin:\n{entities}",
+        "problem": "Nämä anturit eivät ole antaneet lukua yli 30 minuuttiin:\n{entities}",
         "resolved": "Anturit ovat taas käytettävissä."
       },
       "temperature_stop": {
@@ -157,6 +157,8 @@
       "storm": {
         "title": "BattMind: myrskyvaroitus",
         "problem": "Myrskyvaroitus (taso {level}) ajalle {start} – {end}. Akkua pidetään sen ajan {keep} % tai enemmän.",
+        "problem_gusts": "Ajalle {start} – {end} ennustetaan tuulenpuuskia, enimmillään {gust} (rajasi on {limit}). Akkua pidetään sen ajan {keep} % tai enemmän.",
+        "problem_both": "Myrskyvaroitus (taso {level}) ja ennustettuja tuulenpuuskia, enimmillään {gust}, ajalle {start} – {end}. Akkua pidetään sen ajan {keep} % tai enemmän.",
         "resolved": "Myrskyvaroitus on ohi."
       },
       "level_target_closed": {
@@ -180,6 +182,30 @@
         "title": "BattMind: suunnitelma päivälle {day}",
         "summary": "Verkkolataus {grid} kWh ({hours}), myynti {sale} kWh. Akun varaustaso on nyt {level} %. Suunnitelma muuttuu hintojen ja ennusteen mukaan."
       }
+    },
+    "storm": {
+      "cause_warning": "myrskyvaroitus, taso {level}",
+      "cause_gusts": "ennustetut tuulenpuuskat, enimmillään {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind ei käynnistynyt. Katso loki.",
+      "plan_failed": "Suunnitelmaa ei voida laskea. Kahden peräkkäisen virheen jälkeen BattMind lopettaa pakotetun latauksen tai myynnin, mutta ei käynnissä olevaa testiä.",
+      "battery_level_lost": "Akun varaustaso ei anna lukua, joten suunnitelma ei tiedä, paljonko akussa on.",
+      "battery_stopped": "Akku on pysäytetty lämpötilan vuoksi.",
+      "sensors_unavailable": "Talon kulutuksen tai akun tehon anturi ei ole antanut lukua yli 30 minuuttiin.",
+      "sensors_missing": "BattMindin käyttämä anturi on poistettu käytöstä tai puuttuu. Katso Asetukset → Korjaukset.",
+      "consumption_frozen": "Talon kulutuksen anturi on näyttänyt samaa arvoa tuntikausia. Katso Asetukset → Korjaukset.",
+      "sensor_units": "Anturilla on yksikkö tai asteikko, jonka BattMind lukee väärin. Katso Asetukset → Korjaukset.",
+      "prices_missing": "Hintoja ei saada mistään lähteestä. Suunnitelma arvioi ne aiemmista hinnoista.",
+      "sell_prices_missing": "Myyntihintoja ei saada mistään lähteestä. Myynnin arvo arvioidaan aiemmista hinnoista.",
+      "price_sensors": "Hinta-anturi on poistettu käytöstä, puuttuu tai siltä puuttuvat julkaistut hinnat. Katso Asetukset → Korjaukset.",
+      "solar_sensors": "Aurinkoennusteen anturi on poistettu käytöstä, puuttuu tai siltä puuttuvat tunnit. Katso Asetukset → Korjaukset.",
+      "fuse_no_measurement": "Pääsulaketta ei voida mitata, joten BattMind ei lataa verkosta.",
+      "plan_not_followed": "Akku ei noudata suunnitelmaa. Katso Asetukset → Korjaukset.",
+      "automation_off": "Akkua ohjaava automaatio on pois päältä tai poistettu. Katso Asetukset → Korjaukset.",
+      "export_stop_failed": "Sähköä syötetään yhä verkkoon, vaikka syötön pitäisi olla pysäytetty. Katso Asetukset → Korjaukset.",
+      "history_failed": "Lataushistoriaa ei voida tallentaa.",
+      "wind_gusts_missing": "Sääennusteessa ei ole tuulenpuuskia, joten myrskyvaroitus ei voi käyttää sitä. Katso Asetukset → Korjaukset."
     },
     "common": {
       "valuta": "€",
@@ -955,6 +981,7 @@
     "forecast": "Ennuste",
     "debug_info": "Vianetsintätiedot",
     "section_problem": "Ongelma vai virhe?",
+    "section_attention": "Vaatii huomiotasi",
     "section_what_if": "Mitä jos -simulaattori",
     "what_if_baseline_note": "Nykyinen on arvio: simulaatio olettaa, että nykyistä asetusta käytettiin koko jakson ajan. Keskity erityisesti nykyisen ja skenaarion väliseen eroon; sekin ero on arvio.",
     "what_if_dashboard_help": "Vertaa, mitä akku olisi säästänyt eri kokoilla ja asetuksilla omalla historiallasi. Tulokset ovat historiallisia arvioita, eivät takuuta tulevaisuudelle: simulaatio tuntee etukäteen todellisen kulutuksen ja aurinkotuotannon, joten todelliset tulokset ovat yleensä hieman alhaisempia. Vuotuinen hyöty ja takaisinmaksu vaativat 365 päivän jakson; puuttuvat tunnit arvioidaan samasta tai lähimmästä kuukaudesta. Moduulien hinnat eivät sisällä asennusta.",
@@ -1167,6 +1194,21 @@
     "help_automation_test": "BattMind ei koskaan ohjaa akkuasi: sen tekee oma automaatiosi, kun BattMindin toiminto muuttuu. Tämä testi tarkistaa, että automaatio todella tekee sen, mitä kunkin toiminnon pitäisi.\n\n* **Testaa automaatio**: käynnistä kytkimellä. BattMind julkaisee toiminnot peräkkäin (Lataa verkosta, Pakotettu purku, Purku sallittu, Vain aurinkolataus, Aurinkolataus estetty, Pysäytä akku) ja mittaa akun. Vaihe hyväksytään heti, kun akku on näyttänyt, mitä sen pitäisi tehdä, ja odottaa enintään 5 minuuttia. Pysäytä kytkemällä pois; BattMindin oma toiminto julkaistaan sitten uudelleen.\n* **Automaatiotesti**: testin tila: lepotilassa, käynnissä, valmis, pysäytetty tai epäonnistui.\n* Alla oleva taulukko listaa kaikki toiminnot alusta alkaen ja näyttää, kuinka pitkällä testi on (⏳ odottaa, ▶️ testataan nyt). Jokainen toiminto saa tuloksensa, kun se on valmis: ✅ toimi, ❌ akku ei reagoinut tai liikkui päinvastaiseen suuntaan, 🔧 ei testattu. Toiminnot, jotka riippuvat auringosta tai talon kuormasta, voidaan todistaa vain, kun olosuhteet ovat oikeat (esim. aurinkolatauksen estävä toiminto tarvitsee aurinkoylijäämän), joten ne näytetään testaamattomina syineen sen sijaan, että ne merkittäisiin läpäistyiksi. *Pysäytä akku* on turvapysäytys akun lämpötilalle, joka on liian korkea, liian matala tai tuntematon: ilman lämpötila-anturia BattMind ei koskaan lähetä sitä, joten se ei tarvitse vaiheita. Se testataan viimeisenä: pysäytys voidaan todistaa vain muutoksella, joten kun akku seisoo paikallaan, testi saa sen ensin liikkeelle (julkaisee lyhyeksi aikaa *Pakotettu purku* tai *Lataa verkosta*). Napsauta *Näytä testin tulos* nähdäksesi taulukon; se on auki testin ajan.\n\n**Huomioi:** testi lataa akun verkosta ja purkaa sen verkkoon muutamaksi minuutiksi, ja se muuttaa, mitä invertteri tekee. Mitään ei testata, kun akku on pysäytettynä lämpötilan takia, eikä suunnitelmaa tai asetuksia muuteta. Testin siirtämä energia lasketaan mukaan kuten mikä tahansa energia tunnin historiassa.",
     "consumption_forecast": "Kulutusennuste",
     "history_title": "Historia",
+    "section_month_bill": "Tämän kuukauden odotettu sähkölasku",
+    "bill_so_far": "Tähän mennessä",
+    "bill_planned": "Suunniteltu",
+    "bill_estimated": "Arvioitu",
+    "bill_fixed": "Kiinteä summa",
+    "bill_total": "Odotettu yhteensä",
+    "bill_days": "Päivät",
+    "bill_range": "Todennäköisesti välillä",
+    "bill_wide": "Vaihteluväli on leveämpi kuin itse summa: summa on vain karkea arvio.",
+    "bill_average": "Ostetun kWh:n keskihinta tähän mennessä",
+    "bill_missing": "Joiltakin kuluneilta tunneilta puuttuu mittaus tai hinta. Ne on arvioitu tavallisen päivän mukaan, eikä niitä lasketa nollana. Puuttuvat päivät:",
+    "bill_too_few": "Kokonaisia päiviä on liian vähän, jotta päivän tavallinen hinta voitaisiin sanoa. BattMind näyttää odotetun laskun, kun niitä on tarpeeksi. Kokonaiset päivät:",
+    "bill_unsold": "Myydyn sähkön hinta puuttuu joiltakin tunneilta liian monena päivänä, joten BattMind ei voi sanoa, mitä päivä tavallisesti maksaa. Kokonaiset päivät, joilla on hinta:",
+    "bill_batteries": "Toinen BattMind-akku lukee samaa talon anturia. Sen ottamaa ja antamaa sähköä ei mitata täällä, joten laskua ei voida laskea.",
+    "month_bill_explain": "Mitä sähkön **odotetaan** maksavan tässä kuussa (≈): kuluneiden tuntien verkkolasku, suunnitelman tunnit ja lopuille tavallinen päivä.\n\n- **Tähän mennessä:** mitatut tunnit BattMindin käyttämillä hinnoilla (energia, siirto ja verot niin kuin olet ne asettanut), miinus myyty sähkö. Kaikki talon mittarin takana lasketaan, myös kulutus, jonka BattMind jättää suunnitelman ulkopuolelle. Omalla mittarillaan olevaa laturia ei lasketa.\n- **Suunniteltu:** suunnitelman tunnit ja suunnitelman ulkopuolisen kulutuksen tavalliset kulut.\n- **Arvioitu:** suunnitelman jälkeiset päivät sekä tunnit ilman mittausta tai hintaa. Ne lasketaan viimeisten 4 viikon tavallisena päivänä: uusimmat päivät painavat eniten, viikonloput lasketaan erikseen, ja päivät, joina oli lomatila tai lisäkulutusta, jätetään pois. Siihen tarvitaan vähintään 7 kokonaista päivää.\n- **Todennäköisesti välillä:** noin 8 kuukautta 10:stä päättyy tälle välille. Kuukauden alussa väli on leveä.\n- **Ennen kuin BattMind tallensi:** päivät ilman tallennusta muodostetaan Home Assistantin tuntitilastoista, kun kaikki anturit ja hinnat ovat niissä. Tallennettu päivä on aina etusijalla. Tunnin keskiarvo piilottaa saman tunnin latauksen ja purkamisen, joten varttihinnoilla tällainen päivä on lähellä, mutta ei tarkka.\n- **Ei mukana:** perusmaksu ja muut kiinteät kulut, ellet anna alla kiinteää summaa kuukaudessa.\n\nTämä on vain tietoa: lasku ja kiinteä summa eivät muuta suunnitelmaa.",
     "section_economy": "Talous kuukausittain",
     "economy_intro": "Kuukausittain lataushistoriasta:",
     "month": "Kuukausi",
@@ -1459,7 +1501,7 @@
     "what_if_reason_save_failed": "Tulosta ei voitu tallentaa.",
     "what_if_reason_internal_error": "Simulointi epäonnistui; katso Home Assistantin loki.",
     "section_storm": "Myrskyvaroitus",
-    "help_storm": "BattMind pitää akun ladattuna myrskyvaroitusta varten asetuksissa valitusta entiteetistä (MeteoAlarm). Vain tuuli-, lumi/jää- tai ukkosvaroitukset valitulla tasolla tai sen yli lasketaan, ja vain varoitukset, joilla on alkuaika: ilman sitä mitään ei suunnitella ja tila kertoo sen.\n\n* **Myrskyvaroitus**: varoituksen tila. *Tulossa* tai *Aktiivinen* tarkoittaa, että suunnitelma pitää sille akun varaustason. Sen alla: milloin varoitus alkaa ja päättyy, taso jolla akkua pidetään, odotettu talon käyttö ilman aurinkoa sekä puskuri, joka lisätään ennusteelle, joka on ollut pielessä (mitä ennuste on missannut viimeisen 30 päivän aikana, vähintään 20 %). Kun *Laske valmiustilan kulutus suunnitelmaan* on päällä, akkujärjestelmän valmiustilan kulutus kuuluu odotettuun käyttöön.\n* **Tunnit, jotka myrskyvaroitus ilman loppuaikaa kattaa**: kuinka kauan varoitus lasketaan, kun sillä on alkuaika mutta ei loppuaikaa.\n\nPidettävä taso laskee tunti tunnilta myrskyn edetessä, eikä sen alle myydä mitään. Lataus sijoitetaan halvimpiin tunteihin ennen kuin tasoa tarvitaan; jos akku ei ehdi sinne ajoissa, sitä ladataan niin paljon kuin pystytään. Ilman varavirtalähdettä täysi akku ei pidä taloa käynnissä sähkökatkossa.",
+    "help_storm": "BattMind pitää akun ladattuna myrskyvaroitusta varten asetuksissa valitusta entiteetistä (MeteoAlarm). Vain tuuli-, lumi/jää- tai ukkosvaroitukset valitulla tasolla tai sen yli lasketaan, ja vain varoitukset, joilla on alkuaika: ilman sitä mitään ei suunnitella ja tila kertoo sen.\n\n* **Myrskyvaroitus**: varoituksen tila. *Tulossa* tai *Aktiivinen* tarkoittaa, että suunnitelma pitää sille akun varaustason. Sen alla: milloin varoitus alkaa ja päättyy, taso jolla akkua pidetään, odotettu talon käyttö ilman aurinkoa sekä puskuri, joka lisätään ennusteelle, joka on ollut pielessä (mitä ennuste on missannut viimeisen 30 päivän aikana, vähintään 20 %). Kun *Laske valmiustilan kulutus suunnitelmaan* on päällä, akkujärjestelmän valmiustilan kulutus kuuluu odotettuun käyttöön.\n* **Tunnit, jotka myrskyvaroitus ilman loppuaikaa kattaa**: kuinka kauan varoitus lasketaan, kun sillä on alkuaika mutta ei loppuaikaa.\n* **Syy** ja **Ennusteen voimakkain puuska** (vain, kun tuulenpuuskille on valittu sääentiteetti): mikä kertoo myrskystä, varoitus, puuskat vai molemmat, sekä tuntiennusteen voimakkain puuska ja sen aika. Rajasi ylittävät puuskat lasketaan myrskyksi myös ilman varoitusta. Havaittu myrsky pysyy voimassa, kunnes puuskat ovat alle 90 % rajasta. Jos ennusteessa ei ole puuskia, tila kertoo sen; tavallista tuulennopeutta ei koskaan käytetä sen sijaan. Jos ennuste katoaa, viimeisin on voimassa enintään 24 tuntia.\n\nPidettävä taso laskee tunti tunnilta myrskyn edetessä, eikä sen alle myydä mitään. Lataus sijoitetaan halvimpiin tunteihin ennen kuin tasoa tarvitaan; jos akku ei ehdi sinne ajoissa, sitä ladataan niin paljon kuin pystytään. Ilman varavirtalähdettä täysi akku ei pidä taloa käynnissä sähkökatkossa.",
     "section_holiday_mode": "Lomatila",
     "help_holiday_mode": "Kytke tämä päälle, kun talo on tyhjillään, esim. lomalla. Tunnit, jolloin se on päällä, eivät ole normaalia käyttöä: ne jätetään pysyvästi oppimasta kulutuksesta, myös uudelleenkäynnistyksen jälkeen, joten niiden takia tavallisten päivien ennuste ei laske. Ennusteen 48 tunnin korjaus seuraa matalaa kulutusta, kun kytkin on päällä, joten loman ennuste laskee. Kun kytkin on pois päältä, lomatunnit jätetään pois myös korjauksesta, joten kotiintulon ensimmäiset päivät lähtevät normaalista opitusta kulutuksesta. Lomatuntia ei käytetä arvioimaan, kuinka hyvin ennuste osuu. Kustannukset, säästöt ja historia lasketaan edelleen lomapäivät mukaan. Jaksot säilytetään vain niin kauan kuin kulutushistoriassa on niiden päiviä.\n\nBattMind ei koskaan sammuta lomatilaa itse. Kun kulutus on taas ollut suurempi noin vuorokauden tai pysynyt lähellä normaalia kolme vuorokautta, BattMind näyttää vain korjauksen, joka ehdottaa sen sammuttamista.",
     "section_extra_consumption": "Lisäkulutus",
@@ -1471,6 +1513,8 @@
     "storm_keep_percent": "Pidetty taso",
     "storm_expected_use": "Odotettu kulutus",
     "storm_buffer": "Puskuri",
+    "storm_cause": "Syy",
+    "storm_highest_gust": "Ennusteen voimakkain puuska",
     "weekday": "Viikonpäivä",
     "forecast_weekday_intro": "Virhe tunnissa viikonpäivittäin kWh:na, viimeiset {days} päivää (⭐ tarkin tyyppi kyseisellä viikonpäivällä):",
     "monday": "maanantai",

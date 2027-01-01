@@ -1,5 +1,7 @@
 # FAQ and troubleshooting
 
+<!-- {% raw %} -->
+
 Start with the plan on the dashboard: every hour has a reason, and clicking it shows the numbers behind
 the decision.
 
@@ -188,6 +190,67 @@ moved aside as `….corrupt.<time>` and the newest good copy is restored. The lo
 both files. Data saved after that copy was made is lost, at most about a day. Without a good copy the database is treated as missing, as on a new install. You can then import
 a full backup (see [Backup](https://github.com/dezito/BattMind-Integration/blob/main/README.md#backup-export-and-import-of-data)).
 
+## One sensor for everything that needs attention
+
+`binary_sensor.<prefix>_problem` (*Needs attention*) is on while something is wrong that you have to do something about. The
+same list is on the dashboard's overview, right below the status card, only while there is something in it.
+
+| Attribute | Contents |
+|---|---|
+| `count` | how many problems there are |
+| `keys` | their keys, e.g. `["prices_missing"]` (they stay the same in every language) |
+| `problems` | one item per problem, the oldest first: `key`, `text` (in BattMind's language) and `since` |
+
+| Key | On when |
+|---|---|
+| `start_failed` | BattMind could not start (at once) |
+| `plan_failed` | the last calculation failed, or none has come through for so long that the action no longer counts. After two failures in a row a forced charge or sale has ended (a test you are running is not stopped) |
+| `battery_level_lost` | the battery level sensor has given no number for 2 hours |
+| `battery_stopped` | the battery is stopped because its temperature is out of range or unavailable |
+| `sensors_unavailable` | the house consumption or the battery power sensor has given no number (unavailable or unknown) for more than 30 minutes |
+| `sensors_missing`, `consumption_frozen`, `sensor_units`, `solar_sensors`, `price_sensors`, `plan_not_followed`, `automation_off`, `export_stop_failed`, `wind_gusts_missing` | there is a [repair](#repairs) about it |
+| `prices_missing` | no price source gives prices, so the plan uses the price database. The last prices are used for 2 hours first, so it is normally shown after about 2½ hours, and after half an hour when there were no prices since the start |
+| `sell_prices_missing` | you have chosen a sell price sensor, but there are no sell prices, so the plan uses the price database for them. Shown after the same time as `prices_missing`. Not counted when BattMind sells nothing, or while the buy prices are missing too |
+| `fuse_no_measurement` | the [main fuse](main-fuse.md) can't be measured, so nothing is charged from the grid |
+| `history_failed` | the history of an hour could not be saved after three tries |
+
+- **No false alarms.** A problem has to last 5 minutes before it counts and has to be gone for 5 minutes before it is over (10
+  minutes before it counts for the main fuse, 30 for missing buy or sell prices, counted from when the plan uses the price database, 15 both ways for the temperature).
+- **Unknown after a start** until the checks and the first plan have run, when there was no problem before it. A problem from before the restart
+  stays on the list with its time until it has been judged again, so BattMind loading itself again does not look like a new problem.
+- **A repair you ignore** under *Settings → System → Repairs* is not counted: you have decided that it is no problem.
+- **Not counted:** a storm warning, cheap hours, savings and what BattMind has learned (they are news), a battery level target that
+  your own quiet hours keep the battery from, the holiday mode, the hint about a sell price close to the buy price, and an old saved
+  dashboard.
+- It works without the push notifications, and whatever you have chosen to be told about there. A flexible load and the main fuse
+  entry have no sensor of their own.
+
+An automation that sends one message when something comes up, with the text of every problem. The tag lets a new message replace the
+old one, also after a restart:
+
+```yaml
+alias: BattMind needs attention
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.battmind_problem
+    to: "on"
+    not_from: unavailable
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: BattMind needs attention
+      message: >-
+        {{ state_attr('binary_sensor.battmind_problem', 'problems')
+           | map(attribute='text') | join('\n') }}
+      data:
+        tag: battmind_problem
+```
+
+`not_from: unavailable` leaves out a problem you have been told about already: the sensor is unavailable for a moment while Home
+Assistant restarts or BattMind loads itself again, for example after several failed calculations in a row.
+
+To be told about every new problem too, add a second trigger with `attribute: count` and a condition that the sensor is on.
+
 ## Repairs
 
 BattMind raises a **repair** (*Settings → System → Repairs*) when something it was set up with has gone wrong. The
@@ -255,6 +318,11 @@ restart, until the problem is gone.
   of charge or maximum power. The hours are counted over the last 14 days, so after a fix the repair can stay for
   several days. It disappears when at least 24 hours are judged and fewer than 6 of them mismatch, or at least 80 %
   match.
+- **The weather forecast has no wind gusts:** the weather entity you chose for the [storm warning](rules/storm.md#wind-gusts-in-the-forecast)
+  gives no hourly forecast with wind gusts, so BattMind can't find a storm in it, and it never uses the plain wind speed
+  instead. The repair comes after an hour, or after 7 days when the entity has given gusts before. Choose another weather
+  entity, or leave the field empty. It disappears when the forecast has a gust again, or when the field is empty; while
+  the forecast can't be read it stays as it is.
 - **The house consumption sensor shows the same value:** the sensor that BattMind uses for the house consumption has
   shown the same value for at least 6 hours. The plan then uses an old value for the house consumption. The repair names
   the sensor, the value and since when (local time). The repair appears 6 to 7 hours after the last change, because the
@@ -368,3 +436,5 @@ file only leaves your Home Assistant when you upload it.
   notification, which every user of Home Assistant can read. It is **not** anonymised, so don't post it; use the
   debug file from
   [Report a problem](#report-a-problem) for issues.
+
+<!-- {% endraw %} -->

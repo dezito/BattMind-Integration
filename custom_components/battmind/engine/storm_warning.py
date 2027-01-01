@@ -1,10 +1,11 @@
 """Storm warning in the engine: reads the warning entity, gives the plan hours the level to keep and publishes the status.
 
-The pure rules are in storm.py. This part holds the engine state (the snapshot's alert, the analysis days for the buffer, the
-published sensor) and the rules plan's fix (apply_storm_to_rules): the optimiser plan keeps the level with OptimizerHour.floor
+The pure rules are in storm.py and utils/storm_gusts.py. This part holds the engine state (the snapshot's alert and gust forecast, the
+analysis days for the buffer, the storm of the gusts in analysis_db["storm_gusts"], the published sensor) and the rules plan's fix (apply_storm_to_rules): the optimiser plan keeps the level with OptimizerHour.floor
 (planner/future/optimizer.py), a rule plan gets it by enforce_storm_floor() and this fix.
 
-Without the option storm_warning_entity_id the snapshot has no alert and nothing here does anything: no floor, no sensor.
+Without the options storm_warning_entity_id and storm_gust_entity_id the snapshot has no alert and no gusts and nothing here does
+anything: no floor, no sensor.
 """
 from __future__ import annotations
 
@@ -15,27 +16,35 @@ import math
 from ..const import price_decimals
 from ..utils.formatting import emoji_parse
 from ..utils.helpers import days_between, float_or_none, reset_time_to_hour
+from ..utils.storm_gusts import (
+    GUST_DEFAULT_LIMIT, GUST_LIMITS, GustForecast, clean_state, evaluate, shown_speed, shown_unit, store_state, worth_saving,
+)
 from .analysis.helpers import FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, forecast_errors
 from .storm import (
+    NO_STORM,
+    SOURCE_GUSTS,
+    SOURCE_WARNING,
     STORM_DEFAULT_HOURS,
     STORM_DEFAULT_LEVEL,
     STORM_RULE,
     STATUS_ACTIVE,
     STATUS_COMING,
-    STATUS_EXPIRED,
     STATUS_LATER,
+    STATUS_NO_FORECAST,
+    STATUS_NO_GUSTS,
     STATUS_NONE,
-    STATUS_OFF,
-    STATUS_OTHER,
-    STATUS_WEAK,
     StormPlan,
     StormWindow,
     forecast_buffer,
+    join_plans,
+    join_windows,
     parse_alert,
     storm_plan,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+GUSTS_DB_KEY = "storm_gusts"
 
 
 class StormWarning:
@@ -56,6 +65,63 @@ class StormWarning:
             int(level) if level is not None else STORM_DEFAULT_LEVEL,
             cover if cover is not None else STORM_DEFAULT_HOURS,
         )
+
+    def storm_gust_limit(self) -> float:
+        """The user's limit in m/s."""
+        limit = float_or_none(self.config["home"].get("storm_gust_limit"))
+        return min(max(limit, GUST_LIMITS[0]), GUST_LIMITS[1]) if limit is not None and math.isfinite(limit) else GUST_DEFAULT_LIMIT
+
+    def storm_gust_forecast(self) -> GustForecast | None:
+        """What the gust forecast says now, None without the option (or a snapshot without it). The storms it finds are kept in
+        analysis_db, so neither a restart nor a forecast that is lost ends one."""
+        forecast = self._snap.storm_gusts if self._snap is not None else None
+        if not forecast:
+            return None
+        now = self._snap.now_utc or self.now().replace(tzinfo=self._snap.tz)
+        old = clean_state(self.analysis_db.get(GUSTS_DB_KEY), str(forecast.get("entity_id") or ""))
+        try:
+            result, new = evaluate(forecast, now.timestamp(), self.storm_gust_limit(), old, self._snap.tz)
+        except Exception:  # noqa: BLE001 - a forecast that can't be read never takes the plan with it: it is not known
+            _LOGGER.exception("The wind gust forecast could not be judged")
+            return GustForecast(lost=old["open"])
+        if GUSTS_DB_KEY not in self.analysis_db or worth_saving(old, new):
+            self.analysis_db[GUSTS_DB_KEY] = store_state(new)
+            self.mark_dirty("analysis")
+        return result
+
+    def storm_windows(self) -> tuple[list[StormWindow], GustForecast | None] | None:
+        """(the windows, the gust forecast): the planned windows of the warning entity and of the gusts, joined and in order. Without
+        a planned one, one window with the status. None without both options."""
+        alert, gusts = self.storm_window(), self.storm_gust_forecast()
+        if gusts is None:
+            return None if alert is None else ([alert], None)
+        now, tz = self.now(), self._snap.tz
+
+        def local(moment: int) -> datetime.datetime:
+            return datetime.datetime.fromtimestamp(moment, tz).replace(tzinfo=None)
+
+        found = [
+            StormWindow(
+                STATUS_ACTIVE if local(window.start) <= now else STATUS_COMING, local(window.start), local(window.end),
+                end_from=SOURCE_GUSTS, sources=(SOURCE_GUSTS,), gust=window.gust,
+            )
+            for window in gusts.windows
+        ]
+        if planned := join_windows([*([alert] if alert is not None else []), *found], now):
+            return planned, gusts
+        status = STATUS_NO_GUSTS if gusts.no_gusts else STATUS_NONE if gusts.known else STATUS_NO_FORECAST
+        if alert is not None and (alert.status not in NO_STORM or status == STATUS_NONE):
+            return [alert], gusts  # what the warning entity says: it does not know, or both say that there is none
+        return [StormWindow(status, sources=(SOURCE_GUSTS,))], gusts
+
+    def storm_hash(self):
+        """What the storm warning gives the plan, for plan_inputs_hash(): the warning entity's state, and with the gusts their storms
+        (not the forecast itself, which changes at every read, nor how strong the gusts are: the plan only uses the hours)."""
+        alert = self._snap.storm_alert if self._snap else None
+        if self._snap is None or not self._snap.storm_gusts:
+            return alert
+        gusts = self.storm_gust_forecast()
+        return alert, [(window.start, window.end) for window in gusts.windows], gusts.known, gusts.no_gusts, gusts.lost, gusts.missing
 
     def storm_buffer(self) -> tuple[float, str]:
         """The part added to the need for a forecast that is off: what the last days measured, at least 20 %."""
@@ -86,9 +152,10 @@ class StormWarning:
         standby_drain_in_plan) is taken from the battery too: it is added to every hour with a forecast (as house kWh, the
         whole hour). The levels are rounded up to the optimiser's grid, so the DP can reach exactly what is asked.
         """
-        window = self.storm_window()
-        if window is None:
+        found = self.storm_windows()
+        if found is None:
             return None
+        windows, gusts = found
         solar = self.config["solar"]
         minimum, maximum = solar["powerwall_battery_level_min"], solar["powerwall_battery_level_max"]
         buffer, source = self.storm_buffer()
@@ -98,7 +165,8 @@ class StormWarning:
         if drain > 0.0:
             # an hour without a forecast (None or 0) stays one: a need that is not known is never taken as known
             gross_kwh = {timestamp: kwh + drain if isinstance(kwh, (int, float)) and kwh > 0.0 else kwh for timestamp, kwh in gross_kwh.items()}
-        plan = storm_plan(window, hours, gross_kwh, efficiency, self.battery_size_used()[0], minimum, maximum, buffer, source)
+        size = self.battery_size_used()[0]
+        plan = join_plans([storm_plan(window, hours, gross_kwh, efficiency, size, minimum, maximum, buffer, source) for window in windows])
         for hour in hours:
             floor = plan.floors.get(hour.timestamp)
             if floor is not None:
@@ -109,7 +177,7 @@ class StormWarning:
                 ahead = hour.floor if ahead is None else max(ahead, hour.floor)
             hour.floor_ahead = ahead
         plan.floors = {hour.timestamp: hour.floor for hour in hours if hour.floor is not None}
-        self.storm_state = {"plan": plan, "outcome": None}
+        self.storm_state = {"plan": plan, "outcome": None, "gusts": gusts}
         self.storm_publish()
         return plan
 
@@ -131,21 +199,83 @@ class StormWarning:
 
     def _storm_notice(self, status: str, window, floors: dict) -> None:
         """The push notification of a storm: coming and going on are one problem (pushed once), over only on an explicit answer
-        (the warning ended, is gone, or is no longer one that counts). A warning that can't be read or an entity that is unavailable
+        (the warning ended, is gone, or is no longer one that counts). With the gust forecast it is over when the warning entity says so
+        and the forecast has nothing left of a storm it found (a forecast that never found one, because it is missing, does not hold
+        the message back). A warning that can't be read or an entity that is unavailable
         says nothing, and a warning far ahead (later) is not a storm yet. Only the final status of the plan counts (storm_finish):
         a plan without prices never finishes, and says nothing."""
         if status in (STATUS_ACTIVE, STATUS_COMING):
             def shown(value):
                 return value.strftime("%d/%m %H:%M") if isinstance(value, datetime.datetime) else "–"
 
+            params = {} if window.gust is None else {
+                "_text": "both" if SOURCE_WARNING in window.sources else "gusts",
+                "gust": self.gust_text(window.gust), "limit": self.gust_text(self.storm_gust_limit()),
+            }
             self.notice(
                 "storm", True, level=window.level if window.level is not None else "–", start=shown(window.start), end=shown(window.end),
-                keep=f"{max(floors.values()):.0f}" if floors else "–",
+                keep=f"{max(floors.values()):.0f}" if floors else "–", **params,
             )
-        elif status in (STATUS_EXPIRED, STATUS_NONE, STATUS_OFF, STATUS_WEAK, STATUS_OTHER):
+        elif status in NO_STORM or self._gusts_are_over(status):
             self.notice("storm", False)
         else:
             self.notice("storm", None)  # later, unreadable, no start, invalid, entity unavailable: not judged (also not an earlier True)
+
+    def _gusts_are_over(self, status: str) -> bool:
+        """The status is the gust forecast's own (not known, or no gusts in it) and no hour of a storm it found is left to wait for."""
+        state = getattr(self, "storm_state", None) or {}
+        gusts = state.get("gusts")
+        return (
+            gusts is not None and not gusts.lost and status in (STATUS_NO_GUSTS, STATUS_NO_FORECAST)
+            and state["plan"].window.sources == (SOURCE_GUSTS,)
+        )
+
+    def _gust_unit(self) -> str:
+        return shown_unit((self._snap.storm_gusts or {}).get("unit") if self._snap is not None else None)
+
+    def gust_text(self, speed: float) -> str:
+        """A gust in the unit of the weather entity ("28 m/s", "101 km/h")."""
+        unit = self._gust_unit()
+        return f"{shown_speed(speed, unit):g} {unit}"
+
+    def storm_cause(self, window: StormWindow) -> str:
+        """What says that there is a storm, in words: the warning, the forecast gusts or both ("" for a window that is not planned)."""
+        if not window.planned:
+            return ""
+        causes = []
+        if SOURCE_WARNING in window.sources:
+            causes.append(self.t("ui.storm.cause_warning", level=window.level if window.level is not None else "–"))
+        if window.gust is not None:
+            causes.append(self.t("ui.storm.cause_gusts", gust=self.gust_text(window.gust)))
+        return " + ".join(causes)
+
+    def _publish_gusts(self, plan: StormPlan, gusts: GustForecast, iso) -> None:
+        """The attributes of the gust forecast (only with the option)."""
+        def text(moment: int) -> str:
+            return datetime.datetime.fromtimestamp(moment, self._snap.tz).strftime("%d/%m %H:%M")
+
+        unit, limit = self._gust_unit(), self.storm_gust_limit()
+        known = gusts.highest is not None
+        fetched = (self._snap.storm_gusts or {}).get("fetched")
+        for key, value in (
+            ("sources", list(plan.window.sources) if plan.window.planned else []),
+            ("cause", self.storm_cause(plan.window) or "–"),
+            ("gust_unit", unit),
+            ("gust_limit", shown_speed(limit, unit)),
+            ("highest_gust", shown_speed(gusts.highest, unit) if known else None),
+            ("highest_gust_text", f"{self.gust_text(gusts.highest)} ({text(gusts.highest_at)})" if known else "–"),
+            ("forecast_read", datetime.datetime.fromtimestamp(fetched, self._snap.tz).isoformat(timespec="minutes") if fetched else None),
+            # True: the forecast has had no gusts for so long that the repair says so (management/health_checks.py), None: not judged
+            ("gusts_missing", gusts.missing),
+            ("windows", [
+                {
+                    "start": iso(part.window.start), "end": iso(part.window.end), "sources": list(part.window.sources),
+                    "expected_use_kwh": round(part.need_kwh, 2), "keep_percent": round(max(part.floors.values()), 1) if part.floors else None,
+                }
+                for part in (plan.parts or [plan]) if part.window.planned
+            ]),
+        ):
+            self.set_attr("storm_warning", key, value)
 
     def storm_publish(self) -> None:
         """The state and attributes of sensor.<prefix>_storm_warning."""
@@ -181,6 +311,8 @@ class StormWarning:
         self.set_attr("storm_warning", "need_complete", plan.complete)  # False: an hour of the warning has no forecast yet
         self.set_attr("storm_warning", "keep_from", iso(first))
         self.set_attr("storm_warning", "keep_percent", round(max(floors.values()), 1) if floors else None)
+        if state.get("gusts") is not None:
+            self._publish_gusts(plan, state["gusts"], iso)
         self.set_attr("storm_warning", "plan", outcome.get("plan"))
         self.set_attr("storm_warning", "short_percent", outcome.get("short_percent"))
 
@@ -194,15 +326,18 @@ class StormWarning:
 
     def storm_reason(self, ctx, plan: StormPlan, at: datetime.datetime) -> str:
         """The line of a plan entry that is for the storm: the level kept and what it is from."""
-        window = plan.window
+        part = plan.part_at(at)
+        window = part.window
         level = plan.floors.get(at) or max(plan.floors.values(), default=0.0)
-        return ctx.r(
+        reason = ctx.r(
             "storm_keep",
             level=f"{level:.0f}",
             time=window.start.strftime("%d/%m %H:%M") if window.start else "–",
-            kwh=f"{plan.need_kwh:.1f}",
+            kwh=f"{part.need_kwh:.1f}",
             buffer=f"{plan.buffer * 100.0:.0f}",
         )
+        # with the gust forecast the line says which of the two it is for
+        return f"{reason} ({self.storm_cause(window)})" if (getattr(self, "storm_state", None) or {}).get("gusts") is not None else reason
 
     def storm_floor_now(self) -> float:
         """The level (%) the battery has to have at the end of the hour that is going on, 0 without a storm level."""

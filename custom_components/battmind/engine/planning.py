@@ -9,6 +9,7 @@ from ..const import (
     ACTION_VALID_INTERVALS, ACTION_VALID_MIN_MINUTES, BATTERY_IDLE_W, CHARGING_TYPES, CONTROLLABLE_ACTIONS, EMOJI_DESCRIPTION_GROUPS, LEARNING_MIN_DAYS,
     LIVE_SETTINGS,
 )
+from .planner.future.optimizer import SALE_RULES
 from ..utils.formatting import active_charging_rules, emoji_parse, emoji_rules
 from ..utils.helpers import float_or_none, limit_dict_size, reset_time_to_hour, start_of_day
 
@@ -39,7 +40,7 @@ class Planning:
             # not the settings of the values for other consumers (LIVE_SETTINGS): they never change the plan
             tuple(sorted((key, value) for key, value in settings.items() if key not in LIVE_SETTINGS)),
             ev_charging,  # only shown in the overview (🚗 cars), but it has to follow the cars' plans
-            self._snap.storm_alert if self._snap else None,  # a warning that starts, ends or changes level changes the plan
+            self.storm_hash(),  # a warning that starts, ends or changes level changes the plan, and so does a storm of the gust forecast
             self.charge_taper(),  # a new measurement can change what the battery takes
             self.discharge_taper(),  # ... and what it gives at a low level
             self.battery_size_used(),  # the measured capacity the plan counts on (switch learn_battery_capacity)
@@ -248,6 +249,15 @@ class Planning:
                 # push notification: no level for BATTERY_LEVEL_MAX_AGE, so the plan runs on the fail-safe 100 % (get_battery_level)
                 self.notice("battery_level_lost", self.get_battery_level_or_none() is None, entity=level_entity)
             self.cheap_grid_charge_hours(force_recalculate=force_recalculate)
+            # for the problem sensor (no push): no price source has given prices for 2 hours, so the plan guesses from earlier ones
+            buy_missing = self.grid_price_cache.get("using_offline_prices") is True
+            self.notice("prices_missing", buy_missing)
+            # the same for the sell prices, where they matter: a sensor for them is chosen, and there is sun or a sale rule to sell with
+            # (without buy prices either it is one problem, not two)
+            sells = self.price_provider is not None and self.price_provider.sell_sensor_chosen() and (
+                self.is_solar_configured() or any(self.enabled(rule) for rule in SALE_RULES)
+            )
+            self.notice("sell_prices_missing", sells and not buy_missing and self.sell_price_cache.get("using_offline_prices") is True)
             try:
                 self.extra_consumption_publish()  # every run: a period starts and ends between two plans too
             except Exception:  # noqa: BLE001 - the table of the extra consumption never fails the plan
@@ -380,4 +390,5 @@ class Planning:
             self._calculation_failed(err)
         # the values for the user's other consumers, also after a failed plan (each in its own try, engine/live_values.py)
         self.publish_live_values()
+        self.month_bill_publish()  # only the first plan, a new day and another fixed amount are news (engine/analysis/month_bill.py)
         return self.last_powerwall_action

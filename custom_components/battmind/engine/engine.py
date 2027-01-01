@@ -108,6 +108,9 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.plan: dict = {}
         self.optimizer_shadow: dict | None = None
         self.shadow_plan_actions: dict | None = None
+        # the grid cost per hour of both plans, only for the expected bill of the month (engine/analysis/month_bill.py)
+        self.plan_grid_costs: dict | None = None
+        self._month_bill_shown: tuple | None = None
         self.charge_hours: dict = {}
         self.battery_expenses: dict = {}
         self.charging_history_total: dict = {}

@@ -131,7 +131,7 @@
       },
       "sensors_unavailable": {
         "title": "BattMind: sensores no disponibles",
-        "problem": "Estos sensores llevan más de 30 minutos no disponibles:\n{entities}",
+        "problem": "Estos sensores no dan ningún número desde hace más de 30 minutos:\n{entities}",
         "resolved": "Los sensores vuelven a estar disponibles."
       },
       "temperature_stop": {
@@ -157,6 +157,8 @@
       "storm": {
         "title": "BattMind: aviso de tormenta",
         "problem": "Aviso de tormenta (nivel {level}) de {start} a {end}. La batería se mantiene en {keep} % o más para ello.",
+        "problem_gusts": "Se prevén rachas de viento de hasta {gust} de {start} a {end} (tu límite es {limit}). La batería se mantiene en {keep} % o más para ello.",
+        "problem_both": "Aviso de tormenta (nivel {level}) y rachas de viento previstas de hasta {gust} de {start} a {end}. La batería se mantiene en {keep} % o más para ello.",
         "resolved": "El aviso de tormenta ha terminado."
       },
       "level_target_closed": {
@@ -180,6 +182,30 @@
         "title": "BattMind: plan para {day}",
         "summary": "Carga desde la red {grid} kWh ({hours}), venta {sale} kWh. La batería está ahora al {level} %. El plan cambia con los precios y la previsión."
       }
+    },
+    "storm": {
+      "cause_warning": "aviso de tormenta, nivel {level}",
+      "cause_gusts": "rachas de viento previstas de hasta {gust}"
+    },
+    "problem": {
+      "start_failed": "BattMind no pudo arrancar. Consulta el registro.",
+      "plan_failed": "No se puede calcular el plan. Tras dos fallos seguidos, BattMind termina una carga forzada o una venta, pero no una prueba en curso.",
+      "battery_level_lost": "El nivel de la batería no da ningún número, así que el plan no sabe qué hay en la batería.",
+      "battery_stopped": "La batería está parada por su temperatura.",
+      "sensors_unavailable": "El sensor del consumo de la casa o el de la potencia de la batería no da ningún número desde hace más de 30 minutos.",
+      "sensors_missing": "Un sensor que usa BattMind está desactivado o falta. Consulta Configuración → Reparaciones.",
+      "consumption_frozen": "El sensor del consumo de la casa muestra el mismo valor desde hace horas. Consulta Configuración → Reparaciones.",
+      "sensor_units": "Un sensor tiene una unidad o una escala que BattMind lee mal. Consulta Configuración → Reparaciones.",
+      "prices_missing": "No hay precios de ninguna fuente. El plan los estima con precios anteriores.",
+      "sell_prices_missing": "No hay precios de venta de ninguna fuente. El valor de una venta se estima con precios anteriores.",
+      "price_sensors": "Un sensor de precios está desactivado, falta o no tiene precios publicados. Consulta Configuración → Reparaciones.",
+      "solar_sensors": "Un sensor de la previsión solar está desactivado, falta o no tiene horas. Consulta Configuración → Reparaciones.",
+      "fuse_no_measurement": "No se puede medir el fusible principal, así que BattMind no carga desde la red.",
+      "plan_not_followed": "La batería no sigue el plan. Consulta Configuración → Reparaciones.",
+      "automation_off": "La automatización que controla la batería está desactivada o borrada. Consulta Configuración → Reparaciones.",
+      "export_stop_failed": "Se sigue exportando energía aunque la exportación debería estar parada. Consulta Configuración → Reparaciones.",
+      "history_failed": "No se puede guardar el historial de carga.",
+      "wind_gusts_missing": "La previsión del tiempo no tiene rachas de viento, así que el aviso de tormenta no puede usarla. Consulta Configuración → Reparaciones."
     },
     "common": {
       "valuta": "€",
@@ -955,6 +981,7 @@
     "forecast": "Previsión",
     "debug_info": "Depuración",
     "section_problem": "¿Problema o error?",
+    "section_attention": "Requiere tu atención",
     "section_what_if": "Simulador «qué pasaría si»",
     "what_if_baseline_note": "La línea base es una estimación: la simulación supone que la configuración actual se usó durante todo el periodo. Fíjate sobre todo en la diferencia entre actual y escenario; esa diferencia también es una estimación.",
     "what_if_dashboard_help": "Compara lo que habría ahorrado la batería con distintos tamaños y ajustes, usando tu propio historial. Los resultados son estimaciones históricas, no una garantía para el futuro: la simulación conoce de antemano el consumo y la producción solar reales, así que los resultados reales suelen ser algo menores. El ahorro anual y la amortización necesitan un periodo de 365 días; las horas que faltan se estiman a partir del mismo mes o del más cercano. Los precios de los módulos no incluyen la instalación.",
@@ -1167,6 +1194,21 @@
     "help_automation_test": "BattMind nunca controla tu batería: lo hace tu propia automatización, cuando cambia la acción de BattMind. Esta prueba comprueba que la automatización hace realmente lo que debe hacer cada acción.\n\n* **Probar mi automatización**: actívala para empezar. BattMind publica las acciones una tras otra (Cargar desde la red, Descarga forzada, Descarga permitida, Solo carga solar, Carga solar bloqueada, Parar la batería) y mide la batería. Un paso pasa en cuanto la batería ha mostrado lo que debe hacer, y espera como máximo 5 minutos. Desactiva el interruptor para parar; la acción propia de BattMind se vuelve a publicar entonces.\n* **Prueba de automatización**: el estado de la prueba: inactiva, en curso, terminada, parada o fallida.\n* La tabla de abajo enumera cada acción desde el principio y muestra por dónde va la prueba (⏳ en espera, ▶️ probando ahora); cada acción recibe su resultado al terminar: ✅ funcionó, ❌ la batería no reaccionó o se movió en sentido contrario, 🔧 no probada. Las acciones que dependen del sol o de la carga de la casa solo se pueden demostrar cuando se dan las condiciones (por ejemplo la acción que bloquea la carga solar necesita un excedente solar), así que se muestran como no probadas, con el motivo, en lugar de pasar. *Parar la batería* es la parada de seguridad por una temperatura de batería demasiado alta, demasiado baja o desconocida: sin sensor de temperatura, BattMind nunca la envía, así que no necesita pasos. Se prueba la última, porque una parada solo se puede demostrar con un cambio: cuando la batería está parada, la prueba primero la hace moverse (publica *Descarga forzada*, o *Cargar desde la red*, durante un rato breve). Pulsa *Mostrar el resultado de la prueba* para ver la tabla; está abierta mientras la prueba se ejecuta.\n\n**Ten en cuenta:** la prueba carga la batería desde la red y la descarga hacia la red durante unos minutos, y cambia lo que hace el inversor. No se prueba nada mientras la batería está parada por temperatura, y el plan y los ajustes no se cambian. La energía que mueve la prueba cuenta como cualquier otra energía en el historial de la hora.",
     "consumption_forecast": "Previsión de consumo",
     "history_title": "Historial",
+    "section_month_bill": "Factura eléctrica prevista de este mes",
+    "bill_so_far": "Hasta ahora",
+    "bill_planned": "Planificado",
+    "bill_estimated": "Estimado",
+    "bill_fixed": "Importe fijo",
+    "bill_total": "Total previsto",
+    "bill_days": "Días",
+    "bill_range": "Probablemente entre",
+    "bill_wide": "El intervalo es más ancho que el propio importe: el importe es solo una orientación aproximada.",
+    "bill_average": "Precio medio por kWh comprado hasta ahora",
+    "bill_missing": "A algunas horas pasadas les falta una medición o un precio. Se estiman como un día habitual y no cuentan como 0. Días que faltan:",
+    "bill_too_few": "Hay muy pocos días completos para saber cuánto suele costar un día. BattMind mostrará la factura prevista cuando haya suficientes. Días completos:",
+    "bill_unsold": "En demasiados días falta en algunas horas el precio de lo vendido, así que BattMind no puede decir cuánto suele costar un día. Días completos con precio:",
+    "bill_batteries": "Otra batería de BattMind lee el mismo sensor de la casa. Lo que toma y entrega no se mide aquí, así que no se puede calcular la factura.",
+    "month_bill_explain": "Lo que se **prevé** que cueste la electricidad este mes (≈): la factura de la red de las horas pasadas, las horas del plan y un día habitual para el resto.\n\n- **Hasta ahora:** las horas medidas con los precios que usa BattMind (energía, peajes e impuestos, tal como los has configurado), menos lo que has vendido. Cuenta todo lo que hay detrás del contador de la casa, también los consumidores que BattMind deja fuera de su plan. Un cargador con su propio contador no cuenta.\n- **Planificado:** las horas del plan y el coste habitual de los consumidores que no están en el plan.\n- **Estimado:** los días después del plan y las horas sin medición o sin precio. Cuentan como un día habitual de las últimas 4 semanas: los días más recientes pesan más, los fines de semana cuentan aparte y se dejan fuera los días con modo vacaciones o consumo extra. Hacen falta al menos 7 días completos.\n- **Probablemente entre:** unos 8 de cada 10 meses deberían acabar en este intervalo. Es amplio a principios de mes.\n- **Antes de que BattMind registrara:** los días sin registro se obtienen de las estadísticas por hora de Home Assistant, cuando están en ellas todos los sensores y los precios. Un día registrado siempre tiene prioridad. La media de una hora oculta la carga y la descarga en la misma hora, así que con precios por cuarto de hora ese día es aproximado, no exacto.\n- **No incluido:** la cuota de abono y otros costes fijos, salvo que indiques abajo un importe fijo al mes.\n\nEs solo información: ni la factura ni el importe fijo cambian el plan.",
     "section_economy": "Economía por mes",
     "economy_intro": "Por mes, según el historial de carga:",
     "month": "Mes",
@@ -1459,7 +1501,7 @@
     "what_if_reason_save_failed": "No se pudo guardar el resultado.",
     "what_if_reason_internal_error": "La simulación ha fallado; consulta el registro de Home Assistant.",
     "section_storm": "Aviso de tormenta",
-    "help_storm": "BattMind mantiene la batería cargada ante un aviso de tormenta desde la entidad elegida en los ajustes (MeteoAlarm). Solo cuentan los avisos de viento, nieve/hielo o tormentas con un nivel igual o superior al elegido, y solo los avisos que tienen hora de inicio: sin ella no se planifica nada y el estado lo indica.\n\n* **Aviso de tormenta**: el estado del aviso. *Llegando* o *Activo* significa que el plan mantiene un nivel de batería para él. Debajo: cuándo empieza y termina el aviso, el nivel en que se mantiene la batería, el consumo previsto de la casa sin sol y el margen añadido para una previsión que falle (cuánto se equivocó la previsión en los últimos 30 días, al menos 20 %). Con *Contar el consumo en espera en el plan* activado, el consumo en reposo del sistema de batería forma parte del consumo previsto.\n* **Horas que cubre un aviso de tormenta sin hora de fin**: cuánto tiempo se cuenta un aviso cuando tiene hora de inicio pero no de fin.\n\nEl nivel que se mantiene baja hora a hora a medida que avanza la tormenta, y no se vende nada por debajo de él. La carga se coloca en las horas más baratas antes de que haga falta el nivel; si la batería no puede llegar a tiempo, se carga todo lo que pueda. Sin una fuente de alimentación de respaldo, una batería llena no alimenta la casa en un corte de luz.",
+    "help_storm": "BattMind mantiene la batería cargada ante un aviso de tormenta desde la entidad elegida en los ajustes (MeteoAlarm). Solo cuentan los avisos de viento, nieve/hielo o tormentas con un nivel igual o superior al elegido, y solo los avisos que tienen hora de inicio: sin ella no se planifica nada y el estado lo indica.\n\n* **Aviso de tormenta**: el estado del aviso. *Llegando* o *Activo* significa que el plan mantiene un nivel de batería para él. Debajo: cuándo empieza y termina el aviso, el nivel en que se mantiene la batería, el consumo previsto de la casa sin sol y el margen añadido para una previsión que falle (cuánto se equivocó la previsión en los últimos 30 días, al menos 20 %). Con *Contar el consumo en espera en el plan* activado, el consumo en reposo del sistema de batería forma parte del consumo previsto.\n* **Horas que cubre un aviso de tormenta sin hora de fin**: cuánto tiempo se cuenta un aviso cuando tiene hora de inicio pero no de fin.\n* **Motivo** y **Racha más fuerte de la previsión** (solo con una entidad meteorológica elegida para las rachas de viento): qué indica que hay tormenta, el aviso, las rachas o ambos, y la racha más fuerte de la previsión por horas con su hora. Las rachas a partir de tu límite cuentan como tormenta, también sin aviso. Una tormenta detectada se mantiene hasta que las rachas bajan del 90 % del límite. Si la previsión no tiene rachas, el estado lo indica; la velocidad normal del viento nunca se usa en su lugar. Si se pierde la previsión, la última vale hasta 24 horas.\n\nEl nivel que se mantiene baja hora a hora a medida que avanza la tormenta, y no se vende nada por debajo de él. La carga se coloca en las horas más baratas antes de que haga falta el nivel; si la batería no puede llegar a tiempo, se carga todo lo que pueda. Sin una fuente de alimentación de respaldo, una batería llena no alimenta la casa en un corte de luz.",
     "section_holiday_mode": "Modo vacaciones",
     "help_holiday_mode": "Actívelo cuando la casa esté vacía, p. ej. de vacaciones. Las horas en que está activado no son consumo normal: se quitan para siempre del consumo aprendido, también tras un reinicio, para que la previsión de los días normales no baje por ellas. La corrección de la previsión de 48 horas sigue el consumo bajo mientras el interruptor está activado, así la previsión de las vacaciones baja. Cuando el interruptor está desactivado, las horas de vacaciones también se quitan de la corrección, para que los primeros días en casa partan del consumo normal aprendido. Una hora de vacaciones no se usa para juzgar lo bien que acierta la previsión. Los costes, los ahorros y el historial siguen incluyendo los días de vacaciones. Los periodos se guardan solo mientras el historial de consumo conserve sus días.\n\nBattMind nunca apaga el modo vacaciones por sí solo. Cuando el consumo lleva alrededor de un día siendo más alto otra vez, o ha estado tres días cerca de lo normal, BattMind solo muestra una reparación que sugiere apagarlo.",
     "section_extra_consumption": "Consumo extra",
@@ -1471,6 +1513,8 @@
     "storm_keep_percent": "Nivel mantenido",
     "storm_expected_use": "Uso previsto",
     "storm_buffer": "Margen de reserva",
+    "storm_cause": "Motivo",
+    "storm_highest_gust": "Racha más fuerte de la previsión",
     "weekday": "Día de la semana",
     "forecast_weekday_intro": "Error por hora y día de la semana en kWh, en los últimos {days} días (⭐ el tipo más preciso en ese día de la semana):",
     "monday": "lunes",

@@ -16,7 +16,7 @@ from homeassistant.helpers import translation
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from ..const import DOMAIN, ENTITY_UNAVAILABLE_STATES, scaled
+from ..const import DOMAIN, ENTITY_UNAVAILABLE_STATES, STORM_SENSOR_KEY, scaled
 from ..engine import BattMindEngine
 from ..management.dependency_checks import DependencyWatcher
 from ..management.action_store import ActionStore, async_recorded_action
@@ -82,6 +82,7 @@ class CoordinatorLifecycle:
         await self.notifier.async_load()
         self.entry.async_on_unload(self.notifier.start())
         await self._async_start_health_checks(self._start_dependency_checks())
+        self._start_problems()
         # the main fuse protection of grid charging: its sensor has a value from the start (the charge power when it is off)
         self.grid_limiter = GridChargeLimiter(self.hass, self)
         self.entry.async_on_unload(self.grid_limiter.start())
@@ -125,10 +126,12 @@ class CoordinatorLifecycle:
             price_units=self._price_unit_problems,
             sell_near_buy=self._sell_near_buy,
             notifier=self.notifier,
+            gusts_missing=lambda: (self.attributes.get(STORM_SENSOR_KEY) or {}).get("gusts_missing"),
         )
         await watcher.async_load()
         watcher.start()
         self.entry.async_on_unload(watcher.stop)
+        self.health_watcher = watcher
 
     def _price_unit_problems(self) -> tuple[list[tuple[str, str]], bool] | None:
         """The price entities in a unit the prices are not read in (CombinedPriceProvider.price_unit_problems). None before
@@ -327,10 +330,7 @@ class CoordinatorLifecycle:
             self.started = True
             await self._async_charge_if_needed(force=True)
             await self.async_run_job("charging_history", self._local_now().replace(minute=0, second=0))
-            if not self.engine.analysis_backfilled():
-                self.entry.async_create_background_task(
-                    self.hass, self._async_analysis_backfill(), name=f"battmind_{self.prefix}_analysis_backfill"
-                )
+            self.start_history_backfills()
             if not self.engine.efficiency_backfilled():
                 self.entry.async_create_background_task(
                     self.hass, self._async_efficiency_backfill(), name=f"battmind_{self.prefix}_efficiency_backfill"

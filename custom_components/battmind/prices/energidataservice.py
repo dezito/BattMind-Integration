@@ -15,6 +15,9 @@ _LOGGER = logging.getLogger(__name__)
 # The tariffs of the last complete read are used for this many days at most (they change at the turn of the year and, for some
 # charge owners, at a season; a tariff a few weeks old is still far closer than none).
 TARIFF_MEMORY_MAX_DAYS = 31
+# A sell sensor without tariffs has this many hours to show that it never has any, when BattMind has not seen it before: it may only be
+# without them for now, and the sales of the past would be made far too dear. Shorter than the hourly tries of a start (BACKFILL_TRIES)
+SELL_PLAIN_HOURS = 12
 # The prices of the good reads are kept this many hours back: the hours of today and tomorrow keep the price they were made with.
 KEPT_PRICE_HOURS = 24
 # A judged drop of a complete tariffs attribute (prices lacking part of the tariffs) that lasts longer than this is taken as the truth.
@@ -125,6 +128,15 @@ def _kept_from_store(entry, entity_id: str) -> tuple[dict, dict] | None:
     return (made, raw) if made is not None and raw is not None else None
 
 
+def _moment_from_store(value) -> datetime.datetime | None:
+    """A stored naive local time, None when damaged."""
+    try:
+        moment = datetime.datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo is None else None
+
+
 def _iso_prices(prices: dict) -> dict:
     return {timestamp.isoformat(): float(price) for timestamp, price in prices.items()}
 
@@ -175,10 +187,45 @@ class EnergiDataServicePriceProvider(BasePriceProvider):
         # the tariffs of the last complete read: {"date", "hourly", "additional"} (one day, TARIFF_MEMORY_MAX_DAYS at most)
         self._memory: dict | None = None
         self._today: datetime.date | None = None
+        # the sell sensor's own tariffs (past_sell_ready() only): when it last had the attribute, and since when it gives prices without
+        self._sell_tariffs_seen: datetime.datetime | None = None
+        self._sell_plain_since: datetime.datetime | None = None
+        self._read_at: datetime.datetime | None = None
         # the prices of the good reads of today and tomorrow: as made (the buy price, the sell price) and the sensor's own
         self._kept: dict[str, dict] = {"buy": {}, "sell": {}}
         self._kept_raw: dict[str, dict] = {"buy": {}, "sell": {}}
         self._fallback_logged = False
+
+    def sell_history_entity_ids(self) -> dict[str, str]:
+        return {"price": self.sell_entity_id} if self.sell_entity_id else {}  # (the buy sensor without a sell sensor, as live)
+
+    def past_sell_ready(self) -> bool:
+        """Only after a read whose sell prices are judged to have their tariffs: otherwise calculate_sell_price() takes off only what the
+        prices hold right now, and the past ones held them all.
+
+        A sell sensor without the attribute: not when it had one within the last month (which of the past prices held them is not known),
+        nor when neither sensor has it although there were tariffs (what a sale costs is not known). With tariffs on the buy sensor only
+        it must have been seen without them for SELL_PLAIN_HOURS."""
+        if not super().past_sell_ready() or self._statuses["sell"] != "good":
+            return False
+        if self._modes["sell"] != "absent":
+            return True
+        if self._sell_tariffs_seen is not None and self._read_at - self._sell_tariffs_seen <= datetime.timedelta(days=TARIFF_MEMORY_MAX_DAYS):
+            return False
+        if self._modes["buy"] == "absent":
+            return self._memory_fresh() is None
+        return self._sell_plain_since is not None and self._read_at - self._sell_plain_since >= datetime.timedelta(hours=SELL_PLAIN_HOURS)
+
+    def _watch_sell_tariffs(self, now: datetime.datetime) -> None:
+        """Remembers whether the sell sensor has tariffs of its own. A read without prices says nothing."""
+        self._read_at = now = now.replace(tzinfo=None)
+        if self._modes["sell"] != "absent":
+            self._sell_tariffs_seen, self._sell_plain_since = now.replace(minute=0, second=0, microsecond=0), None
+            return
+        if self._sell_tariffs_seen is not None:
+            self._sell_tariffs_seen = min(self._sell_tariffs_seen, now)  # (stored while the clock was wrong)
+        if self._real(self.sell_entity_id) and (self._sell_plain_since is None or self._sell_plain_since > now):
+            self._sell_plain_since = now
 
     def history_source(self, get_state: GetState) -> dict | None:
         source = super().history_source(get_state)
@@ -214,6 +261,7 @@ class EnergiDataServicePriceProvider(BasePriceProvider):
         self.attributes = attributes
         self.tz = tz
         self.current_hour = reset_time_to_hour(now)
+        self._watch_sell_tariffs(now)
         cutoff = self.current_hour - datetime.timedelta(hours=KEPT_PRICE_HOURS)
         self._kept = {kind: _since(kept, (), cutoff) for kind, kept in self._kept.items()}
         self._kept_raw = {kind: _since(kept, (), cutoff) for kind, kept in self._kept_raw.items()}
@@ -375,11 +423,15 @@ class EnergiDataServicePriceProvider(BasePriceProvider):
 
     def kept_prices_for_store(self) -> dict:
         """The kept prices of today and tomorrow per sensor, for the price database (kept over a restart and a reload)."""
-        return {
+        stored = {
             kind: {"entity": self._entity(kind), "made": _iso_prices(self._kept[kind]), "raw": _iso_prices(self._kept_raw[kind])}
             for kind in ("buy", "sell")
             if self._entity(kind)
         }
+        for key, moment in (("tariffs_seen", self._sell_tariffs_seen), ("plain_since", self._sell_plain_since)):
+            if moment is not None and "sell" in stored:
+                stored["sell"][key] = moment.isoformat()  # (with the sensor's entity: another sensor starts over)
+        return stored
 
     def load_kept_prices(self, data) -> None:
         """Set the kept prices from the price database. A damaged entry, or one of another sensor, is ignored."""
@@ -387,6 +439,8 @@ class EnergiDataServicePriceProvider(BasePriceProvider):
             loaded = _kept_from_store(data.get(kind) if isinstance(data, dict) else None, self._entity(kind))
             if loaded is not None:
                 self._kept[kind], self._kept_raw[kind] = loaded
+                if kind == "sell":
+                    self._sell_tariffs_seen, self._sell_plain_since = (_moment_from_store(data[kind].get(key)) for key in ("tariffs_seen", "plain_since"))
 
     # prices ------------------------------------------------------------ #
 

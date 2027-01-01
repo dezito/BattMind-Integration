@@ -24,6 +24,7 @@ table with a single row), also inside a group of hours.
 | **Battery level forecast** | the forecast battery level for the plan, with the planned 🟢 charging, 🟡 discharging, 🔴 stop (solar only) and forced discharge. Under it, the plan boxes: the next charge (its start and its price periods with charging, counted in the price provider's interval: quarter hours on 15-minute prices, hours on hourly prices) or sale (its start and length), the highest level and the cheapest three hours of the real prices with their price per kWh (none when only forecast prices lie ahead) |
 | **Electricity prices** | the buy price incl. taxes less the *Refund*, the sell price, the price forecast and the solar forecast (drawn only for Solcast). The title shows 🔵 lowest, 🟢 average and 🟣 highest price. A warning with a restart button appears if the price integration is down |
 | **Charging history** | each charge and discharge with its rule, kWh and price, and totals per month, with the emoji explanation below it |
+| **Needs your attention** | what is wrong and since when, only while [something needs you](faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention) |
 | **Overview** | the key figures of the period, the plan per day (the hours of the day as squares, and a row per stretch of hours with its reason and the battery level; click a row to see the numbers), the full bill of the period (each day starts with a line) without/with the battery (with [Cable Juice Planner](cookbook.md#together-with-cable-juice-planner-ev) also the cars' planned charging and the bill incl. the cars), and the solar forecast per day, with a sentence about the sun for today and tomorrow (see [The sun in words](#the-sun-in-words)) |
 | **Status** | the battery level as a gauge with its power, and the house consumption, solar production, current buy price and `sensor.<prefix>_analysis` as values beside it; tiles for the savings today, this week and this month, and the next charge or sale. Rows whose entity is not configured are left out |
 
@@ -104,7 +105,8 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Extra consumption | [extra kW or %, from, until, reset, the status and a table of the hours with the normal and the new forecast and what the plan does, and the price difference to a plan for the normal consumption](how-it-works.md#extra-consumption-for-a-period) |
 |  | Forecasts | forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices), [correct the solar forecast with measured production](how-it-works.md#solar-forecast) |
 |  | Battery | [enhance battery efficiency](#battery-efficiency), learn charging power by battery level, learn discharging power at low battery level, use measured battery capacity, [count standby use in the plan](#measured-standby-use) |
-|  | Storm warning | [the storm warning and the hours the battery covers](rules/storm.md) (only with a storm warning sensor chosen) |
+|  | Storm warning | [the storm warning and the hours the battery covers](rules/storm.md) (only with a storm warning sensor or a weather entity for the wind gusts chosen) |
+|  | Expected electricity bill this month | a fixed amount per month for the [expected bill](#expected-electricity-bill-this-month), and the bill |
 | Checks and help | Test my automation | [a switch that publishes each action in turn and a table of which ones the battery follows](actions.md#test-your-automation) |
 |  | Price check, Solar forecast check, Problem or error? | the checks of the price providers and the solar forecast (the last only with a solar forecast chosen), the debug export and the export of the [history as CSV](history-csv.md) |
 
@@ -121,7 +123,8 @@ The plan is recalculated 5 seconds after a change.
 
 </details>
 
-What the battery earns, and how well BattMind plans. Everything is published on `sensor.<prefix>_analysis`.
+What the battery earns, and how well BattMind plans. Everything is published on `sensor.<prefix>_analysis`,
+except the [expected bill](#expected-electricity-bill-this-month), which has its own sensor.
 
 The page is organised in groups, each with its own heading: **Results** (what the battery earns), **The plan** (how well
 it was followed), **Forecasts** (the forecasts BattMind plans with, against what happened) and **Battery** (what BattMind
@@ -153,6 +156,95 @@ The hourly charging history of the last 48 hours is measured from the sensors' s
 cannot be measured is left, an hour that has no energy any more is removed, and the rules table of that day is
 made again from the hours). Older charging history, the economy per month
 for the older hours and the consumption history that forecasts are made from are not changed by this.
+
+### Expected electricity bill this month
+
+What the electricity is expected to cost this month, on `sensor.<prefix>_month_bill` (in the currency of your
+prices). It is an estimate, shown with ≈, and only information: it never changes the plan.
+
+| Part | What it is |
+|---|---|
+| So far | the hours that are over: every kWh the house bought at the price of its hour, less every kWh it sold |
+| Planned | the hours of the plan that controls the battery, and the usual cost of the consumers that are not in the plan |
+| Estimated | the days after the plan, and hours without a measurement or a price, at the usual cost of a day |
+| Fixed amount | *Fixed electricity cost per month* (`number.<prefix>_month_fixed_cost`, default 0): your own amount, for example the subscription |
+
+- **The prices** are the ones BattMind uses: what your price sensor and settings include of energy, tariffs, taxes and VAT, less the
+  *Refund*; a sale at what it is worth to you. Subscriptions and other fixed costs are **not** in it, unless you enter them as the
+  fixed amount.
+- **What counts:** all that the house meter measures, also the consumers you have [left out of the consumption](getting-started.md).
+  A charger on its own meter does not count.
+- **A usual day** is the mean of the whole days of the last four weeks. The newest weigh the most, and weekends count on their
+  own when there are at least 4 weekend days and 4 weekdays. Days with [holiday mode](how-it-works.md#holiday-mode) or extra
+  consumption are on the bill, but are no usual days. The plan follows the holiday mode; the days after the plan count as usual
+  days, because BattMind does not know when you come home.
+- **Too few days:** with fewer than 7 whole days the sensor is unknown, and the attribute `reason` is `too_few_days`. You rarely
+  have to wait for them: BattMind makes the days it has not recorded from
+  [Home Assistant's hourly statistics](#from-home-assistants-statistics), also right after it is installed. The dashboard says how
+  many days it has.
+- **No sell price:** an hour that sold without a known sell price is estimated, not counted as sold for 0, and its day is no usual
+  day. Those are the sunny days, so the days that are left would make the month too dear. When more than about 1 in 10 of the days
+  is lost that way (the newest weigh the most), only the days since then count. With fewer than 7 of them the sensor is unknown
+  and `reason` is `no_sell_price`: choose a sell price sensor under *Configure*, or wait until there are 7 days with a price. The
+  dashboard says how many of the whole days have one. A sale of up to 0.05 kWh in an hour is the noise of the meters and needs no price.
+  Days that sold beside a charger on its own meter without statistics count as lost in the same way, but there `reason` is
+  `too_few_days`: they pass by themselves when BattMind has recorded 7 days.
+- **More batteries on the same house sensor:** the sensor is unknown with the `reason` `other_batteries`. One battery entry does not
+  measure what the other battery takes and gives, so the bill would be wrong.
+- **Nothing missing counts as 0.** An hour without a real price or with a lost sensor, a day Home Assistant was off, or the days
+  before Home Assistant had the data are estimated like a usual day. When it comes to 0.1 day or more, `data_missing` is true and the
+  dashboard says how many days it is.
+- **The range** (`low` to `high`) should hold about 8 of 10 months. It comes from how much your days differ, how much one day looks
+  like the next, and how your cost has been moving. When it is wider than the amount itself, the dashboard says so: the amount is
+  then only a rough guide. The section *Expected electricity bill this month* on the settings page shows the range too.
+- The history you have [imported from a file](history-csv.md) is not used: it has no use of the house.
+- The plan is careful with the sun: an hour where the sun covers only a part of the use counts with the whole use. So *Planned* is
+  a little high on days with some sun, until the hours are over.
+
+It is calculated after every hour, after the first plan of a start and when you change the fixed amount.
+
+<a id="from-home-assistants-statistics"></a>
+
+**From Home Assistant's statistics.** Once, after the installation or the update, BattMind makes the days of this month and of the last
+28 days that it has no bill for:
+
+- **What goes first:** the hours BattMind recorded itself, then the money it kept for a whole day before it recorded the bill, then the
+  statistics. A recorded day is never replaced.
+- **Only whole hours:** the house, the battery, the solar panels, the left out consumers and a charger on its own meter must all have
+  a figure for the hour, and the buy price must be there. Otherwise the hour is estimated like the others that are missing. A solar
+  sensor that is unavailable in the dark is no gap. A charger BattMind found itself from Cable Juice Planner and that has no
+  statistics at all does not stop the hour: the house meter has what it took, except for an hour that sold while the charger is on
+  its own meter.
+- **The buy price** is the recorded one of your price sensor. **The sell price** is the recorded one too, made with fees and tariffs like
+  the prices BattMind uses now. Where the tariffs themselves have no history, the ones of today are used, but only in the same calendar month, because they
+  change at the turn of a month. An hour that sold before that is estimated.
+- **It waits for the tariffs:** Energi Data Service can give prices without their tariffs for a while, for example after a restart.
+  The sell prices of the past are only made after a read with all of them. If the sell price sensor stops having tariffs, past sales
+  are left out for a month, also when the buy price sensor still has them. If BattMind has not seen the sell price sensor before, and only
+  the buy price sensor has tariffs, it waits half a day to be sure. Recorded prices are used as they were: an hour in the past where the price sensor itself lacked its
+  tariffs has too low a price.
+- **It is close, not exact.** The statistics have the mean of the hour, so charging and discharging in the same hour cancel out. For the
+  bill that is right as long as the price is the same in the whole hour. With prices per quarter it is an approximation, and with a
+  price sensor that changes within the hour the mean price of the hour is used. Home Assistant does not say if a sensor was away for
+  a part of the hour.
+- **Holiday mode and extra consumption** in the past are left out of the usual days as far back as BattMind remembers them.
+- If the statistics, the prices with their tariffs or the unit of a sensor can't be read, it tries again after the next hours, up to
+  24 times, and again after a restart. The last time it makes the days it can, and the others later.
+- After you restore a backup the bills of the days since the backup are made from the statistics. The days in the backup keep their
+  figures, and the other sections of the analysis do not get the days that are missing.
+
+How well it hits, tested backwards on 250 made up months (prices and use that swing from day to day; the mean error in % of the
+month's turnover):
+
+| Calculated on | 1st | 5th | 10th | 15th | 20th | 25th | 28th |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Without solar panels | 19 | 17 | 14 | 11 | 7 | 3 | 1 |
+| With solar panels | 45 | 35 | 24 | 19 | 12 | 6 | 3 |
+
+With solar panels the bill is a small difference between large amounts, and the weather decides it, so look at the range early in the month.
+
+Other attributes: `month`, `so_far`, `planned`, `estimated`, `fixed`, `average_price` (per bought kWh so far), `days_known`,
+`days_planned`, `days_estimated`, `days_missing` (the part of the estimated days that is over), `usual_days` and `days_without_sell_price` (whole days that only lack a sell price).
 
 ### Economy per month
 

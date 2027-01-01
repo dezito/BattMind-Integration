@@ -1237,14 +1237,26 @@
       },
       "storm": {
         "title": "Stormvarning",
-        "description": "Håll batteriet laddat vid en stormvarning. Välj MeteoAlarms binära sensor; lämna tomt för att stänga av funktionen. Bara varningar för vind, snö/is eller åska på eller över den valda nivån räknas, och bara varningar med en starttid. Behovet är den förväntade husförbrukningen under varningen utan sol, plus en buffert för en prognos som är fel (minst 20 %). Utan en reservströmkälla kör ett fullt batteri inte huset vid ett strömavbrott.",
+        "description": "Håll batteriet laddat vid en stormvarning. Välj MeteoAlarms binära sensor; lämna tomt för att stänga av funktionen. Bara varningar för vind, snö/is eller åska på eller över den valda nivån räknas, och bara varningar med en starttid. Behovet är den förväntade husförbrukningen under varningen utan sol, plus en buffert för en prognos som är fel (minst 20 %). Eller välj en väderentitet: då räknas kraftiga vindbyar i dess timprognos också som en storm. Du kan använda båda; det räcker med en av dem. Utan en reservströmkälla kör ett fullt batteri inte huset vid ett strömavbrott.",
         "data": {
           "storm_warning_entity_id": "Stormvarning (MeteoAlarm)",
-          "storm_min_level": "Lägsta nivå som räknas"
+          "storm_min_level": "Lägsta nivå som räknas",
+          "storm_gust_entity_id": "Väderprognos med vindbyar"
         },
         "data_description": {
           "storm_warning_entity_id": "MeteoAlarms binära sensor för din region. Tomt = av: funktionen, dess sensor och dess tal skapas inte.",
-          "storm_min_level": "2 = gul, 3 = orange, 4 = röd."
+          "storm_min_level": "2 = gul, 3 = orange, 4 = röd.",
+          "storm_gust_entity_id": "En väderentitet vars timprognos har vindbyar. Tomt = av. Gränsen finns på nästa sida."
+        }
+      },
+      "storm_gusts": {
+        "title": "Storm utifrån vindbyar i prognosen",
+        "description": "Från den här styrkan räknas vindbyar i timprognosen från {entity} som en storm, och batteriet hålls laddat för den.\n\nKraftigaste vindbyn i prognosen just nu: **{highest}**. Står det “–” har prognosen inga vindbyar, och BattMind kan inte varna utifrån den: den vanliga vindhastigheten används aldrig i stället. Gå då tillbaka och välj en annan väderentitet.",
+        "data": {
+          "storm_gust_limit": "Vindbyar från"
+        },
+        "data_description": {
+          "storm_gust_limit": "I väderentitetens enhet. 25 m/s är 90 km/h, 56 mph eller 49 knop: därifrån faller träd och elledningar är i fara. En lägre gräns laddar batteriet oftare."
         }
       },
       "notifications": {
@@ -1369,7 +1381,8 @@
       "price_provider_no_forecast": "Ingen av de valda prisleverantörerna ger en prisprognos, så planeringen kunde bara använda dagens och morgondagens priser. Välj även en annan prisleverantör.",
       "production_required": "En solprognos kräver en sensor för solproduktion.",
       "phase_sensor_required": "Välj en fassensor för varje fas när huvudsäkringen är skyddad.",
-      "fuse_below_margin": "Säkringen måste vara större än marginalen."
+      "fuse_below_margin": "Säkringen måste vara större än marginalen.",
+      "weather_no_hourly": "Den här väderentiteten har ingen timprognos. Välj en annan eller lämna fältet tomt."
     },
     "abort": {
       "backup_exported": "Säkerhetskopian sparades som **{file}**.",
@@ -1953,6 +1966,9 @@
       "export_stop_threshold": {
         "name": "Stoppa export när försäljningspriset är under"
       },
+      "month_fixed_cost": {
+        "name": "Fasta elkostnader per månad"
+      },
       "price_hours_per_day": {
         "name": "Billiga och dyra timmar per dygn"
       },
@@ -2379,7 +2395,9 @@
           "invalid": "Slut före start (ignoreras)",
           "later": "Startar efter planen",
           "coming": "Kommer",
-          "active": "Aktiv"
+          "active": "Aktiv",
+          "no_gusts": "Prognos utan vindbyar",
+          "forecast_unavailable": "Väderprognos inte tillgänglig"
         }
       },
       "extra_consumption": {
@@ -2395,6 +2413,9 @@
       },
       "analysis": {
         "name": "Besparing denna månad"
+      },
+      "month_bill": {
+        "name": "Förväntad elräkning denna månad"
       },
       "what_if": {
         "name": "What-if-resultat"
@@ -2450,6 +2471,9 @@
       },
       "what_if_has_modules": {
         "name": "What-if-resultatet har en moduljämförelse"
+      },
+      "problem": {
+        "name": "Kräver uppmärksamhet"
       }
     }
   },
@@ -2647,6 +2671,10 @@
     "plan_not_followed": {
       "title": "Batteriet följer inte planen ({prefix})",
       "description": "Under de senaste {days} dagarna bedömde BattMind {checked} timmar då batteriet borde göra det som åtgärden i `sensor.{prefix}_powerwall_action` säger. I {mismatches} av dem gjorde batteriet det inte, och {percent} % stämde. Reparationen visas vid {min_checked} eller fler bedömda timmar med minst {min_mismatches} avvikelser och en träffsäkerhet under {max_percent} %.\n\nSenaste avvikelserna (timme, åtgärd, laddad / urladdad kWh):\n{latest}\n\nVanliga orsaker:\n- automationen kör inte steget för den åtgärden: kör *Testa min automation* på BattMinds instrumentpanel och läs resultatet för varje åtgärd\n- en annan app, en annan automation eller växelriktarens egna schema styr också batteriet\n- fel tecken: laddning mäts som urladdning, eller tvärtom (kontrollera batteriets effektsensor)\n- en växelriktarinställning, till exempel dess lägsta laddningsnivå eller maxeffekt, stoppar batteriet\n\nTimmar då batteriet inte kunde följa med räknas inte: batteriet var vid en gräns, testet kördes, data saknades, eller åtgärden ändrades under timmen.\n\nReparationen försvinner av sig själv när batteriet följer planen igen: färre än {min_mismatches} timmar avviker, eller minst {max_percent} % stämmer. Timmarna räknas under de senaste {days} dagarna, så det kan ta flera dagar."
+    },
+    "storm_gusts_missing": {
+      "title": "Väderprognosen har inga vindbyar ({prefix})",
+      "description": "Stormvarningen i BattMind ({prefix}) ska följa vindbyarna i timprognosen från `{entity}`, men den entiteten ger ingen timprognos med vindbyar. BattMind kan inte varna för en storm utifrån den och använder aldrig den vanliga vindhastigheten i stället. En varning från MeteoAlarm fungerar fortfarande om du har valt en.\n\nVälj en annan väderentitet, eller lämna fältet tomt, under **Konfigurera → Solpaneler, väder och stormvarning → Stormvarning**.\n\nReparationen försvinner av sig själv när prognosen har vindbyar eller när fältet är tomt."
     }
   }
 }
