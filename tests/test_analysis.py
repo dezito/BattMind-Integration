@@ -44,7 +44,7 @@ def _buffers() -> dict:
     consumption, flow, level = [], [], []
     for hour in range(-1, 24):
         ts = (start + datetime.timedelta(hours=hour)).timestamp()
-        consumption.append((ts, 600.0))
+        consumption.append((ts, 600.0 + len(consumption) % 2 / 100))  # (a meter that moves: one that stands still is stuck)
         flow.append((ts, -3000.0 if hour in CHARGE_HOURS else 1500.0 if hour in DISCHARGE_HOURS else 0.0))
         level.append((ts + 3599, _level(hour) if hour >= 0 else 20.0))
     return {"sensor.consumption": consumption, "sensor.battery_power": flow, "sensor.battery_level": level}

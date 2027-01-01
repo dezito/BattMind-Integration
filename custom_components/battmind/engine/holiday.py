@@ -406,18 +406,18 @@ class HolidayMode:
         """Hour end: store the hour's measured use and its normal forecast with the open period, and judge it (watch_hour()).
 
         The forecast is the learned one of the hour, without the 48 hour correction and the holiday rows, and never below 0 (as
-        in the plan). Not stored: an hour the period covers only in part, one with extra consumption, one in which the consumption
+        in the plan). Not stored: an hour the period covers only in part, one with extra consumption, one with a consumption sensor that stood still, one in which the consumption
         or the battery power sensor was lost (what is left, also 0 W, looks like a low use), and one without any learned hour of
         that time of day. A measured or a forecast use of 0 W is a number like any other. Never fails the hour."""
         try:
             since = self._open_holiday()
             start = reset_time_to_hour(timestamp.replace(tzinfo=None))
             end = start.replace(minute=59, second=59)
-            if since is None or start < since or self.is_learning() or self.extra_consumption_hour(start) or self._analysis_gap(start, end):
+            if since is None or start < since or self.is_learning() or self.extra_consumption_hour(start) or self.frozen_hour(start) or self._analysis_gap(start, end):
                 return
             measured = _number(self.power_values(start, end)["power_consumption_without_all_exclusion"])
             raw = self.power_values_db.get(start.hour, {}).get("power_consumption_without_all_exclusion")
-            rows = weekday_rows(self.holiday_rows(raw), start.date())
+            rows = weekday_rows(self.learned_rows(raw), start.date())
             forecast = _number(max(self.get_forecast_value(rows), 0.0)) if rows else None
             if measured is None or forecast is None:
                 return

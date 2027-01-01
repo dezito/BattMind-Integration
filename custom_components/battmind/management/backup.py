@@ -25,6 +25,8 @@ from homeassistant.util.json import load_json
 
 from ..const import CONF_ENTITY_PREFIX, DOMAIN, OPTIONS_VERSION, default_options, is_battery_entry, strip_removed_options, upgrade_options
 from ..engine.analysis.helpers import BILL_BACKFILL_KEY
+from ..engine.extra_consumption import clean_hours
+from ..engine.frozen_consumption import DB_KEY as FROZEN_KEY
 from ..engine.holiday import DB_KEY, SWITCH_KEY, clean_periods, merge_periods, open_watch, store_periods
 from ..utils.codec import decode, encode
 from .storage import DB_NAMES, BattMindStorage
@@ -219,9 +221,12 @@ async def _async_with_holiday_periods(storage: BattMindStorage, raw: Any, create
             closed_at = min(moment.replace(tzinfo=None), dt_util.now().replace(tzinfo=None)).replace(microsecond=0) if moment else None
             periods = merge_periods(clean_periods(known), clean_periods(restored_data.get(DB_KEY)), closed_at)
             merged = store_periods(periods, open_watch(known))
-            if merged == (restored_data.get(DB_KEY) or []):
+            # the hours with a house consumption that stood still, for the same reason: the backfill writes the days since the backup
+            frozen = clean_hours(current_data.get(FROZEN_KEY)) if isinstance(current_data, dict) else []
+            hours = sorted({*frozen, *clean_hours(restored_data.get(FROZEN_KEY))})
+            if merged == (restored_data.get(DB_KEY) or []) and hours == (restored_data.get(FROZEN_KEY) or []):
                 return raw
-            restored_data[DB_KEY] = merged
+            restored_data[DB_KEY], restored_data[FROZEN_KEY] = merged, hours
             return encode(restored_data)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("The holiday periods could not be merged: the analysis of the backup is restored as it is")

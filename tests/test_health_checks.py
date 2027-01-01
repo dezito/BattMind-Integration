@@ -101,6 +101,8 @@ EXPECTED_PLACEHOLDERS = {
     "consumption_frozen": {"prefix", "entity", "value", "since"},
     "sell_price_near_buy": {"prefix", "judged", "near"},
     "export_stop_not_working": {"prefix", "power", "limit"},
+    "battery_sign_wrong": {"prefix", "entity"},
+    "battery_power_unsigned": {"prefix", "entity"},
     "holiday_forgotten": {"prefix", "since", "changed", "level", "recent", "up"},
 }
 # the texts a repair above can have instead of its own
@@ -1069,10 +1071,10 @@ async def test_every_repair_passes_the_placeholders_its_texts_use(hass: HomeAssi
     set_consumption(hass, "412.7")  # the same value for FROZEN_AFTER: the consumption_frozen repair is raised too
     age_consumption(hass, clock, FROZEN_AFTER)
     hass.states.async_set(BATTERY_FLOW, "0", {"unit_of_measurement": "kVA"})
+    _register_stop(hass, entry)
     hass.states.async_set(PRODUCTION, "1.5")
     hass.states.async_set(BATTERY_LEVEL, "0.6", {"unit_of_measurement": "%"})
     write_automations(config_dir, BLUEPRINT_AUTOMATION + EXPORT_AUTOMATION)
-    _register_stop(hass, entry)
     register_automation(hass, "on")
     show_plan(hass, plan(30, 20))
     hass.states.async_set(STOP, "on")
@@ -1087,6 +1089,8 @@ async def test_every_repair_passes_the_placeholders_its_texts_use(hass: HomeAssi
         await hass.async_block_till_done(wait_background_tasks=True)
 
     for key, placeholders in EXPECTED_PLACEHOLDERS.items():
+        if key in ("battery_sign_wrong", "battery_power_unsigned"):
+            continue  # they need a history: raised in test_sign_check.py
         found = issue(hass, entry, key)
         assert found is not None, key
         assert set(found.translation_placeholders) == placeholders, key
@@ -2495,6 +2499,11 @@ def export_clock() -> Iterator[dict[str, datetime.datetime]]:
 def _register_stop(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     """The export stop sensor as the registry has it: found by its unique id, as management/health_checks.py does."""
     er.async_get(hass).async_get_or_create("binary_sensor", DOMAIN, f"{entry.entry_id}_export_stop", suggested_object_id=f"{PREFIX}_export_stop")
+    _sun(hass, "3000")
+
+
+def _sun(hass: HomeAssistant, value: str) -> None:
+    hass.states.async_set("sensor.solar_production", value, {"unit_of_measurement": "W"})
 
 
 def _meter(hass: HomeAssistant, value: str, unit: str | None = "W") -> None:
@@ -2532,6 +2541,33 @@ async def test_an_export_above_the_limit_while_the_stop_is_on_is_a_repair_after_
     export_clock["now"] += datetime.timedelta(minutes=16)
     _meter(hass, "49")
     await hass.async_block_till_done()
+    assert _export_repair(hass, entry) is None
+
+
+@pytest.mark.parametrize("night", ["0", "30", "unavailable"])
+async def test_the_repair_stays_until_the_sun_could_have_exported_more(
+    hass: HomeAssistant, entry: MockConfigEntry, config_dir: Path, export_clock: dict, night: str
+) -> None:
+    async def later(minutes: int, meter: str) -> None:
+        export_clock["now"] += datetime.timedelta(minutes=minutes)
+        _meter(hass, meter)
+        await hass.async_block_till_done()
+
+    write_automations(config_dir, EXPORT_AUTOMATION)
+    _register_stop(hass, entry)
+    hass.states.async_set(STOP, "on")
+    _meter(hass, "500")
+    await start_watcher(hass, entry)
+    await later(16, "470")
+    assert _export_repair(hass, entry) is not None
+    _sun(hass, night)
+    await later(1, "0")
+    await later(20, "1")
+    await later(20, "0")
+    assert _export_repair(hass, entry) is not None  # no export without sun: the stop is not proven
+    _sun(hass, "-2000")  # the sign of a solar sensor is never used
+    await later(1, "1")
+    await later(16, "0")
     assert _export_repair(hass, entry) is None
 
 

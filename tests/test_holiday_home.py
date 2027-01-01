@@ -379,7 +379,7 @@ def test_a_new_installation_without_learned_use_is_not_judged() -> None:
 def test_the_hour_end_stores_the_hour_and_publishes_the_check() -> None:
     """The real job: the hour is stored before the check is published, a retried hour replaces its own row, the stored hours are
     bounded, and the first hour, which the holiday covers only in part, is not stored."""
-    house = House(lambda moment: 100.0)
+    house = House(lambda moment: 100.0 + moment.hour % 2 / 100)  # (a meter that moves: one that stands still is stuck)
     _set_holiday(house.engine, LEFT, False)
     _set_holiday(house.engine, LEFT + 20 * datetime.timedelta(minutes=1), True)
     house.run(2, job="hour_end")
