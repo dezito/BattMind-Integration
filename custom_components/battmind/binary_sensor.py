@@ -45,7 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
 
 class BattMindProblem(BattMindUpdatingEntity, BinarySensorEntity, RestoreEntity):
     """On while something needs the user's attention (coordinator/problems.py), with the list in the attributes. Unknown until the
-    checks have run after a start. The list is kept over a restart, so a problem that goes on keeps its time."""
+    checks have run after a start. What is shown is kept over a restart, so a problem that goes on keeps its time."""
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -61,9 +61,10 @@ class BattMindProblem(BattMindUpdatingEntity, BinarySensorEntity, RestoreEntity)
         super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
-        await super().async_added_to_hass()
+        # before the base listens, so the first state written has the problems from before the restart
         if (last := await self.async_get_last_extra_data()) is not None:
             self.coordinator.problems.restore(last.as_dict(), dt_util.utcnow().timestamp())
+        await super().async_added_to_hass()
 
     @property
     def extra_restore_state_data(self) -> ExtraStoredData:

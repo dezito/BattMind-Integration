@@ -308,6 +308,7 @@ def test_the_coordinator_hands_the_window_of_a_job_to_the_notifier_only_when_the
     )
     coordinator = BattMindCoordinator.__new__(BattMindCoordinator)
     coordinator.notifier = notifier
+    coordinator.check_problems = lambda: None  # (test_problems.py)
 
     coordinator._push_notices(JobResult(live=WINDOW, live_known=True))
     coordinator._push_notices(JobResult(live=None, live_known=True))

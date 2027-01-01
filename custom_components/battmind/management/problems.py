@@ -5,9 +5,11 @@ Pure: no Home Assistant objects. It finds nothing itself: the coordinator hands 
 moment, a reload or a start never gives a false alarm.
 
 A report has three answers, like the push notifications (notifier.py): True (it holds), False (an explicit "it is fine") and None (it
-can't be judged now: nothing changes). The list is not known (None) from a start until every source has been asked once and nothing is
-waiting for its delay. What was known before a restart is kept with its time: a problem that was shown stays shown until it is judged
-again, so a reload is no news (a plan that keeps failing reloads the integration again and again).
+can't be judged now: it neither begins nor ends). The list is not known (None) from a start until every source has been asked once and
+nothing is waiting for its delay. A problem
+that was shown before a restart is kept with its time, and stays shown until it is judged again, so a reload is no news (a plan that
+keeps failing reloads the integration again and again). One that was still waiting for its delay goes on from there when it is seen
+again; the time nothing ran is not counted.
 
 The keys name what is wrong in general words, not the check that found it, so another integration can use the same ones."""
 from __future__ import annotations
@@ -43,7 +45,7 @@ PROBLEMS = (
 # seconds a problem must hold before it counts, and be gone before it is over
 DELAY = (300.0, 300.0)
 DELAYS: dict[str, tuple[float, float]] = {
-    "start_failed": (0.0, 0.0),  # (nothing more happens after it: BattMind stands still until it is started again)
+    "start_failed": (0.0, 0.0),  # (at once: BattMind may stand still until it is started again)
     "battery_stopped": (900.0, 900.0),  # (a temperature that moves around its limit, like the push notification)
     "prices_missing": (1800.0, 300.0),  # (right after a start the price sensors may come later than the first plan)
     "sell_prices_missing": (1800.0, 300.0),
@@ -61,6 +63,7 @@ class Problem:
     shown: bool = False
     gone_since: float | None = None
     restored: bool = False  # from before the restart, not seen again yet
+    held: float = 0.0  # how long one that was not shown had lasted before the restart
 
 
 def _number(value: Any) -> float | None:
@@ -76,20 +79,25 @@ class ProblemList:
         self._restored_at = 0.0
 
     def report(self, key: str, active: bool | None, now: float) -> None:
-        """What a source says about a problem: True, False or None (not judged: nothing changes)."""
-        if active is None or key not in PROBLEMS:
+        """What a source says about a problem: True, False or None (not judged: it neither begins nor ends)."""
+        if key not in PROBLEMS:
             return
         problem = self._found.get(key)
-        if active:
+        if active is None:
+            if problem is not None:
+                problem.gone_since = None  # only an unbroken "it is fine" ends it
+        elif active:
             if problem is None:
                 problem = self._found[key] = Problem(since=now)
+            elif problem.restored and not problem.shown:
+                problem.since = now - problem.held  # it goes on from there
             problem.gone_since, problem.restored = None, False
         elif problem is not None:
             problem.restored = False
             if problem.shown:
                 problem.gone_since = now if problem.gone_since is None else problem.gone_since
             else:
-                del self._found[key]  # it never counted (or was only remembered from before the restart)
+                del self._found[key]  # it never counted
 
     def evaluate(self, now: float, judged: bool) -> None:
         """Let the delays pass. judged: every source has been asked since the start."""
@@ -118,27 +126,40 @@ class ProblemList:
         return False if self._settled else None
 
     def as_dict(self, now: float) -> dict[str, Any]:
-        """What is kept over a restart."""
-        kept = {key: problem for key, problem in self._found.items() if problem.gone_since is None}
-        return {"saved": now, "problems": {key: problem.since for key, problem in kept.items()}, "shown": [key for key, problem in kept.items() if problem.shown]}
+        """What is kept over a restart: the problems that are shown with their time, and how long the ones that wait have lasted."""
+        return {
+            "saved": now,
+            "problems": {key: problem.since for key, problem in self._found.items() if problem.shown and problem.gone_since is None},
+            "waiting": {key: problem.held if problem.restored else now - problem.since for key, problem in self._found.items() if not problem.shown},
+        }
 
     def restore(self, data: Any, now: float) -> None:
-        """What was known before the restart. Anything malformed or too old is dropped; what is seen already keeps its report, with
-        the earlier time."""
+        """What was known before the restart. Anything malformed or too old is dropped; what is seen already gets the earlier time."""
         saved = _number(data.get("saved")) if isinstance(data, dict) else None
         problems = data.get("problems") if isinstance(data, dict) else None
         if saved is None or not isinstance(problems, dict) or not 0.0 <= now - saved <= RESTORE_MAX_AGE:
             return
-        shown = data.get("shown") if isinstance(data.get("shown"), list) else []
+        shown = data.get("shown", list(problems))  # (the first version also kept the ones that were waiting)
+        if not isinstance(shown, list):
+            return
         self._restored_at = now
         for key, value in problems.items():
             since = _number(value)
-            if key not in PROBLEMS or since is None or since > now:
+            if key not in PROBLEMS or key not in shown or since is None or since > now:
                 continue
             if (known := self._found.get(key)) is not None:
-                known.since = min(known.since, since)
+                known.since, known.shown = min(known.since, since), True
             else:
-                self._found[key] = Problem(since=since, shown=key in shown, restored=True)
+                self._found[key] = Problem(since=since, shown=True, restored=True)
+        waiting = data.get("waiting")
+        for key, value in waiting.items() if isinstance(waiting, dict) else ():
+            held = _number(value)
+            if key not in PROBLEMS or held is None or held < 0.0:
+                continue
+            if (known := self._found.get(key)) is None:
+                self._found[key] = Problem(since=now, restored=True, held=held)
+            elif not known.shown:
+                known.since -= held
 
 
 def listed(problems: list[tuple[str, float]], text, tz: datetime.tzinfo) -> list[dict[str, str]]:
