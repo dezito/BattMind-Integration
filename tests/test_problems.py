@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 import yaml
 
+from homeassistant.components.automation import DOMAIN as AUTOMATION
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.template import Template
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_mock_service
 
 from custom_components.battmind.const import DOMAIN, build_config
 from custom_components.battmind.coordinator import problems as source
@@ -106,6 +110,18 @@ def test_not_judged_changes_nothing_and_an_unknown_key_is_left_out() -> None:
     assert judged(found, 2e6) is True
 
 
+def test_a_short_answer_before_it_can_not_be_judged_does_not_end_a_problem() -> None:
+    found = ProblemList()
+    found.report(KEY, True, 0.0)
+    judged(found, BEFORE)
+    for second in range(0, 7200, 60):  # it answers for 2 minutes of every 10, and says nothing in the others
+        found.report(KEY, False if second % 600 < 120 else None, 1000.0 + second)
+        assert judged(found, 1000.0 + second) is True and found.shown == [(KEY, 0.0)]
+    for second in range(0, int(AFTER) + 1, 60):
+        found.report(KEY, False, 9000.0 + second)
+        assert judged(found, 9000.0 + second) is (second < AFTER)
+
+
 def test_the_state_is_unknown_until_everything_is_judged_and_nothing_waits() -> None:
     found = ProblemList()
     found.evaluate(0.0, False)
@@ -131,21 +147,50 @@ def restarted(problems: dict, saved: float = 1000.0, now: float = 1060.0) -> Pro
     return found
 
 
-def test_a_restart_keeps_the_time_and_does_not_show_a_moment_without_problems() -> None:
+def test_a_problem_that_waited_before_the_restart_goes_on_from_there() -> None:
+    """The time nothing ran is not counted: an hour of it is not an hour of a problem."""
     before = ProblemList()
     before.report(KEY, True, 100.0)
-    judged(before, 100.0 + BEFORE - 1)
-    found = restarted(before.as_dict(1000.0)["problems"])
-    assert judged(found, 1060.0) is None  # it did not count yet and is not seen again yet: not known, not "off"
-    found.report(KEY, True, 1100.0)
-    assert judged(found, 1100.0) is True and found.shown == [(KEY, 100.0)]
-    # it was solved while Home Assistant was off
-    found = restarted({KEY: 100.0})
-    found.report(KEY, False, 1100.0)
-    assert judged(found, 1100.0) is False
-    # nobody judges it any more
-    found = restarted({KEY: 100.0})
-    assert judged(found, 1060.0 + RESTORE_WAIT - 1) is None and judged(found, 1060.0 + RESTORE_WAIT) is False
+    judged(before, 200.0)
+    kept = before.as_dict(200.0)  # it has lasted 100 s
+    found = ProblemList()
+    found.restore(kept, 4000.0)
+    found.evaluate(4000.0, False)
+    assert found.state is None and found.shown == []
+    assert found.as_dict(4005.0)["waiting"] == {KEY: 100.0}  # a restart again before it is seen
+    found.report(KEY, True, 4010.0)
+    assert judged(found, 4010.0) is None and judged(found, 3910.0 + BEFORE - 1) is None
+    assert judged(found, 3910.0 + BEFORE) is True and found.shown == [(KEY, 3910.0)]
+    # the same when it is seen again before the state is restored
+    found = ProblemList()
+    found.report(KEY, True, 4010.0)
+    found.restore(kept, 4011.0)
+    assert judged(found, 3910.0 + BEFORE - 1) is None and judged(found, 3910.0 + BEFORE) is True
+    # it was solved meanwhile, or nobody judges it any more
+    found = ProblemList()
+    found.restore(kept, 4000.0)
+    found.report(KEY, False, 4010.0)
+    assert judged(found, 4010.0) is False
+    found = ProblemList()
+    found.restore(kept, 4000.0)
+    assert judged(found, 4000.0 + RESTORE_WAIT - 1) is None and judged(found, 4000.0 + RESTORE_WAIT) is False
+    for waiting in ([KEY], {KEY: "x"}, {KEY: -1.0}, {"storm": 1.0}):
+        found = ProblemList()
+        found.restore({"saved": 200.0, "problems": {}, "waiting": waiting}, 4000.0)
+        assert judged(found, 4000.0) is False, waiting
+
+
+def test_a_plan_that_fails_and_reloads_faster_than_the_delay_is_shown() -> None:
+    """Planning every minute: the third failure reloads the integration after two minutes."""
+    found, now = ProblemList(), 0.0
+    for _ in range(4):
+        for _ in range(3):
+            found.report("plan_failed", True, now)
+            found.evaluate(now, True)
+            now += 60.0
+        kept, found = found.as_dict(now - 60.0), ProblemList()
+        found.restore(kept, now)
+    assert found.state is True and [key for key, _ in found.shown] == ["plan_failed"]
 
 
 def test_a_problem_that_was_shown_stays_shown_until_it_is_judged() -> None:
@@ -153,14 +198,15 @@ def test_a_problem_that_was_shown_stays_shown_until_it_is_judged() -> None:
     def reloaded() -> ProblemList:
         before = ProblemList()
         before.report(KEY, True, 100.0)
-        before.report("sensor_units", True, 900.0)
+        before.report("sensor_units", True, 200.0)
+        before.report("history_failed", True, 900.0)  # (does not count yet)
         assert judged(before, 1000.0) is True
         found = ProblemList()
         found.restore(before.as_dict(1000.0), 1060.0)
         return found
 
     found = reloaded()
-    assert judged(found, 1060.0) is True and found.shown == [(KEY, 100.0)]
+    assert judged(found, 1060.0) is True and found.shown == [(KEY, 100.0), ("sensor_units", 200.0)]
     found.report(KEY, None, 1100.0)
     found.report("sensor_units", False, 1100.0)
     assert judged(found, 1100.0) is True
@@ -169,7 +215,8 @@ def test_a_problem_that_was_shown_stays_shown_until_it_is_judged() -> None:
     # it is over: after the usual delay, not at once
     found = reloaded()
     found.report(KEY, False, 1100.0)
-    assert judged(found, 1100.0 + AFTER - 1) is True and judged(found, 1100.0 + AFTER) is None  # (the other one is not judged)
+    found.report("sensor_units", False, 1100.0)
+    assert judged(found, 1100.0 + AFTER - 1) is True and judged(found, 1100.0 + AFTER) is None  # (the one that waits is not judged)
     # nobody judges it any more
     found = reloaded()
     assert judged(found, 1060.0 + RESTORE_WAIT - 1) is True and judged(found, 1060.0 + RESTORE_WAIT) is False
@@ -177,10 +224,15 @@ def test_a_problem_that_was_shown_stays_shown_until_it_is_judged() -> None:
     found = reloaded()
     found.report(KEY, False, 1060.0 + RESTORE_WAIT - 1)
     assert judged(found, 1060.0 + RESTORE_WAIT) is True
-    for shown in (None, "consumption_frozen", [5]):
-        found = ProblemList()
-        found.restore({"saved": 1000.0, "problems": {KEY: 100.0}, "shown": shown}, 1060.0)
-        assert judged(found, 1060.0) is None, shown
+
+
+def test_what_the_first_version_kept_of_a_waiting_problem_is_left_out() -> None:
+    found = ProblemList()
+    found.restore({"saved": 1000.0, "problems": {KEY: 100.0, "sensor_units": 900.0}, "shown": [KEY]}, 1060.0)
+    assert judged(found, 1060.0) is True and found.shown == [(KEY, 100.0)]
+    found = ProblemList()
+    found.restore({"saved": 1000.0, "problems": {KEY: 100.0}, "shown": "consumption_frozen"}, 1060.0)
+    assert judged(found, 1060.0) is False
 
 
 def test_what_was_over_before_the_restart_or_is_malformed_or_old_is_not_kept() -> None:
@@ -194,7 +246,7 @@ def test_what_was_over_before_the_restart_or_is_malformed_or_old_is_not_kept() -
         found.restore(data, 1060.0)
         assert judged(found, 1060.0) is False, data
     late = 1000.0 + RESTORE_MAX_AGE
-    assert judged(restarted({KEY: 100.0}, now=late), late) is None and judged(restarted({KEY: 100.0}, now=late + 1), late + 1) is False
+    assert judged(restarted({KEY: 100.0}, now=late), late) is True and judged(restarted({KEY: 100.0}, now=late + 1), late + 1) is False
     # what is seen before the state is restored keeps its report, with the earlier time
     found = ProblemList()
     found.report(KEY, True, 1050.0)
@@ -274,6 +326,12 @@ class Clock:
         self.now += seconds
         self.coordinator.check_problems()
 
+    def settle(self) -> list[str]:
+        """What is shown when it has been as it is for longer than every delay."""
+        self.later(0)
+        self.later(2000)
+        return [key for key, _ in self.coordinator.problems.shown]
+
 
 @pytest.fixture
 async def clock(hass: HomeAssistant, loaded_entry, monkeypatch) -> Clock:
@@ -307,7 +365,10 @@ async def test_before_the_checks_have_run_it_is_unknown(hass: HomeAssistant, clo
     coordinator.health_watcher.checked = False
     coordinator.problems.restore({"saved": clock.now, "problems": {"sensor_units": clock.now - 500}}, clock.now)
     clock.later(1)
-    assert "sensor_units" in coordinator.problems._found  # a repair that is not there yet does not say that it is over
+    clock.later(AFTER)
+    assert [key for key, _ in coordinator.problems.shown] == ["sensor_units"]  # a repair that is not there yet does not say that it is over
+    coordinator.problems = ProblemList()
+    clock.later(1)
     await hass.async_block_till_done()
     assert hass.states.get(SENSOR).state == "unknown"
     coordinator.health_watcher.checked = True
@@ -444,6 +505,78 @@ async def test_a_failed_start_is_shown_at_once(hass: HomeAssistant, mock_entry, 
     await async_unload_and_join(hass, mock_entry)
 
 
+@pytest.fixture
+async def start_job_failed(hass: HomeAssistant, mock_entry, monkeypatch) -> Clock:
+    """A start whose job failed: BattMind goes on."""
+    set_source_states(hass)
+    mock_entry.add_to_hass(hass)
+    with patch("custom_components.battmind.engine.BattMindEngine.startup", side_effect=RuntimeError("boom")):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    clock = Clock(mock_entry.runtime_data, monkeypatch)
+    yield clock
+    await async_unload_and_join(hass, mock_entry)
+
+
+def planned(clock: Clock, minutes: int) -> None:
+    """A calculation that got through so many minutes after the failed start."""
+    updated = clock.coordinator._start_failed_at + datetime.timedelta(minutes=minutes)
+    clock.coordinator.attributes["powerwall_action"] = {"calculation_ok": True, "updated": updated.isoformat()}
+
+
+async def test_a_failed_start_is_over_with_the_first_plan_that_gets_through(hass: HomeAssistant, start_job_failed: Clock) -> None:
+    clock = start_job_failed
+    coordinator = clock.coordinator
+    planned(clock, -1)  # from before it failed
+    assert coordinator.started and clock.settle() == ["start_failed"]
+    planned(clock, 1)
+    clock.later(0)
+    assert coordinator.problems.shown == []
+
+
+async def test_a_failed_start_is_not_hidden_by_a_failed_plan_from_before_it(hass: HomeAssistant, mock_entry, monkeypatch) -> None:
+    set_source_states(hass)
+    mock_entry.add_to_hass(hass)
+    with patch("custom_components.battmind.coordinator.BattMindCoordinator._async_setup_buffers", side_effect=RuntimeError("boom")):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    clock = Clock(mock_entry.runtime_data, monkeypatch)
+    coordinator = clock.coordinator
+    assert not coordinator.started
+    coordinator.problems.restore({"saved": clock.now, "problems": {"plan_failed": clock.now - 900}}, clock.now)
+    clock.later(0)
+    assert {key for key, _ in coordinator.problems.shown} == {"plan_failed", "start_failed"}
+    clock.later(RESTORE_WAIT)
+    assert [key for key, _ in coordinator.problems.shown] == ["start_failed"] and coordinator.problems.state is True
+    await async_unload_and_join(hass, mock_entry)
+
+
+async def test_a_plan_that_gets_through_in_a_failed_start_ends_the_failed_plan_from_before_it(hass: HomeAssistant, start_job_failed: Clock) -> None:
+    clock = start_job_failed
+    clock.coordinator.problems.restore({"saved": clock.now, "problems": {"plan_failed": clock.now - 900}}, clock.now)
+    planned(clock, -1)
+    assert clock.settle() == ["start_failed"]
+
+
+async def test_a_failed_start_becomes_a_failed_plan_when_none_gets_through(hass: HomeAssistant, start_job_failed: Clock) -> None:
+    clock = start_job_failed
+    clock.coordinator.attributes["powerwall_action"] = {"calculation_ok": False}  # (one that fails has no new time)
+    for seconds, shown in ((0, "start_failed"), (BEFORE - 1, "start_failed"), (1, "plan_failed"), (60, "plan_failed")):  # one, never none
+        clock.later(seconds)
+        assert [key for key, _ in clock.coordinator.problems.shown] == [shown]
+    clock.coordinator.attributes["powerwall_action"]["calculation_ok"] = True
+    assert clock.settle() == []
+
+
+async def test_a_condition_that_is_not_judged_keeps_the_answer_before_it(hass: HomeAssistant, clock: Clock) -> None:
+    coordinator = clock.coordinator
+    coordinator._problem_condition("battery_level_lost", True)
+    assert clock.settle() == ["battery_level_lost"]
+    coordinator._problem_condition("battery_level_lost", False)
+    coordinator._problem_condition("battery_level_lost", None)
+    assert clock.settle() == []
+
+
 async def test_a_reload_keeps_the_time_of_a_problem_that_goes_on(hass: HomeAssistant, loaded_entry, clock: Clock) -> None:
     clock.coordinator.notice("history_failing", True)
     clock.coordinator.problems._found["history_failed"].since = clock.now - 5000
@@ -468,11 +601,60 @@ async def test_a_source_that_fails_does_not_take_the_calculation_with_it(hass: H
     assert clock.coordinator.attributes["powerwall_action"]["calculation_ok"] is True
 
 
+@pytest.mark.parametrize("broken", ["_sensors_unavailable", "_fuse_unmeasured", "_plan_answer"])
+async def test_a_source_that_fails_only_keeps_its_own_problems(hass: HomeAssistant, loaded_entry, clock: Clock, caplog, broken: str) -> None:
+    coordinator = clock.coordinator
+    coordinator.attributes[source.GRID_LIMIT_KEY]["reason"] = "no_measurement"
+    assert clock.settle() == ["fuse_no_measurement"]
+    caplog.clear()
+    with patch.object(coordinator, broken, side_effect=RuntimeError("boom")):
+        repair(hass, loaded_entry, checks.ISSUE_ENTITY_UNITS)
+        for _ in range(3):
+            shown = clock.settle()
+        assert shown == ["fuse_no_measurement", "sensor_units"]  # the others are judged, and its own stay as they were
+    assert caplog.text.count("Traceback") == 1
+    clock.later(1)
+    with patch.object(coordinator, broken, side_effect=RuntimeError("boom")):
+        clock.later(1)
+        clock.later(1)
+    assert caplog.text.count("Traceback") == 2  # it worked in between
+
+
 async def test_the_debug_export_has_the_problems(hass: HomeAssistant, clock: Clock) -> None:
     clock.coordinator.notice("history_failing", True)
     clock.later(BEFORE)
     data = (await async_debug_data(hass, clock.coordinator, dt_util.now()))[0]
     assert [problem["key"] for problem in data["status"]["problems"]] == ["history_failed"]
+
+
+# --- the automation of the docs ----------------------------------------------------------------------------------------
+
+
+async def test_the_automation_of_the_docs_tells_every_new_problem_once(hass: HomeAssistant) -> None:
+    faq = (Path(__file__).parents[1] / "docs" / "faq-troubleshooting.md").read_text(encoding="utf-8").replace("\r\n", "\n")
+    section = faq[faq.index("## One sensor for everything that needs attention"):]
+    automation = yaml.safe_load(section[section.index("```yaml\n") + 8 : section.index("\n```\n")])
+    first = automation["triggers"][0]["entity_id"]
+    calls = async_mock_service(hass, "notify", "mobile_app_your_phone")
+    assert await async_setup_component(hass, AUTOMATION, {AUTOMATION: automation})
+    await hass.async_block_till_done()
+    [loaded] = hass.states.async_all(AUTOMATION)
+    assert loaded.state == "on"
+
+    async def told(state: str, *problems: str) -> list[tuple[str, str]]:
+        calls.clear()
+        hass.states.async_set(first, state, {"keys": list(problems), "problems": [{"key": key, "text": f"<{key}>"} for key in problems], "count": len(problems)}
+                              if state != "unavailable" else {})
+        await hass.async_block_till_done()
+        return [(call.data["message"], call.data["data"]["tag"]) for call in calls]
+
+    assert await told("unknown") == []  # the first state
+    assert await told("on", "a") == [("<a>", first)]
+    assert await told("on", "a", "b") == [("<a>\n<b>", first)]
+    assert await told("on", "b") == []  # one is solved
+    assert await told("on", "c") == [("<c>", first)]  # as many as before, but another one
+    assert await told("unavailable") == [] and await told("on", "c") == []  # a restart
+    assert await told("off") == []
 
 
 # --- the dashboard -----------------------------------------------------------------------------------------------------

@@ -203,7 +203,7 @@ same list is on the dashboard's overview, right below the status card, only whil
 
 | Key | On when |
 |---|---|
-| `start_failed` | BattMind could not start (at once) |
+| `start_failed` | BattMind could not start (at once). When it runs on after a start that failed, this is over with the first plan that gets through, and becomes `plan_failed` when none does |
 | `plan_failed` | the last calculation failed, or none has come through for so long that the action no longer counts. After two failures in a row a forced charge or sale has ended (a test you are running is not stopped) |
 | `battery_level_lost` | the battery level sensor has given no number for 2 hours |
 | `battery_stopped` | the battery is stopped because its temperature is out of range or unavailable |
@@ -216,8 +216,10 @@ same list is on the dashboard's overview, right below the status card, only whil
 
 - **No false alarms.** A problem has to last 5 minutes before it counts and has to be gone for 5 minutes before it is over (10
   minutes before it counts for the main fuse, 30 for missing buy or sell prices, counted from when the plan uses the price database, 15 both ways for the temperature).
-- **Unknown after a start** until the checks and the first plan have run, when there was no problem before it. A problem from before the restart
-  stays on the list with its time until it has been judged again, so BattMind loading itself again does not look like a new problem.
+- **Unknown after a start** until the checks and the first plan have run, when there was no problem before it. A problem that was
+  on the list before the restart stays there with its time until it has been judged again, so BattMind loading itself again does not
+  look like a new problem. One that had not lasted long enough to count goes on from there
+  when it is still there; the time BattMind did not run is not counted.
 - **A repair you ignore** under *Settings → System → Repairs* is not counted: you have decided that it is no problem.
 - **Not counted:** a storm warning, cheap hours, savings and what BattMind has learned (they are news), a battery level target that
   your own quiet hours keep the battery from, the holiday mode, the hint about a sell price close to the buy price, and an old saved
@@ -225,31 +227,39 @@ same list is on the dashboard's overview, right below the status card, only whil
 - It works without the push notifications, and whatever you have chosen to be told about there. A flexible load and the main fuse
   entry have no sensor of their own.
 
-An automation that sends one message when something comes up, with the text of every problem. The tag lets a new message replace the
-old one, also after a restart:
+An automation that sends a message when a problem comes up, with the text of every problem there is now. The tag lets a new
+message replace the old one, also after a restart:
 
 ```yaml
 alias: BattMind needs attention
 triggers:
   - trigger: state
     entity_id: binary_sensor.battmind_problem
-    to: "on"
-    not_from: unavailable
+conditions:
+  # a problem that was not there a moment ago
+  - condition: template
+    value_template: >-
+      {% set before, now = trigger.from_state, trigger.to_state %}
+      {{ before is not none and now is not none
+         and before.state != 'unavailable' and now.state == 'on'
+         and now.attributes.get('keys', [])
+             | reject('in', before.attributes.get('keys', []))
+             | list | count > 0 }}
 actions:
   - action: notify.mobile_app_your_phone
     data:
       title: BattMind needs attention
       message: >-
-        {{ state_attr('binary_sensor.battmind_problem', 'problems')
+        {{ trigger.to_state.attributes.problems
            | map(attribute='text') | join('\n') }}
       data:
-        tag: battmind_problem
+        tag: "{{ trigger.entity_id }}"
+mode: queued
 ```
 
-`not_from: unavailable` leaves out a problem you have been told about already: the sensor is unavailable for a moment while Home
-Assistant restarts or BattMind loads itself again, for example after several failed calculations in a row.
-
-To be told about every new problem too, add a second trigger with `attribute: count` and a condition that the sensor is on.
+The condition compares the `keys` before and after the change. So you get a message when a problem comes up, also when it takes the
+place of another one, but not when one is solved. A change from `unavailable` is left out: the sensor is unavailable for a moment while
+Home Assistant restarts or BattMind loads itself again, and you have been told about what is on the list then.
 
 ## Repairs
 
