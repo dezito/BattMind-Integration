@@ -634,6 +634,7 @@ class CoordinatorData:
         if (self._backfill_task is not None and not self._backfill_task.done()) or self._backfill_tries >= BACKFILL_TRIES:
             return
         self._backfill_tries += 1
+        self.engine.month_bill_retry = self._backfill_tries < BACKFILL_TRIES
         self._backfill_task = self.entry.async_create_background_task(
             self.hass, self._async_history_backfills(), name=f"battmind_{self.prefix}_analysis_backfill"
         )
@@ -647,7 +648,7 @@ class CoordinatorData:
     async def _async_month_bill_backfill(self) -> None:
         """Once: the grid bill of the days of the month and of the last weeks that have none, from the hourly statistics
         (engine/analysis/month_bill.py), so the expected bill does not wait a week for data Home Assistant already has. When it can't be
-        read it is tried again later."""
+        read it is tried again later. A sell price that is not ready does not keep the days away: only the hours that sold wait for it."""
         if "recorder" not in self.hass.config.components:
             return
         provider = self.price_provider
@@ -656,9 +657,9 @@ class CoordinatorData:
             price_ids = list(dict.fromkeys([*provider.buy_price_entity_ids(), *provider.sell_history_entity_ids()]))
         data: dict = {"stats": {}}
         if price_ids:  # (without a buy price in the history no hour has a bill: nothing to read)
-            if not provider.get_buy_real_prices() or (not provider.sell_history_ready() and self._backfill_tries < BACKFILL_TRIES):
-                # (the last time what can be made is made: a sell price sensor that is gone for good must not keep the other days away)
-                _LOGGER.info("Expected bill: the prices are not read yet, or without their tariffs: the statistics are read later")
+            if not provider.get_buy_real_prices() or (not provider.first_buy_prices_read() and self._backfill_tries < BACKFILL_TRIES):
+                # (the last time without it: a price sensor that is gone for good must not keep the days away)
+                _LOGGER.info("Expected bill: the buy prices are not read yet: the statistics are read later")
                 return
             tz = dt_util.get_default_time_zone()
             today = self._local_now().date()

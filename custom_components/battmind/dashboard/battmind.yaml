@@ -1157,7 +1157,7 @@ views:
               {%- elif a.get('reason') == 'other_batteries' -%}
               <ha-alert alert-type="info">@@bill_batteries@@</ha-alert>
               {%- elif a.get('reason') in ('too_few_days', 'no_sell_price') -%}
-              <ha-alert alert-type="info">{% if a.reason == 'no_sell_price' %}@@bill_unsold@@{% else %}@@bill_too_few@@{% endif %} {{ a.usual_days }} / {{ a.usual_days + (a.days_without_sell_price or 0) if a.reason == 'no_sell_price' else a.usual_days_needed }}</ha-alert>
+              <ha-alert alert-type="info">{% if a.get('reading_history') %}@@bill_reading@@{% elif a.reason == 'no_sell_price' %}@@bill_unsold@@{% else %}@@bill_too_few@@{% endif %} {{ a.usual_days }} / {{ a.usual_days + (a.days_without_sell_price or 0) if a.reason == 'no_sell_price' and not a.get('reading_history') else a.usual_days_needed }}</ha-alert>
 
               **@@bill_so_far@@:** {{ n(a.so_far) }} {{ c }} · @@bill_days@@: {{ a.days_known }}
               {%- else -%}

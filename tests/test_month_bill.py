@@ -706,6 +706,10 @@ async def test_the_dashboard_shows_the_figure_as_an_estimate(hass: HomeAssistant
     assert "1.5</ha-alert>" in shown("750.5", **{**figures, "data_missing": True})
     few = shown("unknown", reason="too_few_days", usual_days=3, usual_days_needed=7, so_far=72.0, days_known=3.0, low=None)
     assert "3 / 7" in few and "72.00" in few and "≈" not in few
+    reading = shown("unknown", reason="too_few_days", reading_history=True, usual_days=0, usual_days_needed=7, so_far=40.0, days_known=0.6, low=None)
+    assert "tries again every hour" in reading and "0 / 7" in reading and "40.00" in reading and "tries again" not in few
+    waiting = shown("unknown", reason="no_sell_price", reading_history=True, usual_days=2, usual_days_needed=7, days_without_sell_price=9, low=None, so_far=40.0, days_known=0.6)
+    assert "tries again every hour" in waiting and "2 / 7" in waiting
     assert "ha-alert" in shown("unknown")
     unsold = shown("unknown", reason="no_sell_price", usual_days=12, usual_days_needed=7, days_without_sell_price=9, so_far=72.0, days_known=3.0, low=None)
     assert "price of what was sold" in unsold and "12 / 21" in unsold and "too few whole days" not in unsold

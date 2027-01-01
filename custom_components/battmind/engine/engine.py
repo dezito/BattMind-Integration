@@ -117,6 +117,7 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.stored_value_of_plan: dict | None = None  # the one published with the plan in use (kept while the value is not known)
         self.overview_text = ""  # the overview as published, with the marker of the flexible loads (last_overview has none)
         self._month_bill_shown: tuple | None = None
+        self.month_bill_retry = True  # the statistics for the bill are read again after the next hour (set by the coordinator)
         self.charge_hours: dict = {}
         self.battery_expenses: dict = {}
         self.charging_history_total: dict = {}
