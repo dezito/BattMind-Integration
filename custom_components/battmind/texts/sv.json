@@ -195,6 +195,8 @@
       "sensors_unavailable": "Sensorn för husets förbrukning eller för batteriets effekt har inte gett något tal på mer än 30 minuter.",
       "sensors_missing": "En sensor som BattMind använder är inaktiverad eller saknas. Se Inställningar → Lagningar.",
       "consumption_frozen": "Sensorn för husförbrukningen har visat samma värde i flera timmar. Se Inställningar → Lagningar.",
+      "battery_sign_wrong": "Batterieffekten har fel tecken: laddning läses som urladdning. Se Inställningar → Lagningar.",
+      "battery_power_unsigned": "Batterieffekten saknar tecken: laddning och urladdning går inte att skilja åt. Se Inställningar → Lagningar.",
       "sensor_units": "En sensor har en enhet eller skala som BattMind läser fel. Se Inställningar → Lagningar.",
       "prices_missing": "Inga priser från någon källa. Planen gissar utifrån tidigare priser.",
       "sell_prices_missing": "Inga försäljningspriser från någon källa. Värdet av en försäljning gissas utifrån tidigare priser.",

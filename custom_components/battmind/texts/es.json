@@ -195,6 +195,8 @@
       "sensors_unavailable": "El sensor del consumo de la casa o el de la potencia de la batería no da ningún número desde hace más de 30 minutos.",
       "sensors_missing": "Un sensor que usa BattMind está desactivado o falta. Consulta Configuración → Reparaciones.",
       "consumption_frozen": "El sensor del consumo de la casa muestra el mismo valor desde hace horas. Consulta Configuración → Reparaciones.",
+      "battery_sign_wrong": "La potencia de la batería tiene el signo equivocado: la carga se lee como descarga. Consulta Configuración → Reparaciones.",
+      "battery_power_unsigned": "La potencia de la batería no tiene signo: no se puede distinguir la carga de la descarga. Consulta Configuración → Reparaciones.",
       "sensor_units": "Un sensor tiene una unidad o una escala que BattMind lee mal. Consulta Configuración → Reparaciones.",
       "prices_missing": "No hay precios de ninguna fuente. El plan los estima con precios anteriores.",
       "sell_prices_missing": "No hay precios de venta de ninguna fuente. El valor de una venta se estima con precios anteriores.",

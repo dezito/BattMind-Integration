@@ -117,7 +117,7 @@ class EnergyForecast:
                     # the same consumption rows as the plan's forecast of the hour (utils/consumption_history.py); never
                     # below 0 (a falling trend over few rows can reach it): never more surplus than the sun gives
                     consumption = max(self.get_forecast_value(
-                        weekday_rows(self.holiday_rows(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0])), date)
+                        weekday_rows(self.learned_rows(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0])), date)
                     ), 0.0)
                     surplus_kwh = round(max(data["pv_estimate"] * factor * 1000.0 - consumption, 0.0) / 1000.0, 3)
                     forecast[date] = (surplus_kwh, self.sell_value(sell_prices[date]))
@@ -134,6 +134,8 @@ class EnergyForecast:
         scores = self.solar_available_db.get(date.hour)
         if not scores:
             return 0.0, 0.0, False
+        # the surplus of an hour with a house consumption that stood still is not a measured one (engine/frozen_consumption.py)
+        scores = {key: self.unfrozen_rows(rows, 1) for key, rows in scores.items()}
         power_list = get_closest_key(score, scores) or []
         forecast_value = self.get_forecast_value(power_list) if power_list else 0.0
         neighbours = []

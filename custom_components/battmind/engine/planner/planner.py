@@ -5,6 +5,7 @@ import datetime
 import logging
 import math
 
+from ...const import LEARNING_MIN_DAYS
 from ...utils.consumption_history import weekday_rows
 from ...utils.flexible_overview import without_marker
 from ..extra_consumption import extra_kwh
@@ -60,7 +61,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         """W of the hour of the day (oldest first) the consumption forecast is made from: the same weekday's once there are
         enough of them, else every day's (utils/consumption_history.py)."""
         return reverse_list(get_list_values(
-            weekday_rows(self.holiday_rows(self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0])), timestamp)
+            weekday_rows(self.learned_rows(self.power_values_db.get(timestamp.hour, {}).get("power_consumption_without_all_exclusion", [0.0])), timestamp)
         ))
 
     def consumption_forecast_kwh(
@@ -156,7 +157,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             # the factor down nor up, and the factor starts at 1.0 and moves only with the hours at home. Without a forecast
             # (no history, or 0 W) it is left out, as any hour without one.
             if self.holiday_hour(dt) and not self.holiday_correction_counts():
-                raw_rows = self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion")
+                raw_rows = self.unfrozen_rows(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion"), LEARNING_MIN_DAYS)
                 if (neutral_all := self.get_forecast_value(raw_rows)) > 0.0:
                     diff_all_days.append((neutral_all, neutral_all))
                 if (neutral := self.get_forecast_value(weekday_rows(raw_rows, dt))) > 0.0:
@@ -171,11 +172,14 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             # already in the forecast of its own period, it must not raise every other hour too
             if self.extra_consumption_hour(dt):
                 continue
+            # a sensor that stood still measured nothing to compare with (engine/frozen_consumption.py)
+            if self.frozen_hour(dt):
+                continue
             # an hour of the day without history has no forecast to correct (counting it as 0 pulled
             # the factor towards 0 on a new installation); an hour without history also reads 0 W, so a forecast of 0 W
             # is left out too: it cannot tell a real 0 from no history
             # the forecast that hour had: of its own weekday's rows when there are enough (utils/consumption_history.py)
-            rows = self.holiday_rows(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion"))
+            rows = self.learned_rows(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion"))
             if (forecast_all_days := self.get_forecast_value(rows)) > 0.0:
                 diff_all_days.append((consumption, forecast_all_days))
             forecast = self.get_forecast_value(weekday_rows(rows, dt))
@@ -257,7 +261,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                         "price": price,
                         "cost": None if price is None else price * value,
                     }
-                all_days = self.get_forecast_value(self.holiday_rows(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion", [0.0])))
+                all_days = self.get_forecast_value(self.learned_rows(self.power_values_db.get(dt.hour, {}).get("power_consumption_without_all_exclusion", [0.0])))
                 all_days_kwh = max(all_days, 0.0) / 1000 * correction_all_days
                 # the same extra as the plan's forecast beside it
                 charging_plan[day]["all_days_prediction"][hour] = all_days_kwh + extra_consumption_kwh(dt, all_days_kwh)

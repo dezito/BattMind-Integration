@@ -195,6 +195,8 @@
       "sensors_unavailable": "Czujnik zużycia domu lub mocy baterii od ponad 30 minut nie podaje żadnej liczby.",
       "sensors_missing": "Sensor używany przez BattMind jest wyłączony lub go brakuje. Zobacz Ustawienia → Problemy.",
       "consumption_frozen": "Sensor zużycia domu od wielu godzin pokazuje tę samą wartość. Zobacz Ustawienia → Problemy.",
+      "battery_sign_wrong": "Moc baterii ma zły znak: ładowanie jest odczytywane jako rozładowywanie. Zobacz Ustawienia → Problemy.",
+      "battery_power_unsigned": "Moc baterii nie ma znaku: nie można odróżnić ładowania od rozładowywania. Zobacz Ustawienia → Problemy.",
       "sensor_units": "Sensor ma jednostkę lub skalę, którą BattMind odczytuje błędnie. Zobacz Ustawienia → Problemy.",
       "prices_missing": "Brak cen z jakiegokolwiek źródła. Plan szacuje je na podstawie wcześniejszych cen.",
       "sell_prices_missing": "Brak cen sprzedaży z jakiegokolwiek źródła. Wartość sprzedaży jest szacowana na podstawie wcześniejszych cen.",

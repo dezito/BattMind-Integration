@@ -127,11 +127,24 @@ class CoordinatorLifecycle:
             sell_near_buy=self._sell_near_buy,
             notifier=self.notifier,
             gusts_missing=lambda: (self.attributes.get(STORM_SENSOR_KEY) or {}).get("gusts_missing"),
+            battery_rows=self._battery_rows,
         )
         await watcher.async_load()
         watcher.start()
         self.entry.async_on_unload(watcher.stop)
         self.health_watcher = watcher
+
+    def _battery_rows(self) -> tuple[list, list]:
+        """What the battery power and the battery level showed lately (copies of the history buffers), for the check of the sign."""
+        ids = self.config["home"]["entity_ids"]
+        return (
+            list(self._buffers.get(ids["powerwall_watt_flow_entity_id"], ())),
+            list(self._buffers.get(ids["powerwall_battery_level_entity_id"], ())),
+        )
+
+    def battery_sign_doubted(self) -> bool:
+        """The battery power has the other sign than the setting, or none (management/health_checks.py): the main fuse must not use it."""
+        return self.health_watcher is not None and self.health_watcher.battery_sign_doubted
 
     def _price_unit_problems(self) -> tuple[list[tuple[str, str]], bool] | None:
         """The price entities in a unit the prices are not read in (CombinedPriceProvider.price_unit_problems). None before

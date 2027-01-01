@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 from ..const import DOMAIN, SIGNAL_SITE_REFRESH, SIGNAL_SITE_UPDATE, SIGNAL_SITE_VALUES
 from ..utils.cjp import cjp_cars_allocated, cjp_house_current
 from ..utils.site import SiteBattery, SiteValues, site_options, site_values
-from .grid_limit import CHECK_INTERVAL, GRID_LIMIT_KEY, POOL_KEY, battery_charge_watt, read_phases
+from .grid_limit import CHECK_INTERVAL, GRID_LIMIT_KEY, POOL_KEY, battery_charge_watt, read_phases, sign_doubted
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -82,7 +82,7 @@ class BattMindSite:
             entity_id = config["home"]["entity_ids"]["powerwall_watt_flow_entity_id"]
             state = self.hass.states.get(entity_id) if entity_id else None
             watt = battery_charge_watt(state, bool(config["home"]["invert_powerwall_watt_flow_entity_id"]), now_ts)
-            if watt is None:
+            if watt is None or sign_doubted(limiter.coordinator):
                 return None
             phases = limiter.settings((0.0, 0.0, 0.0), 0.0, voltage).phases
             amps = watt / (voltage * len(phases))

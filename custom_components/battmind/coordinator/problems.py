@@ -33,6 +33,8 @@ CHECK_EVERY = datetime.timedelta(minutes=1)
 ISSUES: dict[str, tuple[str, ...]] = {
     "sensors_missing": (checks.ISSUE_ENTITIES_MISSING,),
     "consumption_frozen": (checks.ISSUE_CONSUMPTION_FROZEN,),
+    "battery_sign_wrong": (checks.ISSUE_BATTERY_SIGN,),
+    "battery_power_unsigned": (checks.ISSUE_BATTERY_UNSIGNED,),
     "sensor_units": (checks.ISSUE_ENTITY_UNITS, checks.ISSUE_POWER_WITHOUT_UNIT, checks.ISSUE_BATTERY_FRACTION, checks.ISSUE_PRICE_UNIT),
     "price_sensors": (checks.ISSUE_STROMLIGNING, checks.ISSUE_FORECAST_ONLY),
     "solar_sensors": (checks.ISSUE_SOLCAST,),

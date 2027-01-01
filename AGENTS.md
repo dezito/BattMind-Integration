@@ -1292,7 +1292,7 @@ electricity supplier charges for selling. Formula:
   `entity_units`, `blueprint_automation_lost`, `plan_not_followed` and the
   value scale repairs below (`power_without_unit`, `battery_level_fraction`,
   `price_unit_scale`). They
-  only inform; none of them controls anything. `plan_not_followed` reads the
+  only inform; none of them controls anything (the findings of `battery_sign_wrong` and `battery_power_unsigned` also reach the main fuse limit, see below). `plan_not_followed` reads the
   published `plan_check` attribute and needs `PLAN_MIN_CHECKED_HOURS`,
   `PLAN_MIN_MISMATCHES` and a match below `PLAN_MAX_MATCH_PERCENT`; its lines
   show charged/discharged kWh, so an opposite action is visible there. Being
@@ -1363,6 +1363,23 @@ electricity supplier charges for selling. Formula:
   that names this sensor takes the value seen at the first check after the grace as its baseline; a repair whose
   placeholders are unknown (the issue registry restores them as None after a restart) is baselined and raised only by the
   6 h rule.
+- The hours of a house consumption that stood still for 6 h (`engine/frozen_consumption.py`, the same time as the repair, but found
+  by the engine in the history buffer at the hour end) are marked in `analysis_db["frozen_consumption"]`, the first ones too. The rows are
+  never deleted: `learned_rows()` leaves them out where the consumption history is read for a forecast, and only while at least
+  `LEARNING_MIN_DAYS` other rows of that hour are left and they are the majority, so a coarse sensor that is steady most nights keeps its
+  nights and never puts BattMind back to learning. A sensor at 0 W while the battery discharges is not marked where the discharging is added
+  to it. A restore merges the marks of the current database (the backfill writes the days since the backup). A new reader of the consumption history goes through `learned_rows()` (it also leaves out the holiday hours).
+- `battery_sign_wrong` (`management/sign_check.py`, with the rule of `flow/detection.py`): raised when the newest 3 clear hours of the
+  history buffers all contradict the sign setting, a rise and a fall of the level among them (a sensor without a sign must never raise
+  it); cleared by the newest 2 that fit, or by another sensor or setting. Never turn the sign round automatically.
+  `battery_power_unsigned` (the same module) is a sensor that shows one sign, or 0 W, in at least 2 clear hours of each direction: the
+  fuse doubts it from then on, the repair waits until the direction changed twice (one change can be a sign that was turned round).
+  Cleared only by a switch-over that fits the setting, never by old hours (or by another sensor,
+  or when `battery_sign_wrong` takes over). While one of the two holds, also
+  when the repair is ignored, the main fuse limit and the main fuse's own sensors count the battery power as unknown, never as a number.
+- `export_stop_not_working` is cleared only when the sun could have exported more than the limit: a configured solar sensor without a
+  number counts as 0 W there, so a night never clears it
+  (the sun is compared with the limit, not with what the house uses).
 
 ## Tests and validation
 

@@ -84,6 +84,13 @@ def battery_charge_watt(state: State | None, positive_is_charging: bool, now_ts:
     return watt if positive_is_charging else -watt
 
 
+def sign_doubted(coordinator: Any) -> bool:
+    """The health check found that the battery power has the other sign than the setting, or none: its number may say the opposite of
+    what the battery does, so nothing here may use it (unknown never counts as room)."""
+    check = getattr(coordinator, "battery_sign_doubted", None)
+    return check is not None and check()
+
+
 def _reported(state: State) -> float:
     return (getattr(state, "last_reported", None) or state.last_updated).timestamp()
 
@@ -381,6 +388,10 @@ class GridChargeLimiter:
         battery_id = config["home"]["entity_ids"]["powerwall_watt_flow_entity_id"]
         power_state = self.hass.states.get(battery_id) if battery_id else None
         battery_w = battery_charge_watt(power_state, bool(config["home"]["invert_powerwall_watt_flow_entity_id"]), now_ts)
+        if sign_doubted(self.coordinator):
+            # a discharge would count as a charge: unknown, and so is every number from before it was found
+            battery_w, self._last_power = None, None
+            self._powers.clear()
         grid_charging = self.coordinator.data.get("powerwall_action") == "grid_charging"
         if not grid_charging:
             self._told_at = None

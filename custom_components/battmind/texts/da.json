@@ -195,6 +195,8 @@
       "sensors_unavailable": "Sensoren for husets forbrug eller for batteriets effekt har ikke givet noget tal i mere end 30 minutter.",
       "sensors_missing": "En sensor, BattMind bruger, er deaktiveret eller mangler. Se Indstillinger → Reparationer.",
       "consumption_frozen": "Sensoren for husforbruget har vist den samme værdi i timevis. Se Indstillinger → Reparationer.",
+      "battery_sign_wrong": "Batteriets effekt har forkert fortegn: opladning læses som afladning. Se Indstillinger → Reparationer.",
+      "battery_power_unsigned": "Batteriets effekt har intet fortegn: opladning og afladning kan ikke skelnes. Se Indstillinger → Reparationer.",
       "sensor_units": "En sensor har en enhed eller skala, som BattMind læser forkert. Se Indstillinger → Reparationer.",
       "prices_missing": "Der er ingen priser fra nogen kilde. Planen gætter ud fra tidligere priser.",
       "sell_prices_missing": "Der er ingen salgspriser fra nogen kilde. Værdien af et salg er et gæt ud fra tidligere priser.",

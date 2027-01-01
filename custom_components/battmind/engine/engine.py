@@ -41,6 +41,7 @@ from .energy.energy import Energy
 from .export_stop import ExportStop
 from .extra_consumption import ExtraConsumption
 from .holiday import HolidayMode
+from .frozen_consumption import FrozenConsumption
 from .full_charge import FullCharge
 from .grid_hours import GridHours
 from .level_target import LevelTarget
@@ -76,7 +77,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, LevelTarget, GridHours, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, HolidayMode, ExportStop):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, LevelTarget, GridHours, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, HolidayMode, FrozenConsumption, ExportStop):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -256,6 +257,8 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.remember_extra_consumption_hours()
         # a holiday hour (engine/holiday.py) is no normal use either: kept out of the same histories
         self.remember_holiday_hours()
+        # hours in which the house consumption sensor stood still (engine/frozen_consumption.py) are left out where they are read
+        self.remember_frozen_hours()
         self.record_holiday_hour(timestamp)  # the home again judgment, before analysis_hour_end() publishes it
         if not self.extra_consumption_hour(timestamp) and not self.holiday_hour(timestamp):
             # an hour in which the export was stopped (engine/export_stop.py) had its sun cut on purpose: no measurement of the sun

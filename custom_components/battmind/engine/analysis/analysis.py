@@ -53,6 +53,7 @@ from ...utils.consumption_history import weekday_rows
 from ...utils.forecast_metrics import BASELINE_DAYS, backtest as forecast_backtest
 from ...utils.helpers import average, calculate_ema, calculate_trend
 from ..extra_consumption import DB_KEY as EXTRA_CONSUMPTION_KEY, clean_hours as clean_extra_consumption_hours
+from ..frozen_consumption import DB_KEY as FROZEN_CONSUMPTION_KEY
 from ..holiday import DB_KEY as HOLIDAY_KEY, clean_periods as clean_holiday_periods, open_watch as open_holiday_watch, store_periods as store_holiday_periods
 from ..export_stop import DB_KEY as EXPORT_STOP_KEY, clean_export_stop
 from ..history.imported import DB_KEY as IMPORTED_HISTORY_KEY, clean_imported_history
@@ -125,6 +126,9 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, AnalysisM
         db["solar_correction"] = clean_solar_correction(db.get("solar_correction"), forecast_solar_keys_by_start())
         # the hours with extra consumption kept out of the consumption history (engine/extra_consumption.py); an old backup has none
         db[EXTRA_CONSUMPTION_KEY] = clean_extra_consumption_hours(db.get(EXTRA_CONSUMPTION_KEY))
+        # the hours with a house consumption that stood still (engine/frozen_consumption.py); an old backup has none
+        if FROZEN_CONSUMPTION_KEY in db:
+            db[FROZEN_CONSUMPTION_KEY] = clean_extra_consumption_hours(db[FROZEN_CONSUMPTION_KEY])
         # the holiday periods (engine/holiday.py); an old backup has none, a malformed entry is dropped
         if HOLIDAY_KEY in db:
             db[HOLIDAY_KEY] = store_holiday_periods(clean_holiday_periods(db[HOLIDAY_KEY]), open_holiday_watch(db[HOLIDAY_KEY]))
@@ -199,7 +203,7 @@ class Analysis(AnalysisRecording, AnalysisPublishing, AnalysisReasons, AnalysisM
         known = self.analysis_db.get("forecast_backtest")
         if isinstance(known, dict) and known.get("date") == today:
             return
-        rows_by_hour = {hour: self.holiday_rows((self.power_values_db.get(hour) or {}).get(CONSUMPTION_KEY) or []) for hour in range(24)}
+        rows_by_hour = {hour: self.learned_rows((self.power_values_db.get(hour) or {}).get(CONSUMPTION_KEY) or []) for hour in range(24)}
         self.analysis_db["forecast_backtest"] = {"date": today, "result": forecast_backtest(rows_by_hour, FORECASTERS, weekday_rows)}
         self.mark_dirty("analysis")
 
