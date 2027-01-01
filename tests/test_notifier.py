@@ -159,6 +159,23 @@ async def test_what_was_sent_is_not_sent_again_after_a_restart(hass: HomeAssista
     assert len(calls) == 3 and calls[2].data["message"] == "ui.push.plan_not_followed.resolved"
 
 
+async def test_a_condition_that_is_let_go_sends_no_resolved_and_the_next_one_is_news(hass: HomeAssistant, hass_storage) -> None:
+    calls = async_mock_service(hass, "notify", SERVICE)
+    notifier = await _notifier(hass, Clock())
+    notifier.report("battery_not_following", True)
+    notifier.forget("battery_not_following")  # while the push is on its way
+    await _settle(hass)
+    assert len(calls) == 1 and notifier.state["active"] == {}
+    notifier.report("battery_not_following", True)
+    await _settle(hass)
+    assert len(calls) == 2 and list(notifier.state["active"]) == ["battery_not_following"]
+    notifier.forget("battery_not_following")
+    notifier.forget("battery_not_following")
+    notifier.report("battery_not_following", False)
+    await _settle(hass)
+    assert len(calls) == 2 and notifier.state["active"] == {}
+
+
 async def test_nothing_goes_without_a_service_or_with_the_category_off(hass: HomeAssistant, hass_storage) -> None:
     calls = async_mock_service(hass, "notify", SERVICE)
     no_service = await _notifier(hass, Clock(), notify_list=[])

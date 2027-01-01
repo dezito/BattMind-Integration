@@ -207,6 +207,10 @@ class Planning:
         )
         # for the AI tools (llm_tools.py): this calculation did not get through, whatever the plan said before
         self.set_attr("powerwall_action", "calculation_ok", False)
+        try:
+            self.value_not_known("unknown")  # 💎 the value of a kWh now (plan_value.py) is not that of the last plan
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The value of a kWh in the battery could not be cleared")
         self.error_count += 1
         if self.error_count >= 3 and self._out is not None:
             self._out.request_reload = reload
