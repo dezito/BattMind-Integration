@@ -1030,3 +1030,45 @@ async def test_an_unload_during_the_startup_leaves_nothing_running(
     assert left == [] and not coordinator.started
     assert jobs == ran
     notified.assert_not_called()
+
+
+@pytest.mark.parametrize(("held_job", "next_step"), [("sync_holiday_mode", "_async_power_values_backfill"), ("charge_if_needed", "start_history_backfills")])
+async def test_an_unload_during_a_later_job_of_the_startup_ends_it(
+    hass: HomeAssistant, mock_entry, monkeypatch: pytest.MonkeyPatch, held_job: str, next_step: str
+) -> None:
+    """The unload begins while that job of the startup runs: nothing after the job is done."""
+    real_run, real_next = BattMindCoordinator.async_run_job, getattr(BattMindCoordinator, next_step)
+    jobs: list[str] = []
+    after: list[str] = []
+
+    async def run(self, job_name, *args, **kwargs):
+        jobs.append(job_name)
+        result = await real_run(self, job_name, *args, **kwargs)
+        if job_name == held_job:
+            self._unloading = True
+        return result
+
+    def next_one(self, *args, **kwargs):
+        after.append(next_step)
+        return real_next(self, *args, **kwargs)
+
+    monkeypatch.setattr(BattMindCoordinator, "async_run_job", run)
+    monkeypatch.setattr(BattMindCoordinator, next_step, next_one)
+    set_source_states(hass)
+    mock_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_unload_and_join(hass, mock_entry)
+    assert jobs[-1] == held_job and after == []
+
+
+async def test_a_setting_changed_during_the_unload_starts_no_timer_and_no_plan(hass: HomeAssistant, loaded_entry) -> None:
+    """Something that waited (the reset of the extra consumption, chosen hours) can change a setting after the unload stopped the timer."""
+    coordinator = loaded_entry.runtime_data
+    await async_unload_and_join(hass, loaded_entry)
+    assert coordinator.started
+    coordinator._settings_debounce = coordinator._charge_task = None
+    coordinator.async_set_setting("extra_consumption_kwh", 12.5)
+    coordinator.async_request_charge()
+    assert coordinator.settings["extra_consumption_kwh"] == 12.5
+    assert coordinator._settings_debounce is None and coordinator._charge_task is None

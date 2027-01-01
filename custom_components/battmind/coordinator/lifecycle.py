@@ -355,6 +355,8 @@ class CoordinatorLifecycle:
             self._register_triggers()
             self.started = True
             await self._async_charge_if_needed(force=True)
+            if self._unloading:
+                return
             await self.async_run_job("charging_history", self._local_now().replace(minute=0, second=0))
             self.start_history_backfills()
             if not self.engine.efficiency_backfilled():
