@@ -64,9 +64,11 @@ class AnalysisMonthBill:
         """The grid bill of the days that have none, from the hourly statistics (never their energy).
 
         data: {"stats": {entity: [(hour start, value)]}, "sun": {date: {"sunrise", "sunset"}}, "polar_night": dates}. Returns how many were
-        made. A recorded day is never touched, and today is left to the recording. Raises on a failure: the marker is not set then, and it is tried again. Nor is it set while a sell price is read
-        without its tariffs (the hours that sold are left out then), or when the unit of a sensor is not known (nothing is made then): the
-        bills made without them are made again when that gives more hours."""
+        made. A recorded day is never touched, and today is left to the recording. Raises on a failure: the marker is not set then, and it is
+        tried again. Nor is it set when the unit of a sensor is not known (nothing is made then), or while hours that sold lack a sell price
+        (they are left out, or what the consumers outside the plan cost in them is not known) and a provider is not read with its tariffs:
+        those bills are made again when that gives more hours. A provider that is not ready and that no hour needs (a backup) is not waited
+        for."""
         if self._snap is None:
             raise RuntimeError("No snapshot")
         made = 0
@@ -78,7 +80,7 @@ class AnalysisMonthBill:
             today = self.now().date()
             first = self.month_bill_first_day(today)
             known = self._month_bills()
-            complete = not data.get("stats") or (self.price_provider is not None and self.price_provider.sell_history_ready())
+            unpriced = 0  # the days with hours that may lack a sell price
             apart = self._month_bill_days_apart()
             for key in [key for key in apart if not first.isoformat() <= key < today.isoformat()]:
                 del apart[key]
@@ -92,7 +94,11 @@ class AnalysisMonthBill:
                 if hours and not (isinstance(before, dict) and before.get("statistics")):
                     continue
                 bill = day_bill(rows, SCORE_VERSION, self.buy_value, self.sell_value)
-                if bill is None or (hours and bill["n"] <= hours):
+                if bill is None:
+                    continue
+                others = bill.get("other_n", bill["n"])
+                unpriced += bill.get("unsold", 0) > bill.get("own_lost", 0) or others < bill["n"]
+                if hours and (bill["n"], others) <= (hours, known[date]["other_n"]):
                     continue
                 # (every hour of the day, also those without a figure, as in the recording)
                 if self._month_bill_odd(datetime.datetime.combine(date, datetime.time(hour)) for hour in range(24)):
@@ -107,10 +113,14 @@ class AnalysisMonthBill:
                 self.analysis_db[BILL_DAYS_KEY] = apart
             else:
                 self.analysis_db.pop(BILL_DAYS_KEY, None)
+            if unpriced and self.price_provider is not None and not self.price_provider.sell_history_ready():
+                complete = False
+                _LOGGER.info(
+                    "Expected bill: %s days have hours without a known sell price, they are made again later. Not ready: %s",
+                    unpriced, ", ".join(self.price_provider.sell_history_waits_for()),
+                )
         if complete:
             self.analysis_db[BILL_BACKFILL_KEY] = BILL_BACKFILL_VERSION
-        else:
-            _LOGGER.info("Expected bill: the tariffs of the sell prices are not known now, the days that sold are made later")
         self.mark_dirty("analysis")
         _LOGGER.info("Expected bill: the grid bill of %s days was made from the long-term statistics", made)
         self._month_bill_shown = None
@@ -243,11 +253,12 @@ class AnalysisMonthBill:
 
     def month_bill_publish(self, hour_end: datetime.datetime | None = None) -> None:
         """hour_end: the hour that was recorded now. Without one (after a calculation) it is published only when it would be news: the
-        first plan since the start, another fixed amount, or another day. Never fails its caller."""
+        first plan since the start, another fixed amount, another day, or the end of the tries to read the statistics. Never fails its caller."""
         try:
             now = self.now().replace(tzinfo=None)
             fixed = max(number(self.setting(MONTH_FIXED_COST_KEY)) or 0.0, 0.0)
-            shown = (now.date(), fixed, bool(self.plan_grid_costs))
+            reading = self.month_bill_retry and not self.month_bill_backfilled()
+            shown = (now.date(), fixed, bool(self.plan_grid_costs), reading)
             if hour_end is None and (not self.plan_grid_costs or shown == self._month_bill_shown):
                 return
             hour = reset_time_to_hour(hour_end or now)
@@ -284,6 +295,7 @@ class AnalysisMonthBill:
             "data_missing": days["missing"] > 0.0,  # (told with the days above, so an hour that rounds to 0.0 days is not)
             "usual_days": result["usual_days"],
             "usual_days_needed": USUAL_MIN_DAYS,
+            "reading_history": self.month_bill_retry and not self.month_bill_backfilled(),
             "days_without_sell_price": result["unsold_days"],
         }.items():
             self.set_attr(key, attr, value)

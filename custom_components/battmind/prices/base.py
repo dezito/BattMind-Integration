@@ -495,9 +495,18 @@ class CombinedPriceProvider:
                 combined.setdefault(timestamp, price)
         return combined
 
+    def first_buy_prices_read(self) -> bool:
+        """The first provider with recorded buy prices has given its real prices: their interval says how its history is read."""
+        first = next((p for p in self.providers if p.records_history and p.buy_price_entity_id()), None)
+        return first is not None and bool(first.buy_real_prices) and first.source_name not in self.failed_providers
+
     def sell_history_ready(self) -> bool:
         """Every provider with recorded sell prices is read now, with its tariffs: they are those of an hour without recorded ones."""
-        return all(self._past_sell_ready(p) for p in self.providers if p.sell_history_entity_ids())
+        return not self.sell_history_waits_for()
+
+    def sell_history_waits_for(self) -> list[str]:
+        """The names of the providers with recorded sell prices that are not read now, or read without their tariffs."""
+        return [p.display_name for p in self.providers if p.sell_history_entity_ids() and not self._past_sell_ready(p)]
 
     def _past_sell_ready(self, provider: BasePriceProvider) -> bool:
         return provider.past_sell_ready() and provider.source_name not in self.failed_providers
@@ -510,8 +519,11 @@ class CombinedPriceProvider:
         self, history: Mapping[str, Mapping[float, float]], bought: Iterable[float], now: datetime.datetime, tz: datetime.tzinfo | None,
     ) -> dict[float, float]:
         """Recorded raw sell prices {entity_id: {hour start: price}} -> {hour start: sell price}, made and put together as the live ones:
-        per hour the first provider that has one, and a provider that sells nothing decides for all. bought: the hours with a buy price."""
+        per hour the first provider that has one, and a provider that sells nothing decides for all. bought: the hours with a buy price.
+
+        An hour whose provider is not ready has no price yet: the price of the next provider would be kept for good."""
         combined: dict[float, float] = {}
+        held: set[float] = set()
         nothing = next((p for p in self.providers if getattr(p, "sells_nothing", False)), None)
 
         def local(timestamp: float) -> datetime.datetime:
@@ -523,13 +535,15 @@ class CombinedPriceProvider:
             # a sensor that is not read now, or read without its tariffs, looks like one without them: its sell price would be far too high
             read = self._past_sell_ready(provider)
             for timestamp, price in (history.get(entity_ids.get("price", "")) or {}).items():
-                if timestamp in combined:
+                if timestamp in combined or timestamp in held:
                     continue
                 recorded = {name: values[timestamp] for name, values in tariffs.items() if timestamp in values}
                 exact = bool(tariffs) and len(recorded) == len(tariffs)
                 made = provider.past_sell_price(local(timestamp), price, now, recorded if exact else None) if exact or read else None
                 if made is not None:
                     combined[timestamp] = made
+                elif not exact and not read:
+                    held.add(timestamp)
         if nothing is not None:
             for timestamp in bought:
                 made = nothing.past_sell_price(local(timestamp), 0.0, now)

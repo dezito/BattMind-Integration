@@ -352,6 +352,33 @@ def test_a_sell_price_read_without_its_tariffs_sets_no_marker_and_the_days_are_m
     assert _bill(engine)["n"] == 24 and _bill(engine)["earned"] == pytest.approx(4 * 1.27)  # 3.00 less 1.55 of tariffs, 0.15 of costs and the fee of 0.03
 
 
+def test_what_the_consumers_outside_the_plan_cost_waits_for_the_sell_price_too() -> None:
+    """An hour that bought, and would have sold without the pump: the bill of the hour is known, the pump's part of it is not."""
+    engine = _engine(options={"production_entity_id": SOLAR, "ignore_consumption_from_entity_ids": ["sensor.pump"]})
+    stats = _stats(DAY, DAY, **{HOME: 4000.0, SOLAR: 0.0, "sensor.pump": 3000.0})
+    stats[SOLAR] = [(ts, 2000.0 if index == 12 else 0.0) for index, (ts, _) in enumerate(stats[SOLAR])]
+    provider = engine.price_provider
+    with patch.object(provider, "sell_history_ready", return_value=False), patch.object(provider, "combine_sell_history", return_value={}):
+        assert _backfill(engine, stats).value == 1
+    assert (_bill(engine)["n"], _bill(engine)["other_n"]) == (24, 23) and not engine.month_bill_backfilled()
+    assert _backfill(engine, stats).value == 1 and engine.month_bill_backfilled()
+    assert _bill(engine)["n"] == 24 and "other_n" not in _bill(engine)
+
+
+def test_the_end_of_the_tries_is_published_after_the_next_plan() -> None:
+    engine = _engine()
+    plan(engine, _noon(NEXT), 50)
+    engine._month_bill_shown = None
+
+    def published() -> dict:
+        return engine.run_job(snapshot(_noon(NEXT), 50), engine.month_bill_publish).attributes.get(KEY, {})
+
+    assert published()["reading_history"] is True
+    assert published() == {}  # no news
+    engine.month_bill_retry = False
+    assert published()["reading_history"] is False
+
+
 def test_the_unit_of_every_sensor_is_known_before_the_statistics_are_read_with_it() -> None:
     """A kW sensor without a state would be read as W: a thousandth of the use, for good."""
     engine = _engine(options={"production_entity_id": SOLAR, "ignore_consumption_from_entity_ids": ["sensor.pump"]})
@@ -558,6 +585,48 @@ def test_a_tariff_that_is_not_known_now_is_waited_for() -> None:
     assert provider.sell_history_ready()
 
 
+def test_a_backup_that_is_waited_for_does_not_take_the_prices_of_the_first_provider_away() -> None:
+    """Strømligning has the prices; the sell sensor of Energi Data Service, behind it, has no tariffs and is waited for half a day."""
+    config, data = _stromligning()
+    config["prices"]["entity_ids"].update({"energidataservice_buy_entity_id": "sensor.eds_buy", "energidataservice_sell_entity_id": "sensor.eds_sell"})
+    now = datetime.datetime.combine(TODAY, datetime.time(16, 40))
+    provider = create_price_provider(config)
+    rows = _eds_rows(now.date())
+    sensors = {**data["attributes"], "sensor.eds_buy": {**rows, "tariffs": EDS_TARIFFS}, "sensor.eds_sell": rows}
+    provider.update_prices({**data, "attributes": sensors}, now, TZ)
+    assert not provider.sell_history_ready() and provider.sell_history_waits_for() == ["Energi Data Service"]
+    evening = datetime.datetime.combine(TODAY, datetime.time(18))
+    price = SPOT[TODAY] + DISTRIBUTION[18] + sum(FLAT_TARIFFS.values())
+    past = (evening - datetime.timedelta(days=1)).replace(tzinfo=TZ).timestamp()
+    history = {"sensor.sell": {past: price}, "sensor.eds_sell": {past: 9.0, past + HOUR: 9.0}}
+    assert provider.combine_sell_history(history, (), now, TZ) == {past: 2.47}  # 2.611 less the fee and Energinet's 0.03 + 0.043 + 0.072
+
+
+def test_the_price_of_a_backup_is_not_kept_while_the_first_provider_is_not_ready() -> None:
+    config, data = _stromligning()
+    config["prices"]["entity_ids"].update({"energidataservice_buy_entity_id": "sensor.eds_buy", "energidataservice_sell_entity_id": "sensor.eds_sell"})
+    now = datetime.datetime.combine(TODAY, datetime.time(16, 40))
+    provider = create_price_provider(config)
+    eds = {**_eds_rows(now.date()), "tariffs": EDS_TARIFFS}
+    sensors = {**data["attributes"], "sensor.eds_buy": eds, "sensor.eds_sell": eds}
+    past = datetime.datetime.combine(TODAY - datetime.timedelta(days=1), datetime.time(18), tzinfo=TZ).timestamp()
+    price = SPOT[TODAY] + DISTRIBUTION[18] + sum(FLAT_TARIFFS.values())
+    history = {"sensor.sell": {past: price}, "sensor.eds_sell": {past: 3.0, past + HOUR: 3.0}}
+    only_eds = {past + HOUR: 1.27}  # 3.00 less 1.55 of tariffs, 0.15 of costs and the fee of 0.03
+    reads = {
+        "a tariff is not known": {"attributes": sensors, "values": {**data["values"], "sensor.sell_tax": math.nan}},
+        "the sensors are away": {"attributes": {"sensor.eds_buy": eds, "sensor.eds_sell": eds}, "values": {}},
+    }
+    for name, read in reads.items():
+        provider.update_prices(read, now, TZ)
+        assert provider.sell_history_waits_for() == ["Strømligning"], name
+        assert provider.combine_sell_history(history, (), now, TZ) == only_eds, name
+        assert provider.first_buy_prices_read() == (name == "a tariff is not known")
+    provider.update_prices({**data, "attributes": sensors}, now, TZ)
+    assert provider.sell_history_ready() and provider.first_buy_prices_read()
+    assert provider.combine_sell_history(history, (), now, TZ) == {past: 2.47, **only_eds}
+
+
 def test_a_price_without_tariffs_counts_in_every_month_and_the_buy_sensor_is_read_as_live() -> None:
     now = datetime.datetime(2026, 10, 2, 12)
     september = datetime.datetime(2026, 9, 30, 18, tzinfo=TZ).timestamp()
@@ -677,9 +746,9 @@ async def test_what_can_not_be_read_is_tried_again_after_the_next_hour(hass: Hom
     await _start(hass, coordinator)
     assert len(recorder.asked) == 1 and not coordinator.engine.month_bill_backfilled()
     # the prices are not there yet: the statistics are not read
-    with patch.object(coordinator.price_provider, "sell_history_ready", return_value=False):
-        await _start(hass, coordinator)
     with patch.object(coordinator.price_provider, "get_buy_real_prices", return_value={}):
+        await _start(hass, coordinator)
+    with patch.object(coordinator.price_provider, "first_buy_prices_read", return_value=False):
         await _start(hass, coordinator)
     # the recorder is not loaded
     hass.config.components.remove("recorder")
@@ -692,16 +761,43 @@ async def test_what_can_not_be_read_is_tried_again_after_the_next_hour(hass: Hom
     assert len(recorder.asked) == 2 and coordinator.engine.month_bill_backfilled()
 
 
-async def test_a_sell_price_without_its_tariffs_is_read_at_the_last_try_without_the_marker(hass: HomeAssistant, recorder) -> None:
+async def test_a_sell_price_that_is_not_ready_keeps_only_the_hours_that_sold_away(hass: HomeAssistant, recorder) -> None:
     coordinator = recorder.coordinator
+    usual = recorder.rows
+    recorder.rows = lambda entity_id, ts: _row(ts, 3000.0) if entity_id == PRODUCTION and ts % 86400 == 12 * HOUR else usual(entity_id, ts)
     coordinator.engine.analysis_db["backfilled"] = ANALYSIS_BACKFILL_VERSION
     yesterday = coordinator._local_now().date() - datetime.timedelta(days=1)
     coordinator.engine.analysis_db["days"][yesterday.isoformat()] = {"final": True}
-    with patch.object(coordinator.price_provider, "sell_history_ready", return_value=False):
+    provider = coordinator.price_provider
+    with patch.object(provider, "sell_history_ready", return_value=False), patch.object(provider, "combine_sell_history", return_value={}):
         for tries in range(1, BACKFILL_TRIES + 3):
             await _start(hass, coordinator)
-            assert len(recorder.asked) == (tries >= BACKFILL_TRIES), tries
-    assert not coordinator.engine.month_bill_backfilled() and _bill(coordinator.engine, yesterday)["n"] >= 23
+            assert len(recorder.asked) == min(tries, BACKFILL_TRIES), tries
+            bill = _bill(coordinator.engine, yesterday)
+            assert bill["n"] >= 22 and bill["unsold"] == 1 and not coordinator.engine.month_bill_backfilled()
+            assert coordinator.engine.month_bill_retry == (tries < BACKFILL_TRIES)
+    coordinator._backfill_tries = 0  # (the next start, with the sell price ready)
+    await _start(hass, coordinator)
+    assert coordinator.engine.month_bill_backfilled() and "unsold" not in _bill(coordinator.engine, yesterday)
+
+
+async def test_a_sell_price_no_hour_needs_is_not_waited_for(hass: HomeAssistant, recorder) -> None:
+    coordinator = recorder.coordinator
+    coordinator.engine.analysis_db["backfilled"] = ANALYSIS_BACKFILL_VERSION
+    with patch.object(coordinator.price_provider, "sell_history_ready", return_value=False):
+        await _start(hass, coordinator)
+    assert len(recorder.asked) == 1 and coordinator.engine.month_bill_backfilled()
+    assert coordinator.attributes[KEY]["usual_days"] == 28 and coordinator.attributes[KEY]["reading_history"] is False
+
+
+async def test_a_first_price_sensor_that_is_gone_keeps_the_days_away_until_the_last_try(hass: HomeAssistant, recorder) -> None:
+    coordinator = recorder.coordinator
+    coordinator.engine.analysis_db["backfilled"] = ANALYSIS_BACKFILL_VERSION
+    with patch.object(coordinator.price_provider, "first_buy_prices_read", return_value=False):
+        for tries in range(1, BACKFILL_TRIES + 1):
+            await _start(hass, coordinator)
+            assert len(recorder.asked) == (tries == BACKFILL_TRIES), tries
+    assert coordinator.engine.month_bill_backfilled() and coordinator.attributes[KEY]["usual_days"] == 28
 
 
 async def test_it_gives_up_until_the_next_start(hass: HomeAssistant, recorder) -> None:

@@ -181,11 +181,13 @@ prices). It is an estimate, shown with ≈, and only information: it never chang
 - **Too few days:** with fewer than 7 whole days the sensor is unknown, and the attribute `reason` is `too_few_days`. You rarely
   have to wait for them: BattMind makes the days it has not recorded from
   [Home Assistant's hourly statistics](#from-home-assistants-statistics), also right after it is installed. The dashboard says how
-  many days it has.
+  many days it has. While they are not all read, `reading_history` is true, and BattMind tries again every hour (up to 24 times after a
+  start). The dashboard says so as long as there is no figure. A sell price that is not ready yet only holds back the hours that
+  need it.
 - **No sell price:** an hour that sold without a known sell price is estimated, not counted as sold for 0, and its day is no usual
   day. Those are the sunny days, so the days that are left would make the month too dear. When more than about 1 in 10 of the days
   is lost that way (the newest weigh the most), only the days since then count. With fewer than 7 of them the sensor is unknown
-  and `reason` is `no_sell_price`: choose a sell price sensor under *Configure*, or wait until there are 7 days with a price. The
+  and `reason` is `no_sell_price`. While `reading_history` is true the prices may still come; otherwise choose a sell price sensor under *Configure*, or wait until there are 7 days with a price. The
   dashboard says how many of the whole days have one. A sale of up to 0.05 kWh in an hour is the noise of the meters and needs no price.
   Days that sold beside a charger on its own meter without statistics count as lost in the same way, but there `reason` is
   `too_few_days`: they pass by themselves when BattMind has recorded 7 days.
@@ -228,8 +230,10 @@ It is calculated after every hour, after the first plan of a start and when you 
   price sensor that changes within the hour the mean price of the hour is used. Home Assistant does not say if a sensor was away for
   a part of the hour.
 - **Holiday mode and extra consumption** in the past are left out of the usual days as far back as BattMind remembers them.
-- If the statistics, the prices with their tariffs or the unit of a sensor can't be read, it tries again after the next hours, up to
-  24 times, and again after a restart. The last time it makes the days it can, and the others later.
+- If the statistics, the buy prices or the unit of a sensor can't be read, it tries again after the next hours, up to 24 times, and
+  again after a restart. If only the sell prices are missing their tariffs, it makes the days it can at once and the hours that sold
+  later. While the first price source with a recorded price for an hour is not ready, the hour waits for it: another source's price is
+  not used instead.
 - After you restore a backup the bills of the days since the backup are made from the statistics. The days in the backup keep their
   figures, and the other sections of the analysis do not get the days that are missing.
 
