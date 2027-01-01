@@ -42,6 +42,7 @@ ISSUES: dict[str, tuple[str, ...]] = {
     "price_sensors": (checks.ISSUE_STROMLIGNING, checks.ISSUE_FORECAST_ONLY),
     "solar_sensors": (checks.ISSUE_SOLCAST,),
     "plan_not_followed": (checks.ISSUE_PLAN_NOT_FOLLOWED,),
+    "battery_not_following": (checks.ISSUE_NOT_FOLLOWING,),
     "automation_off": (checks.ISSUE_BLUEPRINT_LOST,),
     "export_stop_failed": (checks.ISSUE_EXPORT_STOP_NOT_WORKING,),
     "wind_gusts_missing": (checks.ISSUE_STORM_GUSTS,),
@@ -49,7 +50,7 @@ ISSUES: dict[str, tuple[str, ...]] = {
 # repairs that are no problem: a hint about the setup, a reminder of the user's own choice, the look of a saved dashboard
 NOT_PROBLEMS = (checks.ISSUE_SELL_NEAR_BUY, checks.ISSUE_HOLIDAY_FORGOTTEN, checks.ISSUE_OLD_CARDS)
 # condition of the push notifications -> problem (the others are news or the user's own choice: a storm, a target that quiet hours
-# keep the battery from, something learned). plan_not_followed, entities_missing and consumption_frozen are repairs too
+# keep the battery from, something learned). plan_not_followed, battery_not_following, entities_missing and consumption_frozen are repairs too
 CONDITIONS = {
     "startup_failed": "start_failed",
     "history_failing": "history_failed",

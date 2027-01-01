@@ -146,6 +146,10 @@ class ReplayInputs:
     def grid_costs_of_plans(self, hours, start_level, cfg, plans, ctx=None) -> None:
         """The replay has no month to pay for."""
 
+    def explain_plan(self, ctx, days) -> None:
+        """Nobody reads the plans of a replay: no reasons and no value, which would only take time (engine/plan_value.py)."""
+        self.plan_run = None
+
     def shadow_optimize(self, hours, start_level, cfg, end_value):
         if self.enabled("optimizer_control"):
             return super().shadow_optimize(hours, start_level, cfg, end_value)

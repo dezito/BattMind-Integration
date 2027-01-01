@@ -292,6 +292,40 @@ the wrong entity, or the inverter ignores the command. Look at the blueprint's a
 observes: it never sends a command and never changes the plan. When the plan is clearly not followed, BattMind raises
 a repair as well (see [Repairs](faq-troubleshooting.md#repairs)).
 
+### The alarm for the action going on
+
+The check above needs many hours. For the two actions that ask for a power of their own, *Charge from grid* and *Forced discharge*,
+BattMind also looks at the battery power every minute, and raises a repair (and a push message, if you chose *Problems*) when the
+battery has stayed under 100 W in that direction, or gone the other way, in every measurement for 15 minutes. The automation gets 5
+minutes first, so the alarm comes about 20 minutes after the action began. Each action is judged on its own: a sale that works does
+not end the alarm about the charging.
+
+The alarm about an action ends when the battery has done that action for 3 minutes, with more power than normal operation explains:
+
+- a charge: 100 W more than the sun gives
+- a sale: 100 W more than the house uses, when your consumption sensor *includes battery discharging*, or an export that is 100 W more
+  than the sun gives, when you use the [export stop blueprint](#the-blueprint-for-the-export-stop) with a power sensor and have one battery
+- without those measurements: at least 80 % of the power asked for. A battery that sells with less than that keeps the alarm until the
+  action has not failed again for 14 days
+
+An alarm that is dropped after 14 days, or because the sensor, its sign or the supported actions were changed, sends no message that it is over.
+
+To avoid false alarms nothing is judged, and the time begins again, when:
+
+- the battery is within 5 percentage points of its highest level, or in a sale of its lowest level or the reserve, or at 10 % or less
+- the [main fuse](main-fuse.md) leaves less than 500 W for the charge, or the action asks for less than that
+- in a sale, the sun gives half of the discharging power or more (the inverter may have no room) or the solar production is unknown by day
+- the automation from the blueprint is off or deleted. Without the blueprint BattMind can't see your automation, and judges only when the
+  battery has followed at least one action in the check above
+- the action has just changed, a [test](#test-your-automation) is running, the last calculation failed, or the grid is off
+- the battery power or level has no number for more than 3 minutes, the power sensor has sent nothing for 5 minutes, or its sign is
+  [in doubt](faq-troubleshooting.md#repairs)
+- Home Assistant has just started
+
+A battery that moves 100 W or more the right way is never an alarm, and neither is one whose level moves as asked. So a sale command that
+does not arrive is not found while the battery covers the house, and a grid charge is not found while the sun charges the battery. A charge that is
+shorter than about 20 minutes is too short to judge. The alarm only informs: it changes neither the plan nor the commands.
+
 ## Test your automation
 
 The hourly check above waits for the plan to use an action. To find out right away whether your automation does
@@ -687,6 +721,7 @@ A notification with the answer, in an automation:
 | ↳ `hour_cost_prediction_ema` / `_trend` / `_avg` | the forecast consumption per hour (and `sum_*` accumulated) |
 | ↳ `hour_cost_prediction_correction_factor` | the factor of the last 48 hours the forecast consumption is multiplied by (1.0 = no correction, kept between 0.5 and 3.0) |
 | ↳ `optimizer_shadow_summary` | totals of the [optimised plan, the rule plan and self consumption](rules/optimizer.md#comparing-the-two), and the profit requirements steering each of them (`requirements`, a steering figure, not money); with a solar production sensor and *Solar charging* on also `without_all`, the plan's bill without solar panels and battery (the house's expected use bought from the grid; `estimated` counts the hours set to the average of the others) |
+| ↳ `stored_kwh_value` | what one kWh in the battery is worth to the plan now ([how it works](how-it-works.md#what-a-kwh-in-the-battery-is-worth-now)): `value` (per kWh, after the discharging loss and the wear; `null`: not known), `cost` (what the same kWh has cost with the charging loss; `null`: not known) and `reason`, why the value is not known: `empty` (less than `kwh` to use), `no_prices`, `no_level`, `rules` (the optimiser does not control the battery), `end` (not used before the plan ends) or `unknown` (also after a calculation that failed). `kwh` is the amount it is worked out for: 1, or 2 % of a battery over 50 kWh |
 | ↳ `plan_check` | whether the battery did what the action asked, hour by hour: [see above](#does-the-battery-follow-the-action) |
 | ↳ `holiday_check` | whether the house seems to be in use while the [holiday mode](how-it-works.md#holiday-mode) is on: `found` (`true`: home again, `false`: the use is low or no holiday is on, `null`: cannot tell yet), `kind` (`level`: the use was low and has risen, `normal`: it was never clearly low), `since` (the start of the holiday), `changed` (the first hour of the rise), `level` (the lowest day as a part of the normal forecast), and `recent` (the last 24 hours) and `up` (the hours of them clearly above the holiday's own use) as they were when it was found |
 | ↳ `solar_correction` | only with the switch *Correct the solar forecast with measured production* on (empty again after it is turned off): the `factor` the forecast is multiplied by (1.0 with too little data: `status` `too_little`), whether it was capped (`capped`), the `days` and `hours` of the 14 days it is made from with their forecast and measured kWh, the `recent` figures of the last 4 days (`factor`, `status`, `capped`, `days`, `hours` and kWh; the 14 day `factor` is the one the recent factor is compared with, and the top-level `capped` belongs to the factor in use) and which of the two the factor comes from (`basis`: `recent` when the last days gave clearly less, under 90 % of the 14 day factor, else `long`), and how many hours were left out for each reason (`excluded`: `gap`, a lost solar sensor; with the setup option *The system limits export* also `full`, `blocked` and `unknown`); see [how it works](how-it-works.md#solar-forecast) |

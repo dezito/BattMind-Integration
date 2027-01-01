@@ -71,6 +71,7 @@ emoji always means the same rule.
 | 🌅 / 🌇 | Sunrise / sunset |
 | 💰 | Savings and revenue from discharging |
 | 🔌 | What the discharged energy would have cost from the grid without the battery; the part that was sold counts at the sell price (charging history, in the 📈 price column; the price per kWh is in the brackets) |
+| 💎 | What one kWh in the battery is worth to the plan now, after discharging loss and wear (battery level costs in the overview) |
 | 🧾 | What the house's use (without the ignored consumers) would have cost without solar panels and battery (charging history and the plan's totals) |
 | ≈ | An estimate: the figure after it is worked out from the data there is, not measured (charging history: from the use and the buy price of the hours; plan: hours without an expected use at the average of the others) |
 | ⌛ | Average (e.g. the battery's power over the last interval) |

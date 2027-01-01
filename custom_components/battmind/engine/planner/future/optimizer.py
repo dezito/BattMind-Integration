@@ -30,6 +30,7 @@ from ...optimizer import (
     without_solar_and_battery,
 )
 from ....const import price_decimals, price_scale
+from ...plan_value import PlanRun
 from ...storm import STORM_RULE
 from ....utils.formatting import emoji_parse
 from ....utils.helpers import average, days_between, float_or_none, reset_time_to_hour
@@ -351,6 +352,8 @@ class FutureOptimizer:
             "Whole period optimisation over %s hours: optimal %.2f, rules %.2f, self consumption %.2f",
             len(hours), optimal.total, rules.total, self_consumption.total,
         )
+        # what the plan is explained with when it is done (engine/plan_value.py explain_plan())
+        self.plan_run = PlanRun(hours, start_level, optimizer_config, optimal, rule_actions, rule_limits)
         if not optimal.converged:
             # the plan still has actions of rules that are switched off: it may be compared, but not control the battery
             _LOGGER.warning(

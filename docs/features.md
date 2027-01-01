@@ -82,6 +82,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   - measured round trip loss against the configured loss, and self-sufficiency (solar, battery, grid)
   - the battery system's [measured standby use](dashboard-analysis.md#measured-standby-use), which the plan can
     optionally count on
+  - the house's [base load](dashboard-analysis.md#base-load) at night and what it costs per day, month and year (an estimate)
   - the error of each consumption forecast type against the actual consumption, and why another type is suggested when it is more accurate; optionally the most accurate type is chosen automatically
   - the price forecast against the real prices per day ahead: the error, and how often it found the cheapest and most expensive hours
   - a hindsight score per day, planned against what happened, days with an empty battery in the most expensive

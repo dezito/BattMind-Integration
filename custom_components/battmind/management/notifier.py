@@ -53,6 +53,7 @@ RETRY_AFTER = 300.0  # seconds before a push that could not be delivered is trie
 CATEGORIES: dict[str, str] = {
     "battery_level_lost": "problems",
     "plan_not_followed": "problems",
+    "battery_not_following": "problems",
     "entities_missing": "problems",
     "consumption_frozen": "problems",
     "sensors_unavailable": "problems",
@@ -144,6 +145,7 @@ class PushNotifier:
         self._last: dict[str, tuple[bool, dict]] = {}
         self._retry_at: dict[str, float] = {}
         self._busy: set[str] = set()
+        self._let_go: set[str] = set()  # a kind that was forgotten while its push was on its way
         self._tasks: set[asyncio.Task] = set()
         self._closed = False
         self._unsub_timer: CALLBACK_TYPE | None = None
@@ -214,6 +216,7 @@ class PushNotifier:
             return
         if active is None:
             return
+        self._let_go.discard(kind)
         self._last[kind] = (active, params)
         sent = kind in self.state["active"]
         if active == sent:
@@ -227,6 +230,17 @@ class PushNotifier:
         else:
             pending["params"] = params or pending["params"]
         self._evaluate(kind)
+
+    def forget(self, kind: str) -> None:
+        """A condition nobody can judge any more: no "resolved" goes, since nobody knows that it is over, and the next one is news."""
+        if self._closed:
+            return
+        self._pending.pop(kind, None)
+        self._last.pop(kind, None)
+        if kind in self._busy:
+            self._let_go.add(kind)
+        if self.state["active"].pop(kind, None) is not None:
+            self._save()
 
     def report_ready(self, kind: str, ready: bool | None) -> None:
         """Something learned: sent once when it becomes ready after the notifier saw it not ready. None: not clear this time (the
@@ -422,7 +436,9 @@ class PushNotifier:
     def _sent(self, kind: str, phase: str, params: dict) -> None:
         """A service took the push: remember it (the state only changes here, never before the delivery)."""
         state = self.state
-        if phase == "problem":
+        if phase == "problem" and kind in self._let_go:
+            self._let_go.discard(kind)
+        elif phase == "problem":
             state["active"][kind] = self._now()
         elif phase == "resolved":
             state["active"].pop(kind, None)

@@ -111,6 +111,11 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.shadow_plan_actions: dict | None = None
         # the grid cost per hour of both plans, only for the expected bill of the month (engine/analysis/month_bill.py)
         self.plan_grid_costs: dict | None = None
+        # what the plan is explained with while it is made, and the value of a kWh in the battery (plan_value.py)
+        self.plan_run = None
+        self.stored_value: dict | None = None
+        self.stored_value_of_plan: dict | None = None  # the one published with the plan in use (kept while the value is not known)
+        self.overview_text = ""  # the overview as published, with the marker of the flexible loads (last_overview has none)
         self._month_bill_shown: tuple | None = None
         self.charge_hours: dict = {}
         self.battery_expenses: dict = {}

@@ -94,6 +94,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                     title=f"{self.title} warning",
                     notification_id=f"{name}_cheap_grid_charge_hours_real_prices_not_found",
                 )
+                self.value_not_known("no_prices")  # 💎 what a kWh is worth now: not that of a plan that is not made again
                 return None
 
         self.get_forecast_type()
@@ -104,6 +105,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         inputs_hash = self.plan_inputs_hash()
         if inputs_hash == self.last_plan_hash and not force_recalculate:
             _LOGGER.debug("Plan inputs unchanged, keeping the current plan")
+            self.value_known_again()
             return None
 
         forecast_type = self.forecast_type
@@ -405,6 +407,8 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         self.set_attr("powerwall_action", "battery_level_flow", battery_level_flow_sum)
         shadow = self.optimizer_shadow or {}
         self.set_attr("powerwall_action", "optimizer_shadow_summary", {key: value for key, value in shadow.items() if not key.startswith(("hours", "summary"))})
+        if self.stored_value is not None:  # (the what-if replay has none)
+            self.set_attr("powerwall_action", "stored_kwh_value", self.stored_value)
         reserve = self.reserve_summary()
         if reserve is not None or self.reserve_published:  # an engine that never had the extra reserve publishes nothing
             self.set_attr("powerwall_action", "usage_reserve", reserve)
@@ -504,10 +508,11 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             self.append_overview_output("Charging plan changed, next 24 hours updated")
 
         overview = self._build_overview(charging_plan, charge_hours, battery_expenses, solar_over_production)
-        overview_text = "\n".join(overview) if overview else self.t("ui.reason.no_data")
+        overview_text = self.overview_text = "\n".join(overview) if overview else self.t("ui.reason.no_data")
         self.last_overview = without_marker(overview_text)  # the history keeps the plan itself: the flexible section is added on the loop
         self.set_attr("overview", "overview", overview_text)
 
+        self.stored_value_of_plan = self.stored_value
         self.last_plan_hash = inputs_hash
         return charge_hours
 

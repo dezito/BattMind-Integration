@@ -51,6 +51,7 @@ ISSUE_ENTITIES_MISSING = "entities_missing"
 ISSUE_ENTITY_UNITS = "entity_units"
 ISSUE_BLUEPRINT_LOST = "blueprint_automation_lost"
 ISSUE_PLAN_NOT_FOLLOWED = "plan_not_followed"
+ISSUE_NOT_FOLLOWING = "battery_not_following"  # the battery does not do the charge or sale going on now (follow_watch.py)
 ISSUE_HOLIDAY_FORGOTTEN = "holiday_forgotten"  # the holiday mode is still on while the house is used again (engine/holiday.py)
 ISSUE_POWER_WITHOUT_UNIT = "power_without_unit"
 ISSUE_BATTERY_FRACTION = "battery_level_fraction"
@@ -68,6 +69,7 @@ HEALTH_ISSUES = (
     ISSUE_ENTITY_UNITS,
     ISSUE_BLUEPRINT_LOST,
     ISSUE_PLAN_NOT_FOLLOWED,
+    ISSUE_NOT_FOLLOWING,
     ISSUE_HOLIDAY_FORGOTTEN,
     ISSUE_POWER_WITHOUT_UNIT,
     ISSUE_BATTERY_FRACTION,

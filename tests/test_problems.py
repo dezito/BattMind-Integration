@@ -260,7 +260,7 @@ def test_every_check_of_the_integration_is_a_problem_or_left_out_on_purpose() ->
     used = [name for names in source.ISSUES.values() for name in names]
     assert len(used) == len(set(used)) and {*used, *source.NOT_PROBLEMS} == repairs and not set(used) & set(source.NOT_PROBLEMS)
     pushed = {kind for kind, category in CATEGORIES.items() if category == "problems"}
-    also_repairs = {"plan_not_followed", "entities_missing", "consumption_frozen"}
+    also_repairs = {"plan_not_followed", "battery_not_following", "entities_missing", "consumption_frozen"}
     assert pushed - set(source.CONDITIONS) - also_repairs == {
         "sensors_unavailable", "job_failing", "level_target_closed",  # (asked on their own, the second as plan_failed; a user's choice)
     }

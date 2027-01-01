@@ -2224,6 +2224,27 @@ views:
             grid_options:
               columns: full
               rows: auto
+          # the constant use of the house at night and what it costs: an estimate, unknown with too few nights
+          - type: custom:battmind-markdown-card
+            content: |-
+              {% set b = state_attr('sensor.battmind_analysis', 'base_load') or {} -%}
+              {%- macro money(x) -%}{{ ('%.2f' | format(x) ~ ' @@valuta@@') if x is number else '–' }}{%- endmacro -%}
+              {% if b.w is number -%}
+              **@@base_load_title@@: {{ b.w }} W** ({{ b.nights }} @@base_load_nights@@)<br>@@base_load_note@@
+
+              | | @@day@@ | @@month@@ | @@base_load_year@@ |
+              |:---|---:|---:|---:|
+              | **kWh** | {{ b.kwh_day }} | {{ b.kwh_month | round(0) | int }} | {{ b.kwh_year | round(0) | int }} |
+              | **@@base_load_cost@@** | {{ money(b.cost_day) }} | {{ money(b.cost_month) }} | {{ money(b.cost_year) }} |
+
+              {% if b.price is number %}@@base_load_price@@: {{ b.price }} @@valuta@@/kWh{% else %}<ha-alert alert-type="info">@@base_load_no_price@@ ({{ b.price_hours or 0 }} / {{ b.price_hours_needed }})</ha-alert>{% endif %}
+              {%- else -%}
+              **@@base_load_title@@**<br>@@base_load_note@@
+
+              <ha-alert alert-type="info">@@base_load_too_few@@{% if b.nights_needed is number %} ({{ b.nights or 0 }} / {{ b.nights_needed }}){% endif %}</ha-alert>
+              {%- endif %}
+            grid_options:
+              columns: full
         column_span: 2
       # the solar surplus forecast against the measured surplus
       - type: grid

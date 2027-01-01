@@ -10,6 +10,7 @@ from ...const import price_decimals
 from ...utils.flexible_overview import FLEXIBLE_OVERVIEW_MARKER
 from ...utils.formatting import emoji_parse, emoji_text_format
 from ...utils.helpers import day_of_week_text, float_or_none, reset_time_to_hour
+from ..plan_value import STORED_VALUE_ROW
 from ._helpers import _group_hour_rules, _join_timestamps_by_hour, _joined_reason
 
 _LOGGER = logging.getLogger(__name__)
@@ -136,7 +137,7 @@ class Overview:
             levels = {_naive(hour["hour"]): hour.get(level_key) for hour in shadow.get("hours", []) if isinstance(hour, dict) and hour.get("hour")}
             body: list[str] = []
             later: list[str] = []  # the days after tomorrow, behind "show all days"
-            planned_any = False  # a day with a planned charge or sale (a day with only the reason for no sale is no plan)
+            planned_any = False  # a day with a planned charge or sale (a day with only the reasons for no charge or sale is no plan)
             for day in days:
                 data = charging_plan[day]
                 joined = {}
@@ -154,7 +155,9 @@ class Overview:
                 joined.update(data["charging_sessions"])
                 # why nothing is sold that day: the planner's own reason (selling.py), shown only while the day has no sale
                 no_sale_reason = "" if data["force_discharge_timestamps"] else data.get("force_discharge_timestamps_empty") or ""
-                if not joined and not no_sale_reason:
+                # why nothing is charged from the grid that day (engine/plan_value.py), likewise
+                no_charge_reason = "" if data["charging_sessions"] else data.get("charging_sessions_empty") or ""
+                if not joined and not no_sale_reason and not no_charge_reason:
                     continue
                 planned_any = planned_any or bool(joined)
                 lines = body if day <= 1 else later
@@ -164,6 +167,8 @@ class Overview:
                 sold = _day_kwh(data, "force_discharge_timestamps", "kwh")
                 lines.append(f"#### {day_name}{weekday} {data['start_of_day'].strftime('%d/%m')}\n")
                 lines.append(f"{_day_strip(data, now)}<br>📈 {bought:.1f} kWh · 📤 {sold:.1f} kWh\n")
+                if no_charge_reason:
+                    lines.append(f"{no_charge_reason}\n")
                 if no_sale_reason:
                     lines.append(f"{no_sale_reason}\n")
                 if not joined:
@@ -485,6 +490,23 @@ class Overview:
         lines.append(f"\n*{t(f'{prefix}.ev_note')}*")
         return lines
 
+    def _stored_value_row(self) -> list[str]:
+        """💎 What a kWh in the battery is worth to the plan now (engine/plan_value.py), with what the same kWh has cost; – and why when it
+        is not known. No row without a plan that has looked for it."""
+        stored = self.stored_value
+        if not isinstance(stored, dict):
+            return []
+        t, prefix = self.t, "ui.cheap_grid_charge_hours.battery_level_expenses"
+        valuta_kwh, decimals = t("ui.common.valuta_kwh"), price_decimals(self.config)
+        value, cost = _finite(stored.get("value")), _finite(stored.get("cost"))
+        if value is None:
+            text = f"–<br>({t(f'{prefix}.stored_value_{stored.get('reason') or 'unknown'}', kwh=f'{stored.get('kwh') or 1.0:g}')})"
+        else:
+            text = f"**{value:.{decimals}f} {valuta_kwh}**"
+            if cost is not None:
+                text += f"<br>({t(f'{prefix}.stored_value_cost')} **{cost:.{decimals}f} {valuta_kwh}**)"
+        return [f"{STORED_VALUE_ROW}{t(f'{prefix}.stored_value')}** | {text} |"]
+
     def _build_overview(self, charging_plan, charge_hours, battery_expenses, solar_over_production) -> list[str]:  # noqa: C901
         t = self.t
         valuta = t("ui.common.valuta")
@@ -538,6 +560,7 @@ class Overview:
                 overview.append(
                     f"| **🧮 {t(f'{prefix}.unit_price')}** | {unit_kwh_with_loss_text}{unit_pct_with_loss_text}{unit_kwh_text}{unit_pct_text} |"
                 )
+                overview.extend(self._stored_value_row())
                 overview.append("</center>\n")
                 overview.append("***")
         except Exception as err:  # noqa: BLE001
