@@ -961,3 +961,72 @@ def test_the_actions_and_the_what_if_accept_the_amounts_the_number_entities_acce
     for key in ("min_profit_per_kwh", "cheapest_price_rise_threshold", "cheap_price_period_rise_threshold", "wear_cost_per_kwh"):
         assert WHAT_IF_SCHEMA({key: 26.0})[key] == 26.0, key  # HUF: 0.5 kroner is 26
     assert WHAT_IF_SCHEMA({"min_total_profit": 5000.0})["min_total_profit"] == 5000.0
+
+
+@pytest.mark.parametrize(
+    ("held", "before", "unload_step", "ran"),
+    [
+        ("_async_validate_entities", False, "async_close_history", []),  # the history listener is next
+        ("_async_setup_buffers", False, "async_close_history", []),  # the startup job is next
+        ("async_run_job", False, "async_close_history", ["startup"]),  # the next job is next
+        ("_async_power_values_backfill", False, "async_close_history", ["startup", "sync_holiday_mode"]),  # the triggers are next
+        ("async_run_job", True, "_async_disable_file_log", ["startup"]),  # the worker is closed: the startup job fails
+    ],
+)
+async def test_an_unload_during_the_startup_leaves_nothing_running(
+    hass: HomeAssistant, mock_entry, monkeypatch: pytest.MonkeyPatch, held: str, before: bool, unload_step: str, ran: list[str]
+) -> None:
+    """Home Assistant cancels the startup only after async_unload, which waits for other work: a startup that goes on meanwhile
+    must not start the timers and listeners the unload has just stopped, run more jobs, nor report a failed start."""
+    reached, go_on, ended = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    real_held, real_step, real_startup, real_worker = (
+        getattr(BattMindCoordinator, name) for name in (held, unload_step, "_async_startup", "_async_in_worker")
+    )
+    jobs: list[str] = []
+
+    async def wait() -> None:
+        reached.set()
+        await go_on.wait()
+
+    async def hold(self, *args, **kwargs):
+        if before:
+            await wait()
+        result = await real_held(self, *args, **kwargs)
+        if not before:
+            await wait()
+        return result
+
+    async def startup(self) -> None:
+        try:
+            await real_startup(self)
+        finally:
+            ended.set()
+
+    async def step(self) -> None:
+        go_on.set()
+        await ended.wait()  # the startup runs to its end in the middle of the unload
+        await real_step(self)
+
+    async def worker(self, snapshot, func, *args, **kwargs):
+        jobs.append(func.__name__)
+        return await real_worker(self, snapshot, func, *args, **kwargs)
+
+    monkeypatch.setattr(BattMindCoordinator, held, hold)
+    monkeypatch.setattr(BattMindCoordinator, "_async_startup", startup)
+    monkeypatch.setattr(BattMindCoordinator, unload_step, step)
+    monkeypatch.setattr(BattMindCoordinator, "_async_in_worker", worker)
+    set_source_states(hass)
+    mock_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    async with asyncio.timeout(20):
+        await reached.wait()
+        coordinator = mock_entry.runtime_data
+        with patch.object(lifecycle.persistent_notification, "async_create") as notified:
+            await async_unload_and_join(hass, mock_entry)
+
+    left = list(coordinator._unsubs)
+    for unsub in left:
+        unsub()
+    assert left == [] and not coordinator.started
+    assert jobs == ran
+    notified.assert_not_called()

@@ -234,6 +234,7 @@ class CoordinatorLifecycle:
         self.entry.async_create_background_task(self.hass, self._async_startup(), name=f"battmind_{self.prefix}_startup")
 
     async def async_unload(self) -> None:
+        self._unloading = True
         self._close_battery_hold()  # first: a hold request still running starts no timer after this
         await self._async_close_grid_choices()  # a choice that is being stored is finished, a later one is refused
         if self._started_unsub:
@@ -306,14 +307,22 @@ class CoordinatorLifecycle:
                 if imported:
                     log_lines.append(f"📟Importeret eksisterende databaser: {', '.join(sorted(imported))}")
 
+            # Home Assistant cancels this task only after async_unload, which can wait (for a test of the automation, for an import):
+            # what is started meanwhile is never stopped. So the unload is asked for before the listener, the jobs and the triggers
+            if self._unloading:
+                return
             self.set_charging_rule(f"📟{t('ui.startup.loading_history')}")
             await self._async_setup_buffers()
+            if self._unloading:
+                return
             _LOGGER.info(
                 "History buffers: %s",
                 ", ".join(f"{entity_id} {len(rows)} states" for entity_id, rows in self._buffers.items()) or "none",
             )
 
             result = await self.async_run_job("startup", databases, include_prices=True)
+            if self._unloading:
+                return
             info = result.value or {}
             if result.error:
                 # run_job caught it: the start is not a success even though nothing was raised here
@@ -337,7 +346,11 @@ class CoordinatorLifecycle:
             # the holiday periods first: the switch may be on since before a restart or a restore, and the backfill must not write
             # its hours as normal use (engine/holiday.py)
             await self.async_run_job("sync_holiday_mode")
+            if self._unloading:
+                return
             await self._async_power_values_backfill()
+            if self._unloading:
+                return
 
             self._register_triggers()
             self.started = True
@@ -351,6 +364,9 @@ class CoordinatorLifecycle:
             if self.last_job.get("worker_thread"):
                 log_lines.append(f"📟Worker: {self.last_job['worker_thread']}")
         except Exception as err:  # noqa: BLE001
+            if self._unloading:  # the worker closed under it: no failed start, the next one tells its own
+                _LOGGER.debug("The startup of %s was cut short by the unload", self.prefix, exc_info=True)
+                return
             _LOGGER.exception("Error during BattMind startup")
             log_lines.append(f"⛔Error during startup: {err}")
             self.set_charging_rule(f"⛔{t('ui.init.script_stopped')}.\n{t('ui.init.check_log')}:\n{err}")
