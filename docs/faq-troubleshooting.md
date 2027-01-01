@@ -18,6 +18,29 @@ One of these is usually the reason:
 - **It isn't one of the cheapest periods**, or it costs more than *increase for cheapest price* above the
   day's cheapest hour.
 
+### The reason in the plan
+
+On a day without a charge from the grid the plan (📅 on the overview) says why, under the line of that day. For today it is the rest
+of the day. The reason is read off the plan itself: BattMind tries a charge in the best hours of the day in the optimiser's own
+figures and sees what it would have changed. It can be:
+
+| Reason | What it means |
+|---|---|
+| The price | The best hour and its buy price, what the power has to be worth afterwards (with charging and discharging loss, wear and **min. profit per kWh**), what the plan could get for it, and what is missing |
+| A later charge | The plan charges in a cheaper hour instead: both hours and prices |
+| The need is covered | The battery, or the battery and the expected sun, covers the house until the plan ends |
+| The sun | Power from the grid would take the room the sun is expected to fill |
+| No room | The battery is full in every hour of the day |
+| Closed hours | The hours that could be used are [quiet hours](rules/charging.md#-quiet-hours) or hours you have closed |
+| Switched off | The rules that charge from the grid are switched off, or a charge would have paid with the one that is named. Or the setup says the system can't charge from the grid |
+| A sale that is stopped | The power could be charged and sold later at a profit, but the rule *Buy to sell* is switched off, or the sale does not reach the **min. total profit**. The hour and the price of the sale are shown |
+| No prices | There are no prices for the day, or the battery level is unknown. When only some hours lack a price, their number is added |
+
+When the reason can't be told for sure, the plan says so instead of guessing, for example when a later sell price would pay for the
+charge and something else keeps the sale out (an hour you have excluded, the reserve, the minimum kWh to sell). This is more common when the rules control the battery
+and not the optimiser, because the rules have no common calculation to try a charge in. The main fuse is not one of the reasons: it
+limits a charge while it runs, and the plan does not count on it.
+
 ## Why does it charge to the maximum level although it doesn't pay?
 
 If *Recommended full charge every* is above 0 and more days than that have passed since *Last full charge*
@@ -208,7 +231,7 @@ same list is on the dashboard's overview, right below the status card, only whil
 | `battery_level_lost` | the battery level sensor has given no number for 2 hours |
 | `battery_stopped` | the battery is stopped because its temperature is out of range or unavailable |
 | `sensors_unavailable` | the house consumption or the battery power sensor has given no number (unavailable or unknown) for more than 30 minutes |
-| `sensors_missing`, `consumption_frozen`, `battery_sign_wrong`, `battery_power_unsigned`, `sensor_units`, `solar_sensors`, `price_sensors`, `plan_not_followed`, `automation_off`, `export_stop_failed`, `wind_gusts_missing` | there is a [repair](#repairs) about it |
+| `sensors_missing`, `consumption_frozen`, `battery_sign_wrong`, `battery_power_unsigned`, `sensor_units`, `solar_sensors`, `price_sensors`, `plan_not_followed`, `battery_not_following`, `automation_off`, `export_stop_failed`, `wind_gusts_missing` | there is a [repair](#repairs) about it |
 | `prices_missing` | no price source gives prices, so the plan uses the price database. The last prices are used for 2 hours first, so it is normally shown after about 2½ hours, and after half an hour when there were no prices since the start |
 | `sell_prices_missing` | you have chosen a sell price sensor, but there are no sell prices, so the plan uses the price database for them. Shown after the same time as `prices_missing`. Not counted when BattMind sells nothing, or while the buy prices are missing too |
 | `fuse_no_measurement` | the [main fuse](main-fuse.md) can't be measured, so nothing is charged from the grid |
@@ -342,6 +365,15 @@ restart, until the problem is gone.
   of charge or maximum power. The hours are counted over the last 14 days, so after a fix the repair can stay for
   several days. It disappears when at least 24 hours are judged and fewer than 6 of them mismatch, or at least 80 %
   match.
+- **The battery did not do what it was asked to:** the action was *Charge from grid* or *Forced discharge*, and the battery
+  power stayed under 100 W in that direction, or went the other way, for 15 minutes. It comes about 20 minutes after the action
+  began, because the automation gets 5 minutes first. The repair shows each action it found, the average power and since when; it stays until the action works, so it can be about an earlier day. Common causes: the
+  automation does not run the step, the inverter is in another mode or follows its own schedule, the command did not get through (a slow
+  cloud), the battery holds back because it is cold, or the inverter or the battery has a limit of its own (an export, or a highest or
+  lowest state of charge before BattMind's). A battery that moves 100 W or more the right way is never reported, so a sale command that
+  does not arrive is not found while the battery covers the house, and a grid charge is not found while the sun charges the battery.
+  It is information only: the plan and the commands stay as they are. It disappears when the battery has done the same action for
+  3 minutes, or when the action has not failed again for 14 days. What is never judged is in [Does the battery follow the action?](actions.md#the-alarm-for-the-action-going-on).
 - **The weather forecast has no wind gusts:** the weather entity you chose for the [storm warning](rules/storm.md#wind-gusts-in-the-forecast)
   gives no hourly forecast with wind gusts, so BattMind can't find a storm in it, and it never uses the plain wind speed
   instead. The repair comes after an hour, or after 7 days when the entity has given gusts before. Choose another weather
@@ -375,7 +407,7 @@ price repair keeps no list: it goes only when every price entity has been judged
 
 The Strømligning and Solcast sensors have their own repairs (see [Getting started](getting-started.md)). The check runs
 at startup, every hour, a minute after a sensor was enabled or disabled, when the blueprint automation changes, and when
-the plan check is published again.
+the plan check is published again. The charge or sale going on is judged every minute.
 
 ## Report a problem
 

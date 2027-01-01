@@ -6,6 +6,7 @@ from functools import partial
 
 from ....utils.helpers import days_between
 from ....prices.intervals import hourly_price_averages
+from ...plan_value import PlanValue
 from .charge_rules import FutureChargeRules
 from .context import FutureContext
 from .discharge_rules import FutureDischargeRules
@@ -17,7 +18,7 @@ from .support import FutureSupport
 _LOGGER = logging.getLogger(__name__)
 
 
-class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, FutureSelling, FutureSolar, FutureOptimizer):
+class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, FutureSelling, FutureSolar, FutureOptimizer, PlanValue):
     """The future charging plan: all rules that add charge and discharge hours."""
 
     def future_charging(self, amount_of_days, battery_expenses, battery_expenses_keys, calc_battery_loss_cost, charge_hours, charging_plan, config, current_hour, current_sell_price_timestamp, efficiency, forecast_type, get_battery_level, get_min_profit_per_kwh, grid_prices, grid_sell_prices, kwh_to_percentage, max_kwh_charging, max_kwh_discharging, name, now, percentage_to_kwh, sorted_by_cheapest_price, t, valuta, valuta_kwh, total_cost, total_kwh):
@@ -134,6 +135,7 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
         # always calculated: it controls the battery, or it is compared with the rules
         self.optimizer_shadow = None
         self.shadow_plan_actions = None
+        self.plan_run = None
         self.plan_grid_costs = None
         self.rule_old_energy = {}
         self.rule_storm = {}
@@ -176,4 +178,5 @@ class FutureCharging(FutureSupport, FutureChargeRules, FutureDischargeRules, Fut
                         self.discharge_amount(ctx, day)
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("The storm level of the rules could not be planned")
+        self.explain_plan(ctx, days)  # why nothing is charged from the grid on a day, and what a stored kWh is worth: never the plan
         return list(totals)

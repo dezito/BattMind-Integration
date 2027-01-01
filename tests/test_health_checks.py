@@ -98,6 +98,7 @@ EXPECTED_PLACEHOLDERS = {
     "battery_level_fraction": {"prefix", "entities", "days"},
     "price_unit_scale": {"prefix", "entities"},
     "plan_not_followed": {"prefix", "days", "checked", "mismatches", "percent", "min_checked", "min_mismatches", "max_percent", "latest"},
+    "battery_not_following": {"prefix", "entity", "findings"},
     "consumption_frozen": {"prefix", "entity", "value", "since"},
     "sell_price_near_buy": {"prefix", "judged", "near"},
     "export_stop_not_working": {"prefix", "power", "limit"},
@@ -1089,8 +1090,8 @@ async def test_every_repair_passes_the_placeholders_its_texts_use(hass: HomeAssi
         await hass.async_block_till_done(wait_background_tasks=True)
 
     for key, placeholders in EXPECTED_PLACEHOLDERS.items():
-        if key in ("battery_sign_wrong", "battery_power_unsigned"):
-            continue  # they need a history: raised in test_sign_check.py
+        if key in ("battery_sign_wrong", "battery_power_unsigned", "battery_not_following"):
+            continue  # they need a history or some minutes: raised in test_sign_check.py and test_follow_watch.py
         found = issue(hass, entry, key)
         assert found is not None, key
         assert set(found.translation_placeholders) == placeholders, key

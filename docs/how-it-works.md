@@ -476,6 +476,25 @@ The overview shows what the energy in the battery has cost right now, split into
   <img src="images/battery-level-costs-and-plan.png" alt="Battery level costs and the charge/discharge plan in the overview" width="380">
 </p>
 
+### What a kWh in the battery is worth now
+
+Below the cost, the row **💎 Value now per kWh** shows what one stored kWh is worth to the plan right now. BattMind compares the plan
+with the plan the optimiser would make with 1 kWh less in the battery: the difference is what that kWh saves or earns, after the
+discharging loss and the wear, and with the real sell price of your setup for what is sold. **Min. profit per kWh** is not taken off,
+because it is not money you pay. (In a battery over 50 kWh the step is 2 % of its size.) The price in brackets is what the same kWh
+has cost, with the charging loss but without the wear, so the two can be compared.
+
+**Example** with 10 % loss and 0.10 kr/kWh wear: the last kWh in the battery covers the house at 2.00 kr/kWh. 0.95 kWh of it
+comes out, so it is worth 0.95 × 2.00 − 0.95 × 0.10 = **1.80 kr**.
+
+The value is often close to the price of the cheapest coming charge, because one kWh less now only means charging one more then. It
+can be below 0, for example when the energy takes the room of sun that would otherwise be sold at a negative price.
+
+It is information only and changes nothing in the plan. It shows **–** with the reason when it is not known: less than that 1 kWh (or
+2 %) to use, no prices, no battery level, when the rules control the battery instead of the optimiser, or when the kWh is not used
+before the plan ends (then its value would only be an estimate). It can also be unknown because the two plans can't be compared
+exactly, or because the last calculation failed: the value of an older plan is never kept.
+
 ## The rules of thumb BattMind always keeps
 
 - **Solar first.** Solar surplus charges the battery before the grid. Grid charging may not take charge

@@ -30,6 +30,7 @@ from ..utils.solcast import solcast_endings_for_days
 from ..utils.formatting import load_texts
 from ..management.backup import async_load_backup, async_restore_databases, pending_restores, restored_settings
 from ..management.storage import DB_NAMES, load_legacy_databases
+from .following import read_following
 from .grid_limit import GridChargeLimiter
 
 _LOGGER = logging.getLogger(__name__)
@@ -128,6 +129,7 @@ class CoordinatorLifecycle:
             notifier=self.notifier,
             gusts_missing=lambda: (self.attributes.get(STORM_SENSOR_KEY) or {}).get("gusts_missing"),
             battery_rows=self._battery_rows,
+            following=lambda: read_following(self),
         )
         await watcher.async_load()
         watcher.start()

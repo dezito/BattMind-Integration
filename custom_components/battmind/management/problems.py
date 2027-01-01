@@ -36,6 +36,7 @@ PROBLEMS = (
     "price_sensors",  # a price sensor is disabled, missing or has no published prices
     "solar_sensors",  # a solar forecast sensor is disabled, missing or without hours
     "fuse_no_measurement",  # the main fuse can't be measured, so nothing is charged from the grid
+    "battery_not_following",  # the battery does not do the charge or the sale going on now
     "plan_not_followed",  # the battery does not do what the plan says
     "automation_off",  # the automation that controls the battery is off
     "export_stop_failed",  # the export goes on although it should be stopped

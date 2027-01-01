@@ -159,6 +159,11 @@ class OptimizerResult:
     # the full charge plan whose forward pass used held old energy and so missed full (the result is then the plan without
     # the requirement): optimize_with_rules() learns the max. age limits from it, so the next round can reach full
     full_missed: OptimizerResult | None = field(default=None, repr=False)
+    # the limit (kWh) each action was chosen with (grid_kwh and sold_kwh are rounded), and what the plan can be followed with again from
+    # another level without calculating its tables again (engine/plan_value.py): one entry, or one per day of optimize_per_day()
+    limits: list = field(default_factory=list, repr=False)
+    reruns: list[Rerun] = field(default_factory=list, repr=False, compare=False)
+    solved: Solved | None = field(default=None, repr=False, compare=False)
 
 
 def standby_curve_share(
@@ -976,7 +981,8 @@ def _full_charge_layer(
     new_value, new_choice = [], []
     for level in levels:
         best_cost, best_option = None, options[0]
-        for action, limit in options:
+        for option in options:
+            action, limit = option
             if action == "blocked_solar_charge" or (hour.grid and _left_out(hour, level, action, limit, cfg, top_up=True)):
                 continue
             new_level, cost, delivered, _ = step_hour(hour, level, action, cfg, limit)
@@ -996,7 +1002,7 @@ def _full_charge_layer(
             if action == "force_discharge":
                 total += cfg.min_total_profit
             if best_cost is None or total < best_cost - 1e-9:
-                best_cost, best_option = total, (action, limit)
+                best_cost, best_option = total, option  # the same object: the tables of every round are kept (Solved)
         new_value.append(FULL_CHARGE_PENALTY * _penalty_scale(cfg) * 2 if best_cost is None else best_cost)
         new_choice.append(best_option)
     return new_value, new_choice
@@ -1055,7 +1061,8 @@ def _tables(
         new_value, new_choice = [], []
         for level in levels:
             best_cost, best_option = None, options[0]
-            for action, limit in options:
+            for option in options:
+                action, limit = option
                 if hour.grid and _left_out(hour, level, action, limit, cfg):
                     continue
                 new_level, cost, delivered, _ = step_hour(hour, level, action, cfg, limit)
@@ -1070,7 +1077,7 @@ def _tables(
                 if action == "force_discharge":
                     total += cfg.min_total_profit
                 if best_cost is None or total < best_cost - 1e-9:
-                    best_cost, best_option = total, (action, limit)
+                    best_cost, best_option = total, option  # the same object: the tables of every round are kept (Solved)
             new_value.append(best_cost)
             new_choice.append(best_option)
         if deadline is not None and position <= deadline:
@@ -1082,21 +1089,75 @@ def _tables(
     return _Tables(value, choice, full_value, full_choice)
 
 
-def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float) -> OptimizerResult:
+@dataclass
+class Rerun:
+    """What optimize() made a plan of, with its tables: optimize(rerun=...) follows the same tables from another level, which is the
+    plan it would make there (the tables hold every level), without the work of making them."""
+
+    hours: list[OptimizerHour]
+    cfg: OptimizerConfig
+    end_value: float
+    tables: _Tables | _TargetTables
+
+
+class TooMuchWork(Exception):
+    """Solved.hours_left is used up."""
+
+
+@dataclass
+class Solved:
+    """The tables of every round of a plan. They hold every start level, so the same plan from another level (engine/plan_value.py)
+    only makes the tables of the rounds that go another way: a rule that is off and the age of the energy depend on the level."""
+
+    hours: list[OptimizerHour]
+    cfg: OptimizerConfig
+    end_value: float
+    per_day: bool = False
+    tables: dict = field(default_factory=dict)
+    hours_left: int | None = None  # of the tables that may still be made (None: no limit)
+
+    def get(self, hours: list[OptimizerHour], cfg: OptimizerConfig, end_value: float, deadline: int | None, make):
+        """The tables of these hours as they are now; make() makes them. (Nothing of the age of the energy but the hours' old_above is in
+        the tables.)"""
+        state = tuple(tuple(frozenset(value) if name == "forbidden" else value for name, value in vars(hour).items()) for hour in hours)
+        key = (state, repr(replace(cfg, charged_before=(), unaged=0.0)), end_value, deadline)
+        if key not in self.tables:
+            if self.hours_left is not None:
+                self.hours_left -= len(hours)
+                if self.hours_left < 0:
+                    raise TooMuchWork
+            self.tables[key] = make()
+        return self.tables[key]
+
+
+def optimize(
+    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float, rerun: Rerun | None = None,
+    forced: list[tuple[str, float | None]] | None = None, solved: Solved | None = None,
+) -> OptimizerResult:
     """Cheapest action per hour for the whole horizon (backward dynamic programming).
 
     end_value_per_kwh values the energy left in the battery (battery side) at the end of the
     horizon, else the cheapest plan would always empty the battery in the last hours.
+    rerun: the tables of a plan of the same hours (Rerun). forced: what the first hours do instead of what the tables choose
+    ((action, limit) of each), to see what it would cost. Neither is used for the plan itself. solved: where the tables are kept.
     """
     if has_level_target(hours):
-        return _optimize_targets(hours, start_level, cfg, end_value_per_kwh)
+        return _optimize_targets(hours, start_level, cfg, end_value_per_kwh, rerun, forced, solved)
     to_kwh = cfg.battery_size / 100.0
     index = _grid_index(cfg)
     deadline = _full_charge_deadline(hours, start_level, cfg)
-    tables = _tables(hours, cfg, end_value_per_kwh, _later(hours, cfg), deadline)
+    if rerun is None:
+        def make() -> _Tables:
+            return _tables(hours, cfg, end_value_per_kwh, _later(hours, cfg), deadline)
+
+        tables = make() if solved is None else solved.get(hours, cfg, end_value_per_kwh, deadline, make)
+    else:
+        tables = rerun.tables
+        if tables.full_value is None:
+            deadline = None  # the plan had no full charge to reach: nor does the same plan from another level
     choice, full_value, full_choice = tables.choice, tables.full_value, tables.full_choice
 
-    result = OptimizerResult()
+    result = OptimizerResult(reruns=[Rerun(hours, cfg, end_value_per_kwh, tables)])
     # the deadline hour for the "reached full" check, also when the table can't promise full (the plan may still reach it
     # between the table's grid and full_level: then it is reached, not dropped)
     last = deadline
@@ -1108,6 +1169,8 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
         action, limit = hour_choice[index(level)]
         if deadline is not None and position <= deadline and result.full_reached is None:
             action, limit = full_choice[position][index(level)]
+        if forced is not None and position < len(forced):
+            action, limit = forced[position]
         # the age of the energy follows from this plan's own charges, so it is checked on the way: old
         # energy is never held back (the table above only knows the limits of the previous round)
         unaged = _unaged_left(unaged, level, cfg)
@@ -1123,6 +1186,7 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
             result.charged.append((hour.timestamp, level - previous))
         result.old.append(round(old, 2))
         result.actions.append(action)
+        result.limits.append(limit)
         result.grid_kwh.append(round(grid_kwh, 2))
         result.sold_kwh.append(round(delivered - min(delivered, hour.consumption), 2) if action == "force_discharge" else 0.0)
         result.levels.append(round(level, 1))
@@ -1131,11 +1195,11 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
             result.full_reached = position  # the exact level, not the 0.5 % grid of the DP
     if result.full_reached is not None:
         result.full_dropped = None
-    elif deadline is not None:
+    elif deadline is not None and rerun is None:
         # the forward pass left the table's plan (old energy is used instead of held) and doesn't reach full: the holds and
         # charges made for the full charge are not kept, the plan is the one without the requirement. It is dropped unless
         # that plan reaches full by itself (its levels are rounded to 0.1 %). The failed plan is kept for its max. age limits.
-        plain = optimize(hours, start_level, replace(cfg, full_deadline=None, full_level=None), end_value_per_kwh)
+        plain = optimize(hours, start_level, replace(cfg, full_deadline=None, full_level=None), end_value_per_kwh, solved=solved)
         plain.full_reached = next((j for j, value in enumerate(plain.levels[: last + 1]) if value >= cfg.full_level - 1e-6), None)
         plain.full_dropped = None if plain.full_reached is not None else "unreachable"
         plain.full_missed = result
@@ -1145,7 +1209,23 @@ def optimize(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfi
     return result
 
 
-def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float) -> OptimizerResult:
+@dataclass
+class _TargetTables:
+    """The tables of _optimize_targets(): the cost from the start of each hour up to the last target, and _tables() after it."""
+
+    value: list[list[float]]
+    missing: dict[int, list[float]]  # of the plans that have not been full yet
+    after: _Tables
+
+    @property
+    def full_value(self) -> dict | None:
+        return self.missing or None
+
+
+def _optimize_targets(
+    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float, rerun: Rerun | None = None,
+    forced: list[tuple[str, float | None]] | None = None, solved: Solved | None = None,
+) -> OptimizerResult:
     """optimize() for hours with a battery level target (OptimizerHour.target). Without a target optimize() never comes here.
 
     The same dynamic programming, the same steering terms and the same second layer for a full charge that is due: the target and
@@ -1181,16 +1261,25 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
     options += [("force_discharge", cfg.max_discharge * fraction) for fraction in FRACTIONS]
     later = _later(hours, cfg)
     deadline = _full_charge_deadline(hours, start_level, cfg)
+    if rerun is not None and rerun.tables.full_value is None:
+        deadline = None  # as in optimize()
     parts = [_before_target(hour) if hour.target is not None else None for hour in hours]
     aims = _target_aims(hours, cfg)
     # the first hour after the last target: from there on it is optimize()
     tail = 1 + max(position for position, hour in enumerate(hours) if hour.target is not None or hour.target_end is not None)
-    after = _tables(hours, cfg, end_value_per_kwh, later, deadline, tail)
+    made = rerun.tables if rerun is not None else None
+    if solved is not None and made is None:
+        # (filled in below, when it is new)
+        made = solved.get(hours, cfg, end_value_per_kwh, deadline, lambda: _TargetTables([], {}, None))
+    fresh = made is None or not made.value
+    after = _tables(hours, cfg, end_value_per_kwh, later, deadline, tail) if fresh else made.after
     index = _grid_index(cfg)
 
     # the cost from the start of each hour: of the plans that have been full (or need not be), and of those that have not
     tables: list[list[float]] = [[]] * tail + [after.value]
     missing_tables: dict[int, list[float]] = {} if after.full_value is None else {tail: after.full_value}
+    if not fresh:
+        tables, missing_tables = made.value, made.missing
 
     def best(position: int, level: float, missing: bool, full_from: float) -> tuple[float, tuple[str, float | None]]:
         """The cheapest action of the hour from a level. missing: the battery has not been full yet and has to be."""
@@ -1202,7 +1291,8 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
             if aim is not None and level < aim[1] and "grid_charging" not in cfg.unsupported else None
         )
         best_cost, best_option = None, options[0]
-        for action, limit in options if exact is None else (*options, ("grid_charging", exact)):
+        for option in options if exact is None else (*options, ("grid_charging", exact)):
+            action, limit = option
             if missing and action == "blocked_solar_charge":
                 continue
             if hour.grid and _left_out(hour, level, action, limit, cfg, aim, exact, missing):
@@ -1236,23 +1326,28 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
             if action == "force_discharge":
                 total += cfg.min_total_profit
             if best_cost is None or total < best_cost - 1e-9:
-                best_cost, best_option = total, (action, limit)
+                best_cost, best_option = total, option  # the same object: the tables of every round are kept (Solved)
         return full_penalty * 2 if best_cost is None else best_cost, best_option
 
     reached = min(cfg.full_level + cfg.step / 2, cfg.level_max) - 1e-6 if deadline is not None else 0.0
-    for position in reversed(range(tail)):
+    for position in reversed(range(tail)) if fresh else ():
         tables[position] = [best(position, level, False, 0.0)[0] for level in levels]
         if deadline is not None and position <= deadline:
             missing_tables[position] = [best(position, level, True, reached)[0] for level in levels]
 
-    result = OptimizerResult()
+    if made is None:
+        made = _TargetTables(tables, missing_tables, after)
+    made.value, made.missing, made.after = tables, missing_tables, after
+    result = OptimizerResult(reruns=[Rerun(hours, cfg, end_value_per_kwh, made)])
     last = deadline
     if deadline is not None and best(0, start_level, True, cfg.full_level - 1e-6)[0] >= full_penalty / 2:
         result.full_dropped, deadline = "unreachable", None
     level, unaged = start_level, cfg.unaged
     for position, hour in enumerate(hours):
         missing = deadline is not None and position <= deadline and result.full_reached is None
-        if position < tail:
+        if forced is not None and position < len(forced):
+            action, limit = forced[position]
+        elif position < tail:
             action, limit = best(position, level, missing, cfg.full_level - 1e-6 if missing else 0.0)[1]
         else:
             action, limit = (after.full_choice if missing else after.choice)[position - tail][index(level)]
@@ -1269,6 +1364,7 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
             result.charged.append((hour.timestamp, level - previous))
         result.old.append(round(old, 2))
         result.actions.append(action)
+        result.limits.append(limit)
         result.grid_kwh.append(round(grid_kwh, 2))
         result.sold_kwh.append(round(delivered - min(delivered, hour.consumption), 2) if action == "force_discharge" else 0.0)
         result.levels.append(round(level, 1))
@@ -1277,9 +1373,9 @@ def _optimize_targets(hours: list[OptimizerHour], start_level: float, cfg: Optim
             result.full_reached = position
     if result.full_reached is not None:
         result.full_dropped = None
-    elif deadline is not None:
+    elif deadline is not None and rerun is None:
         # as in optimize(): the full charge is dropped, never the target
-        plain = _optimize_targets(hours, start_level, replace(cfg, full_deadline=None, full_level=None), end_value_per_kwh)
+        plain = _optimize_targets(hours, start_level, replace(cfg, full_deadline=None, full_level=None), end_value_per_kwh, solved=solved)
         plain.full_reached = next((j for j, value in enumerate(plain.levels[: last + 1]) if value >= cfg.full_level - 1e-6), None)
         plain.full_dropped = None if plain.full_reached is not None else "unreachable"
         plain.full_missed = result
@@ -1659,7 +1755,8 @@ def explain(hours: list[OptimizerHour], result: OptimizerResult, cfg: OptimizerC
 
 
 def optimize_with_rules(
-    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float, enabled, rounds: int = MAX_ROUNDS
+    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float, enabled, rounds: int = MAX_ROUNDS,
+    *, solved: Solved | None = None,
 ) -> tuple[OptimizerResult, list[dict | None]]:
     """optimize(), but actions whose rule is switched off (enabled(switch) is False) are forbidden in that hour.
 
@@ -1670,8 +1767,9 @@ def optimize_with_rules(
     Forbidding an hour usually moves the action to the next best hour, which is forbidden in the next round,
     so a long stretch of similar hours needs many rounds (up to 25 were seen). The result is only a plan that
     follows the switches when a round found nothing more to forbid: result.converged says so. Without it
-    (rounds used up) the caller must not use the plan to control the battery.
+    (rounds used up) the caller must not use the plan to control the battery. solved: the tables of an earlier plan of the same hours.
     """
+    solved = solved or Solved(hours, cfg, end_value_per_kwh)
     for hour in hours:
         hour.forbidden = set()
         hour.old_above = None
@@ -1687,7 +1785,7 @@ def optimize_with_rules(
     converged = False
     seen_limits = {tuple(hour.old_above for hour in hours)}
     for _ in range(rounds):
-        result = optimize(hours, start_level, cfg, end_value_per_kwh)
+        result = optimize(hours, start_level, cfg, end_value_per_kwh, solved=solved)
         explanations = explain(hours, result, cfg, start_level)
         changed = False
         for index, (action, explanation) in enumerate(zip(result.actions, explanations)):
@@ -1721,7 +1819,7 @@ def optimize_with_rules(
         if not changed:
             converged = True
             break
-    result.converged = converged
+    result.converged, result.solved = converged, solved
     return result, explanations
 
 
@@ -1947,14 +2045,15 @@ def carry_floor(next_hours: list[OptimizerHour], cfg: OptimizerConfig) -> float 
 
 
 def optimize_per_day(
-    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float, enabled
+    hours: list[OptimizerHour], start_level: float, cfg: OptimizerConfig, end_value_per_kwh: float, enabled, solved: Solved | None = None,
 ) -> tuple[OptimizerResult, list[dict | None]]:
     """optimize_with_rules() for each day on its own (max 24 hours, ends at midnight - use_midnight_battery_level).
 
     A day starts at the battery level the day before ends with; the energy left at midnight is
     valued like at the end of the period.
     """
-    merged = OptimizerResult()
+    solved = solved or Solved(hours, cfg, end_value_per_kwh, per_day=True)
+    merged = OptimizerResult(solved=solved)
     explanations: list[dict | None] = []
     level = start_level
     days: dict = {}
@@ -1984,7 +2083,9 @@ def optimize_per_day(
         )
         if cfg.full_deadline is not None and not deadline_day:
             day_cfg = replace(day_cfg, full_deadline=None, full_level=None)
-        result, day_explanations = optimize_with_rules(day_hours, level, day_cfg, end_value_per_kwh, enabled)
+        result, day_explanations = optimize_with_rules(day_hours, level, day_cfg, end_value_per_kwh, enabled, solved=solved)
+        # (copies: what the day has to end with for the next one is taken off its last hour again below)
+        merged.reruns.extend(replace(rerun, hours=[replace(hour) for hour in rerun.hours]) for rerun in result.reruns)
         day_hours[-1].floor = last_floor
         day_hours[-1].target_end = None
         if full_pending:
@@ -1995,7 +2096,7 @@ def optimize_per_day(
                 merged.full_reached, full_pending = offset + reached, False
             elif deadline_day:
                 merged.full_dropped, full_pending = result.full_dropped, False
-        for name in ("actions", "levels", "costs", "grid_kwh", "sold_kwh", "charged", "old"):
+        for name in ("actions", "levels", "costs", "grid_kwh", "sold_kwh", "charged", "old", "limits"):
             getattr(merged, name).extend(getattr(result, name))
         merged.held_old += result.held_old
         merged.unaged_end = result.unaged_end

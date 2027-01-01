@@ -16,6 +16,8 @@ no service and switches nothing. Its repairs are:
 - export_stop_not_working: the export stop is on, but the user's power sensor still shows an export above the limit for GRACE (management/export_watch.py): the stop does not work. Information only, and it changes nothing
 - blueprint_automation_lost: the automation made from the BattMind blueprint was switched on, and is now off or deleted
 - plan_not_followed: the battery did not do what the published action asked (engine/analysis/plan_check.py)
+- battery_not_following: the battery does not do the grid charge or the sale the action asks for now (follow_watch.py, judged every
+  minute; what may be judged: coordinator/following.py). Information only, and it changes nothing
 - holiday_forgotten: the holiday mode is still on, but the use of the house looks as if somebody is home (engine/holiday.py)
 - storm_gusts_missing: the weather entity chosen for the storm warning gives no hourly forecast with wind gusts (utils/storm_gusts.py),
   so it can not warn. Judged by the engine (attribute gusts_missing of the storm warning sensor)
@@ -68,6 +70,7 @@ from .dependency_checks import (
     ISSUE_ENTITIES_MISSING,
     ISSUE_ENTITY_UNITS,
     ISSUE_EXPORT_STOP_NOT_WORKING,
+    ISSUE_NOT_FOLLOWING,
     ISSUE_PLAN_NOT_FOLLOWED,
     ISSUE_HOLIDAY_FORGOTTEN,
     ISSUE_POWER_WITHOUT_UNIT,
@@ -79,6 +82,7 @@ from .dependency_checks import (
     _lines,
 )
 from .export_watch import GRACE, ExportWatch, export_watts
+from .follow_watch import JUDGED_ACTIONS, FollowWatch, Reading, Verdict
 from .sign_check import DOUBTED, SIGNED, UNSIGNED, judge_sign
 from .value_checks import (
     KW_LOOKING_MAX,
@@ -124,8 +128,16 @@ UNAVAILABLE_AFTER = datetime.timedelta(minutes=30)
 PUSH_KINDS = {
     ISSUE_ENTITIES_MISSING: "entities_missing",
     ISSUE_PLAN_NOT_FOLLOWED: "plan_not_followed",
+    ISSUE_NOT_FOLLOWING: "battery_not_following",
     ISSUE_CONSUMPTION_FROZEN: "consumption_frozen",
 }
+# battery_not_following: {"entity", "inverted", "found": [{"action", "since", "last" (ISO times), "power" (W, + charging)}]}
+STORE_NOT_FOLLOWING = "battery_not_following"
+FOLLOW_EVERY = datetime.timedelta(minutes=1)
+# an action that has not failed again for this long says nothing about the battery now (the days of the plan check)
+FOLLOW_KEEP = datetime.timedelta(days=14)
+# how often the time of the last failure is moved (and saved) while the battery goes on not following
+FOLLOW_NOTE = datetime.timedelta(hours=1)
 # plan_not_followed: the plan check (engine/analysis/plan_check.py) must have judged at least this many hours ...
 PLAN_MIN_CHECKED_HOURS = 24
 # ... and at least this many of them must not match the action the battery was given ...
@@ -232,6 +244,34 @@ def _frozen_value(data: Any) -> FrozenValue | None:
     return FrozenValue(entity, value, moment)
 
 
+class NotFollowing(NamedTuple):
+    """What battery_not_following knows of an action: since when the battery has not done it and when that was last seen (aware), and its
+    average power when it was found (W, + charging)."""
+
+    action: str
+    since: datetime.datetime
+    last: datetime.datetime
+    power: int
+
+
+def _aware(value: Any) -> datetime.datetime | None:
+    moment = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    return moment if moment is not None and moment.tzinfo is not None else None
+
+
+def _not_following(data: dict) -> dict[str, NotFollowing]:
+    """The saved findings by action, without those that are not in the shape the check writes. A store with a single finding (the action
+    beside the sensor) is read too, and one without a time of its last failure counts from the first."""
+    saved = data.get("found", [data])
+    found = {}
+    for item in saved if isinstance(saved, list) else []:
+        if not isinstance(item, dict) or item.get("action") not in JUDGED_ACTIONS or not _is_number(item.get("power")):
+            continue
+        if (since := _aware(item.get("since"))) is not None:
+            found[item["action"]] = NotFollowing(item["action"], since, max(since, _aware(item.get("last")) or since), round(item["power"]))
+    return found
+
+
 class PlanSummary(NamedTuple):
     """The plan check as it is published on the action sensor (engine/analysis/plan_check.py summarize_plan_check)."""
 
@@ -299,13 +339,15 @@ class HealthWatcher:
         notifier: Any = None,
         gusts_missing: Callable[[], bool | None] | None = None,
         battery_rows: Callable[[], tuple[list, list]] | None = None,
+        following: Callable[[], Reading | None] | None = None,
     ) -> None:
         """config: the BattMind configuration (build_config); entities: the configured entities of the entry;
         covered: the sensors the Strømligning and Solcast repairs already judge (called at each check); text: the
         translation of a key from texts/<language>.json (coordinator.t), for the words in the repair texts; price_units:
         the price entities in a unit the prices are not read in, as (problems, all judged) (CombinedPriceProvider
         .price_unit_problems); None when there is no price provider yet, so nothing is judged; gusts_missing: whether the weather
-        entity of the storm warning has given no gusts for too long (None: can't be judged now); battery_rows: the history buffers of the battery power and the battery level."""
+        entity of the storm warning has given no gusts for too long (None: can't be judged now); battery_rows: the history buffers of the battery power and the battery level;
+        following: what battery_not_following judges now (None: nothing may be judged)."""
         self.hass = hass
         self.entry = entry
         self.prefix = prefix
@@ -344,6 +386,13 @@ class HealthWatcher:
         self._unsigned = SIGNED  # DOUBTED: for the main fuse only; UNSIGNED: also the repair battery_power_unsigned (persisted)
         self._unsigned_other = False
         self._sign_other = False  # the store names another sensor or setting: the repair is about something that is gone
+        # battery_not_following: the finding of each action (persisted), the timing, and whether a repair from before the start may still be there
+        self._following = following
+        self._follow_watch = FollowWatch()
+        self._follow_found: dict[str, NotFollowing] = {}
+        self._follow_cleared = False
+        self._follow_gone = False
+        self._unsupported = frozenset(config["home"].get("unsupported_actions") or ())
         # the sensors the plan can not be made without: sensors_unavailable is about these only
         self._essential: list[str] = unique_entity_ids([home["power_consumption_entity_id"], home["powerwall_watt_flow_entity_id"]])
         if level in self.configured:
@@ -394,6 +443,11 @@ class HealthWatcher:
         # every check has run once since the start (coordinator/problems.py: a repair that is not there says nothing before that)
         self.checked = False
 
+    def export_sensors(self) -> list[tuple[str, str]]:
+        """(power sensor, "positive" or "negative" for an export) of the export stop automations of the blueprint: the only signed
+        measurement of the grid BattMind knows of."""
+        return [(cfg["power"], cfg["sign"]) for cfg in self._export_cfgs]
+
     async def async_load(self) -> None:
         """Read the store (in the executor, by Store): what a restart can't learn again. A store that can't be read is
         logged and the defaults are kept (no automation seen, no unit list): the safe side, the entry still sets up. The
@@ -424,6 +478,10 @@ class HealthWatcher:
             self._unsigned_other = doubt.get("entity") != self._sign_about["entity"]
             if not self._unsigned_other:
                 self._unsigned = UNSIGNED if doubt.get("level") == UNSIGNED else DOUBTED
+        if isinstance(about := data.get(STORE_NOT_FOLLOWING), dict):
+            if {key: about.get(key) for key in self._sign_about} == self._sign_about:
+                self._follow_found = _not_following(about)
+            self._follow_gone = not self._follow_found  # of another sensor or another sign: it says nothing any more
         # a malformed entry is None: with the repair in the registry it is then saved anew from the value seen first
         self._frozen = _frozen_value(data.get(STORE_CONSUMPTION_FROZEN))
 
@@ -438,6 +496,8 @@ class HealthWatcher:
         self._unsubs.append(async_track_state_change_event(self.hass, [self.action_sensor], self._action_changed))
         if self._consumption:
             self._unsubs.append(async_track_state_change_event(self.hass, [self._consumption], self._consumption_changed))
+        if self._following is not None and self._sign_about["entity"] and self._battery_level:
+            self._unsubs.append(async_track_time_interval(self.hass, self._follow_tick, FOLLOW_EVERY))
 
     @callback
     def stop(self) -> None:
@@ -533,6 +593,7 @@ class HealthWatcher:
             ("sell_price_near_buy", self._check_sell_near_buy),
             ("export_stop_not_working", self._check_export_stop),
             ("plan_not_followed", self._check_plan),
+            ("battery_not_following", self._check_following),
             ("holiday_forgotten", self._check_holiday),
             ("consumption_frozen", self._check_consumption_frozen),
             ("storm_gusts_missing", self._check_storm_gusts),
@@ -862,9 +923,13 @@ class HealthWatcher:
         if value is None or value == _finite_number(self._frozen.value):
             return
         self._forget_frozen()
-        # not an entry task: unload cancels those, and the save that forgets the value must still be written. The save is
-        # pending until it is written, so the removal of the entry waits for it (async_remove_health_store)
-        task = self.hass.async_create_task(self._async_save(), name=f"battmind_{self.prefix}_health_frozen")
+        self._save_soon()
+
+    @callback
+    def _save_soon(self) -> None:
+        """Save from a callback. Not an entry task: unload cancels those, and the save that forgets a finding must still be written.
+        The save is pending until it is written, so the removal of the entry waits for it (async_remove_health_store)."""
+        task = self.hass.async_create_task(self._async_save(), name=f"battmind_{self.prefix}_health_save_soon")
         pending = _pending_saves(self.hass, self.entry.entry_id)
         pending.add(task)
         task.add_done_callback(pending.discard)
@@ -998,6 +1063,92 @@ class HealthWatcher:
             },
         )
 
+    async def _check_following(self) -> None:
+        """battery_not_following at the start and every hour: the findings from before a restart are raised again. Each is kept until the
+        battery does that action (_follow_tick). One that can't be judged any more is dropped, and nobody is told that it is over: the
+        action is not used any more or has not failed again for FOLLOW_KEEP, another sensor or sign was chosen, or the sign of the battery
+        power is in doubt (then it was perhaps never true; only a wrong or a missing sign has a repair of its own)."""
+        now = _utcnow()
+        kept = {} if self.battery_sign_doubted else {
+            action: found for action, found in self._follow_found.items() if action not in self._unsupported and now - found.last <= FOLLOW_KEEP
+        }
+        dropped = len(kept) < len(self._follow_found) or self._follow_gone
+        self._follow_found = kept
+        if kept:
+            self._raise_following()
+        elif dropped:
+            self._drop_following()
+        if dropped:
+            self._follow_gone = False
+            await self._async_save()
+
+    def _battery_controlled(self) -> bool:
+        """Whether something is known to carry out the actions: the blueprint's automation is on. Without one (an automation of the
+        user's own, Node-RED) BattMind can't see it, so the battery must have followed an action in the days of the plan check."""
+        if self._automations:
+            return any((state := self.hass.states.get(entity_id)) is not None and state.state == AUTOMATION_ON for entity_id in self._automations)
+        if self._automation_seen:
+            return False  # it was deleted
+        state = self.hass.states.get(self.action_sensor)
+        summary = _plan_summary(state.attributes.get("plan_check")) if state is not None else None
+        return summary is not None and summary.checked > summary.mismatches
+
+    @callback
+    def _follow_tick(self, _now: datetime.datetime) -> None:
+        """Every minute: judge the charge or the sale going on. Never raises: it is information only."""
+        if self._stopped or not self.checked or self._following is None:
+            return
+        try:
+            reading = self._following()
+            verdict = self._follow_watch.judge(_utcnow(), reading if reading is not None and self._battery_controlled() else None)
+            if verdict is not None:
+                self._follow_judged(verdict)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("BattMind health check battery_not_following failed (%s)", self.prefix)
+
+    def _follow_judged(self, verdict: Verdict) -> None:
+        """The finding of the action that was judged; the other action's stays as it is (a sale says nothing about the charging)."""
+        now = _utcnow()
+        found = self._follow_found.get(verdict.action)
+        if not verdict.following:
+            if found is None:
+                self._follow_found[verdict.action] = NotFollowing(verdict.action, verdict.since, now, round(verdict.power_w))
+                self._raise_following()
+                self._save_soon()
+            elif now - found.last >= FOLLOW_NOTE:
+                self._follow_found[verdict.action] = found._replace(last=now)
+                self._save_soon()
+        elif found is not None:
+            del self._follow_found[verdict.action]
+            if self._follow_found:
+                self._raise_following()
+            else:
+                self._follow_cleared = True
+                self._delete(ISSUE_NOT_FOLLOWING)
+            self._save_soon()
+        elif not self._follow_found and not self._follow_cleared:
+            self._drop_following()  # a finding whose store was lost: nobody knows which action it was about
+
+    def _drop_following(self) -> None:
+        """Take the repair away without the push that says it is over."""
+        self._follow_cleared = True
+        if self._notifier is not None:
+            self._notifier.forget(PUSH_KINDS[ISSUE_NOT_FOLLOWING])
+        ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(ISSUE_NOT_FOLLOWING))
+
+    def _raise_following(self) -> None:
+        """One repair with a line per action; the push is about the action found last."""
+        def words(found: NotFollowing) -> dict[str, str]:
+            return {
+                "action": self._action_text(found.action),
+                "power": f"{found.power:+d}" if found.power else "0",
+                "since": dt_util.as_local(found.since).strftime("%Y-%m-%d %H:%M"),
+            }
+
+        every = sorted(self._follow_found.values(), key=lambda found: found.since)
+        lines = [f"- **{text['action']}**: {text['power']} W ({text['since']})" for text in map(words, every)]
+        self._create(ISSUE_NOT_FOLLOWING, {**words(every[-1]), "findings": "\n".join(lines), "entity": self._sign_about["entity"]})
+
     async def _check_holiday(self) -> None:
         """holiday_forgotten: judged on holiday_check, published on the action sensor by the engine (engine/holiday.py). It only
         tells, the switch is never changed. Raised on True, deleted on False (the use is really low again, or no holiday is on);
@@ -1093,6 +1244,11 @@ class HealthWatcher:
             data[STORE_BATTERY_SIGN] = dict(self._sign_about)
         if self._unsigned != SIGNED:
             data[STORE_BATTERY_UNSIGNED] = {"entity": self._sign_about["entity"], "level": self._unsigned}
+        if self._follow_found:
+            data[STORE_NOT_FOLLOWING] = {
+                **self._sign_about,
+                "found": [{"action": found.action, "since": found.since.isoformat(), "last": found.last.isoformat(), "power": found.power} for found in self._follow_found.values()],
+            }
         if self._frozen is not None:
             data[STORE_CONSUMPTION_FROZEN] = {
                 "entity": self._frozen.entity,

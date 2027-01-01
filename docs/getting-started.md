@@ -390,6 +390,7 @@ A message is sent when something **changes**, never on a timer:
 |---|---|---|
 | Problems | Battery level lost | the battery level sensor has given no number for 2 hours (the plan then assumes a full battery) |
 | | The plan is not followed | the repair *plan not followed* is raised (see [Troubleshooting](faq-troubleshooting.md)) |
+| | The battery does not do what it is asked to | the repair *The battery did not do what it was asked to* is raised: about 20 minutes into a grid charge or a forced discharge the battery still stands still or goes the other way. Not while the battery covers the house or the sun charges it (see [Troubleshooting](faq-troubleshooting.md#repairs)) |
 | | Sensors missing | the repair *entities missing* is raised (the battery level sensor is left out: *battery level lost* says it) |
 | | House consumption frozen | the repair *consumption frozen* is raised |
 | | Sensors unavailable | the house consumption or the battery power sensor has been unavailable for more than 30 minutes (checked hourly; the prices, the solar sensors and the battery level, which has its own message, are not part of it) |

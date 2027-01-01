@@ -628,6 +628,26 @@ shown for comparison, the plan does not use it.
 
 </details>
 
+#### Base load
+
+Below the chart is what the house uses all the time, measured at night, and what it costs per day, month and year. It is an estimate:
+
+- Each of the last 14 nights gives the mean of its 3 lowest hours between 0 and 6 o'clock, and the figure is the median of the nights,
+  so a single night with guests or a dishwasher does not move it. At least 5 nights are needed.
+- It is made from the consumption the forecast learns from: without the battery's charging and without the consumers you have chosen
+  to ignore. BattMind can't tell a car, a heat pump or a flexible load apart from the house when it is not on that list, so it
+  counts when it runs all night.
+- Hours are left out when the meter had no number or [stood still](how-it-works.md#a-consumption-sensor-that-stands-still), in the
+  [holiday mode](how-it-works.md#holiday-mode), and when more than 500 W of battery charging and ignored consumers had to be taken off
+  the meter: two sensors that differ by a few percent would leave an error as large as the base load. With a battery that charges
+  from the grid most of every night the figure can therefore stay unknown. A meter that is steady on most nights is taken as a coarse
+  one and not a stuck one, so its nights count.
+- The cost is the mean buy price of the last 30 days (at least 168 hours with a price) for every kWh, as if all of it was bought from
+  the grid. Sun and battery make it lower in reality.
+
+With too little data the card says so, and no figure is shown. The plan does not use the base load. The numbers are in the attribute
+`base_load` of `sensor.battmind_analysis`.
+
 ### Solar forecast
 
 The solar surplus the plan expected for the next day (saved the evening before) against the measured

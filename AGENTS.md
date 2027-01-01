@@ -544,6 +544,14 @@ private agent memory). Update or remove a note when it stops being true.
   highest of *Max charging power*, *Max discharging power* and every measured step, never a configured curve point above
   them. The chart sits in a `battmind-template-card` that puts it into the generators and the axis formatters (no
   JavaScript template strings there: the template card resolves every `${...}`); 10 kW when it is not published.
+- The base load (`utils/base_load.py`, attribute `base_load` of the analysis
+  sensor) is display only; the plan never uses it. It is the median over the
+  last 14 nights (at least 5) of the mean of each night's 3 lowest hours
+  between 0 and 6, from the rows `learned_rows()` gives (no holiday hours, no
+  stuck meter, but the nights of a habitually steady one). Hours at 0 W or
+  below and hours with more than 500 W taken off the meter are left out. The
+  cost is the unweighted mean buy price of the last 30 days (at least 168
+  priced hours). Unknown is None with a text, never 0.
 
 ### Dashboard cards (bundled frontend)
 - The dashboard uses the integration's own cards in `custom_components/<domain>/frontend/<prefix>-cards.js`
@@ -958,6 +966,10 @@ Keep these invariants when touching any planner rule:
   - The solar prediction lists (`solar_prediction_db[day]['total'/'total_sell']`, `solar_kwh_prediction`) are indexed by
     hour of the day: hours without any value are 0.0 up to the last known hour, and `known_hours` /
     `solar_known_hours` counts the real ones. A complete day means `known_hours == 24`, never `len == 24` alone.
+- **Explaining the plan (`engine/plan_value.py`):** why a day has no grid charging (`charging_plan[day]["charging_sessions_empty"]`) and what a kWh in the battery is worth now (`stored_kwh_value` on `powerwall_action`) are read off the finished plan through the optimiser's own tables (`Rerun`, `Solved`). They never change the plan, and a failure gives no reason and an unknown value. A wrong reason is worse than none: what is not certain is the code `unknown`, never a separate estimate.
+- A limit on sales (`sale_off`, `sale_profit`) is only named when the plan made without that one limit charges that day to sell. `later` must be a charge the plan makes, `covered` needs a plan without any later grid charge, and with the rules in control `closed` needs a purchase the charge would certainly have spared, in an hour the rules may charge in for that day (`charging_window`). The main fuse is never a reason, because the plan does not count on it.
+- The value is the real-money difference to the plan the optimiser would make with 1 kWh less (2 % of a battery over 50 kWh), after discharging loss and wear; min. profits only steer. It must equal a fresh optimisation from that level, or be unknown (`MAX_NEW_TABLES` caps the work). It may be negative. A failed calculation or missing prices clear it on the sensor and in the overview.
+- The tables of every round are kept until the plan is explained: store the shared option objects in them, never a new tuple per level. The what-if replay skips all of it (`ReplayInputs.explain_plan`). A new field of `OptimizerHour` or `OptimizerConfig` is part of the key in `Solved.get()` by itself; add it to the random scenarios in `tests/test_plan_value.py`.
 
 ### Refund (buy price)
 
@@ -1380,6 +1392,30 @@ electricity supplier charges for selling. Formula:
 - `export_stop_not_working` is cleared only when the sun could have exported more than the limit: a configured solar sensor without a
   number counts as 0 W there, so a night never clears it
   (the sun is compared with the limit, not with what the house uses).
+- `battery_not_following` is the fast alarm for the action going on
+  (`management/follow_watch.py`, pure timing; `coordinator/following.py`, what
+  may be judged, read every minute from states only). Only `grid_charging` and
+  `force_discharge` are judged: the other actions follow the house and the sun.
+  It is raised after 5 minutes to settle and 15 minutes in which every sample
+  is under 100 W in the direction of the action; less power than asked for is
+  never an alarm (it may be a limit of the inverter or the battery), so a sale
+  command that is lost while the battery covers the house is not found.
+  Anything that can keep the battery from it, or a number that is missing,
+  stale or has a doubted sign, is "not judged" and begins the time again. The
+  blueprint's automation must be on; without one the plan check must have seen
+  the battery follow.
+- The finding is kept per action in the `.health` store (`since` for the text,
+  `last` for the age), in one repair with a line per action. Only the action
+  that is proven ends its finding: 3 minutes beyond what the sun or the house
+  alone explains. A sale is proven by a consumption sensor that includes the
+  battery's discharging, by an export above the sun's production (the signed
+  power sensor of the export stop automation, with one battery only), or else
+  by 80 % of the power asked for. The main fuse's phase sensors have no sign
+  and prove nothing.
+- A finding that can't be judged any more (14 days without a new failure,
+  another sensor or sign setting, a doubted sign, an unsupported action) is
+  dropped with `PushNotifier.forget()`: never push "over" without proof. It
+  only informs: it never changes the plan or a command.
 
 ## Tests and validation
 

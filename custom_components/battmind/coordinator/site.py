@@ -66,6 +66,11 @@ class BattMindSite:
         self._tracked = ()
         self.values = None  # nothing stale for a reader (Cable Juice Planner's site_batteries_allocated) after a stop
 
+    @property
+    def grid_off(self) -> bool:
+        """The grid-available sensor said off the last time it said on or off, whatever the protection and the island limit are set to."""
+        return self._grid_off
+
     @callback
     def _interval(self, _now: datetime.datetime) -> None:
         self.refresh()

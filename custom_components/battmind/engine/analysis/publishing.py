@@ -6,6 +6,7 @@ import logging
 import math
 
 from ...const import CHARGING_TYPES, price_decimals, scaled
+from ...utils.base_load import PRICE_DAYS, USE, base_load, mean_price, night_figures
 from ...utils.capacity import capacity_summary
 from ...utils.efficiency import learned_efficiency_curve, measured_efficiency_steps, parse_efficiency_curve
 from ...utils.discharge_taper import discharge_band_powers, discharge_bands
@@ -49,6 +50,13 @@ def _self_use_days(days: dict[str, dict], today: datetime.date, first: datetime.
 
 class AnalysisPublishing:
     """The analysis published as entity states."""
+
+    def _base_load(self, recent: list[dict]) -> dict:
+        """The constant use of the house and what it costs at the mean buy price of the recent days (utils/base_load.py)."""
+        # (learned_rows: without holiday hours and a meter that stood still, but with the nights of one that is often steady)
+        learned = {hour: {**values, USE: self.learned_rows(values.get(USE))} for hour, values in self.power_values_db.items()}
+        nights = night_figures(learned, self.now(), bool(self.config["home"]["power_consumption_entity_id_include_powerwall_charging"]))
+        return base_load(nights, *mean_price(recent), price_decimals(self.config))
 
     def _month_label(self, month: str) -> str:
         name = MONTH_NAMES[int(month[5:7]) - 1]
@@ -499,6 +507,8 @@ class AnalysisPublishing:
             # the battery system's own use, measured at rest at the minimum level, and what the plan counts on of it (switch
             # standby_drain_in_plan, engine/battery.py standby_in_plan())
             "standby": {**standby_power(clean_standby(self.analysis_db.get("standby"))), "plan": self.standby_in_plan()},
+            # the constant use of the house at night and what it costs: display only
+            "base_load": self._base_load(window(today - datetime.timedelta(days=PRICE_DAYS))),
             "plans": plans,
             "price_forecast": price_forecast,
             "solar_forecast": {key: solar_errors(source) for key, source in (("plan", "plan_solar"), ("database", "solar_database"), ("forecast", "solar_forecast"))},
