@@ -195,6 +195,8 @@
       "sensors_unavailable": "Le capteur de la consommation de la maison ou celui de la puissance de la batterie ne donne aucun nombre depuis plus de 30 minutes.",
       "sensors_missing": "Un capteur utilisé par BattMind est désactivé ou manquant. Voir Paramètres → Corrections.",
       "consumption_frozen": "Le capteur de consommation de la maison affiche la même valeur depuis des heures. Voir Paramètres → Corrections.",
+      "battery_sign_wrong": "La puissance de la batterie a le mauvais signe: la charge est lue comme une décharge. Voir Paramètres → Corrections.",
+      "battery_power_unsigned": "La puissance de la batterie n’a pas de signe: impossible de distinguer la charge de la décharge. Voir Paramètres → Corrections.",
       "sensor_units": "Un capteur a une unité ou une échelle que BattMind lit mal. Voir Paramètres → Corrections.",
       "prices_missing": "Aucun prix d’aucune source. Le plan les estime à partir d’anciens prix.",
       "sell_prices_missing": "Aucun prix de vente d’aucune source. La valeur d’une vente est estimée à partir d’anciens prix.",

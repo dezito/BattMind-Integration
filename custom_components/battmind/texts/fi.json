@@ -195,6 +195,8 @@
       "sensors_unavailable": "Talon kulutuksen tai akun tehon anturi ei ole antanut lukua yli 30 minuuttiin.",
       "sensors_missing": "BattMindin käyttämä anturi on poistettu käytöstä tai puuttuu. Katso Asetukset → Korjaukset.",
       "consumption_frozen": "Talon kulutuksen anturi on näyttänyt samaa arvoa tuntikausia. Katso Asetukset → Korjaukset.",
+      "battery_sign_wrong": "Akun tehon etumerkki on väärä: lataus luetaan purkamiseksi. Katso Asetukset → Korjaukset.",
+      "battery_power_unsigned": "Akun teholla ei ole etumerkkiä: latausta ja purkamista ei voi erottaa. Katso Asetukset → Korjaukset.",
       "sensor_units": "Anturilla on yksikkö tai asteikko, jonka BattMind lukee väärin. Katso Asetukset → Korjaukset.",
       "prices_missing": "Hintoja ei saada mistään lähteestä. Suunnitelma arvioi ne aiemmista hinnoista.",
       "sell_prices_missing": "Myyntihintoja ei saada mistään lähteestä. Myynnin arvo arvioidaan aiemmista hinnoista.",

@@ -76,6 +76,21 @@ any statistics is simply left out, so it doesn't stop the whole backfill.
 The battery power is the average of the hour, so an hour that both charged and discharged only counts the
 difference.
 
+### A consumption sensor that stands still
+
+When the house consumption sensor shows exactly the same number for 6 hours or more, it is usually stuck, and its hours say
+nothing about the use of the house. At the end of the hour BattMind finds them, also the first ones, and leaves them out of the
+learned consumption and solar surplus, the 48 hour correction and the judgement of how well the forecast hits. A partly covered hour
+counts as a whole one.
+
+- The consumption rows are only left out while at least 3 other days of that hour are left, and only when those are the majority. A coarse
+  sensor that really is steady most nights therefore keeps its nights, and BattMind does not go back to learning.
+- The learned solar surplus leaves them out in the same way, as long as the others are the majority.
+- A sensor of the grid and the sun shows 0 while the battery covers the house. Those hours are not left out: BattMind measures the use
+  of the house at the battery then.
+- Costs, savings, the expected bill and the charging history keep the hours as they were measured.
+- A [repair](faq-troubleshooting.md#repairs) tells you about the sensor.
+
 ### Holiday mode
 
 **Settings → Holiday mode** (switch `switch.<prefix>_holiday_mode`, off by default) tells BattMind that the house is empty,

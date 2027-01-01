@@ -26,6 +26,8 @@ PROBLEMS = (
     "sensors_unavailable",  # a sensor the plan can not be made without gives nothing
     "sensors_missing",  # a sensor is disabled or gone
     "consumption_frozen",  # the house consumption shows the same value for hours
+    "battery_sign_wrong",  # charging is read as discharging and the other way round
+    "battery_power_unsigned",  # charging and discharging can not be told apart
     "sensor_units",  # a sensor in a unit or a scale that is read wrong
     "prices_missing",  # no prices: the plan guesses from earlier ones
     "sell_prices_missing",  # no sell prices: what a sale is worth is guessed from earlier ones

@@ -208,7 +208,7 @@ same list is on the dashboard's overview, right below the status card, only whil
 | `battery_level_lost` | the battery level sensor has given no number for 2 hours |
 | `battery_stopped` | the battery is stopped because its temperature is out of range or unavailable |
 | `sensors_unavailable` | the house consumption or the battery power sensor has given no number (unavailable or unknown) for more than 30 minutes |
-| `sensors_missing`, `consumption_frozen`, `sensor_units`, `solar_sensors`, `price_sensors`, `plan_not_followed`, `automation_off`, `export_stop_failed`, `wind_gusts_missing` | there is a [repair](#repairs) about it |
+| `sensors_missing`, `consumption_frozen`, `battery_sign_wrong`, `battery_power_unsigned`, `sensor_units`, `solar_sensors`, `price_sensors`, `plan_not_followed`, `automation_off`, `export_stop_failed`, `wind_gusts_missing` | there is a [repair](#repairs) about it |
 | `prices_missing` | no price source gives prices, so the plan uses the price database. The last prices are used for 2 hours first, so it is normally shown after about 2½ hours, and after half an hour when there were no prices since the start |
 | `sell_prices_missing` | you have chosen a sell price sensor, but there are no sell prices, so the plan uses the price database for them. Shown after the same time as `prices_missing`. Not counted when BattMind sells nothing, or while the buy prices are missing too |
 | `fuse_no_measurement` | the [main fuse](main-fuse.md) can't be measured, so nothing is charged from the grid |
@@ -254,7 +254,8 @@ To be told about every new problem too, add a second trigger with `attribute: co
 ## Repairs
 
 BattMind raises a **repair** (*Settings → System → Repairs*) when something it was set up with has gone wrong. The
-repairs only read: they never change the battery, the plan or your automations. Each one says what was found and how
+repairs only read: they never change your automations or send anything to the battery. Three findings also make BattMind more
+careful with what it measured: the wrong sign of the battery power, a battery power without a sign, and the house consumption that stands still (see below). Each one says what was found and how
 to check it, and disappears by itself once the problem is gone. If you ignore a repair, it stays hidden, also after a
 restart, until the problem is gone.
 
@@ -269,7 +270,7 @@ restart, until the problem is gone.
   so kWh is read as kW. A power sensor with no unit is read as W (the next repair checks that it fits). The repair
   disappears when every such sensor reports a unit BattMind can read.
 - **The sell price is almost the buy price:** on the hours of today that have passed, BattMind judged the real sell and buy prices of the same hour (the hours with a negative or near-zero price, and the forecast and corrected prices, are left out). When at least 20 hours are judged and at least 90 % of them have a sell price of at least 95 % of the buy price, the repair is shown with the numbers. Between 50 % and 90 % the answer is not clear, so a repair that is there stays as it is; under 50 % it is cleared. Usually the wrong sensor is chosen as the sell price, or the buy price lacks its tariffs and taxes: check the price sensors under *Configure*. Net metering or fixed equal tariffs can also look like this; then ignore the repair, it changes nothing in the plan. It disappears by itself when the sell price is clearly lower than the buy price (under half of the judged hours near the buy price).
-- **The export stop does not work:** the export stop sensor is on, but the *Export power* sensor of the export stop blueprint still shows an export above the limit for 15 minutes or more. The automation may not reach the inverter, may have stopped working, or the meter may show the wrong direction: check the automation (*Settings → Automations*, blueprint *BattMind - export stop*) and the inverter's own export limit. BattMind does not change the inverter. Without an *Export power* sensor in the blueprint, this repair is never shown. It disappears by itself when the export is at or below the limit for 15 minutes while the stop is on; a stop that is off for only a few minutes (a change of price period) keeps the timing and draws no conclusion.
+- **The export stop does not work:** the export stop sensor is on, but the *Export power* sensor of the export stop blueprint still shows an export above the limit for 15 minutes or more. The automation may not reach the inverter, may have stopped working, or the meter may show the wrong direction: check the automation (*Settings → Automations*, blueprint *BattMind - export stop*) and the inverter's own export limit. BattMind does not change the inverter. Without an *Export power* sensor in the blueprint, this repair is never shown. It disappears by itself when the export is at or below the limit for 15 minutes while the stop is on and the sun gives more than the limit (not at night, or while your solar sensor gives no number; if your stop turns the solar inverter off, the repair stays until Home Assistant is restarted); a stop that is off for only a few minutes (a change of price period) keeps the timing and draws no conclusion.
 - **Power sensors without a unit:** BattMind reads a power sensor without a unit in W. The repair is raised when the
   sensor's current value is between -50 and 50 (its absolute value is 50 or less), when its values over the last 3 days (from
   the recorder history) never went above 50 either way, some of them are decimal numbers, there are at least 10 values, and
@@ -289,6 +290,19 @@ restart, until the problem is gone.
   is only in the history can take about 6 to 7 hours, because the history is read at most every 6 hours and judged at the hourly check. The 10 values are
   needed only to raise the repair; one value above 1 is enough to clear it. Possible false positive: a battery that stays
   between 0 and 1 % for 3 days. If so, ignore the repair.
+- **The battery power has the wrong sign:** the sign was right at the setup, but the battery level now rises while the battery power
+  sensor says discharging, and falls while it says charging. An update of the inverter or its integration can turn it round.
+  BattMind checks it every hour on the last 48 hours. The repair needs the newest 3 clear hours to agree, with both a rise and a
+  fall among them, so it can take until the battery has both charged and discharged. An hour is clear when the battery flows with
+  at least 300 W and its level moves at least 2 percentage points. Open **Configure**, go through the battery pages and change
+  *Invert power flow*, or correct the sensor. While the repair is there, also when you ignore it, the
+  [main fuse](main-fuse.md#limits-of-the-protection) counts the battery power as unknown. It disappears when the newest 2 clear hours
+  fit again, or after another sensor or another sign was chosen.
+- **The battery power has no sign:** the sensor shows the same sign, or 0 W, while the battery level rises and while it falls, so charging and
+  discharging can't be told apart. It needs at least 2 clear hours of each in the last 48 hours, and a battery that changed direction twice. Choose a sensor that is positive one
+  way and negative the other under **Configure**, or make one with a template sensor from separate sensors for charging and discharging;
+  *Invert power flow* does not help. The main fuse counts the battery power as unknown meanwhile, as above, and already from the first change of
+  direction (without a repair: a sign that was just turned round looks the same). It disappears when the sensor has shown both signs, or after another sensor was chosen.
 - **Prices in a subunit, per MWh or per Wh:** a price sensor's unit is a subunit of the currency (øre or cent), per MWh
   or per Wh. BattMind does not convert prices, so the prices are in another scale: 100 times too large (subunit), 1000
   times too large (per MWh) or 1000 times too small (per Wh). A price sensor of Energi Data Service, Energy Price Forecast, the spot forecast
@@ -324,7 +338,8 @@ restart, until the problem is gone.
   entity, or leave the field empty. It disappears when the forecast has a gust again, or when the field is empty; while
   the forecast can't be read it stays as it is.
 - **The house consumption sensor shows the same value:** the sensor that BattMind uses for the house consumption has
-  shown the same value for at least 6 hours. The plan then uses an old value for the house consumption. The repair names
+  shown the same value for at least 6 hours. The plan then uses an old value for the house consumption. Those hours, the first
+  ones included, are [left out of the learned consumption](how-it-works.md#a-consumption-sensor-that-stands-still). The repair names
   the sensor, the value and since when (local time). The repair appears 6 to 7 hours after the last change, because the
   check runs every hour. Check the integration or device that delivers the sensor, and restart it if needed. Only this
   sensor is checked, because the plan uses it directly; the other sensors are not. A sensor that is unavailable or unknown

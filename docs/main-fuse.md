@@ -204,6 +204,10 @@ Other actions don't use the limit, and nothing is sent again for them when it ch
 - A phase sensor that reports only when its value changes looks old while it stands still. What a battery or a car began to
   take then counts as not shown until it moves (at most 5 minutes, then it is no measurement): a battery may start lower or
   later, never higher.
+- The first limit relies on the sign of the battery power. When BattMind finds that the sign is [wrong or missing](faq-troubleshooting.md#repairs),
+  it counts the power as unknown: a start keeps room for the full discharging power, and the limit is not raised. The battery may then
+  charge more slowly, or not at all, until the sensor or the setting is corrected. Until it is found (the battery must have charged and discharged for some clear hours), the first limit can be too
+  high by what the battery discharges, until the next reading.
 - A raise needs the battery to take about what it was given. A hybrid inverter whose battery sensor also counts the
   solar charging passes that check while it takes less from the grid, so the limit can climb, and when a cloud comes the
   phase is over the fuse until the next cut. If that is your setup, keep the margin larger, or the max charging power

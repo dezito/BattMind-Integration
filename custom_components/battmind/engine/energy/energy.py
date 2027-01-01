@@ -196,8 +196,9 @@ class Energy(EnergyForecast, EnergySolar, EnergyPrice):
         self.mark_dirty("power_values")
 
     def consumption_days_known(self) -> int:
-        """Days of consumption history of the hour of the day with the fewest (the holiday hours are not history: engine/holiday.py)."""
-        return min(len(self.holiday_rows(self.power_values_db.get(hour, {}).get(CONSUMPTION_KEY) or [])) for hour in range(24))
+        """Days of consumption history of the hour of the day with the fewest (holiday hours and hours with a
+        sensor that stood still are not history: engine/holiday.py, engine/frozen_consumption.py)."""
+        return min(len(self.learned_rows(self.power_values_db.get(hour, {}).get(CONSUMPTION_KEY) or [])) for hour in range(24))
 
     def is_learning(self) -> bool:
         """Too little consumption history to bet on the forecast (LEARNING_MIN_DAYS)."""

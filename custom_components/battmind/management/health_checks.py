@@ -8,6 +8,9 @@ no service and switches nothing. Its repairs are:
 - entity_units: a power or battery level sensor reports a unit BattMind does not read
 - power_without_unit: a power sensor without a unit whose values look like kW (value_checks.py), so it is read 1000 times too small
 - battery_level_fraction: a battery level read as % whose values look like a share 0..1, so it is read 100 times too small
+- battery_sign_wrong: the battery level rises when the battery power says discharging, and the other way round (sign_check.py).
+- battery_power_unsigned: the battery power shows the same sign while the level rises and while it falls (sign_check.py).
+  While one of the two holds the main fuse limit counts the battery power as unknown (coordinator/grid_limit.py)
 - price_unit_scale: a price sensor in a subunit of its currency (øre, cent), per MWh or per Wh, so the prices are in another scale (100 or 1000 times too large, or 1000 times too small)
 - sell_price_near_buy: today's real sell prices are about the buy prices in most hours (prices/spread.py): usually the wrong sensor or missing tariffs, but net metering or fixed tariffs can do it too, so it is information only and can be ignored
 - export_stop_not_working: the export stop is on, but the user's power sensor still shows an export above the limit for GRACE (management/export_watch.py): the stop does not work. Information only, and it changes nothing
@@ -54,10 +57,12 @@ from ..const import DOMAIN
 from ..const.settings import EXPORT_STOP_KEY
 from ..engine.holiday import KIND_NORMAL as HOLIDAY_KIND_NORMAL
 from ..prices.spread import is_near_buy
-from ..utils.power import power_unit_known, unique_entity_ids
+from ..utils.power import power_unit_known, unique_entity_ids, unit_factor_to_w
 from .automation_inputs import blueprint_automation_ids, export_stop_measurements
 from .dependency_checks import (
     ISSUE_BATTERY_FRACTION,
+    ISSUE_BATTERY_SIGN,
+    ISSUE_BATTERY_UNSIGNED,
     ISSUE_BLUEPRINT_LOST,
     ISSUE_CONSUMPTION_FROZEN,
     ISSUE_ENTITIES_MISSING,
@@ -74,6 +79,7 @@ from .dependency_checks import (
     _lines,
 )
 from .export_watch import GRACE, ExportWatch, export_watts
+from .sign_check import DOUBTED, SIGNED, UNSIGNED, judge_sign
 from .value_checks import (
     KW_LOOKING_MAX,
     POWER_SCALE_DAYS,
@@ -106,6 +112,10 @@ FROZEN_AFTER = datetime.timedelta(hours=6)
 CONSUMPTION_GRACE = datetime.timedelta(minutes=30)
 # the value consumption_frozen is about, kept until the value changes: {"entity", "value" (the state as it was), "since" (ISO time)}
 STORE_CONSUMPTION_FROZEN = "consumption_frozen"
+# battery_sign_wrong was found: {"entity", "inverted"}, the sensor and the setting it is about
+STORE_BATTERY_SIGN = "battery_sign_wrong"
+# the sign of the battery power is doubted: {"entity", "level"}, the sensor and DOUBTED or UNSIGNED (sign_check.py)
+STORE_BATTERY_UNSIGNED = "battery_power_unsigned"
 # the checks also run this often, so a change that nothing announced is still found
 RECHECK_INTERVAL = datetime.timedelta(hours=1)
 # sensors_unavailable (a push notification only, no repair): a sensor has been unavailable this long (its last_changed is that old)
@@ -288,13 +298,14 @@ class HealthWatcher:
         sell_near_buy: Callable[[], tuple[int, int] | None] | None = None,
         notifier: Any = None,
         gusts_missing: Callable[[], bool | None] | None = None,
+        battery_rows: Callable[[], tuple[list, list]] | None = None,
     ) -> None:
         """config: the BattMind configuration (build_config); entities: the configured entities of the entry;
         covered: the sensors the Strømligning and Solcast repairs already judge (called at each check); text: the
         translation of a key from texts/<language>.json (coordinator.t), for the words in the repair texts; price_units:
         the price entities in a unit the prices are not read in, as (problems, all judged) (CombinedPriceProvider
         .price_unit_problems); None when there is no price provider yet, so nothing is judged; gusts_missing: whether the weather
-        entity of the storm warning has given no gusts for too long (None: can't be judged now)."""
+        entity of the storm warning has given no gusts for too long (None: can't be judged now); battery_rows: the history buffers of the battery power and the battery level."""
         self.hass = hass
         self.entry = entry
         self.prefix = prefix
@@ -323,6 +334,16 @@ class HealthWatcher:
         self._unit_entities = [(entity_id, False) for entity_id in power if entity_id in self.configured]
         level = home["powerwall_battery_level_entity_id"]
         self._battery_level: str = level or ""
+        # battery_sign_wrong: the sensor and the setting it is judged for, and whether the sign was found wrong (persisted)
+        self._battery_rows = battery_rows
+        self._sign_about = {
+            "entity": home["powerwall_watt_flow_entity_id"] or "",
+            "inverted": bool(config["home"]["invert_powerwall_watt_flow_entity_id"]),
+        }
+        self.battery_sign_wrong = False
+        self._unsigned = SIGNED  # DOUBTED: for the main fuse only; UNSIGNED: also the repair battery_power_unsigned (persisted)
+        self._unsigned_other = False
+        self._sign_other = False  # the store names another sensor or setting: the repair is about something that is gone
         # the sensors the plan can not be made without: sensors_unavailable is about these only
         self._essential: list[str] = unique_entity_ids([home["power_consumption_entity_id"], home["powerwall_watt_flow_entity_id"]])
         if level in self.configured:
@@ -360,7 +381,6 @@ class HealthWatcher:
         self._export_cfgs: list[dict] = []
         self._export_known = False
         self._export_watches: dict[tuple[str, float, str], ExportWatch] = {}
-        self._solar_entity: str | None = None
         self._export_entities: frozenset[str] = frozenset()
         self._export_unsub: CALLBACK_TYPE | None = None
         self._export_later: CALLBACK_TYPE | None = None
@@ -397,6 +417,13 @@ class HealthWatcher:
             known = data.get(STORE_VALUES_KNOWN)
             if len(self._value_flagged) == len(values) and isinstance(known, list):
                 self._value_known = {issue for issue in known if issue in VALUE_ISSUES}
+        if isinstance(sign := data.get(STORE_BATTERY_SIGN), dict):
+            self.battery_sign_wrong = sign == self._sign_about
+            self._sign_other = not self.battery_sign_wrong
+        if isinstance(doubt := data.get(STORE_BATTERY_UNSIGNED), dict):
+            self._unsigned_other = doubt.get("entity") != self._sign_about["entity"]
+            if not self._unsigned_other:
+                self._unsigned = UNSIGNED if doubt.get("level") == UNSIGNED else DOUBTED
         # a malformed entry is None: with the repair in the registry it is then saved anew from the value seen first
         self._frozen = _frozen_value(data.get(STORE_CONSUMPTION_FROZEN))
 
@@ -501,6 +528,7 @@ class HealthWatcher:
             ("entity_units", self._check_units),
             ("power_without_unit", self._check_power_scale),
             ("battery_level_fraction", self._check_battery_scale),
+            ("battery_sign_wrong", self._check_battery_sign),
             ("price_unit_scale", self._check_price_units),
             ("sell_price_near_buy", self._check_sell_near_buy),
             ("export_stop_not_working", self._check_export_stop),
@@ -618,6 +646,44 @@ class HealthWatcher:
     async def _check_battery_scale(self) -> None:
         """battery_level_fraction: the battery level, judged as a share 0..1 that is read as a percentage."""
         await self._async_check_scale(ISSUE_BATTERY_FRACTION, [entity_id for entity_id, battery in self._unit_entities if battery])
+
+    @property
+    def battery_sign_doubted(self) -> bool:
+        """Whether a discharge may read as a charge (battery_sign_wrong, or a sensor that may have no sign): the main fuse must not use the power."""
+        return self.battery_sign_wrong or self._unsigned != SIGNED
+
+    async def _check_battery_sign(self) -> None:
+        """battery_sign_wrong and battery_power_unsigned: judged by sign_check.py on the history buffers, in the executor. None keeps
+        a repair as it is. Another sensor (for the sign also another setting) than the one it was raised for is an answer too: it is
+        then judged from the start."""
+        wrong: bool | None = None
+        unsigned: int | None = None
+        entity_id = self._sign_about["entity"]
+        if not entity_id or not self._battery_level:
+            wrong, unsigned = False, SIGNED
+        elif self._battery_rows is not None and (state := self.hass.states.get(entity_id)) is not None:
+            unit = state.attributes.get("unit_of_measurement")
+            if power_unit_known(unit):
+                power, level = self._battery_rows()
+                wrong, unsigned = await self.hass.async_add_executor_job(
+                    judge_sign, power, level, _utcnow().timestamp(), unit_factor_to_w(unit), self._sign_about["inverted"]
+                )
+        wrong = False if wrong is None and self._sign_other else wrong
+        unsigned = SIGNED if unsigned is None and self._unsigned_other else unsigned
+        before = (self.battery_sign_wrong, self._unsigned, self._sign_other, self._unsigned_other)
+        if wrong is not None:
+            self.battery_sign_wrong, self._sign_other = wrong, False
+        if unsigned is not None:
+            # the hours that proved it leave the history: only SIGNED takes a finding back
+            self._unsigned, self._unsigned_other = unsigned and max(unsigned, self._unsigned), False
+        for issue, answer, found in (
+            (ISSUE_BATTERY_SIGN, wrong, self.battery_sign_wrong),
+            (ISSUE_BATTERY_UNSIGNED, unsigned, self._unsigned == UNSIGNED),
+        ):
+            if answer is not None or found:  # (found without an answer: the registry may have lost the repair in a restart)
+                self._set_issue(issue, found, {"entity": entity_id})
+        if before != (self.battery_sign_wrong, self._unsigned, self._sign_other, self._unsigned_other):
+            await self._async_save()
 
     async def _async_check_scale(self, issue: str, entities: list[str]) -> None:
         """The verdict of each sensor: True (its values look wrong), False (positively fine) or None (can't tell: it keeps its
@@ -1023,6 +1089,10 @@ class HealthWatcher:
             data[STORE_UNITS_FLAGGED] = dict(self._unit_flagged)
         data[STORE_VALUES_FLAGGED] = dict(self._value_flagged)  # always with values_known: without it no list is read as known
         data[STORE_VALUES_KNOWN] = sorted(self._value_known)
+        if self.battery_sign_wrong:
+            data[STORE_BATTERY_SIGN] = dict(self._sign_about)
+        if self._unsigned != SIGNED:
+            data[STORE_BATTERY_UNSIGNED] = {"entity": self._sign_about["entity"], "level": self._unsigned}
         if self._frozen is not None:
             data[STORE_CONSUMPTION_FROZEN] = {
                 "entity": self._frozen.entity,
@@ -1096,7 +1166,11 @@ class HealthWatcher:
         stop = self.hass.states.get(self._export_stop)
         stop_on = stop is not None and stop.state == "on"  # any other state (off, unavailable, unknown) is a gap in the judgement
         solar = self.hass.states.get(self._solar_entity) if self._solar_entity else None
-        solar_w = None if solar is None else export_watts(solar.state, solar.attributes.get("unit_of_measurement"), "positive")
+        solar_w = None  # no solar sensor is configured
+        if self._solar_entity:
+            # a sensor that gives no number (many are unavailable at night) does not show that the sun could have exported: 0 W
+            read = None if solar is None else export_watts(solar.state, solar.attributes.get("unit_of_measurement"), "positive")
+            solar_w = abs(read) if read is not None else 0.0  # (read without its sign, as everywhere else)
         now = _utcnow()
         verdicts: list[tuple[dict, bool | None]] = []
         for cfg in self._export_cfgs:

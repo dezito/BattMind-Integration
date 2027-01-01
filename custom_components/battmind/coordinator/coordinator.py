@@ -92,6 +92,7 @@ class BattMindCoordinator(
         self.restore_settings: dict[str, str] = {}
         self.solar_kwh_total: float | None = None
         self.started = False
+        self._unloading = False  # async_unload has begun: a startup that still runs starts nothing more (coordinator/lifecycle.py)
         # the changing AI tools (llm_control.py): pending previews, rate limit, lock and change log; new with each coordinator
         self.control_state = ControlState()
         # the push notifications (management/notifier.py), made in async_setup when the texts are loaded

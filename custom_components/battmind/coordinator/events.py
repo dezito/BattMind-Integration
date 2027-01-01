@@ -267,7 +267,7 @@ class CoordinatorEvents:
     @callback
     def async_request_charge(self, force: bool = False) -> None:
         """Request a planning run. Requests while one is running are coalesced."""
-        if not self.started:
+        if not self.started or self._unloading:
             return
         if self._charge_task and not self._charge_task.done():
             self._charge_rerun = True
@@ -299,7 +299,7 @@ class CoordinatorEvents:
         if key == "holiday_mode" and not initial and old != value:
             # the period starts or ends at the time of the change (engine/holiday.py), not at the next plan
             self.hass.async_create_task(self.async_sync_holiday_mode(bool(value)))
-        if initial or old == value or not self.started:
+        if initial or old == value or not self.started or self._unloading:  # (the unload has stopped the timer already)
             return
         if self._settings_debounce:
             self._settings_debounce()

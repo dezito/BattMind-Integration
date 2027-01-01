@@ -195,6 +195,8 @@
       "sensors_unavailable": "De sensor voor het verbruik van het huis of voor het vermogen van de accu geeft al meer dan 30 minuten geen getal.",
       "sensors_missing": "Een sensor die BattMind gebruikt, is uitgeschakeld of ontbreekt. Zie Instellingen → Reparaties.",
       "consumption_frozen": "De sensor voor het huisverbruik toont al uren dezelfde waarde. Zie Instellingen → Reparaties.",
+      "battery_sign_wrong": "Het accuvermogen heeft het verkeerde teken: laden wordt als ontladen gelezen. Zie Instellingen → Reparaties.",
+      "battery_power_unsigned": "Het accuvermogen heeft geen teken: laden en ontladen zijn niet te onderscheiden. Zie Instellingen → Reparaties.",
       "sensor_units": "Een sensor heeft een eenheid of schaal die BattMind verkeerd leest. Zie Instellingen → Reparaties.",
       "prices_missing": "Geen prijzen uit welke bron dan ook. Het plan schat ze op basis van eerdere prijzen.",
       "sell_prices_missing": "Geen verkoopprijzen uit welke bron dan ook. De waarde van een verkoop wordt geschat op basis van eerdere prijzen.",

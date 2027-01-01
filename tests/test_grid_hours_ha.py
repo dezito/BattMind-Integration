@@ -44,9 +44,19 @@ async def choose(hass: HomeAssistant, start=None, choice: str = CHARGE, hours: i
     return answer["choices"]
 
 
+_first_hour: list[datetime.datetime] = []  # the hour the test first asked from
+
+
+@pytest.fixture(autouse=True)
+def new_first_hour() -> None:
+    _first_hour.clear()
+
+
 def ahead(hours: int) -> datetime.datetime:
-    """The UTC start of the hour that many hours from now."""
-    return module.hour_start(dt_util.utcnow(), dt_util.get_default_time_zone()) + hours * HOUR
+    """The UTC start of the hour that many hours from now: from the same hour in all of a test, also when the clock passes one meanwhile."""
+    if not _first_hour:
+        _first_hour.append(module.hour_start(dt_util.utcnow(), dt_util.get_default_time_zone()))
+    return _first_hour[0] + hours * HOUR
 
 
 async def pick(hass: HomeAssistant, entity_id: str, option: str) -> None:

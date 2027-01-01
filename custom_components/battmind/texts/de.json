@@ -195,6 +195,8 @@
       "sensors_unavailable": "Der Sensor für den Hausverbrauch oder für die Batterieleistung liefert seit mehr als 30 Minuten keine Zahl.",
       "sensors_missing": "Ein von BattMind verwendeter Sensor ist deaktiviert oder fehlt. Siehe Einstellungen → Reparaturen.",
       "consumption_frozen": "Der Sensor für den Hausverbrauch zeigt seit Stunden denselben Wert. Siehe Einstellungen → Reparaturen.",
+      "battery_sign_wrong": "Die Akkuleistung hat das falsche Vorzeichen: Laden wird als Entladen gelesen. Siehe Einstellungen → Reparaturen.",
+      "battery_power_unsigned": "Die Akkuleistung hat kein Vorzeichen: Laden und Entladen lassen sich nicht unterscheiden. Siehe Einstellungen → Reparaturen.",
       "sensor_units": "Ein Sensor hat eine Einheit oder Skala, die BattMind falsch liest. Siehe Einstellungen → Reparaturen.",
       "prices_missing": "Keine Preise aus irgendeiner Quelle. Der Plan schätzt anhand früherer Preise.",
       "sell_prices_missing": "Keine Verkaufspreise aus irgendeiner Quelle. Der Wert eines Verkaufs wird anhand früherer Preise geschätzt.",

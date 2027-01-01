@@ -195,6 +195,8 @@
       "sensors_unavailable": "The house consumption or the battery power sensor has given no number for more than 30 minutes.",
       "sensors_missing": "A sensor BattMind uses is disabled or missing. See Settings → Repairs.",
       "consumption_frozen": "The house consumption sensor has shown the same value for hours. See Settings → Repairs.",
+      "battery_sign_wrong": "The battery power has the wrong sign: charging is read as discharging. See Settings → Repairs.",
+      "battery_power_unsigned": "The battery power has no sign: charging and discharging can't be told apart. See Settings → Repairs.",
       "sensor_units": "A sensor has a unit or a scale that BattMind reads wrong. See Settings → Repairs.",
       "prices_missing": "No prices from any source. The plan guesses from earlier prices.",
       "sell_prices_missing": "No sell prices from any source. What a sale is worth is guessed from earlier prices.",

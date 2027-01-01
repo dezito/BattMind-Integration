@@ -127,11 +127,24 @@ class CoordinatorLifecycle:
             sell_near_buy=self._sell_near_buy,
             notifier=self.notifier,
             gusts_missing=lambda: (self.attributes.get(STORM_SENSOR_KEY) or {}).get("gusts_missing"),
+            battery_rows=self._battery_rows,
         )
         await watcher.async_load()
         watcher.start()
         self.entry.async_on_unload(watcher.stop)
         self.health_watcher = watcher
+
+    def _battery_rows(self) -> tuple[list, list]:
+        """What the battery power and the battery level showed lately (copies of the history buffers), for the check of the sign."""
+        ids = self.config["home"]["entity_ids"]
+        return (
+            list(self._buffers.get(ids["powerwall_watt_flow_entity_id"], ())),
+            list(self._buffers.get(ids["powerwall_battery_level_entity_id"], ())),
+        )
+
+    def battery_sign_doubted(self) -> bool:
+        """The battery power has the other sign than the setting, or none (management/health_checks.py): the main fuse must not use it."""
+        return self.health_watcher is not None and self.health_watcher.battery_sign_doubted
 
     def _price_unit_problems(self) -> tuple[list[tuple[str, str]], bool] | None:
         """The price entities in a unit the prices are not read in (CombinedPriceProvider.price_unit_problems). None before
@@ -221,6 +234,7 @@ class CoordinatorLifecycle:
         self.entry.async_create_background_task(self.hass, self._async_startup(), name=f"battmind_{self.prefix}_startup")
 
     async def async_unload(self) -> None:
+        self._unloading = True
         self._close_battery_hold()  # first: a hold request still running starts no timer after this
         await self._async_close_grid_choices()  # a choice that is being stored is finished, a later one is refused
         if self._started_unsub:
@@ -293,14 +307,22 @@ class CoordinatorLifecycle:
                 if imported:
                     log_lines.append(f"📟Importeret eksisterende databaser: {', '.join(sorted(imported))}")
 
+            # Home Assistant cancels this task only after async_unload, which can wait (for a test of the automation, for an import):
+            # what is started meanwhile is never stopped. So the unload is asked for before the listener, the jobs and the triggers
+            if self._unloading:
+                return
             self.set_charging_rule(f"📟{t('ui.startup.loading_history')}")
             await self._async_setup_buffers()
+            if self._unloading:
+                return
             _LOGGER.info(
                 "History buffers: %s",
                 ", ".join(f"{entity_id} {len(rows)} states" for entity_id, rows in self._buffers.items()) or "none",
             )
 
             result = await self.async_run_job("startup", databases, include_prices=True)
+            if self._unloading:
+                return
             info = result.value or {}
             if result.error:
                 # run_job caught it: the start is not a success even though nothing was raised here
@@ -324,11 +346,17 @@ class CoordinatorLifecycle:
             # the holiday periods first: the switch may be on since before a restart or a restore, and the backfill must not write
             # its hours as normal use (engine/holiday.py)
             await self.async_run_job("sync_holiday_mode")
+            if self._unloading:
+                return
             await self._async_power_values_backfill()
+            if self._unloading:
+                return
 
             self._register_triggers()
             self.started = True
             await self._async_charge_if_needed(force=True)
+            if self._unloading:
+                return
             await self.async_run_job("charging_history", self._local_now().replace(minute=0, second=0))
             self.start_history_backfills()
             if not self.engine.efficiency_backfilled():
@@ -338,6 +366,9 @@ class CoordinatorLifecycle:
             if self.last_job.get("worker_thread"):
                 log_lines.append(f"📟Worker: {self.last_job['worker_thread']}")
         except Exception as err:  # noqa: BLE001
+            if self._unloading:  # the worker closed under it: no failed start, the next one tells its own
+                _LOGGER.debug("The startup of %s was cut short by the unload", self.prefix, exc_info=True)
+                return
             _LOGGER.exception("Error during BattMind startup")
             log_lines.append(f"⛔Error during startup: {err}")
             self.set_charging_rule(f"⛔{t('ui.init.script_stopped')}.\n{t('ui.init.check_log')}:\n{err}")

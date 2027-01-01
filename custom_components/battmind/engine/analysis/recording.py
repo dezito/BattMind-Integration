@@ -97,7 +97,7 @@ class AnalysisRecording:
         today = self._plan_today()
         # an hour of extra consumption (engine/extra_consumption.py) was forecast with the extra the user set: it says nothing
         # about how well the forecast of the normal use hits
-        normal_hour = not self.extra_consumption_hour(start) and not self.holiday_hour(start)
+        normal_hour = not self.extra_consumption_hour(start) and not self.holiday_hour(start) and not self.frozen_hour(start)
         predictions = today.get("hour_cost_prediction", {}) if start.date() == self.now().date() and normal_hour else {}
         row["pred"] = {
             kind: round(predictions[kind][start.hour]["kwh"], 3)
