@@ -1,4 +1,4 @@
-"""Planning of a flexible load (utils/flexible.py): pure functions, no Home Assistant fixtures."""
+"""Planning of a flexible load (utils/flexible/): pure functions, no Home Assistant fixtures."""
 from __future__ import annotations
 
 import datetime
@@ -17,11 +17,12 @@ from custom_components.battmind.utils.flexible import (
     RunState,
     _cheapest,
     _Segment,
-    _solve,
     current_window,
     plan_flexible,
     settings_errors,
 )
+from custom_components.battmind.utils.flexible import solver as flexible_solver
+from custom_components.battmind.utils.flexible.solver import _solve
 
 DAY = datetime.date(2026, 12, 17)
 CPH = ZoneInfo("Europe/Copenhagen")
@@ -945,7 +946,7 @@ def random_prices(count: int, seed: int = 11) -> list[float]:
 def solver_states(monkeypatch) -> list[int]:
     """The states every optimizer run of a plan visited."""
     seen: list[int] = []
-    real = flexible._solve
+    real = flexible_solver._solve
 
     def counting(*args, **kwargs):
         stats: dict = {}
@@ -953,7 +954,7 @@ def solver_states(monkeypatch) -> list[int]:
         seen.append(stats["states"])
         return result
 
-    monkeypatch.setattr(flexible, "_solve", counting)
+    monkeypatch.setattr(flexible_solver, "_solve", counting)
     return seen
 
 
@@ -1000,7 +1001,7 @@ def test_maximum_settings_stay_within_the_work_budget(solver_states, minutes, ho
     began = time.perf_counter()
     plan = plan_flexible(now, slots, cfg, IDLE)
     took = time.perf_counter() - began
-    assert solver_states and max(solver_states) <= flexible.STATE_BUDGET  # counted, not timed
+    assert solver_states and max(solver_states) <= flexible_solver.STATE_BUDGET  # counted, not timed
     assert plan.status in ("planned", "insufficient_window")
     assert_valid(plan, slots, cfg, now)
     if plan.resolution_minutes is not None:
@@ -1032,7 +1033,7 @@ def test_plans_made_as_the_window_goes_on_keep_their_groups_and_runs(seed):
 def test_a_coarse_plan_is_never_insufficient_when_the_window_can_hold_the_need(monkeypatch):
     # a tiny budget makes small instances coarse; whenever the need fits slot by slot (the optimizer on every slot finds no
     # shortfall), the plan on groups of priced slots must find a plan too: a block of slots stays valid on the groups holding it
-    monkeypatch.setattr(flexible, "STATE_BUDGET", 400)
+    monkeypatch.setattr(flexible_solver, "STATE_BUDGET", 400)
     rng = random.Random(5)
     coarse = 0
     for _case in range(150):
@@ -1044,7 +1045,7 @@ def test_a_coarse_plan_is_never_insufficient_when_the_window_can_hold_the_need(m
         plan = plan_flexible(now, slots, cfg, IDLE)
         segments = flexible._timeline(now, at(16), flexible._clean_slots(slots, None), None)
         limit = 1 if cfg.contiguous else (cfg.max_starts or None)
-        _chosen, shortfall = flexible._solve(segments, int(cfg.hours * 3600), cfg.min_run_minutes * 60, limit, False, 0)
+        _chosen, shortfall = flexible_solver._solve(segments, int(cfg.hours * 3600), cfg.min_run_minutes * 60, limit, False, 0)
         coarse += plan.resolution_minutes is not None
         if shortfall == 0:
             assert plan.status == "planned", (slots, cfg, now, plan)
@@ -1059,8 +1060,8 @@ def test_a_fine_grid_with_heavy_settings_is_planned_coarser(solver_states):
     assert plan.resolution_minutes is not None and plan.resolution_minutes > 5
     # without the budget it would have visited far more states than it may
     segments = flexible._timeline(at(0), at(0, day=DAY + datetime.timedelta(days=1)), flexible._clean_slots(slots, None), None)
-    assert flexible._state_estimate(segments, 16 * 3600, 3600, 10, False, None) > flexible.STATE_BUDGET
-    assert max(solver_states) <= flexible.STATE_BUDGET
+    assert flexible._state_estimate(segments, 16 * 3600, 3600, 10, False, None) > flexible_solver.STATE_BUDGET
+    assert max(solver_states) <= flexible_solver.STATE_BUDGET
 
 
 def test_a_light_plan_with_seconds_in_now_keeps_every_slot():
@@ -1079,7 +1080,7 @@ def test_a_running_block_keeps_its_lock_on_a_coarse_plan(solver_states):
     now = at(8, 3)
     state = RunState(3 * 3600, at(7, 45), 3)
     plan = plan_flexible(now, slots, cfg, state)
-    assert plan.resolution_minutes is not None and max(solver_states) <= flexible.STATE_BUDGET
+    assert plan.resolution_minutes is not None and max(solver_states) <= flexible_solver.STATE_BUDGET
     # the lock ends at 08:45, which is no edge of the groups (counted from midnight): a group never crosses the end of the lock,
     # so the block runs exactly to it, not to the end of the group around it
     assert (8 * 60 + 45) % plan.resolution_minutes != 0
@@ -1093,7 +1094,7 @@ def test_holes_between_every_slot_still_give_a_plan_within_the_budget(solver_sta
     slots = grid(5, prices)
     cfg = settings(10, start=(0, 0), end=(0, 0), min_run_minutes=30, max_starts=10)
     plan = plan_flexible(at(0), slots, cfg, IDLE)
-    assert max(solver_states, default=0) <= flexible.STATE_BUDGET
+    assert max(solver_states, default=0) <= flexible_solver.STATE_BUDGET
     # the last resort merges the holes with their priced neighbours as time without a price: a coarse plan that waits, never
     # one that guesses (with a 30 minute block no known 5-minute slot could be run on its own anyway)
     assert plan.status in ("no_prices", "prices_pending", "insufficient_window") and plan.resolution_minutes is not None

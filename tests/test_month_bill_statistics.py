@@ -22,7 +22,7 @@ from custom_components.battmind.utils.month_bill import NO_SELL_PRICE, OTHER_BAT
 
 from .conftest import BATTERY_FLOW, CONSUMPTION, PRICE, PRODUCTION
 from .test_analysis import _buffers, _run_day
-from .test_engine import DAY, TZ, plan, snapshot, started_engine
+from .engine_helpers import DAY, TZ, plan, snapshot, started_engine
 from .test_prices import DISTRIBUTION, FLAT_TARIFFS, SPOT, TODAY, _stromligning
 
 KEY = MONTH_BILL_SENSOR_KEY

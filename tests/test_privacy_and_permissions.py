@@ -1,4 +1,4 @@
-"""What the debug export must not hold (management/debug_export.py), and who may write exports: administrators only,
+"""What the debug export must not hold (management/debug_export/), and who may write exports: administrators only,
 through the services and through the buttons."""
 from __future__ import annotations
 

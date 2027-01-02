@@ -26,7 +26,7 @@ from custom_components.battmind.utils import grid_limit
 from custom_components.battmind.utils.site import SiteBattery, site_values
 
 from .conftest import BATTERY_FLOW, async_advance, async_unload_and_join
-from .test_grid_limit import SENSOR, _load, _phases, _site
+from .grid_limit_helpers import SENSOR, _load, _phases, _site
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "battmind"
 LANGUAGES = ("da", "de", "en", "pl", "uk", "nl", "sv", "nb", "fr", "fi", "es", "it")
@@ -197,7 +197,7 @@ async def test_a_missing_or_silent_phase_sensor_makes_the_numbers_unavailable(ha
     _phases(hass, "site", (10.0, 12.0, 8.0))
     await hass.async_block_till_done()
     assert value(hass, "site_status") == "active"
-    monkeypatch.setattr(grid_limit, "STALE_SECONDS", -1)
+    monkeypatch.setattr(grid_limit.models, "STALE_SECONDS", -1)
     await async_advance(hass, REFRESH_INTERVAL.total_seconds() + 1)
     assert value(hass, "site_available_l1") == "unavailable" and value(hass, "site_status") == "no_measurement"
     # the batteries' side does not need the meter: the count and the power stay

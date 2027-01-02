@@ -16,7 +16,7 @@ from custom_components.battmind.engine import BattMindEngine, JobResult
 from custom_components.battmind.management.action_store import ActionStore
 
 from .conftest import PREFIX, async_join_workers, async_unload_and_join, set_source_states
-from .test_engine import OPTIONS, TEXTS, plan, snapshot
+from .engine_helpers import OPTIONS, TEXTS, plan, snapshot
 from .test_failure_paths import FORCED, NOW, _broken, _calculate, _failing_engine
 
 ACTION_SENSOR = f"sensor.{PREFIX}_powerwall_action"
@@ -145,7 +145,7 @@ async def test_a_forced_mode_is_ended_after_a_restart_whose_calculations_fail(ha
 async def test_a_forced_mode_is_ended_when_the_start_fails(hass, hass_storage, mock_entry) -> None:
     hass_storage[f"battmind.{mock_entry.entry_id}.action"] = _stored(mock_entry, "force_discharge")
     with patch(
-        "custom_components.battmind.coordinator.data.CoordinatorData._async_power_values_backfill",
+        "custom_components.battmind.coordinator.statistics.CoordinatorStatistics._async_power_values_backfill",
         side_effect=RuntimeError("recorder"),
     ):
         await _setup(hass, mock_entry)

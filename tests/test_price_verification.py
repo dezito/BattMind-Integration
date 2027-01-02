@@ -26,7 +26,7 @@ from custom_components.battmind.prices.verification import day_check, forecast_d
 
 from .conftest import providers_input
 from .test_config_flow import _to_price_provider
-from .test_engine import DAY, snapshot, started_engine
+from .engine_helpers import DAY, snapshot, started_engine
 
 COPENHAGEN = zoneinfo.ZoneInfo("Europe/Copenhagen")
 TODAY = datetime.date(2026, 10, 30)

@@ -10,7 +10,7 @@ import pytest
 
 from tests.test_export_stop import NEGATIVE, _publish, _stop
 from tests.test_export_stop import at as stop_at
-from tests.test_engine import started_engine
+from tests.engine_helpers import started_engine
 from tests.test_prices import NOW, TODAY, TOMORROW
 
 from .test_eds_tariff_fallback import EMPTY, attribute, at, complete, provider, rows, sensor, update

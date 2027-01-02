@@ -17,8 +17,8 @@ from custom_components.battmind.engine.optimizer import (
     optimize_with_rules,
 )
 
-from .test_engine import DAY, OPTIONS, TEXTS, _power_values_db
-from .test_planner_rules import realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, _power_values_db
+from .planner_helpers import realistic_snapshot
 
 CFG = OptimizerConfig(battery_size=10.0, level_min=5.0, level_max=100.0, max_charge=5.0, max_discharge=5.0, efficiency=0.95, wear=0.1)
 HOLD_ONLY = frozenset({"grid_charging"})  # only hold or use the battery

@@ -116,7 +116,7 @@ Read the relevant documentation before changing behavior. In particular:
   now (`data.current_charger`, else `default_charger`). The own-meter flag of a charger no enabled car is on comes from
   `data.settings.charger_in_house_meter` (CJP `shared_values()`), never from the options of a car that merely lists it in
   `data.chargers`. BattMind supports both CJP 1.x (the option on the car) and 2.x (the charger entry).
-- Main fuse protection (`utils/grid_limit.py` rules, `coordinator/grid_limit.py`, sensor `grid_charge_limit`). BattMind never
+- Main fuse protection (`utils/grid_limit/` rules, `coordinator/grid_limit.py`, sensor `grid_charge_limit`). BattMind never
   controls the inverter: the blueprint follows the limit only while the action is `grid_charging` (`grid_charge_power`, sent
   again when the limit changes and on a start or reload even with repeat 0; 0 or unknown → solar only).
   - Phase readings: A, mA, a power (W on the phase voltage) or an apparent power (VA on the phase voltage). Missing, stale,
@@ -163,8 +163,8 @@ Read the relevant documentation before changing behavior. In particular:
     (below_minimum, or limited at 0 with a least charging power of 0) for longer than PLAN_CHECK_MIN_SHARE allows.
     no_measurement and error still count as not followed. The held time is counted on the event loop (held_seconds) and
     reaches the engine through Snapshot.fuse_held.
-- Flexible load entries (`data.flexible_load: True`, `CONF_FLEXIBLE_LOAD` in `const/flexible.py`; `utils/flexible.py` plans,
-  `coordinator/flexible.py` runs it; docs in `docs/flexible-load.md`):
+- Flexible load entries (`data.flexible_load: True`, `CONF_FLEXIBLE_LOAD` in `const/flexible.py`; `utils/flexible/` plans,
+  `coordinator/flexible/` runs it; docs in `docs/flexible-load.md`):
   - Cable Juice Planner counts every BattMind entry that is neither the main fuse nor a flexible load as a battery
     (`is_battmind_battery_entry()` in CJP). Keep the key and its value, and change both repositories together.
   - Pick BattMind's home batteries with `is_battery_entry()` (prices, `GridPool`, prefixes, services, backups, CJP readers),
@@ -283,13 +283,22 @@ Read the relevant documentation before changing behavior. In particular:
   `custom_components/battmind/translations/`, update every supported language
   (`da`, `de`, `en`, `pl`, `uk`, `nl`, `sv`, `nb`, `fr`, `fi`, `es`, and `it`) consistently. Check that keys and
   placeholders match across languages; do not update only Danish or English.
-- Read the dashboard template only through `template_text()` (`management/dashboard_build.py`). There is one price
+- Read the dashboard template only through `template_text()` (`management/dashboard_build/template.py`). There is one price
   chart for every price integration, `dashboard/price_chart.yaml`, included by a `# @include` line: never a copy per
   integration. At render time its template entity `sensor.price_chart_provider` becomes the buy sensor of the first
   configured provider in priority order, and `@@price_provider@@` that provider's `display_name`
   (`prices/dashboard.py`). A new price integration needs a provider class with a `display_name` and no chart file;
   `dashboard_entities()` maps only its row in the overview status card (Octopus Energy has none). Keep
   `expand_includes()` in sync with Cable Juice Planner.
+- File layout (user decision): split a Python file of more than about 500 lines when it has a natural boundary; leave it
+  whole when it holds one subject. A split `x.py` becomes the package `x/` whose `__init__.py` re-exports the names used
+  elsewhere, so the import path stays; in a package of mixins (`coordinator/`, `flow/`) it gets a module beside it. Use the
+  same file names as Cable Juice Planner and Degree Dealer for the same responsibility. `config_flow.py` stays a real file
+  (hassfest requires it). Patch a name in a test in the module that looks it up, never on the package: a patch on a
+  re-export does nothing. `grid_limit.allocate` and `optimizer.explain` are functions with the name of their module: patch in
+  those modules through `importlib.import_module()`.
+- When a change takes a Python file (tests included) past about 500 lines, suggest a split to the user: name the new files and
+  what goes in each. Do not split it before the user agrees. If it holds one subject and should stay whole, say that instead.
 - Do not edit generated/cache files such as `__pycache__`, `.pytest_cache`, or
   `.ruff_cache`.
 
@@ -389,7 +398,7 @@ private agent memory). Update or remove a note when it stops being true.
   `next_version.py` and the release-notes prompt in sync with the CJP copies.
   Do not bump `manifest.json` `version` by hand: the release workflow sets it
   in the zip from the tag.
-- The hindsight score (`day_score()` in `engine/analysis/helpers.py`, stored per closed day, published by
+- The hindsight score (`day_score()` in `engine/analysis/score.py`, stored per closed day, published by
   `publishing.py`, explained in `docs/dashboard-analysis.md`) compares the day's plan with a level neutral baseline:
   possible = cost without battery - `optimal_neutral` (the best plan that ends at the start level), saved = possible -
   (actual - optimal). `optimal` is the best plan that nets the same battery energy as the day did (start + stored -
@@ -727,7 +736,7 @@ Keep these invariants when touching any planner rule:
   and keep their value (an unavailable entity is restored as `unavailable`, so
   the value would be lost); they only get the attribute `unsupported_action`.
   The generated dashboard hides them (`unsupported_entities()` in
-  `management/dashboard_build.py`, plus `_ACTION_SETTINGS` for settings only
+  `management/dashboard_build/`, plus `_ACTION_SETTINGS` for settings only
   those rules use); `_prune` then drops dangling dividers and a heading left
   with only its *Read more*.
   A new rule that needs an action must be added to `ACTION_SWITCHES`.
@@ -771,7 +780,7 @@ Keep these invariants when touching any planner rule:
     the battery has delivered since the plan starts (`ctx.old_energy["delivered"]`, the oldest kWh leave first, house
     use only in hours without solar surplus). It carries from day to day. Unknown-age energy is not tracked by the rule's
     count. In the age model it is never old and counts as fresh, so it is used up last: the old kWh of the history leave
-    first (`_unaged_left()` in `optimizer.py`). Do not "fix" this to a true FIFO where unknown-age energy leaves first:
+    first (`_unaged_left()` in `engine/optimizer/rules.py`). Do not "fix" this to a true FIFO where unknown-age energy leaves first:
     that would put the old energy behind it and force the whole battery out before the rule reaches it.
   - A sale hour is a discharge hour: after all rules `future_charging()` calls `allow_discharge()` for every hour in
     `force_discharge_timestamps`, which drops a hold (Profit only / Prioritise / Maximise profit) in that hour and lists
@@ -833,7 +842,7 @@ Keep these invariants when touching any planner rule:
   can be negative. Use `sell_value()` (`engine/pricing.py`) everywhere; keep
   price data and DBs raw and convert at use, never clamp at 0.
 - The test harness has no sell entity (sell = buy price); use the
-  `solar_engine()` helper in `tests/test_engine.py` for realistic scenarios.
+  `solar_engine()` helper in `tests/engine_helpers.py` for realistic scenarios.
 - The sun sentence of the overview (`_solar_day_lines` in `engine/planner/overview.py`, today and tomorrow, below the solar
   surplus table) is text only and reads the plan's own figures: `solar_kwh_prediction` (only when all 24 hours are really known: `solar_known_hours` == 24, not just `len` == 24) and
   `battery_level_flow`. The level at the start of an hour is the end level of the hour before (`_solar_day_start_level`),
@@ -1043,7 +1052,7 @@ electricity supplier charges for selling. Formula:
   unknown, text), a distribution sensor whose `prices` attribute has no valid rows,
   or a time before its first row on the latest known day is an unknown tariff: NaN
   (`_state()` and `_distribution()` in `prices/stromligning.py`, `snapshot()` in
-  `prices/base.py`), which drops the sell price instead of making it too high
+  `prices/combined.py`), which drops the sell price instead of making it too high
   (user decision). Cable Juice Planner does the same. While a selected tariff is
   unknown at a read, the prices are read again at the next cron runs, at most 3
   times an hour (`_read_prices_again_when_a_tariff_is_unknown()` in
@@ -1168,7 +1177,7 @@ electricity supplier charges for selling. Formula:
   sensor that is not from a source's integration preselects nothing (step `solar_forecast_source_unknown` names it): a guess
   would relabel it. `solar_source` names where the rows were read from. Each
   choice has its own solar page (step ids `solar`, `solar_solcast`, `solar_solcast_ready`, `solar_forecast_solar`, `solar_helios`,
-  `SOLAR_PAGES` in `flow/pages.py`) that holds only its own texts. The Solcast page says that all needed sensors are ready only
+  `SOLAR_PAGES` in `flow/pages_solar.py`) that holds only its own texts. The Solcast page says that all needed sensors are ready only
   on `solar_solcast_ready`, when `solcast_flow_problems()` finds none; no Solcast sensor at all is a problem. A
   submitted sensor whose list of problems differs from the one shown brings the page back once (it informs, it never
   blocks). BattMind judges all seven days while the Advanced page is still to come. The two
@@ -1259,7 +1268,7 @@ electricity supplier charges for selling. Formula:
 
 ### AI tools (Home Assistant LLM API)
 
-`llm_tools.py` (read-only), `llm_control.py` (changes) and `coordinator/control_state.py`; what the user is told is in `docs/ai-tools.md`.
+`llm_tools/` (read-only), `llm_control/` (changes) and `coordinator/control_state.py`; what the user is told is in `docs/ai-tools.md`.
 
 - Two APIs: `battmind` is read-only and must never get a write path; `battmind_control` may make a few listed changes.
 - Register both first in entry setup and keep them over unload, reload and failed setup. Remove them only with the last
@@ -1284,7 +1293,7 @@ electricity supplier charges for selling. Formula:
   the overview. Where it is written and how to replay a file handed in by the
   user: `docs/development/debug-export.md`.
 - The `Redactor` anonymises entity ids, names, locations, and secrets. Keep
-  `management/debug_export.py` in sync with the CJP copy. Zone names and the places trackers and people show become
+  `management/debug_export/` in sync with the CJP copy. Zone names and the places trackers and people show become
   `zone_N`; `home` and `not_home` stay. The values of `time_zone` and `tz` are never replaced, because the replay reads
   the time zone. BattMind differs on purpose in one place: `_places()` reads current states only (BattMind reads no
   location, so no snapshot holds one).
@@ -1308,7 +1317,7 @@ electricity supplier charges for selling. Formula:
 
 ### Health checks (repairs)
 
-- `management/health_checks.py` raises the repairs `entities_missing`,
+- `management/health_checks/` (`HealthWatcher` in `watcher.py`) raises the repairs `entities_missing`,
   `entity_units`, `blueprint_automation_lost`, `plan_not_followed` and the
   value scale repairs below (`power_without_unit`, `battery_level_fraction`,
   `price_unit_scale`). They
@@ -1438,7 +1447,7 @@ for timers. When calling the test venv's Python directly, put
 `../ha-dev/windows` (shims) on `PYTHONPATH`. Test the PyScript import with
 `../ha-dev/dev.ps1 import-legacy` before adding the integration.
 
-The four switches whose default was changed to on (`DEFAULT_ON_SWITCHES` in `tests/test_engine.py`; other switches that were
+The four switches whose default was changed to on (`DEFAULT_ON_SWITCHES` in `tests/engine_helpers.py`; other switches that were
 always on are not pinned) are pinned off by `snapshot()` under
 the settings of a test, so a test that does not set them keeps the plan and the measurements it locks. A test of one of them
 sets it; a test of the default behaviour asks for `features_off=False`, and the plain `SWITCH_SETTINGS[...]["default"]` asserts

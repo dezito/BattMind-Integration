@@ -19,7 +19,7 @@ from ..utils.helpers import days_between, float_or_none, reset_time_to_hour
 from ..utils.storm_gusts import (
     GUST_DEFAULT_LIMIT, GUST_LIMITS, GustForecast, clean_state, evaluate, shown_speed, shown_unit, store_state, worth_saving,
 )
-from .analysis.helpers import FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, forecast_errors
+from .analysis.forecast_errors import FORECAST_AUTO_DAYS, FORECAST_AUTO_MIN_DAYS, forecast_errors
 from .storm import (
     NO_STORM,
     SOURCE_GUSTS,
@@ -265,7 +265,7 @@ class StormWarning:
             ("highest_gust", shown_speed(gusts.highest, unit) if known else None),
             ("highest_gust_text", f"{self.gust_text(gusts.highest)} ({text(gusts.highest_at)})" if known else "–"),
             ("forecast_read", datetime.datetime.fromtimestamp(fetched, self._snap.tz).isoformat(timespec="minutes") if fetched else None),
-            # True: the forecast has had no gusts for so long that the repair says so (management/health_checks.py), None: not judged
+            # True: the forecast has had no gusts for so long that the repair says so (management/health_checks/), None: not judged
             ("gusts_missing", gusts.missing),
             ("windows", [
                 {

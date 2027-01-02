@@ -16,10 +16,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.template import Template
 
 from custom_components.battmind.const import LIVE_SETTINGS, MONTH_BILL_SENSOR_KEY, NUMBER_SETTINGS, build_config
-from custom_components.battmind.engine.analysis.helpers import SCORE_VERSION
+from custom_components.battmind.engine.analysis.score import SCORE_VERSION
 from custom_components.battmind.engine.optimizer import OptimizerConfig, OptimizerHour, breakdown, grid_costs
 from custom_components.battmind.engine.planner.future.optimizer import FutureOptimizer
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 from custom_components.battmind.management.dashboard_build import render_dashboard
 from custom_components.battmind.utils.month_bill import (
     NO_SELL_PRICE, TOO_FEW_DAYS, USUAL_DAYS, USUAL_MIN_DAYS, clean_bill, day_bill, month_bill, usual_day,
@@ -27,7 +27,7 @@ from custom_components.battmind.utils.month_bill import (
 
 from .conftest import PREFIX
 from .test_analysis import _run_day
-from .test_engine import DAY, OPTIONS, plan, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, plan, snapshot, started_engine
 
 KEY = MONTH_BILL_SENSOR_KEY
 HOUR = datetime.timedelta(hours=1)

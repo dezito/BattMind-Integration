@@ -8,7 +8,7 @@ other integrations.
 
 A third repair names the Energy Price Forecast sensors that have only a forecast and no published prices (a market
 where it publishes none): the hours of today that have passed then have no price. The repair for price sensors in the
-wrong unit (ct/kWh, per MWh) is one of the health checks (health_checks.py, `price_unit_scale`).
+wrong unit (ct/kWh, per MWh) is one of the health checks (health_checks/, `price_unit_scale`).
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _utcnow() -> datetime.datetime:
     return dt_util.utcnow()
 
 
-# the repairs of management/health_checks.py (the names are here so that removing an entry deletes them too)
+# the repairs of management/health_checks/ (the names are here so that removing an entry deletes them too)
 ISSUE_ENTITIES_MISSING = "entities_missing"
 ISSUE_ENTITY_UNITS = "entity_units"
 ISSUE_BLUEPRINT_LOST = "blueprint_automation_lost"
@@ -62,7 +62,7 @@ ISSUE_CONSUMPTION_FROZEN = "consumption_frozen"
 ISSUE_BATTERY_SIGN = "battery_sign_wrong"  # the battery power has the other sign than the setting (sign_check.py)
 ISSUE_BATTERY_UNSIGNED = "battery_power_unsigned"  # the battery power shows the same sign for charging and discharging
 ISSUE_STORM_GUSTS = "storm_gusts_missing"  # the weather entity of the storm warning gives no hourly forecast with wind gusts
-# the saved copy of the sidebar dashboard still names old cards (dashboard_build.py)
+# the saved copy of the sidebar dashboard still names old cards (dashboard_build/)
 ISSUE_OLD_CARDS = "dashboard_old_cards"
 HEALTH_ISSUES = (
     ISSUE_ENTITIES_MISSING,

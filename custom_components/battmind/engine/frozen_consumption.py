@@ -1,7 +1,7 @@
 """Hours in which the house consumption sensor stood still are not learned.
 
 A sensor that shows exactly the same number for FROZEN_SECONDS is usually stuck (the repair consumption_frozen says so,
-management/health_checks.py; the same time). Its hours say nothing about the use of the house, also the first ones, which were
+management/health_checks/; the same time). Its hours say nothing about the use of the house, also the first ones, which were
 written to the consumption history before it was clear. At every hour end the buffer of the sensor is looked at, and every hour
 the same number covers, also in part, is kept in analysis_db["frozen_consumption"] (naive local hour starts).
 

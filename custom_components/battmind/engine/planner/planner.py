@@ -27,7 +27,7 @@ from ...utils.helpers import (
 from .charging import ChargingHours
 from .charging_flow import ChargingFlow
 from .overview import Overview
-from .what_if import WhatIf
+from ..whatif.engine_part import WhatIf
 from .future import FutureCharging
 
 _LOGGER = logging.getLogger(__name__)
@@ -483,7 +483,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             for ts in sorted(timestamps["force_discharge_timestamps"])
         ])
 
-        # the level the plan's battery level starts from, as measured now (for the AI tools, llm_tools.py): percent None when the
+        # the level the plan's battery level starts from, as measured now (for the AI tools, llm_tools/): percent None when the
         # sensor shows no number; the plan then starts from the fail-safe level, which is no measurement. While a reading is held
         # (the battery cannot have reached it) it is no measurement either: the plan starts from the believed level instead
         measured = self.get_battery_level_or_none(stale_ok=False)
@@ -494,7 +494,7 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             "percent": None if measured is None else round(measured, 1),
             "read_at": measured_at.isoformat(timespec="seconds"),
         })
-        # the time of this plan's own calculation: the moment the plan above was made (llm_tools.py reads it as plan_calculated)
+        # the time of this plan's own calculation: the moment the plan above was made (llm_tools/ reads it as plan_calculated)
         self.set_attr("powerwall_action", "plan_calculated", measured_at.isoformat(timespec="seconds"))
 
         prediction_dicts = {key: {} for key in ("avg", "ema", "trend", "sum_avg", "sum_ema", "sum_trend", "all_days")}

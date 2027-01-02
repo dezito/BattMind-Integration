@@ -18,7 +18,7 @@ from custom_components.battmind.binary_sensor import BattMindPriceHours
 from custom_components.battmind.sensor import BattMindLiveSensor
 
 from .conftest import PREFIX
-from .test_dashboard import rendered
+from .dashboard_helpers import rendered
 
 CHEAP = f"binary_sensor.{PREFIX}_cheap_now"
 DEAR = f"binary_sensor.{PREFIX}_expensive_now"

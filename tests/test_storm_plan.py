@@ -13,8 +13,8 @@ from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine
 from custom_components.battmind.engine.storm import STORM_RULE
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _power_values_db
-from .test_planner_rules import realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _power_values_db
+from .planner_helpers import realistic_snapshot
 
 ENTITY = "binary_sensor.meteoalarm"
 NOW = datetime.datetime.combine(DAY, datetime.time(10, 30))

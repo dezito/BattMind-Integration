@@ -1,6 +1,6 @@
 """The planned cost and energy of a flexible load with a power, in real time, from its planned runs (outside the planner).
 
-The planner (utils/flexible.py) counts a priced repeated autumn hour once, as one hour of its price key, while a run that goes
+The planner (utils/flexible/) counts a priced repeated autumn hour once, as one hour of its price key, while a run that goes
 through it lasts two real hours. So these figures are not read from the planner's cost_index or planned_seconds: every real minute
 of the remaining runs is priced with the price of its wall-clock minute (a repeated hour has one price for both passes), and the
 time is the real time. The plan itself does not change. Pure: no Home Assistant imports.

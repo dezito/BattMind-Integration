@@ -12,13 +12,13 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
-from custom_components.battmind import HOLD_BATTERY_SCHEMA
 from custom_components.battmind.const import BATTERY_HOLD_MAX_MINUTES, DOMAIN, build_config
 from custom_components.battmind.engine import BattMindEngine
 from custom_components.battmind.engine.battery_hold import hold_effect
+from custom_components.battmind.services import HOLD_BATTERY_SCHEMA
 
 from .test_automation_test import _at, _run, _snap
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, started_engine
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, started_engine
 from .test_max_age import plan_with_history
 
 SUPPORTED = frozenset()

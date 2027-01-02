@@ -19,7 +19,7 @@ from custom_components.battmind.utils.capacity import (
 from custom_components.battmind.utils.efficiency import add_efficiency_measurement, measure_efficiency
 
 from .test_efficiency import _battery
-from .test_engine import DAY, TZ, charge_hours, plan, snapshot, started_engine
+from .engine_helpers import DAY, TZ, charge_hours, plan, snapshot, started_engine
 
 START = 1_000_000.0
 

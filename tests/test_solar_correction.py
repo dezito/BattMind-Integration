@@ -17,7 +17,7 @@ import pytest
 
 from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 from custom_components.battmind.utils import solar_forecast
 from custom_components.battmind.utils.solar_correction import (
     SOLAR_CORRECTION_DAYS,
@@ -36,7 +36,7 @@ from custom_components.battmind.utils.solar_correction import (
 )
 
 from .test_analysis import _buffers
-from .test_engine import DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, snapshot, started_engine
 
 SWITCH = "solar_forecast_correction"
 

@@ -1,4 +1,4 @@
-"""The options of a flexible load entry (const/flexible.py) as the planner's settings (utils/flexible.py), and their check.
+"""The options of a flexible load entry (const/flexible.py) as the planner's settings (utils/flexible/), and their check.
 
 Pure: no Home Assistant imports. The config flow stores what flexible_options() returns and refuses what flexible_errors()
 names; the runtime only plans with flexible_settings(), which is None for options that cannot be planned (never a guess).

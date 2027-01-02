@@ -1,4 +1,4 @@
-"""The changing AI tools (custom_components/battmind/llm_control.py): the second API, previews, codes, limits, permission, the
+"""The changing AI tools (custom_components/battmind/llm_control/): the second API, previews, codes, limits, permission, the
 write and its read back, rollback, cancellation, reload, rate limit. Real entries, real users, real jobs."""
 from __future__ import annotations
 

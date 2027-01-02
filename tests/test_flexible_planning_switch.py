@@ -10,13 +10,13 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.battmind.coordinator import flexible as flexible_module
+from custom_components.battmind.coordinator.flexible import planning as flexible_planning
 
 from custom_components.battmind.utils.flexible_overview import FlexibleSummary, render_section
 from custom_components.battmind.utils.formatting import load_texts
 
 from .test_flexible_dashboard import FlexibleView, POWER, RUN, _content, _rows
-from .test_flexible_runtime import (  # noqa: F401 (copenhagen: the autouse time zone)
+from .flexible_helpers import (  # noqa: F401 (copenhagen: the autouse time zone)
     _at, _battery, _load, _move, _provider, _quarters, _record_on, _run_now, _start, _stored, _store_data, _utc, _utc_iso, copenhagen,
 )
 
@@ -202,7 +202,7 @@ async def test_a_plan_calculated_across_a_switch_change_is_never_shown(hass: Hom
     _battery(hass, _provider(_quarters(DAY, CHEAP)))
     entry = await _start(hass, freezer, _at(DAY, 0, 30), hours=3)
     load = _load(entry)
-    real_plan = flexible_module.plan_flexible
+    real_plan = flexible_planning.plan_flexible
     held: dict[str, object] = {"block": False}
     entered, release = threading.Event(), threading.Event()
 
@@ -215,7 +215,7 @@ async def test_a_plan_calculated_across_a_switch_change_is_never_shown(hass: Hom
             release.wait(10)
         return result
 
-    monkeypatch.setattr(flexible_module, "plan_flexible", plan)
+    monkeypatch.setattr(flexible_planning, "plan_flexible", plan)
     shown = _record_shown(load)
     held["block"] = True
     load.request()

@@ -12,8 +12,8 @@ import pytest
 
 from custom_components.battmind.utils.helpers import reset_time_to_hour
 
-from .test_engine import TZ
-from .test_planner_rules import OFF
+from .engine_helpers import TZ
+from .planner_helpers import OFF
 from .test_reference_scenarios import _run
 
 RULE_ONLY = {**OFF, "cheapest_hour_fill_planner": True}
@@ -80,7 +80,7 @@ def test_cheapest_periods_rule_never_books_a_quarter_that_has_ended() -> None:
 
 
 def _at(hour: int, minute: int = 0, days: int = 0) -> datetime.datetime:
-    from .test_engine import DAY
+    from .engine_helpers import DAY
 
     return datetime.datetime.combine(DAY + datetime.timedelta(days=days), datetime.time(hour, minute))
 
@@ -281,7 +281,7 @@ def test_a_charge_session_clears_what_else_its_hour_planned() -> None:
 def test_the_plan_is_made_again_when_a_price_period_starts(quarters: bool) -> None:
     """A session runs in its own price period: when a period starts, the plan is made again (so the rest of the hour can book
     what an ended period left), also when nothing else changed. Hourly prices give no extra plan."""
-    from .test_planner_rules import realistic_snapshot
+    from .planner_helpers import realistic_snapshot
 
     engine, _, now = _run(2, 20, {}, quarters=quarters)
 
@@ -404,8 +404,8 @@ def test_the_last_minutes_of_the_period_going_on_do_not_stop_a_rule_from_chargin
     from custom_components.battmind.const import build_config
     from custom_components.battmind.engine import BattMindEngine
 
-    from .test_engine import DAY, OPTIONS, TEXTS, _power_values_db
-    from .test_planner_rules import realistic_snapshot
+    from .engine_helpers import DAY, OPTIONS, TEXTS, _power_values_db
+    from .planner_helpers import realistic_snapshot
 
     def booked(minute: int) -> dict:
         now = datetime.datetime.combine(DAY, datetime.time(0, minute))

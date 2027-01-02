@@ -24,7 +24,7 @@ from custom_components.battmind.const import build_config
 from custom_components.battmind.flow.schema import SELECTORS, normalize_input, validate_step
 
 from .conftest import PREFIX, async_unload_and_join, form_defaults, set_source_states
-from .test_engine import OPTIONS
+from .engine_helpers import OPTIONS
 
 ENTITY = "binary_sensor.meteoalarm"
 SENSOR = f"sensor.{PREFIX}_{STORM_SENSOR_KEY}"

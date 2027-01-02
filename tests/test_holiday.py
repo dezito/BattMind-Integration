@@ -13,7 +13,7 @@ from custom_components.battmind.engine.holiday import (
 )
 from custom_components.battmind.engine.planner.planner import consumption_correction_factor
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _measured_consumption, plan, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _measured_consumption, plan, snapshot, started_engine
 
 
 def _day(hour: int, minute: int = 0, days: int = 0) -> datetime.datetime:

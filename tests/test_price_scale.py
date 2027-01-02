@@ -116,7 +116,7 @@ def test_prices_are_rounded_to_the_decimals_of_the_currency() -> None:
 @pytest.mark.parametrize(("scale", "expected"), [(None, 0.15), (0.134, 0.127)])
 def test_prices_from_the_history_get_the_adder_and_decimals_of_the_currency(scale, expected) -> None:
     """The price history gives 0.123456 for the hour; a day ahead it gets 1/30 (kroner) or 0.134/30 (EUR) and the decimals of the currency."""
-    from .test_engine import DAY, snapshot, started_engine
+    from .engine_helpers import DAY, snapshot, started_engine
 
     now = datetime.datetime.combine(DAY, datetime.time(10, 5))
     engine = started_engine(now, 50.0, options={"price_scale": scale} if scale else None)

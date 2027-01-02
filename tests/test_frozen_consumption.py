@@ -13,7 +13,7 @@ from custom_components.battmind.management.backup import _async_with_holiday_per
 from custom_components.battmind.management.health_checks import FROZEN_AFTER
 from custom_components.battmind.utils.codec import decode, encode
 
-from .test_engine import DAY, TZ, snapshot, started_engine
+from .engine_helpers import DAY, TZ, snapshot, started_engine
 
 H = 3600.0
 KEY = "power_consumption_without_all_exclusion"

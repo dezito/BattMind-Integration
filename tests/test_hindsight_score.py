@@ -5,10 +5,10 @@ import datetime
 
 import pytest
 
-from custom_components.battmind.engine.analysis.helpers import SCORE_MIN_POSSIBLE, SCORE_VERSION, day_score, hindsight_costs, score_figures
+from custom_components.battmind.engine.analysis.score import SCORE_MIN_POSSIBLE, SCORE_VERSION, day_score, hindsight_costs, score_figures
 
 from .test_analysis import _buffers
-from .test_engine import DAY, TZ, snapshot, started_engine
+from .engine_helpers import DAY, TZ, snapshot, started_engine
 
 ONE = lambda _: 1.0  # noqa: E731  (a battery without losses)
 CHEAP_HOURS = (0, 1, 2)

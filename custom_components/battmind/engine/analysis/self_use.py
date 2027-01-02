@@ -17,7 +17,8 @@ from __future__ import annotations
 import math
 from typing import Callable
 
-from .helpers import SCORE_MAX_DRIFT, SCORE_STANDBY_KW, _is_num, grid_cost, standby_flows
+from .score import SCORE_MAX_DRIFT, SCORE_STANDBY_KW, standby_flows
+from .helpers import _is_num, grid_cost
 
 # share of the usable battery the replay's battery may still have room for in an hour whose sun may have been cut: with more
 # room it is not known how much sun plain self-use would have stored, and the day is not counted

@@ -18,7 +18,7 @@ The "home again" judgment only tells: it never switches the holiday mode off. Ev
 hour's measured use and its normal forecast with the period (its "watch": record_holiday_hour()), because the history buffers
 hold only about two days. watch_hour() judges from those stored hours alone and keeps its last positive answer, so a restart
 or hours that can't be judged change nothing. It is published as the attribute holiday_check of the action sensor and raised
-as a repair by management/health_checks.py. The watch goes with the period: a closed period has none.
+as a repair by management/health_checks/. The watch goes with the period: a closed period has none.
 """
 from __future__ import annotations
 

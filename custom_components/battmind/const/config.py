@@ -153,7 +153,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "battery_discharging_efficiency_curve": {},
         "powerwall_wear_cost_per_kwh": 0.1,
     },
-    # this battery behind the main fuse (utils/grid_limit.py, coordinator/grid_limit.py). The fuse, the margin, the voltage
+    # this battery behind the main fuse (utils/grid_limit/, coordinator/grid_limit.py). The fuse, the margin, the voltage
     # and the phase sensors are the site entry's (const/site.py), shared by every battery; without a site that protects the
     # fuse the sensor grid_charge_limit shows the charge power
     "grid": {

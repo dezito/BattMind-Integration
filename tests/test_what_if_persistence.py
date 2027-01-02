@@ -19,8 +19,8 @@ from .conftest import async_join_workers
 async def _run_what_if(hass, entry, **inputs):
     """Call the public service while suppressing its presentation-only notification."""
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         return await hass.services.async_call(
             DOMAIN,
@@ -149,7 +149,7 @@ async def test_cancelling_service_caller_does_not_cancel_result_persistence(
 
     with (
         patch.object(Store, "async_save", new=delayed_save),
-        patch("custom_components.battmind._what_if_notification", side_effect=finished_notification),
+        patch("custom_components.battmind.services._what_if_notification", side_effect=finished_notification),
     ):
         caller = asyncio.create_task(_run_what_if(hass, loaded_entry, battery_size=20))
         await asyncio.wait_for(save_started.wait(), timeout=5)
@@ -231,8 +231,8 @@ async def test_same_entry_persistence_writes_are_serialized(
 
     with (
         patch.object(Store, "async_save", new=ordered_save),
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         first = asyncio.create_task(_run_what_if(hass, loaded_entry, battery_size=20))
         await asyncio.wait_for(first_save_started.wait(), timeout=5)

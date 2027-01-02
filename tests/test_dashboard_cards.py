@@ -29,7 +29,7 @@ from custom_components.battmind.management.dashboard_build import (
 from custom_components.battmind.utils.formatting import load_texts
 
 from .conftest import MOCK_OPTIONS, PREFIX, async_unload_and_join, set_source_states
-from .test_engine import OPTIONS
+from .engine_helpers import OPTIONS
 
 ROOT = Path(__file__).parents[1]
 CARD_FILE = ROOT / "custom_components" / "battmind" / "frontend" / "battmind-cards.js"

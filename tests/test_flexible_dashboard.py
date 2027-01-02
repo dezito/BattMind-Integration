@@ -20,7 +20,6 @@ from homeassistant.helpers.template import Template
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN, FLEXIBLE_DEFAULTS, LANGUAGES, build_config
-from custom_components.battmind.management import dashboard_build
 from custom_components.battmind.management.dashboard_build import (
     FLEXIBLE_REASONS,
     FLEXIBLE_STATUSES,
@@ -31,10 +30,11 @@ from custom_components.battmind.management.dashboard_build import (
     flexible_views,
     render_dashboard,
 )
+from custom_components.battmind.management.dashboard_build import setup as dashboard_setup
 from custom_components.battmind.utils import flexible as planner
 from custom_components.battmind.utils.formatting import load_texts
 
-from .test_engine import OPTIONS
+from .engine_helpers import OPTIONS
 
 RUN_NOW = "binary_sensor.pool_run_now"
 RUN = {"run_now": RUN_NOW, "next_start": "sensor.pool_next_start", "remaining": "sensor.pool_remaining"}
@@ -43,8 +43,8 @@ LABEL_KEYS = ("planning", "status", "reason", "run_now", "next_start", "remainin
 ENTITY_NAMES = {"planning": ("switch", "flexible_planning"), "run_now": ("binary_sensor", "flexible_run_now"), "next_start": ("sensor", "flexible_next_start"), "remaining": ("sensor", "flexible_remaining"), "planned_cost": ("sensor", "flexible_planned_cost"), "planned_energy": ("sensor", "flexible_planned_energy")}
 ROOT = Path(__file__).parents[1] / "custom_components" / "battmind"
 JS = ROOT / "frontend" / "battmind-cards.js"
-PLANNER = ROOT / "utils" / "flexible.py"
-COORDINATOR = ROOT / "coordinator" / "flexible.py"
+PLANNER = ROOT / "utils" / "flexible"
+COORDINATOR = ROOT / "coordinator" / "flexible"
 
 
 def _content(language: str = "en", flexible=(), prefix: str = "battmind") -> str:
@@ -164,7 +164,7 @@ def _planner_reason_codes() -> set[str]:
     """Every reason code the planner and the coordinator can give, read from their source: the reason argument of result()
     and of _show(), the codes of settings_errors() and _battery(), and every value assigned to a reason."""
     codes: set[str] = set()
-    for path in (PLANNER, COORDINATOR):
+    for path in (*PLANNER.glob("*.py"), *COORDINATOR.glob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call):
                 name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
@@ -322,7 +322,7 @@ def _shown_battery(hass: HomeAssistant, prefix: str, state: ConfigEntryState = C
 
 @pytest.fixture
 def lovelace(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(dashboard_build, "BattMindDashboard", _FakeDashboard)
+    monkeypatch.setattr(dashboard_setup, "BattMindDashboard", _FakeDashboard)
     dashboards: dict[str, _FakeDashboard] = {}
     hass.data[LOVELACE_DATA] = SimpleNamespace(dashboards=dashboards)
     return dashboards
@@ -340,7 +340,7 @@ async def test_a_refresh_writes_each_shown_battery_and_tells_the_frontend_only_o
         calls.append((prefix, exclude_entry_id))
         return changed
 
-    monkeypatch.setattr(dashboard_build, "_async_write_dashboard", fake_write)
+    monkeypatch.setattr(dashboard_setup, "_async_write_dashboard", fake_write)
     await async_refresh_flexible_dashboards(hass, exclude_entry_id="unloading")
     assert calls == [("home", "unloading")]  # the battery that is not loaded is not written
     assert dashboard.updated == 0
@@ -357,7 +357,7 @@ async def test_a_dashboard_failure_is_logged_and_never_breaks_the_flexible_load(
     async def failing_write(*args, **kwargs) -> bool:
         raise RuntimeError("disk full")
 
-    monkeypatch.setattr(dashboard_build, "_async_write_dashboard", failing_write)
+    monkeypatch.setattr(dashboard_setup, "_async_write_dashboard", failing_write)
     caplog.set_level(logging.ERROR)
     await async_refresh_flexible_dashboards(hass)  # no exception
     assert "Could not update the BattMind dashboard" in caplog.text
@@ -390,7 +390,7 @@ async def test_a_renamed_or_disabled_load_entity_refreshes_once_and_other_entiti
     async def fake_refresh(hass_, exclude_entry_id=None) -> None:
         refreshes.append(1)
 
-    monkeypatch.setattr(dashboard_build, "async_refresh_flexible_dashboards", fake_refresh)
+    monkeypatch.setattr(dashboard_setup, "async_refresh_flexible_dashboards", fake_refresh)
     unsubscribe = async_listen_flexible_registry(hass, load)
     registry.async_update_entity("sensor.other_sensor", new_entity_id="sensor.renamed_other")
     await hass.async_block_till_done()
@@ -405,7 +405,7 @@ async def test_a_renamed_or_disabled_load_entity_refreshes_once_and_other_entiti
 
 
 async def test_the_dashboard_write_lock_is_one_per_home_assistant(hass: HomeAssistant) -> None:
-    assert dashboard_build._dashboard_lock(hass) is dashboard_build._dashboard_lock(hass)
+    assert dashboard_setup._dashboard_lock(hass) is dashboard_setup._dashboard_lock(hass)
 
 
 async def test_a_flexible_load_refreshes_the_dashboards_when_it_is_set_up_and_unloaded(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -444,11 +444,11 @@ async def test_two_refreshes_at_once_write_one_after_the_other(hass: HomeAssista
         active -= 1
         return True
 
-    monkeypatch.setattr(dashboard_build, "_async_write_locked", fake_locked)
+    monkeypatch.setattr(dashboard_setup, "_async_write_locked", fake_locked)
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_ENTITY_PREFIX: "home"})
     await asyncio.gather(
-        dashboard_build._async_write_dashboard(hass, entry, {}, "home"),
-        dashboard_build._async_write_dashboard(hass, entry, {}, "home"),
+        dashboard_setup._async_write_dashboard(hass, entry, {}, "home"),
+        dashboard_setup._async_write_dashboard(hass, entry, {}, "home"),
     )
     assert seen == [1, 1]
 

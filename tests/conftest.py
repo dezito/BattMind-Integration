@@ -16,6 +16,9 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.battmind.const import CONF_ENTITY_PREFIX, DOMAIN, default_options
 from custom_components.battmind.coordinator import lifecycle
 
+# helper modules with asserts: without this a failed assert in them tells no values
+pytest.register_assert_rewrite("tests.engine_helpers", "tests.flexible_helpers", "tests.grid_limit_helpers", "tests.planner_helpers")
+
 PREFIX = "bmtest"
 # the real startup waits, for the test that is about them (the other tests don't wait, see no_startup_waits)
 MISSING_ENTITY_RETRY_SECONDS = lifecycle.MISSING_ENTITY_RETRY_SECONDS

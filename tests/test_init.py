@@ -20,13 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.battmind import (
-    WHAT_IF_SCHEMA,
-    _async_run_after_home_assistant_started,
-    _what_if_notification,
-    _what_if_range_values,
-    _what_if_solar_options,
-)
+from custom_components.battmind import _async_run_after_home_assistant_started
 from custom_components.battmind.const import (
     DOMAIN,
     MAX_PRICE_PER_KWH,
@@ -43,6 +37,12 @@ from custom_components.battmind.const import (
 from custom_components.battmind.coordinator import BattMindCoordinator, lifecycle
 from custom_components.battmind.engine import BattMindEngine, JobResult
 from custom_components.battmind.prices import create_price_provider
+from custom_components.battmind.services import (
+    WHAT_IF_SCHEMA,
+    _what_if_notification,
+    _what_if_range_values,
+    _what_if_solar_options,
+)
 
 from . import conftest
 from .conftest import CONSUMPTION, PREFIX, async_advance, async_join_workers, async_unload_and_join, set_source_states
@@ -737,7 +737,7 @@ async def test_what_if_capacity_interval_fields_are_validated_and_not_overrides(
 
     with (
         patch.object(persistent_notification, "async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         response = await hass.services.async_call(
             DOMAIN,

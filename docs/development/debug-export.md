@@ -3,7 +3,7 @@
 For contributors and coding agents. Linked from `AGENTS.md`, which keeps the
 rules for what the export may contain.
 
-- `management/debug_export.py`, service `battmind.export_debug`, diagnostic
+- `management/debug_export/`, service `battmind.export_debug`, diagnostic
   button `export_debug`, and a discreet "Problem or error?" section at the
   bottom of the last column of the dashboard's Settings view (not a badge on
   the overview). Writes `<config>/battmind_debug/<prefix>_debug_<ts>.json.gz`

@@ -10,8 +10,8 @@ import pytest
 
 from custom_components.battmind.engine.planner.overview import _hour_ranges
 
-from .test_engine import DAY, snapshot
-from .test_planner_rules import planned as _planned
+from .engine_helpers import DAY, snapshot
+from .planner_helpers import planned as _planned
 
 
 def planned(hour: int, battery_level: float, settings: dict | None = None, **kwargs):

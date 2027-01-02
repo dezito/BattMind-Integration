@@ -14,10 +14,10 @@ from homeassistant.helpers.template import Template
 from custom_components.battmind.const import build_config, default_options
 from custom_components.battmind.management.dashboard_build import render_dashboard
 from custom_components.battmind.engine.analysis import reasons
-from custom_components.battmind.engine.analysis.helpers import SCORE_VERSION, day_score, hindsight_costs
+from custom_components.battmind.engine.analysis.score import SCORE_VERSION, day_score, hindsight_costs
 
 from .test_analysis import _buffers, _level
-from .test_engine import DAY, snapshot
+from .engine_helpers import DAY, snapshot
 from .test_hindsight_score import FILL, ONE, _engine, _hours
 from .test_plan_check import _hour_end as _plan_hour_end
 
@@ -27,7 +27,7 @@ def _few_battery_levels(monkeypatch) -> None:
     are whole numbers of) keep that short. With much coarser steps the best plan comes out worse than the day itself, and
     the tests would pass on a day without a loss."""
     for name in ("SCORE_STEPS_MIN", "SCORE_STEPS_MAX"):
-        monkeypatch.setattr(f"custom_components.battmind.engine.analysis.helpers.{name}", 80)
+        monkeypatch.setattr(f"custom_components.battmind.engine.analysis.score.{name}", 80)
 
 
 ARGS = {"max_charge": 3.0, "max_discharge": 3.0, "wear": 0.0, "min_profit_per_kwh": 0.0, "min_total_profit": 0.0,

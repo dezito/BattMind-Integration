@@ -31,7 +31,7 @@ from custom_components.battmind.management.problems import DELAY, DELAYS, PROBLE
 from custom_components.battmind.utils.formatting import load_texts
 
 from .conftest import CONSUMPTION, PREFIX, async_unload_and_join, set_source_states
-from .test_engine import DAY, OPTIONS, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, snapshot, started_engine
 
 SENSOR = f"binary_sensor.{PREFIX}_problem"
 KEY = "consumption_frozen"  # one with the usual delays

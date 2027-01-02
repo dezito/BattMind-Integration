@@ -25,7 +25,7 @@ from custom_components.battmind.management.dashboard_build import render_dashboa
 from custom_components.battmind.utils.solar_sources import CONFIRMED_SOLAR_SOURCES, SOLAR_SOURCE_NAMES, SOLAR_SOURCES, solar_days
 
 from .conftest import form_defaults
-from .test_engine import snapshot, started_engine
+from .engine_helpers import snapshot, started_engine
 
 TZ = zoneinfo.ZoneInfo("Europe/Copenhagen")
 TODAY = datetime.date(2026, 6, 10)

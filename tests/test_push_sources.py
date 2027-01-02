@@ -22,7 +22,7 @@ from custom_components.battmind.management.dependency_checks import (
 from custom_components.battmind.management.health_checks import HealthWatcher
 
 from .conftest import BATTERY_FLOW, CONSUMPTION, MOCK_OPTIONS, PREFIX, PRICE, async_unload_and_join, set_source_states
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _power_values_db, plan, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _power_values_db, plan, snapshot, started_engine
 
 SERVICE = "mobile_app_test"
 PUSH_OPTIONS = {"notify_list": [f"notify.{SERVICE}"], "notify_problems": True, "notify_storm": True, "notify_learning": True, "notify_summary": True}

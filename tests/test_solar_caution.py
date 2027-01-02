@@ -14,7 +14,7 @@ import pytest
 
 from custom_components.battmind.const import SWITCH_SETTINGS, build_config
 from custom_components.battmind.engine import BattMindEngine
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 from custom_components.battmind.utils.solar_caution import (
     CAUTION_DEDUCTION,
     CAUTION_FULL_HOURS,
@@ -26,7 +26,7 @@ from custom_components.battmind.utils.solar_caution import (
 )
 from custom_components.battmind.utils.solar_correction import solar_factor
 
-from .test_engine import DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, _power_values_db, _solcast_rows, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, _power_values_db, _solcast_rows, snapshot, started_engine
 from .test_solar_correction import older_days, pairs, recent_days, stored
 
 SWITCH = "solar_forecast_caution"

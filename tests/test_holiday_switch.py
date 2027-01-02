@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import mock_restore_cache
 
 from custom_components.battmind.const import DOMAIN
-from custom_components.battmind.coordinator.data import CoordinatorData
+from custom_components.battmind.coordinator.statistics import CoordinatorStatistics
 from custom_components.battmind.utils.codec import decode, encode
 
 from .conftest import PREFIX, async_join_workers, async_unload_and_join, set_source_states
@@ -64,7 +64,7 @@ async def test_the_period_is_synced_before_the_startup_backfill(hass: HomeAssist
     async def backfill(self) -> None:
         seen.append(self.engine.holiday_periods())
 
-    monkeypatch.setattr(CoordinatorData, "_async_power_values_backfill", backfill)
+    monkeypatch.setattr(CoordinatorStatistics, "_async_power_values_backfill", backfill)
     mock_restore_cache(hass, [State(SWITCH, switch)])
     set_source_states(hass)
     mock_entry.add_to_hass(hass)

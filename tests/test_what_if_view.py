@@ -1,13 +1,13 @@
-"""The values derived from a what-if result for the dashboard (engine/planner/what_if_view.py)."""
+"""The values derived from a what-if result for the dashboard (engine/whatif/view/)."""
 from __future__ import annotations
 
 import math
 
 import pytest
 
-from custom_components.battmind.engine.planner import what_if_view
-from custom_components.battmind.engine.planner.what_if_charts import gradient_color
-from custom_components.battmind.engine.planner.what_if_view import (
+from custom_components.battmind.engine.whatif import view as what_if_view
+from custom_components.battmind.engine.whatif.charts import gradient_color
+from custom_components.battmind.engine.whatif.view import (
     build_view,
     duration_text,
     module_count_label,

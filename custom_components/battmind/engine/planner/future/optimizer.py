@@ -37,7 +37,7 @@ from ....utils.helpers import average, days_between, float_or_none, reset_time_t
 from .._helpers import _running_battery_price
 
 _LOGGER = logging.getLogger(__name__)
-# the rules that let the optimiser sell from the battery (engine/optimizer.py RULE_SWITCHES): with all of them off it never sells
+# the rules that let the optimiser sell from the battery (engine/optimizer/ RULE_SWITCHES): with all of them off it never sells
 SALE_RULES = tuple(dict.fromkeys((*RULE_SWITCHES["most_profit"], *RULE_SWITCHES["discharge_before_solar"], *RULE_SWITCHES["grid_charge_to_sell"])))
 
 

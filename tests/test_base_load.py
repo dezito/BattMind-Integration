@@ -16,8 +16,8 @@ from custom_components.battmind.const import LANGUAGES
 from custom_components.battmind.utils.base_load import CHARGING, IGNORED, USE, base_load, mean_price, night_figures
 from custom_components.battmind.utils.formatting import load_texts
 
-from .test_dashboard import rendered, walk
-from .test_engine import DAY, snapshot, started_engine
+from .dashboard_helpers import rendered, walk
+from .engine_helpers import DAY, snapshot, started_engine
 
 NOW = datetime.datetime.combine(DAY, datetime.time(10, 5))
 

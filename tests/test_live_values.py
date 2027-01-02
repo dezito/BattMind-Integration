@@ -10,7 +10,7 @@ import pytest
 from custom_components.battmind.engine.live_values import day_hours
 from custom_components.battmind.utils.power import WindowCalculator
 
-from .test_engine import DAY, TZ, snapshot, started_engine
+from .engine_helpers import DAY, TZ, snapshot, started_engine
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 0))
 SOLAR = {"production_entity_id": "sensor.solar"}

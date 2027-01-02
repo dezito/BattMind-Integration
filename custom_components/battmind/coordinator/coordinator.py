@@ -32,8 +32,8 @@ from ..const import (
     CONF_ENTITY_PREFIX, CONTROLLABLE_ACTIONS, DOMAIN, SIGNAL_UPDATE, build_config, default_options, normalize_language,
 )
 from ..engine import BattMindEngine, JobResult, Snapshot
-from ..engine.planner.what_if import PROGRESS_INTERVAL
-from ..engine.planner.replay import WhatIfCancelled
+from ..engine.whatif.engine_part import PROGRESS_INTERVAL
+from ..engine.whatif.replay import WhatIfCancelled
 from ..utils.cjp import cjp_charger_power_entities
 from ..const.flexible import FLEXIBLE_NEXT_START_KEY, FLEXIBLE_RUN_NOW_KEY
 from ..management.dashboard_build import flexible_views
@@ -57,6 +57,7 @@ from .problems import CoordinatorProblems
 from .automation_test import CoordinatorAutomationTest
 from .battery_hold import CoordinatorBatteryHold
 from .history_import import CoordinatorHistoryImport
+from .statistics import CoordinatorStatistics
 from .what_if import CoordinatorWhatIf
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,7 +65,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class BattMindCoordinator(
     CoordinatorLifecycle, CoordinatorEvents, CoordinatorData, CoordinatorWhatIf, CoordinatorAutomationTest, CoordinatorExtraConsumption, CoordinatorHoliday,
-    CoordinatorBatteryHold, CoordinatorHistoryImport, CoordinatorGridHours, CoordinatorProblems,
+    CoordinatorBatteryHold, CoordinatorHistoryImport, CoordinatorGridHours, CoordinatorProblems, CoordinatorStatistics,
 ):
     """Owns the engine, the worker thread (and the what-if thread) and all scheduling for one config entry."""
 
@@ -93,7 +94,7 @@ class BattMindCoordinator(
         self.solar_kwh_total: float | None = None
         self.started = False
         self._unloading = False  # async_unload has begun: a startup that still runs starts nothing more (coordinator/lifecycle.py)
-        # the changing AI tools (llm_control.py): pending previews, rate limit, lock and change log; new with each coordinator
+        # the changing AI tools (llm_control/): pending previews, rate limit, lock and change log; new with each coordinator
         self.control_state = ControlState()
         # the push notifications (management/notifier.py), made in async_setup when the texts are loaded
         self.notifier: PushNotifier | None = None
@@ -182,7 +183,7 @@ class BattMindCoordinator(
         self._log_handler: QueueHandler | None = None
 
         self.last_job: dict[str, Any] = {}
-        # last jobs and snapshots for the debug export (management/debug_export.py)
+        # last jobs and snapshots for the debug export (management/debug_export/)
         self.debug = DebugRecorder()
 
     # ------------------------------------------------------------------ #

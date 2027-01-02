@@ -22,8 +22,8 @@ from custom_components.battmind.utils.taper import (
     taper_caps,
 )
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _power_values_db, snapshot
-from .test_planner_rules import realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _power_values_db, snapshot
+from .planner_helpers import realistic_snapshot
 
 
 def fill(database: dict, band: int, watts: float, count: int = 12, days: int = 4, spread: float = 0.0) -> None:

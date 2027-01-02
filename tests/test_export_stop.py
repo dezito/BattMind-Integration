@@ -22,7 +22,7 @@ from custom_components.battmind.utils.export_stop import (
 from custom_components.battmind.utils.solar_correction import skip_reason, solar_factor
 
 from .test_analysis import _buffers
-from .test_engine import DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, snapshot, started_engine
 from .test_solar_correction import engine_with, hour_snapshot, key, record, stored
 
 KEY = "export_stop"

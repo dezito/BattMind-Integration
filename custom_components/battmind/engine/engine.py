@@ -207,7 +207,7 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
                 self.set_attr("powerwall_action", "solar_check", self.solar_check())
             result.value = func(*args, **kwargs)
         except Exception as err:  # noqa: BLE001
-            from .planner.replay import WhatIfCancelled
+            from .whatif.replay import WhatIfCancelled
             if not isinstance(err, WhatIfCancelled):
                 _LOGGER.exception("BattMind job %s failed", getattr(func, "__name__", func))
             result.error = err

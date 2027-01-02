@@ -153,7 +153,7 @@ def test_the_hour_end_measures_and_publishes_the_standby_use() -> None:
     tests' setup: out of the battery system). Measured at the hour end, never twice, published; the plan does not count on
     it (the switch standby_drain_in_plan is off by default).
     Another power sensor starts over (the level sensor, the sign and the minimum level are kept with it the same way)."""
-    from .test_engine import DAY, TZ, snapshot, started_engine
+    from .engine_helpers import DAY, TZ, snapshot, started_engine
 
     now = datetime.datetime.combine(DAY, datetime.time(4, 59))
     engine = started_engine(now, 10.0)

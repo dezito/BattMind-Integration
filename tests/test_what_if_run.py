@@ -20,15 +20,16 @@ from homeassistant.helpers.template import Template
 
 from custom_components.battmind.const import DOMAIN, WHAT_IF_FLAGS, WHAT_IF_OVERRIDE_NUMBERS, WHAT_IF_RULE_SELECTS
 from custom_components.battmind.engine import BattMindEngine, JobResult, Snapshot
-from custom_components.battmind.engine.planner.replay import WhatIfCancelled, replay_history
+from custom_components.battmind.engine.whatif.replay import WhatIfCancelled, replay_history
 from custom_components.battmind.management.backup import _collect_settings
 from custom_components.battmind.management.dashboard_build import render_dashboard
 from custom_components.battmind.management.what_if_request import what_if_module_options
 from custom_components.battmind.management.what_if_storage import DashboardJob
 from .conftest import PREFIX, async_join_workers
 from .test_analysis import _measured_engine
-from .test_engine import snapshot as analysis_snapshot
-from .test_planner_rules import DAY, _what_if_data, planned, realistic_snapshot
+from .engine_helpers import snapshot as analysis_snapshot
+from .engine_helpers import DAY
+from .planner_helpers import _what_if_data, planned, realistic_snapshot
 from .test_what_if_view import module_comparison, simulation
 
 
@@ -142,7 +143,7 @@ async def test_run_publishes_the_result_without_notifications(hass, loaded_entry
     coordinator = loaded_entry.runtime_data
     sim = simulation()
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value=sim))
-    with patch("custom_components.battmind.persistent_notification.async_create") as notification:
+    with patch("custom_components.battmind.services.persistent_notification.async_create") as notification:
         await run(hass)
     notification.assert_not_called()
 
@@ -613,8 +614,8 @@ async def test_nothing_runs_on_an_unloading_entry(hass, loaded_entry):
 async def test_service_still_notifies_and_updates_the_view(hass, loaded_entry):
     loaded_entry.runtime_data.async_what_if = AsyncMock(return_value=JobResult(value=simulation()))
     with (
-        patch("custom_components.battmind.persistent_notification.async_create") as notification,
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create") as notification,
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         await hass.services.async_call(
             DOMAIN, "what_if", {"config_entry_id": loaded_entry.entry_id},
@@ -630,8 +631,8 @@ async def test_service_accepts_optional_module_comparison(hass, loaded_entry):
     coordinator = loaded_entry.runtime_data
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value={"module_comparison": {"rows": []}}))
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         await hass.services.async_call(
             DOMAIN,
@@ -660,8 +661,8 @@ async def test_service_passes_the_solar_comparison_and_never_as_an_override(hass
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value={"solar_comparison": {"rows": []}}))
     data = {"config_entry_id": loaded_entry.entry_id, "solar_production": 150}
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         await hass.services.async_call(
             DOMAIN, "what_if", {**data, "solar_step": 25, "solar_step_price": 9000, "solar_step_count": 3}, blocking=True, return_response=True,
@@ -680,8 +681,8 @@ async def test_service_passes_the_current_battery_cost_to_the_module_comparison(
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value={"module_comparison": {"rows": []}}))
     data = {"config_entry_id": loaded_entry.entry_id, "current_battery_cost": 30000}
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         # a price alone is no module comparison: it asks for the payback of the current battery
         assert what_if_module_options(data) is None and what_if_module_options({"current_battery_cost": 0}) is None
@@ -700,8 +701,8 @@ async def test_service_passes_the_standby_power_beside_the_overrides(hass, loade
     coordinator = loaded_entry.runtime_data
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value={}))
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         await hass.services.async_call(
             DOMAIN, "what_if", {"config_entry_id": loaded_entry.entry_id, "standby_power": 50},
@@ -723,8 +724,8 @@ async def test_service_passes_the_solar_production_as_an_override_and_the_sizes_
     coordinator.async_what_if = AsyncMock(return_value=JobResult(value={}))
     data = {"config_entry_id": loaded_entry.entry_id, "solar_production": 150, "without_solar": True}
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         await hass.services.async_call(DOMAIN, "what_if", data, blocking=True, return_response=True)
     assert coordinator.async_what_if.call_args.args[:2] == ({"solar_production": 150.0}, 365)
@@ -744,8 +745,8 @@ async def test_stop_does_not_target_the_ordinary_service(hass, loaded_entry):
 
     loaded_entry.runtime_data.async_what_if = simulate
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         service = asyncio.create_task(hass.services.async_call(
             DOMAIN, "what_if", {"config_entry_id": loaded_entry.entry_id},
@@ -771,8 +772,8 @@ async def test_unload_waits_for_service_and_preserves_its_save(hass, loaded_entr
     loaded_entry.runtime_data.async_what_if = simulate
     store = loaded_entry.runtime_data.what_if_store
     with (
-        patch("custom_components.battmind.persistent_notification.async_create"),
-        patch("custom_components.battmind._what_if_notification", return_value="finished"),
+        patch("custom_components.battmind.services.persistent_notification.async_create"),
+        patch("custom_components.battmind.services._what_if_notification", return_value="finished"),
     ):
         service = asyncio.create_task(hass.services.async_call(
             DOMAIN, "what_if", {"config_entry_id": loaded_entry.entry_id},

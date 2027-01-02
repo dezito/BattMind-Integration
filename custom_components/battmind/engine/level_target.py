@@ -14,9 +14,9 @@ Decided with the user:
  * A level that can't be reached is never dropped: the plan comes as near as it can, and the overview says what to expect.
 
 How: OptimizerHour.target is the level at a time inside (or at the end of) the hour, target_share the part of the hour before the
-time. The optimiser pays a steering penalty per kWh under it (optimizer.py _optimize_targets), the rules' plan is corrected by
+time. The optimiser pays a steering penalty per kWh under it (optimizer/ _optimize_targets), the rules' plan is corrected by
 enforce_level_target(). The optimiser first makes the plan without the target: if that has the level in time anyway it is used as it
-is, else it is what the extra cost is measured against. The what-if replay has no target (planner/replay.py).
+is, else it is what the extra cost is measured against. The what-if replay has no target (whatif/replay.py).
 
 A level that is not over the lowest level changes nothing: the battery always has it. One under the reserve for the house does: the
 reserve only holds sales back, the house can still use the battery down to the lowest level.

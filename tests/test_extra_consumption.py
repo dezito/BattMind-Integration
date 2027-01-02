@@ -20,7 +20,7 @@ from custom_components.battmind.management.backup import BACKUP_DIR
 from custom_components.battmind.utils.codec import decode
 
 from .conftest import PREFIX
-from .test_engine import (
+from .engine_helpers import (
     DAY, OPTIONS, SOLAR_OPTIONS, TEXTS, TZ, _hourly_statistics, _measured_consumption, plan, snapshot,
     started_engine,
 )
@@ -619,7 +619,7 @@ def test_the_correction_leaves_the_hours_with_extra_consumption_out() -> None:
 
 
 def test_the_what_if_replay_never_has_a_period() -> None:
-    from custom_components.battmind.engine.planner.replay import ReplayInputs
+    from custom_components.battmind.engine.whatif.replay import ReplayInputs
 
     assert ReplayInputs.extra_consumption_period(object()) is None
     assert ReplayInputs.extra_consumption_hour(object(), at(12)) is False

@@ -17,7 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
-from custom_components.battmind import CHEAPEST_START_ERRORS, llm_tools
+from custom_components.battmind import llm_tools
 from custom_components.battmind.const import DOMAIN, LIVE_SETTINGS, NUMBER_SETTINGS
 from custom_components.battmind.coordinator import problems
 from custom_components.battmind.engine import appliance_advice
@@ -30,10 +30,11 @@ from custom_components.battmind.engine.optimizer import (
     GRID_CHARGE_SWITCHES, RULE_SWITCHES, OptimizerConfig, OptimizerHour, Rerun, optimize_per_day, optimize_with_rules,
 )
 from custom_components.battmind.sensor import BattMindLiveSensor
+from custom_components.battmind.services import CHEAPEST_START_ERRORS
 
 from .conftest import PREFIX
-from .test_engine import DAY, TEXTS
-from .test_planner_rules import _plan_figures, planned, realistic_snapshot
+from .engine_helpers import DAY, TEXTS
+from .planner_helpers import _plan_figures, planned, realistic_snapshot
 
 TZ = ZoneInfo("Europe/Copenhagen")
 UTC = datetime.timezone.utc
@@ -899,7 +900,7 @@ async def test_the_action_gives_the_real_cost_only_with_an_energy(hass: HomeAssi
     def broken(*_args):
         raise ValueError("no cost")
 
-    monkeypatch.setattr(llm_tools, "real_cost", broken)
+    monkeypatch.setattr(llm_tools.tools, "real_cost", broken)
     failed = await ask(energy_kwh=1.5)
     assert failed["real_cost"] == {"energy_kwh": 1.5, "available": False, "reason": "error"} and failed["available"] == plain["available"]
     loaded_entry.runtime_data.attributes["powerwall_action"]["calculation_ok"] = False

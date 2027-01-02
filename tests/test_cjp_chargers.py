@@ -16,7 +16,7 @@ from custom_components.battmind.utils.cjp import cjp_charger_power_entities
 from custom_components.battmind.utils.power import unique_entity_ids
 
 from .conftest import MOCK_OPTIONS, async_join_workers, async_unload_and_join, form_defaults, set_source_states
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _hourly_statistics, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _hourly_statistics, snapshot, started_engine
 
 CJP = "cable_juice_planner"
 

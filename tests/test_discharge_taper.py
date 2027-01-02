@@ -137,8 +137,8 @@ from custom_components.battmind.engine import BattMindEngine  # noqa: E402
 from custom_components.battmind.engine.optimizer import OptimizerConfig, OptimizerHour, discharge_taper_cuts, simulate, step_hour  # noqa: E402
 from custom_components.battmind.utils.taper import band_of  # noqa: E402
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _power_values_db, snapshot  # noqa: E402
-from .test_planner_rules import realistic_snapshot, sales  # noqa: E402
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _power_values_db, snapshot  # noqa: E402
+from .planner_helpers import realistic_snapshot, sales  # noqa: E402
 
 # W the battery gives in each band when it is force discharged
 TAPERING = {60: 5000.0, 50: 5000.0, 40: 5000.0, 30: 3500.0, 20: 2500.0, 10: 2000.0}
@@ -301,8 +301,8 @@ def test_buy_to_sell_from_an_empty_battery_still_sells_in_the_dearest_hour() -> 
     of what the hour sells without the taper here (0.47; the house takes its share of the slower rate too). Sized on the
     level before its own charge (the slowest band) or on the whole hour divided by four, a period came out under min. kWh
     for export and the hour sold nothing."""
-    from .test_engine import OPTIONS, _power_values_db
-    from .test_planner_rules import OFF
+    from .engine_helpers import OPTIONS, _power_values_db
+    from .planner_helpers import OFF
 
     from custom_components.battmind.const import build_config
     from custom_components.battmind.engine import BattMindEngine
@@ -336,7 +336,7 @@ def test_buy_to_sell_records_each_sale_with_the_charge_bought_for_it(quarters: b
     """The rule buy to sell remembers, per sale, the charge it bought for it (rule_paired_charges): the cut pass cuts that
     charge with the sale. Each entry is the sale in the plan and the charge session in charge_hours themselves (the cut
     pass checks them by identity), and the kWh bought for the sale are no more than the session holds."""
-    from .test_planner_rules import OFF
+    from .planner_helpers import OFF
 
     now = datetime.datetime.combine(DAY, datetime.time(0, 30))
     options = {**OPTIONS, "energidataservice_sell_entity_id": "sensor.sell", "powerwall_battery_size": 10.0}

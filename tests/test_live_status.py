@@ -17,7 +17,7 @@ from custom_components.battmind.engine import JobResult
 from custom_components.battmind.flow.schema import NOT_IMPORTED_OPTIONS
 from custom_components.battmind.management.notifier import RETRY_AFTER, clean_state
 
-from .test_engine import DAY, plan, snapshot, started_engine
+from .engine_helpers import DAY, plan, snapshot, started_engine
 from .test_notifier import Clock, _notifier, _settle
 
 PHONE = "mobile_app_test"

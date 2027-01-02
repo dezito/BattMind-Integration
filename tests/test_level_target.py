@@ -16,11 +16,11 @@ from custom_components.battmind.engine import BattMindEngine
 from custom_components.battmind.engine import level_target as level_target_module
 from custom_components.battmind.engine.level_target import parse_clock, target_time
 from custom_components.battmind.engine.optimizer import GRID_CHARGE_SWITCHES, OptimizerConfig, OptimizerHour, optimize_with_rules
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 
 from .conftest import PREFIX, async_join_workers
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _power_values_db
-from .test_planner_rules import planned, realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _power_values_db
+from .planner_helpers import planned, realistic_snapshot
 from .test_storm_plan import ENTITY, _rules_with_old_energy, meteoalarm
 
 NOW = datetime.datetime.combine(DAY, datetime.time(18, 30))
@@ -812,7 +812,7 @@ def test_the_replay_never_has_the_target() -> None:
 
 
 def test_the_warning_is_visible_without_opening_read_more() -> None:
-    from .test_dashboard import rendered
+    from .dashboard_helpers import rendered
 
     for language, words in (("da", "normalt dyrere"), ("en", "normally makes it more expensive")):
         view = yaml.safe_load(rendered(language))["views"][1]
