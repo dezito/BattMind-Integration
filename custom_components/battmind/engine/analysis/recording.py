@@ -100,7 +100,8 @@ class AnalysisRecording:
         normal_hour = not self.extra_consumption_hour(start) and not self.holiday_hour(start) and not self.frozen_hour(start)
         predictions = today.get("hour_cost_prediction", {}) if start.date() == self.now().date() and normal_hour else {}
         row["pred"] = {
-            kind: round(predictions[kind][start.hour]["kwh"], 3)
+            # (gross_kwh: the sun covers a part of it, e.g. with the caution with the solar forecast; the accuracy is of the whole use)
+            kind: round(predictions[kind][start.hour].get("gross_kwh", predictions[kind][start.hour]["kwh"]), 3)
             for kind in FORECAST_TYPES
             if isinstance(predictions.get(kind), dict) and isinstance(predictions[kind].get(start.hour), dict)
         }
@@ -582,7 +583,8 @@ class AnalysisRecording:
         entry = {"grid": round(grid, 2), "sale": round(sale, 2)}
         prediction = self.solar_prediction_db.get(1) or {}
         if self.is_solar_configured() and prediction.get("total"):
-            entry["solar"] = round(sum(prediction["total"]), 2)
+            # without the caution of the switch solar_forecast_caution: the analysis measures how good the forecast is, not the switch
+            entry["solar"] = round(sum(prediction.get("total_normal", prediction["total"])), 2)
             entry["solar_database"] = round(sum(prediction["total_database"]), 2) if prediction.get("total_database") else None
             entry["solar_forecast"] = round(sum(prediction["total_forecast"]), 2) if prediction.get("total_forecast") else None
         self.analysis_db["plans"][date.isoformat()] = entry

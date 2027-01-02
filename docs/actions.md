@@ -669,6 +669,57 @@ not answer) is not tried again by the blueprint.
 **The export stop does not work (repair).** When the blueprint has an *Export power* sensor, BattMind reads the same two states as the blueprint: while the export stop sensor is on, the export must stay above *Export that counts as stopped* for 15 minutes in a row. Then the repair *The export stop does not work* is shown under *Settings → Repairs*, with the power sensor and the limit. It is information only: BattMind does not change the inverter, and the stop may be fine while the meter shows a delayed or wrong reading. The repair is not raised without the blueprint or without an *Export power* sensor, and it disappears by itself when the export is at or below the limit for 15 minutes while the stop is on. The export at or below the limit only proves the stop when the sun could give more than the limit (BattMind reads the solar production sensor); at night or in a dull hour the repair is not deleted. Without a solar production sensor this check is left out. The stop is switched off for seconds at each change of price period, and at hourly prices too: a stop that is off for up to 3 minutes keeps the timing, and while it is off no conclusion is drawn. Any other state of the stop sensor (unavailable, unknown), or an export that is unknown, is no conclusion either, and the same rule applies: a gap of more than 3 minutes starts the 15 minutes again. After a restart the 15 minutes start again.
 
 
+## Start an appliance now or wait
+
+Advice for an appliance you start yourself, such as a washing machine or a dishwasher. Set the three numbers under *Settings → Start
+an appliance now or wait* on the dashboard. The sentence is shown there and on the overview, e.g. *Start now: the battery covers it.* or
+*Wait until 13:00 and save 2.10 kr: the solar surplus covers it.* BattMind only advises: it switches nothing, and the plan is the same as
+without it. (An appliance BattMind should start itself is a [flexible load](flexible-load.md).)
+
+| Entity | Content |
+|---|---|
+| `number.<prefix>_appliance_run_hours` | how long a run lasts, 0.25 to 24 hours (default 2) |
+| `number.<prefix>_appliance_energy` | the energy of a run, up to 50 kWh. 0 (the default) is no advice: BattMind never guesses it, so look it up or measure it |
+| `number.<prefix>_appliance_within_hours` | how many hours from now the run has to be finished, 1 to 48 (default 24) |
+| `sensor.<prefix>_appliance_advice` | `start_now`, `wait` or `no_advice` |
+| ↳ `text` | the sentence, in the language of BattMind |
+| ↳ `best_start`, `best_finish`, `finish_if_started_now` | the advised run, and when a run started now is finished |
+| ↳ `cost_now`, `cost_then`, `saving`, `currency` | what the run costs started now and at the advised time, and the difference |
+| ↳ `solar_kwh`, `battery_kwh`, `grid_kwh` | where the energy of the advised run comes from |
+| ↳ `battery_charges_from_grid` | the plan charges the battery from the grid in an hour of the advised run: both are on the main fuse |
+| ↳ `uses_forecast_prices` | a forecast price is part of one of the two costs |
+| ↳ `all_starts_compared`, `compared_until` | false when a later start was left out (prices or the solar forecast are missing, or the battery is kept for something else), and the latest finish that was compared |
+| ↳ `run_hours`, `energy_kwh`, `within_hours` | the settings the advice is for |
+| ↳ `reason`, `valid_until` | why there is no advice, and until when the advice counts: after it the entity is unavailable until a new calculation |
+
+**What a run costs.** BattMind follows its plan with the extra use and without it, and the difference is the cost. Solar surplus that
+would have been sold costs its sell value. Solar surplus that would have charged the battery, and energy from the battery, cost what they
+are worth to the plan later, with losses and wear: energy from the battery is never free. The rest is bought at the buy price of its own price period. The
+charge and discharge power, the lowest level and the hours that hold the battery are those of the plan. Until the run is over the battery does
+what the plan says, as BattMind does not know that you start the appliance; after it the plan goes on from the level the run has left. When
+the [rules](how-it-works.md#when-the-rules-control-the-battery) control the battery, their actions stay as they are. The energy is counted evenly over the run. Sun that
+would have been exported at a negative sell price earns the run nothing while the [export stop](#export-stop-at-negative-sell-prices) is on.
+
+**The main fuse is not looked at.** A run on top of a battery that charges from the grid, a car or other big appliances adds up on the
+[main fuse](main-fuse.md): see to it yourself that it can take it. When the plan charges the battery from the grid in the advised run, the
+sentence says so.
+
+**When it says start now.** Also when waiting saves less than 0.25 Danish kroner, converted to your currency with the same factor as
+BattMind's other small limits (about 0.03 euro). Starts within 0.05 kroner of the cheapest count as equal, and the first of them is advised.
+
+**No advice.** Nothing is guessed in favour of a start. `reason` is one of `not_set` (the energy is 0), `calculation_failed`, `error`, `no_plan`, `plan_old` (the plan is from
+another hour), `no_prices`, `no_real_prices` (the price of now is not a real one), `no_sell_price` (the run takes sun nobody knows the
+sell price of), `no_level` (the battery level is unknown), `no_solar_forecast` (an hour of daylight without a solar forecast or history, in
+the run or later while the battery still has less because of it), `solar_not_planned` (the same, because solar charging is off and the
+plan does not count the sun), `clock_change` (a run over the
+hour the clock goes back, which the plan has only once), `window_too_short` and `invalid_run`. Nor is there advice while the battery does
+something else than the plan: `battery_stopped` (its temperature), `battery_held` ([held for another consumer](#hold-the-battery-for-another-consumer)),
+`automation_test`, `battery_not_following` (one of the [problems](faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention) that say that the battery does not follow the plan, that its
+automation is off or that the main fuse can't be measured) and `grid_off`; while BattMind is `learning` the consumption; and when the run takes
+energy the battery is kept for (`battery_reserved`: a storm warning, a battery level target or a full charge). A later start with such a gap
+is left out, and the sentence says so. A problem you have chosen to ignore under *Repairs* does not stop the advice: it then counts on a battery
+that follows the plan.
+
 ## Cheapest start time for a run (read only)
 
 The action **Cheapest start time** (`battmind.cheapest_start`) finds when a run of some hours is cheapest in the buy
@@ -678,6 +729,7 @@ changes nothing, and it answers with a response, so use it with `response_variab
 | Field | What it does |
 |---|---|
 | `run_hours` (required) | How many hours the run lasts, 0.25 to 24 |
+| `energy_kwh` (optional) | The energy of the run, 0.1 to 50 kWh. With it the answer also has the real cost |
 | `within_hours` (optional) | The run must finish within this many hours from now, 0.25 to 168 |
 | `latest_finish` (optional) | The run must finish before this date and time |
 | `config_entry_id` (optional) | The battery to ask. Leave it out for all batteries |
@@ -686,6 +738,13 @@ Give `within_hours` or `latest_finish`, not both. Only the prices the plan knows
 known prices is not placed, and the answer says why (`prices_not_known_far_enough`). Each battery answers with `available`,
 and when it is available with `start`, `finish`, `cost_for_1_kw`, `started_now` (the same run starting now) and
 `saving_for_1_kw_vs_now`. `uses_forecast_prices` says whether a forecast price is in the run.
+
+These figures count the buy price only. With `energy_kwh` each battery also has `real_cost`, what the run really costs with the solar
+surplus and the home battery (calculated as in [start an appliance now or wait](#start-an-appliance-now-or-wait)): `available`, `advice`
+(`start_now` or `wait`), `start`, `finish`, `cost`, `cost_started_now`, `saving`, `solar_kwh`, `battery_kwh`, `grid_kwh`, `battery_charges_from_grid`,
+`uses_forecast_prices`, `all_starts_compared` and `compared_until`, or the `reason` there is none. Its start can be another than the cheapest buy price's. Without a
+latest finish it looks as far as the plan goes. It prices at most 400 start times: every one of the first about two days with 15-minute prices
+(one day when the run is not a whole number of price periods), and after that starts spread evenly up to the end (`all_starts_compared` is then false). Without `energy_kwh` the answer is as it always was.
 
 ```yaml
 action: battmind.cheapest_start
@@ -725,6 +784,7 @@ A notification with the answer, in an automation:
 | ↳ `plan_check` | whether the battery did what the action asked, hour by hour: [see above](#does-the-battery-follow-the-action) |
 | ↳ `holiday_check` | whether the house seems to be in use while the [holiday mode](how-it-works.md#holiday-mode) is on: `found` (`true`: home again, `false`: the use is low or no holiday is on, `null`: cannot tell yet), `kind` (`level`: the use was low and has risen, `normal`: it was never clearly low), `since` (the start of the holiday), `changed` (the first hour of the rise), `level` (the lowest day as a part of the normal forecast), and `recent` (the last 24 hours) and `up` (the hours of them clearly above the holiday's own use) as they were when it was found |
 | ↳ `solar_correction` | only with the switch *Correct the solar forecast with measured production* on (empty again after it is turned off): the `factor` the forecast is multiplied by (1.0 with too little data: `status` `too_little`), whether it was capped (`capped`), the `days` and `hours` of the 14 days it is made from with their forecast and measured kWh, the `recent` figures of the last 4 days (`factor`, `status`, `capped`, `days`, `hours` and kWh; the 14 day `factor` is the one the recent factor is compared with, and the top-level `capped` belongs to the factor in use) and which of the two the factor comes from (`basis`: `recent` when the last days gave clearly less, under 90 % of the 14 day factor, else `long`), and how many hours were left out for each reason (`excluded`: `gap`, a lost solar sensor; with the setup option *The system limits export* also `full`, `blocked` and `unknown`); see [how it works](how-it-works.md#solar-forecast) |
+| ↳ `solar_caution` | only with the switch *Be cautious with the solar forecast* on (empty again after it is turned off): per day with a forecast surplus (`days`) the `date`, the surplus without the caution (`normal_kwh`) and what the plan counts on (`kwh`), both after a period of extra consumption, for today only the hours that are left; `full_hours`, how many hours ahead the whole deduction counts; and the same as `text`; see [how it works](how-it-works.md#be-cautious-with-the-solar-forecast) |
 | ↳ `usage_reserve` | only with the switch *Larger reserve when the forecast is often off* on (empty again after it is turned off): the reserve the plan keeps (`level`, %), the extra part (`extra_percent`), how far the forecast was off (`buffer_percent`, and `buffer_from`: `measured`, `measured_before_holiday` or `default`), the house use it covers (`need_kwh` over `hours`, and `complete`: false when an hour has no forecast, so it is at least this much); see [selling](rules/selling.md#profit-requirements) |
 | ↳ `level_target` | only with the switch *Battery level target* on (empty again after it is turned off): the wanted `percent`, the `level` the plan aims at (at most the highest level), the `time`, `no_effect` (why it changes nothing: `minimum`, `no_time` or `null`), `targets` (per day `at`, `expected_percent` and `reached`), `waiting_for_prices` (the first day without a real price), `extra_cost` (what it costs extra until `until`, in the price currency, never below 0; `null`: not known) and `met_without` (the plan has the level by itself); see [battery level target](rules/charging.md#-battery-level-target) |
 | ↳ `grid_hours` | only with *Quiet hours* on or an hour chosen (empty again after it): `quiet_hours` as they count (`22:00-07:00`), `used_quiet_hours` (the closed hours the plan charges in all the same, each with `hour` and `for`: `storm` or `target`), `missed_targets` (the battery level targets the closed hours keep the battery from: `at`, `expected_percent`, `percent`) and `chosen`, the chosen hours as in the answer of [`choose_hours`](#choose-the-hours-to-charge-in) |

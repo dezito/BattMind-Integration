@@ -38,6 +38,7 @@ real BattMind rules and the whole period optimisation, exactly as the live plann
   exports it nor charges the battery with it.
 - **Storm warning:** the [storm warning](rules/storm.md) is not simulated either.
 - **Corrected solar forecast:** the [correction of the solar forecast](how-it-works.md#solar-forecast) is not simulated: the simulator has no measurements of its own.
+- **Caution with the solar forecast:** the switch [Be cautious with the solar forecast](how-it-works.md#be-cautious-with-the-solar-forecast) is not simulated: the simulator plans with the sun that came.
 - **Larger reserve when the forecast is often off:** the [switch](rules/selling.md#profit-requirements) is not simulated: the simulator keeps your own **Reserve for the house**.
 - **Full charge:** the [periodic full charge](rules/charging.md#-full-charge) is not simulated; it is off in the simulator.
 - **Battery level target:** the [battery level target](rules/charging.md#-battery-level-target) is not simulated; the simulator shows the plan without it.

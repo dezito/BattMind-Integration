@@ -64,7 +64,7 @@ The full list is in [Features](docs/features.md).
 - **[Selling rules](docs/rules/selling.md):** maximise profit, sell excess kWh, minimum profit and excluded hours
 - **[Storm warning](docs/rules/storm.md) (optional):** keeps the battery charged for a MeteoAlarm storm warning, or for strong wind gusts in the weather forecast
 - **[Extra consumption for a period](docs/how-it-works.md#extra-consumption-for-a-period):** tell BattMind that the house will use e.g. 5 kW or 50 % more today or between two times; it charges for it only where that pays off, shows per hour what the plan does and what a plan for the normal consumption would have cost
-- **[Solar](docs/rules/solar.md) (optional):** surplus charging, optimised solar charging and a solar forecast from one of these, and/or own history:
+- **[Solar](docs/rules/solar.md) (optional):** surplus charging, optimised solar charging, optional caution with the forecast, and a solar forecast from one of these, and/or own history:
   - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
     only one drawn in the dashboard's price charts
   - [Forecast.Solar](https://www.home-assistant.io/integrations/forecast_solar/): built into Home Assistant; adds up the
@@ -77,6 +77,7 @@ The full list is in [Features](docs/features.md).
 - **[Main fuse](docs/main-fuse.md) (optional):** a live limit for charging from the grid from the phase sensors at the main meter, shared by several batteries and with Cable Juice Planner's cars (home battery or cars first). [Flexible loads](docs/flexible-load.md#under-the-main-fuse) can wait for room under it too
 - **[Flexible load](docs/flexible-load.md) (optional):** a pool pump, a water heater or a washing machine runs its hours in the cheapest part of a daily window; BattMind turns a binary sensor on and your own automation switches the device. With a power in kW it also shows the planned cost and energy. A planning switch on the load's device pauses the planning when it is off, so your own automations can decide when BattMind plans
 - **[Values for other consumers](docs/actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of power now and the solar surplus, for your own automations or the included blueprints for a relay by price (also SG Ready) and a consumer on the solar surplus
+- **[Start an appliance now or wait](docs/actions.md#start-an-appliance-now-or-wait):** one sentence about a washing machine or a dishwasher you start yourself: when to start it, what that saves and where the power comes from
 - **[Export stop at negative sell prices](docs/actions.md#export-stop-at-negative-sell-prices):** a binary sensor that is on while the real sell price is below a threshold, and a blueprint that runs your own actions to stop and restore the export. On by default
 - **[Ask an AI assistant about the battery](docs/ai-tools.md) (optional):** an AI conversation agent in Home Assistant can read the battery's action, plan, cheapest start and savings, read only; a separate set can hold the battery or set extra consumption: each change is shown as a preview first, and the assistant is told to wait for your yes (Home Assistant cannot prove that you said it); nothing is sent unless you tick BattMind under the assistant
 - **Price providers** (one or more):

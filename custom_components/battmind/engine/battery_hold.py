@@ -73,6 +73,7 @@ class BatteryHold:
                 self.plan_check_note("test" if published != action else action)
                 if self.error_count == 0:  # a failing calculation keeps its own rule text
                     self.set_charging_rule(f"{self.battery_hold_text()}\n{self._plan_rule}" if published != action else self._plan_rule)
+                self.publish_appliance_advice()  # the battery covers nothing of a run while it is held (engine/appliance_advice.py)
             self._set_battery_hold_attributes(published != action)
         held, reason = self._battery_hold_state()
         until = self._source_holds.get(source) if source is not None else None

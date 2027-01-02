@@ -229,6 +229,10 @@ def external_entities(config: dict[str, Any], forecast_platform: str | None = No
         "sensor.battmind_storm_warning": "sensor.battmind_storm_warning" if storm_warning or storm_gusts else "",
         "sensor.battmind_storm_warning_gusts": "sensor.battmind_storm_warning" if storm_gusts else "",
         "number.battmind_storm_cover_hours": "number.battmind_storm_cover_hours" if storm_warning else "",
+        # the caution with the solar forecast only means something with a forecast: without one its switch and card are left out
+        "switch.battmind_solar_forecast_caution": (
+            "switch.battmind_solar_forecast_caution" if config["solar"]["entity_ids"]["forecast_entity_id"] else ""
+        ),
         **price_dashboard_entities(prices),
     }
     # Solcast: forecast_today plus the per-day sensors next to it. The charts read their detailedHourly, which
@@ -641,6 +645,8 @@ def render_dashboard(
     if abs(config["prices"].get("refund", 0.0)):
         # the buy prices of the chart have it off (price_chart_rows); without a refund the label does not name one
         texts["dashboard.incl_taxes"] = texts["dashboard.incl_taxes_less_refund"]
+    if not config["solar"]["entity_ids"]["forecast_entity_id"]:
+        texts["dashboard.help_solar_caution"] = ""  # its switch is left out (external_entities)
     template = _translate(template, texts)
     if any(FLEXIBLE_RUN_NOW_KEY in view.ids for view in flexible):
         _add_flexible(template, flexible, texts)

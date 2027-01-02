@@ -193,6 +193,7 @@ class Planning:
         """The job for a calculation whose data could not be collected: it counts like a calculation that fails, but never
         reloads. A reload can't bring the data back, and a start that fails on it would leave BattMind stopped."""
         self._calculation_failed(error, reload=False)
+        self.publish_appliance_advice()  # no advice on the plan from before (engine/appliance_advice.py)
         return self.last_powerwall_action
 
     def _calculation_failed(self, err: Exception | str, reload: bool = True) -> None:
@@ -394,5 +395,6 @@ class Planning:
             self._calculation_failed(err)
         # the values for the user's other consumers, also after a failed plan (each in its own try, engine/live_values.py)
         self.publish_live_values()
+        self.publish_appliance_advice()  # start an appliance now or wait (engine/appliance_advice.py), also in its own try
         self.month_bill_publish()  # only the first plan, a new day and another fixed amount are news (engine/analysis/month_bill.py)
         return self.last_powerwall_action

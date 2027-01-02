@@ -32,6 +32,9 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
     # runs, this decides if the plan counts on it. On by default; it changes how much sun the plan expects. Not a what-if setting:
     # the simulator has no measurements of its own
     "solar_forecast_correction": {"default": True},
+    # count on less sun than the solar forecast says, the further ahead the less (engine/solar_caution.py). Off by default: it costs money
+    # when the sun comes anyway. Not a what-if setting: the simulator knows the sun of every hour
+    "solar_forecast_caution": {"default": False},
     # use the measured charging power per battery level (utils/taper.py): the learning always runs, this decides if the plan counts on it.
     # Not a what-if setting: the simulator has no measurements of its own and does not simulate the taper
     "learn_charge_taper": {"default": True},
@@ -72,7 +75,16 @@ SWITCH_SETTINGS: dict[str, dict[str, Any]] = {
 # the most cheap or dear hours a day (number price_hours_per_day): 11 of each never meet in the 23 hours of the shortest day
 PRICE_HOURS_MAX = 11
 
+# a run of an appliance the user starts by hand (sensor appliance_advice, engine/appliance_advice.py): how long it takes, the energy it uses
+# and how long it may be until it is finished. The user gives them: no appliance's use is guessed, so the energy is 0 (no advice) until then
+APPLIANCE_HOURS_KEY = "appliance_run_hours"
+APPLIANCE_KWH_KEY = "appliance_energy"
+APPLIANCE_WITHIN_KEY = "appliance_within_hours"
+
 NUMBER_SETTINGS: dict[str, dict[str, Any]] = {
+    APPLIANCE_HOURS_KEY: {"min": 0.25, "max": 24, "step": 0.25, "mode": "box", "unit": "h", "default": 2},
+    APPLIANCE_KWH_KEY: {"min": 0, "max": 50, "step": 0.1, "mode": "box", "unit": "kWh", "default": 0},
+    APPLIANCE_WITHIN_KEY: {"min": 1, "max": 48, "step": 1, "mode": "box", "unit": "h", "default": 24},
     # the x cheapest and x dearest hours of a day (binary sensors cheap_now / expensive_now, engine/live_values.py); 0 is off. At most
     # PRICE_HOURS_MAX
     "price_hours_per_day": {
@@ -504,9 +516,16 @@ SENSOR_KEYS = (
 )
 MONTH_BILL_SENSOR_KEY = "month_bill"
 
+# sensor: start an appliance now or wait (engine/appliance_advice.py)
+APPLIANCE_ADVICE_KEY = "appliance_advice"
+APPLIANCE_ADVICE_STATES = ("start_now", "wait", "no_advice")
+
 # The values for the user's other consumers (engine/live_values.py), and the fixed amount of the month's bill. They are not part of the plan: their settings are left out of
 # plan_inputs_hash, and the entities enforce how long a value counts themselves (a job that fails never leaves an old value)
 LIVE_SETTINGS = (
+    APPLIANCE_HOURS_KEY,
+    APPLIANCE_KWH_KEY,
+    APPLIANCE_WITHIN_KEY,
     "price_hours_per_day",
     "surplus_battery_first",
     "export_stop_enabled",

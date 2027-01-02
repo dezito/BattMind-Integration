@@ -37,7 +37,7 @@ keeps pointing at tools that are no longer there.
 |---|---|---|
 | `battmind_status` | The action now with `reason_code` (why it is that action) and its rules as codes, `automation_test` (true when the action is the test of an automation; it has no rules then), whether the battery is held and until when, the next grid charge period, the battery level as it was read at the last calculation (or `not_measured`), the `level_target` the user has set with the level expected per day and what it costs extra (null while it is off, and an unknown cost is null), the buy and sell price now, `sell_forecast_marked`, the currency and the times of the plan | the published action, the plan and its calculation |
 | `battmind_plan` | Up to 48 hourly rows from the current hour: `buy_average` (the buy price weighted by length), `buy_min`, `buy_max`, `sell`, whether the buy price is a forecast, `actions` (what the plan does in the hour, each action with its own start and end, for example grid charging or a sale; a charge covers only its own price period, and the rest of the hour gets the action the plan lists for it, or the default `force_solar_only_charging` when the battery-level flow covers that hour; an hour the plan does not cover has no action), and `expected_level_percent` at the end of the hour | the plan's price chart and planned periods |
-| `battmind_cheapest_start` | For a run of `run_hours` (up to 24), the cheapest unbroken start, optionally before `latest_finish` or within `within_hours` (up to 168), its finish, its cost per kW of power, and the cost of starting now | the plan's buy prices |
+| `battmind_cheapest_start` | For a run of `run_hours` (up to 24), the cheapest unbroken start, optionally before `latest_finish` or within `within_hours` (up to 168), its finish, its cost per kW of power, and the cost of starting now. With `energy_kwh` (0.1 to 50, only when the user has said it) also `real_cost`: what the run really costs with the solar surplus and the battery, and whether to start now or wait | the plan's buy prices; for `real_cost` the plan itself |
 | `battmind_savings` | The savings after wear for each published month, this month, and the total for the period the answer names. Each month says whether its figures cover only part of the month (`saved_partial`); the total lists those months (`partial_months`) and `period.months` says how many months it covers | the saved analysis |
 
 Times are local times with their UTC offset. The status and plan answers give three times: `plan_calculated` (when the plan
@@ -60,7 +60,7 @@ A tool that cannot answer says so with `available: false` and one of these reaso
   price for that pass, so the price now and the cost of starting now are not given.
 - `not_measured`: the battery level is not measured now (for example the sensor is unavailable). It is never shown as 100 %.
 - `no_months_published`: no month of savings has been published yet.
-- `unknown_name`, `invalid_run_hours`, `invalid_within_hours`, `invalid_latest_finish`,
+- `unknown_name`, `invalid_run_hours`, `invalid_energy_kwh`, `invalid_within_hours`, `invalid_latest_finish`,
   `give_within_hours_or_latest_finish_not_both`: the question was not understood; the answer names the valid values.
 - `error`: the tool failed; the details are only in BattMind's log.
 
@@ -74,6 +74,8 @@ A tool never fills a gap with a guess or with 0.
 
 - It uses the **buy price** of the plan only. It does not count solar production, the battery's losses or its wear, so it
   is a guide to the price, not to the cost of the energy from your battery.
+- With `energy_kwh` the answer also has `real_cost`, which counts them: the same calculation and the same reasons as
+  [start an appliance now or wait](actions.md#start-an-appliance-now-or-wait). The other figures stay as they are.
 - The search is exact in real time: it looks at every start in the known prices and reports the cheapest one. Ties go to
   the earlier start.
 - A run is one unbroken block. A period without a price is never part of it, and a run is never planned across such a gap.
@@ -213,7 +215,7 @@ of the read-only tools, so it goes to the same place as the other answers. It is
 
 - The read-only tools read what BattMind has published. They cannot start a calculation, and a plan that is stale is not used.
 - The changing tools change only the battery hold and the extra consumption. They never change prices, the settings of the plan or the battery itself.
-- The cheapest start looks at buy prices only (see above) and at the prices BattMind knows; it cannot see prices further
-  ahead than the plan.
+- The cheapest start looks at buy prices only, apart from `real_cost` (see above), and at the prices BattMind knows; it cannot
+  see prices further ahead than the plan.
 - The savings are the ones BattMind shows on its analysis page; their basis is described under
   [Analysis](dashboard-analysis.md#analysis).

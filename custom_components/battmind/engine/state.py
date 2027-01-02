@@ -45,6 +45,9 @@ class Snapshot:
     fuse_held: dict[str, float] = field(default_factory=dict)
     # grid charging is held at 0 by the main fuse right now (coordinator/grid_limit.py holds_now)
     fuse_stops: bool = False
+    # why the battery can't be counted on to do what the plan says (coordinator/problems.py battery_faults()): only an advice reads it
+    # (engine/appliance_advice.py), never the plan
+    battery_faults: frozenset[str] = frozenset()
     # BattMind batteries on the same house consumption sensor besides this one: what each of them covered of the house is not
     # known, so the day is not compared with plain self-use (engine/analysis/self_use.py)
     other_batteries: int = 0

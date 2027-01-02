@@ -40,6 +40,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
   - **Solar surplus charging:** include the solar surplus in the plan
   - **Optimise solar charging:** sell the solar surplus in the expensive hours and fill the battery in the cheap solar hours instead
   - **Correct the solar forecast with measured production:** the plan multiplies the forecast integration's forecast by what the sun gave over the last 14 days, or over the last 4 days when they gave clearly less (under 90 % of it), leaving out hours with a lost solar sensor (a switch, on by default; [how it works](how-it-works.md#solar-forecast))
+  - **Be cautious with the solar forecast:** the plan counts on less sun the further ahead it is, from Solcast's own low estimate or a fixed deduction (a switch, off by default, because it can cost money when the sun comes anyway; [how it works](how-it-works.md#be-cautious-with-the-solar-forecast))
   - **For a system that limits its export:** an option in the setup leaves out the hours in which the sun may have been cut
   - **Solar forecast** from one of these, and/or own history:
     - [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar): hourly, for the day sensors you enable; the
@@ -52,6 +53,7 @@ The full feature list. Back to the [README](https://github.com/dezito/BattMind-I
     - So far only Solcast is [confirmed with real data](tested-integrations.md)
 - **Consumption forecast** from own history: average, EMA or trend
 - **[Values for other consumers](actions.md#values-for-other-consumers):** the cheapest and most expensive hours of the day, the price of the power the house uses now and the solar surplus for a heat pump, a water heater or another consumer of your own automations, with blueprints that switch a relay by price (also SG Ready) and a consumer on the solar surplus
+- **[Start an appliance now or wait](actions.md#start-an-appliance-now-or-wait):** one sentence on the dashboard about a washing machine or a dishwasher you start yourself: when to start it, what that saves and whether the sun, the battery or the grid covers it. The energy in the battery is never counted as free. Off until you give the energy of a run
 - **[Export stop at negative sell prices](actions.md#export-stop-at-negative-sell-prices):** a binary sensor that is on while the real sell price of the period is below a threshold you set, and a blueprint that runs your own actions to stop and restore the export. On by default; BattMind never controls the inverter, and the plan does not count on the stop
 - **Price providers** (one or more):
   - **Current prices and forecast:**

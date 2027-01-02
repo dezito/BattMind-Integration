@@ -1568,6 +1568,10 @@
           "name": "Durée",
           "description": "Combien d'heures dure la plage, par ex. 2,5 pour un lave-vaisselle."
         },
+        "energy_kwh": {
+          "name": "Énergie du cycle",
+          "description": "Combien de kWh le cycle consomme. Avec elle, la réponse donne aussi ce que le cycle coûte réellement avec les panneaux solaires et la batterie domestique (real_cost). Sans elle, seul le prix d’achat compte."
+        },
         "within_hours": {
           "name": "Terminé dans",
           "description": "La plage doit être terminée dans ce nombre d'heures à partir de maintenant. Indiquer ceci ou la fin au plus tard, pas les deux."
@@ -1946,6 +1950,9 @@
       "solar_forecast_correction": {
         "name": "Corriger la prévision solaire avec la production mesurée"
       },
+      "solar_forecast_caution": {
+        "name": "Être prudent avec la prévision solaire"
+      },
       "auto_forecast_type": {
         "name": "Choisir le type de prévision automatiquement"
       },
@@ -1968,6 +1975,15 @@
       },
       "month_fixed_cost": {
         "name": "Coût fixe d’électricité par mois"
+      },
+      "appliance_run_hours": {
+        "name": "Durée du cycle de l’appareil"
+      },
+      "appliance_energy": {
+        "name": "Énergie de l’appareil par cycle"
+      },
+      "appliance_within_hours": {
+        "name": "Appareil terminé dans les"
       },
       "price_hours_per_day": {
         "name": "Heures bon marché et chères par jour"
@@ -2302,6 +2318,14 @@
       "flexible_planned_energy": {
         "name": "Énergie prévue des fonctionnements restants"
       },
+      "appliance_advice": {
+        "name": "Démarrer l’appareil maintenant ou attendre",
+        "state": {
+          "start_now": "Démarrer maintenant",
+          "wait": "Attendre",
+          "no_advice": "Pas de conseil"
+        }
+      },
       "price_now": {
         "name": "Prix de l’électricité maintenant"
       },
@@ -2480,6 +2504,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "La durée doit être comprise entre 0,25 et 24 heures."
+    },
+    "cheapest_start_energy": {
+      "message": "L’énergie du cycle doit être comprise entre 0,1 et 50 kWh."
     },
     "cheapest_start_both_limits": {
       "message": "Indiquer soit terminé dans, soit fin au plus tard, pas les deux."

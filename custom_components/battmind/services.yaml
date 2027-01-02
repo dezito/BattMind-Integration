@@ -488,6 +488,14 @@ cheapest_start:
           step: 0.25
           unit_of_measurement: h
           mode: box
+    energy_kwh:
+      selector:
+        number:
+          min: 0.1
+          max: 50
+          step: 0.1
+          unit_of_measurement: kWh
+          mode: box
     within_hours:
       selector:
         number:

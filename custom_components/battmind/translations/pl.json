@@ -1494,6 +1494,9 @@
       "solar_forecast_correction": {
         "name": "Koryguj prognozę słoneczną na podstawie zmierzonej produkcji"
       },
+      "solar_forecast_caution": {
+        "name": "Zachowaj ostrożność wobec prognozy słonecznej"
+      },
       "auto_forecast_type": {
         "name": "Wybieraj typ prognozy automatycznie"
       },
@@ -1516,6 +1519,15 @@
       },
       "month_fixed_cost": {
         "name": "Stałe koszty prądu na miesiąc"
+      },
+      "appliance_run_hours": {
+        "name": "Czas pracy urządzenia"
+      },
+      "appliance_energy": {
+        "name": "Energia urządzenia na cykl"
+      },
+      "appliance_within_hours": {
+        "name": "Urządzenie gotowe w ciągu"
       },
       "price_hours_per_day": {
         "name": "Tanie i drogie godziny na dobę"
@@ -1850,6 +1862,14 @@
       "flexible_planned_energy": {
         "name": "Planowana energia pozostałych cykli"
       },
+      "appliance_advice": {
+        "name": "Uruchomić urządzenie teraz czy poczekać",
+        "state": {
+          "start_now": "Uruchom teraz",
+          "wait": "Poczekaj",
+          "no_advice": "Brak porady"
+        }
+      },
       "price_now": {
         "name": "Cena prądu teraz"
       },
@@ -2028,6 +2048,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "Czas pracy musi wynosić od 0,25 do 24 godzin."
+    },
+    "cheapest_start_energy": {
+      "message": "Energia cyklu musi wynosić od 0,1 do 50 kWh."
     },
     "cheapest_start_both_limits": {
       "message": "Podaj albo zakończy się w ciągu, albo najpóźniejszy koniec, nie oba."
@@ -2331,6 +2354,10 @@
         "run_hours": {
           "name": "Czas pracy",
           "description": "Ile godzin trwa przebieg, np. 2,5 dla zmywarki."
+        },
+        "energy_kwh": {
+          "name": "Energia cyklu",
+          "description": "Ile kWh zużywa cykl. Z tą wartością odpowiedź podaje też, ile cykl naprawdę kosztuje z fotowoltaiką i baterią domową (real_cost). Bez niej liczy się tylko cena zakupu."
         },
         "within_hours": {
           "name": "Zakończy się w ciągu",

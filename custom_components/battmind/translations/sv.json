@@ -1568,6 +1568,10 @@
           "name": "Körtid",
           "description": "Hur många timmar körningen tar, t.ex. 2,5 för en diskmaskin."
         },
+        "energy_kwh": {
+          "name": "Energi för körningen",
+          "description": "Hur många kWh körningen använder. Med den ger svaret också vad körningen verkligen kostar med solcellerna och hembatteriet (real_cost). Utan den räknas bara köppriset."
+        },
         "within_hours": {
           "name": "Klar inom",
           "description": "Körningen ska vara klar inom så många timmar från nu. Ange antingen detta eller senast klar, inte båda."
@@ -1946,6 +1950,9 @@
       "solar_forecast_correction": {
         "name": "Korrigera solprognosen med uppmätt produktion"
       },
+      "solar_forecast_caution": {
+        "name": "Var försiktig med solprognosen"
+      },
       "auto_forecast_type": {
         "name": "Välj prognostyp automatiskt"
       },
@@ -1968,6 +1975,15 @@
       },
       "month_fixed_cost": {
         "name": "Fasta elkostnader per månad"
+      },
+      "appliance_run_hours": {
+        "name": "Apparatens körtid"
+      },
+      "appliance_energy": {
+        "name": "Apparatens energi per körning"
+      },
+      "appliance_within_hours": {
+        "name": "Apparaten klar inom"
       },
       "price_hours_per_day": {
         "name": "Billiga och dyra timmar per dygn"
@@ -2302,6 +2318,14 @@
       "flexible_planned_energy": {
         "name": "Planerad energi för de återstående körningarna"
       },
+      "appliance_advice": {
+        "name": "Starta apparat nu eller vänta",
+        "state": {
+          "start_now": "Starta nu",
+          "wait": "Vänta",
+          "no_advice": "Inget råd"
+        }
+      },
       "price_now": {
         "name": "Elpris nu"
       },
@@ -2480,6 +2504,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "Körtiden måste vara mellan 0,25 och 24 timmar."
+    },
+    "cheapest_start_energy": {
+      "message": "Energi för körningen måste vara mellan 0,1 och 50 kWh."
     },
     "cheapest_start_both_limits": {
       "message": "Ange antingen klar inom eller senast klar, inte båda."

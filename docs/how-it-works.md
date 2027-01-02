@@ -266,6 +266,42 @@ A new forecast integration starts the measuring again. The weather history is al
 dashboard shows the integration's forecast as it is, and the [What-if simulator](what-if-simulator.md) does not use the
 correction. The attribute `solar_correction` of the action sensor shows the factor and the hours it is made from.
 
+<a id="be-cautious-with-the-solar-forecast"></a>
+
+**Be cautious with the solar forecast** (a switch under *Solar*, off by default, only with a forecast integration): the plan counts on
+less sun than the forecast says, and the further ahead an hour is, the less it counts on. Nothing is taken off the hour going on, half of
+the deduction 24 hours ahead and all of it from 48 hours ahead. It counts from now and not by calendar day, so the caution about
+tomorrow's sun is still there after midnight, when the battery is charged in the cheap hours. The full deduction is:
+
+- **Solcast:** down to its own low estimate for the hour (`pv_estimate10`), which the sun is expected to beat 9 times out of 10
+- **Forecast.Solar, Helios Forecast, and a Solcast hour whose low estimate is missing or can't be right** (negative, or above the
+  estimate itself): 40 % of the production
+
+The own history for the same weather gets the same deduction. The house takes the sun that is left first: in an hour where the
+deduction takes the whole surplus, the plan still counts on that sun for the house and only on the rest from the battery or the
+grid. The plan then charges more from the grid and keeps more in the battery before the
+sun. It **can cost money**: when the sun comes anyway, you have bought power you did not need, and more of the sun is sold, perhaps
+at a low price. With less sun expected there also seems to be more room in the battery, so with *Buy to sell* on the plan can buy
+more to sell later. The plan's amounts and the [expected bill of the month](dashboard-analysis.md#expected-electricity-bill-this-month)
+are calculated with the cautious figure too.
+
+The same thing is not deducted twice together with *Correct the solar forecast with measured production*. The 14 day figure says how
+far off your forecast usually is, so it counts first and the caution is taken off the corrected forecast. When the plan counts
+on the lower figure of the last 4 days, that figure and the caution guard against the same thing, and only the **larger** of the two
+deductions counts. What BattMind measures (the correction and the forecast accuracy on the analysis page) always uses the forecast
+without the caution, so the switch never teaches BattMind that the forecast was wrong.
+
+What to expect of it: in a simulation (6 kWp, a 10 kWh battery, 8 days at a time in four seasons, planned again every third hour) the
+days with less sun than the plan counted on, seen from the afternoon before, fell from about 42 % to 28 %. It cost about 0.03 kr a day when
+the forecast was right and 0.04 kr when it was too low. When the forecast was 40 % too high, the difference (0.01 kr saved) was too small to
+tell from chance. The bill was about 1.5 kr a day. With the correction on as well it cost 0.04–0.05 kr a day, and in a grey spell there was no
+difference that could be measured. So do not expect it to save money. The weather and the prices of the simulation were invented: the figures show
+the size of the cost, not what it will be for you. Turn it on if you would rather have a little too much in the battery than too little.
+
+While the switch is on, the settings show how much solar surplus the forecast gives for each day and how much the plan counts on, and the
+overview says it for today and tomorrow. The attribute `solar_caution` of the action sensor has the same figures. The
+[What-if simulator](what-if-simulator.md) does not use the switch.
+
 Solcast gives the production per hour in the `detailedHourly` attribute of its day sensors. Forecast.Solar and Helios
 Forecast are read from the forecast they give the Energy dashboard (energy per period, keyed by time), turned into
 the same hourly rows:

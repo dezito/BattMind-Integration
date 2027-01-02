@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from ..const import DOMAIN, PROBLEM_KEY
 from ..management import dependency_checks as checks
 from ..management.problems import ProblemList, listed
+from ..utils.site import site_entry
 from .grid_limit import GRID_LIMIT_KEY
 
 _LOGGER = logging.getLogger(__name__)
@@ -60,6 +61,8 @@ CONDITIONS = {
     "sell_prices_missing": "sell_prices_missing",
 }
 FUSE_FAULTS = ("no_measurement", "error")
+# the problems that say that the battery does not do what the plan says
+BATTERY_FAULTS = ("battery_not_following", "plan_not_followed", "automation_off", "fuse_no_measurement")
 
 
 class CoordinatorProblems:
@@ -72,6 +75,17 @@ class CoordinatorProblems:
         self._start_failed_at: datetime.datetime | None = None
         self._plan_fails = False  # what this check found
         self._problems_published: tuple | None = None
+
+    def battery_faults(self) -> frozenset[str]:
+        """Snapshot.battery_faults: the shown problems that make the battery do something else than the plan, and "grid_off" in an outage.
+        Never raises: the calculation goes before what is only an advice."""
+        try:
+            site = getattr(site_entry(self.hass), "runtime_data", None)
+            outage = ("grid_off",) if getattr(site, "grid_off", False) is True else ()
+            return frozenset((*outage, *(key for key, _ in self.problems.shown if key in BATTERY_FAULTS)))
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not see whether the battery follows the plan")
+            return frozenset(("unknown",))
 
     def _start_problems(self) -> None:
         self.entry.async_on_unload(async_track_time_interval(self.hass, self._problems_tick, CHECK_EVERY))

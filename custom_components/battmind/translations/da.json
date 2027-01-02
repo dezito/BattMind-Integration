@@ -1568,6 +1568,10 @@
           "name": "Køretid",
           "description": "Hvor mange timer kørslen varer, f.eks. 2,5 til en opvaskemaskine."
         },
+        "energy_kwh": {
+          "name": "Energi pr. kørsel",
+          "description": "Hvor mange kWh kørslen bruger. Med den giver svaret også det, kørslen reelt koster med solcellerne og husbatteriet (real_cost). Uden den bruges kun købsprisen."
+        },
         "within_hours": {
           "name": "Færdig inden for",
           "description": "Kørslen skal være færdig inden for så mange timer fra nu. Angiv enten dette eller senest færdig, ikke begge."
@@ -1796,6 +1800,9 @@
       "solar_forecast_correction": {
         "name": "Ret solprognosen efter målt produktion"
       },
+      "solar_forecast_caution": {
+        "name": "Vær forsigtig med solprognosen"
+      },
       "auto_forecast_type": {
         "name": "Vælg prognosetype automatisk"
       },
@@ -1818,6 +1825,15 @@
       },
       "month_fixed_cost": {
         "name": "Faste eludgifter pr. måned"
+      },
+      "appliance_run_hours": {
+        "name": "Apparatets køretid"
+      },
+      "appliance_energy": {
+        "name": "Apparatets energi pr. kørsel"
+      },
+      "appliance_within_hours": {
+        "name": "Apparatet færdigt inden for"
       },
       "price_hours_per_day": {
         "name": "Billige og dyre timer pr. døgn"
@@ -2152,6 +2168,14 @@
       "flexible_planned_energy": {
         "name": "Planlagt energi for de resterende kørsler"
       },
+      "appliance_advice": {
+        "name": "Start apparat nu eller vent",
+        "state": {
+          "start_now": "Start nu",
+          "wait": "Vent",
+          "no_advice": "Intet råd"
+        }
+      },
       "price_now": {
         "name": "Pris på strøm nu"
       },
@@ -2330,6 +2354,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "Køretid skal være mellem 0,25 og 24 timer."
+    },
+    "cheapest_start_energy": {
+      "message": "Energi pr. kørsel skal være mellem 0,1 og 50 kWh."
     },
     "cheapest_start_both_limits": {
       "message": "Angiv enten færdig inden for eller senest færdig, ikke begge."

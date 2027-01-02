@@ -185,6 +185,7 @@ class CoordinatorData:
             storm_gusts=self._gust_forecast,
             fuse_held=self.grid_limiter.held_seconds(now) if self.grid_limiter is not None else {},
             fuse_stops=self.grid_limiter is not None and self.grid_limiter.holds_now,
+            battery_faults=self.battery_faults(),
             other_batteries=self._other_batteries(),
             grid_choices=dict(self.grid_choices),
         )

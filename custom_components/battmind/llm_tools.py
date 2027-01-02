@@ -30,6 +30,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, is_battery_entry, price_decimals
 from .const.base import supported_action, unsupported_actions
+from .engine.appliance_advice import real_cost
 from .prices.currency import price_currency_of
 from .utils.flexible import real_time
 
@@ -50,7 +51,8 @@ API_PROMPT = (
     "says a value is unavailable, stale, not measured or not calculated yet, say so, give the reason, and give the times it "
     "gives (when the plan was calculated and when BattMind last checked). Prices marked as forecast are forecasts, not measured "
     "prices. Savings are figures BattMind has calculated; the ones marked as estimated are estimates. The cheapest start uses the "
-    "buy price only (no solar, no battery loss or wear). When automation_test is true, the action now is the test of the user's "
+    "buy price only (no solar, no battery loss or wear), except real_cost, which it gives when you give energy_kwh: what the run really "
+    "costs with the solar surplus and the battery. Never guess the energy of an appliance: ask for it. When automation_test is true, the action now is the test of the user's "
     "automation, not the plan, and it has no rules."
 )
 
@@ -59,6 +61,7 @@ SAVINGS_MONTHS = 13  # the analysis publishes at most this many months
 REASON_CODES_MAX = 12
 MAX_RUN_HOURS = 24.0
 MAX_WITHIN_HOURS = 168.0
+MIN_RUN_KWH, MAX_RUN_KWH = 0.1, 50.0  # the energy of a run, the limits of the number appliance_energy
 _HOUR = datetime.timedelta(hours=1)
 _QUARTER = datetime.timedelta(minutes=15)
 # the actions the plan lists by an hour or a period start (the names the plan publishes, planner.py)
@@ -725,14 +728,20 @@ def _limit_from(args: dict[str, Any], now: datetime.datetime, tz: datetime.tzinf
 
 def cheapest_start_request(args: dict[str, Any], now: datetime.datetime, tz: datetime.tzinfo) -> tuple[dict[str, Any] | None, str | None]:
     """The checked question of battmind_cheapest_start and of the battmind.cheapest_start action: ({"run_hours", "limit"}, None),
-    or (None, the error code). The limit is the latest finish in UTC, or None."""
+    or (None, the error code). The limit is the latest finish in UTC, or None. "energy_kwh" is only there when it was given."""
     run_hours = _finite(args.get("run_hours"))
     if run_hours is None or not 0 < run_hours <= MAX_RUN_HOURS:
         return None, "invalid_run_hours"
     limit, error = _limit_from(args, now, tz)
     if error is not None:
         return None, error
-    return {"run_hours": run_hours, "limit": limit}, None
+    request = {"run_hours": run_hours, "limit": limit}
+    if args.get("energy_kwh") is not None:
+        energy = _finite(args["energy_kwh"])
+        if energy is None or not MIN_RUN_KWH <= energy <= MAX_RUN_KWH:
+            return None, "invalid_energy_kwh"
+        request["energy_kwh"] = energy
+    return request, None
 
 
 def cheapest_start_answer(hass: HomeAssistant, entries: list[ConfigEntry], request: dict[str, Any],
@@ -745,6 +754,26 @@ def cheapest_start_answer(hass: HomeAssistant, entries: list[ConfigEntry], reque
     return {"batteries": answers}
 
 
+async def async_cheapest_start_answer(hass: HomeAssistant, entries: list[ConfigEntry], request: dict[str, Any],
+                                      now: datetime.datetime, tz: datetime.tzinfo) -> dict[str, Any]:
+    """cheapest_start_answer(), and with an energy what the run really costs under each battery's plan ("real_cost"). That follows the
+    plan for every start time, so it is not done on the event loop."""
+    answer = cheapest_start_answer(hass, entries, request, now, tz)
+    if (energy := request.get("energy_kwh")) is None:
+        return answer
+    for entry, battery in zip(entries, answer["batteries"]):
+        if not battery["available"] and battery["reason"] in ("not_calculated_yet", "calculation_failed", "plan_stale"):
+            cost = {"available": False, "reason": battery["reason"]}  # no plan to ask
+        else:
+            try:
+                cost = await hass.async_add_executor_job(real_cost, entry.runtime_data.engine, now, request["run_hours"], energy, request["limit"])
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("The real cost of a run could not be calculated")
+                cost = {"available": False, "reason": "error"}
+        battery["real_cost"] = {"energy_kwh": energy, **cost}
+    return answer
+
+
 async def _cheapest_tool(hass: HomeAssistant, args: dict[str, Any]) -> dict[str, Any]:
     now = dt_util.now().replace(microsecond=0)  # one now for the whole call: the window, the start and the saving
     tz = dt_util.get_default_time_zone()
@@ -754,7 +783,7 @@ async def _cheapest_tool(hass: HomeAssistant, args: dict[str, Any]) -> dict[str,
     entries, error = _select(_battery_entries(hass), args)
     if error is not None:
         return error
-    return cheapest_start_answer(hass, entries, request, now, tz)
+    return await async_cheapest_start_answer(hass, entries, request, now, tz)
 
 
 def _tool_specs() -> list[tuple[str, str, Any, Handler]]:
@@ -779,11 +808,15 @@ def _tool_specs() -> list[tuple[str, str, Any, Handler]]:
             "battmind_cheapest_start",
             "Use when the user asks when to start something that runs for a number of hours, e.g. a dishwasher or a car. Finds the "
             "cheapest unbroken run of run_hours in the known prices (optionally ending before latest_finish or within within_hours) "
-            "and compares it with starting now. Uses the buy price only. Read only.",
+            "and compares it with starting now. Uses the buy price only. With energy_kwh it also gives real_cost: what the run really "
+            "costs with the solar surplus and the home battery, and whether to start now or wait. Read only.",
             _schema.Schema(
                 {
                     _schema.Required("run_hours", description="Hours the run lasts, e.g. 2.5."): _schema.All(
                         _schema.Coerce(float), _schema.Range(min=0.25, max=MAX_RUN_HOURS)
+                    ),
+                    _schema.Optional("energy_kwh", description="kWh the run uses, only when the user has said it. Never guess it."): _schema.All(
+                        _schema.Coerce(float), _schema.Range(min=MIN_RUN_KWH, max=MAX_RUN_KWH)
                     ),
                     _schema.Optional("within_hours", description="The run must finish within this many hours from now."): _schema.All(
                         _schema.Coerce(float), _schema.Range(min=0.25, max=MAX_WITHIN_HOURS)

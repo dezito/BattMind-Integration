@@ -262,6 +262,8 @@ class Overview:
         prefix = "ui.cheap_grid_charge_hours"
         maximum = self.config["solar"]["powerwall_battery_level_max"]
         now = self.now().replace(tzinfo=None)
+        # the surplus without the caution with the solar forecast and what it has taken off (engine/solar_caution.py), {} without it
+        caution = {row["day"]: (row["normal_kwh"], row["normal_kwh"] - row["kwh"]) for row in self.solar_caution_days()} if self.solar_caution_on() else {}
         lines = []
         for day in days:
             data = charging_plan.get(day)
@@ -273,15 +275,20 @@ class Overview:
                 continue
             surplus = [_finite(value) or 0.0 for value in solar]
             hours = [hour for hour in range(24) if (day > 0 or hour >= now.hour) and surplus[hour] >= SOLAR_DAY_MIN_KWH]
-            if not hours:
-                continue
+            normal_kwh, taken_kwh = caution.get(day, (0.0, 0.0))
             day_name = t(f"{prefix}.today" if day == 0 else f"{prefix}.tomorrow")
+            if not hours:
+                if taken_kwh >= SOLAR_DAY_MIN_KWH - 1e-9:  # the caution took all of it: no sun line would read as no sun
+                    lines.append(t(f"{prefix}.solar_day_caution_all", day=day_name, kwh=f"{normal_kwh:.1f}"))
+                continue
             parts = [
                 t(
                     f"{prefix}.solar_day_surplus", day=day_name, kwh=f"{sum(surplus[hour] for hour in hours):.1f}",
                     start=f"{hours[0]:02d}:00", end=f"{hours[-1] + 1:02d}:00",
                 )
             ]
+            if taken_kwh >= SOLAR_DAY_MIN_KWH - 1e-9:
+                parts.append(t(f"{prefix}.solar_day_caution", kwh=f"{taken_kwh:.1f}"))
             flow = data.get("battery_level_flow") or {}
             levels = {hour: sum(flow[hour]) for hour in hours if flow.get(hour)}  # the level at the end of the hour
             first_level = self._solar_day_start_level(charging_plan, day, hours[0])

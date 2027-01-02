@@ -1568,6 +1568,10 @@
           "name": "Duur",
           "description": "Hoeveel uur de run duurt, bv. 2,5 voor een vaatwasser."
         },
+        "energy_kwh": {
+          "name": "Energie van de beurt",
+          "description": "Hoeveel kWh de beurt verbruikt. Daarmee geeft het antwoord ook wat de beurt echt kost met de zonnepanelen en de thuisbatterij (real_cost). Zonder telt alleen de inkoopprijs."
+        },
         "within_hours": {
           "name": "Klaar binnen",
           "description": "De run moet binnen zoveel uur vanaf nu klaar zijn. Geef dit of uiterlijk klaar op, niet beide."
@@ -1946,6 +1950,9 @@
       "solar_forecast_correction": {
         "name": "De zonneprognose corrigeren met gemeten productie"
       },
+      "solar_forecast_caution": {
+        "name": "Voorzichtig zijn met de zonneprognose"
+      },
       "auto_forecast_type": {
         "name": "Het prognosetype automatisch kiezen"
       },
@@ -1968,6 +1975,15 @@
       },
       "month_fixed_cost": {
         "name": "Vaste elektriciteitskosten per maand"
+      },
+      "appliance_run_hours": {
+        "name": "Looptijd van het apparaat"
+      },
+      "appliance_energy": {
+        "name": "Energie van het apparaat per beurt"
+      },
+      "appliance_within_hours": {
+        "name": "Apparaat klaar binnen"
       },
       "price_hours_per_day": {
         "name": "Goedkope en dure uren per dag"
@@ -2302,6 +2318,14 @@
       "flexible_planned_energy": {
         "name": "Geplande energie van de resterende runs"
       },
+      "appliance_advice": {
+        "name": "Apparaat nu starten of wachten",
+        "state": {
+          "start_now": "Nu starten",
+          "wait": "Wachten",
+          "no_advice": "Geen advies"
+        }
+      },
       "price_now": {
         "name": "Prijs van stroom nu"
       },
@@ -2480,6 +2504,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "Duur moet tussen 0,25 en 24 uur liggen."
+    },
+    "cheapest_start_energy": {
+      "message": "De energie van de beurt moet tussen 0,1 en 50 kWh liggen."
     },
     "cheapest_start_both_limits": {
       "message": "Geef klaar binnen of uiterlijk klaar op, niet beide."

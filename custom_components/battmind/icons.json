@@ -61,6 +61,14 @@
       "extra_consumption": {
         "default": "mdi:home-lightning-bolt-outline"
       },
+      "appliance_advice": {
+        "default": "mdi:washing-machine",
+        "state": {
+          "start_now": "mdi:play-circle-outline",
+          "wait": "mdi:timer-sand",
+          "no_advice": "mdi:help-circle-outline"
+        }
+      },
       "price_now": {
         "default": "mdi:cash-clock"
       },
@@ -228,6 +236,9 @@
       "solar_forecast_correction": {
         "default": "mdi:solar-power-variant"
       },
+      "solar_forecast_caution": {
+        "default": "mdi:weather-partly-cloudy"
+      },
       "level_target": {
         "default": "mdi:battery-clock"
       },
@@ -361,6 +372,15 @@
       },
       "month_fixed_cost": {
         "default": "mdi:cash-lock"
+      },
+      "appliance_run_hours": {
+        "default": "mdi:timer-outline"
+      },
+      "appliance_energy": {
+        "default": "mdi:lightning-bolt"
+      },
+      "appliance_within_hours": {
+        "default": "mdi:clock-end"
       },
       "price_hours_per_day": {
         "default": "mdi:clock-time-four-outline"
