@@ -138,6 +138,10 @@ class ReplayInputs:
     def solar_correction_summary(self) -> None:
         return None
 
+    def solar_caution_on(self) -> bool:
+        """Never in the replay: it plans with the sun that came (the switch solar_forecast_caution is not a what-if setting)."""
+        return False
+
     def standby_in_plan(self) -> dict:
         """Never in the replay: it counts the standby on its own (the what-if's standby power), and its engine has no measurement
         of its own (switch standby_drain_in_plan is not a what-if setting)."""

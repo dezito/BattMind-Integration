@@ -1568,6 +1568,10 @@
           "name": "Duración",
           "description": "Cuántas horas dura el tramo, p. ej. 2,5 para un lavavajillas."
         },
+        "energy_kwh": {
+          "name": "Energía del ciclo",
+          "description": "Cuántos kWh usa el ciclo. Con ella, la respuesta también da lo que el ciclo cuesta de verdad con los paneles solares y la batería doméstica (real_cost). Sin ella solo cuenta el precio de compra."
+        },
         "within_hours": {
           "name": "Terminar en",
           "description": "El tramo debe terminar dentro de estas horas desde ahora. Indica esto o el fin más tardío, no ambos."
@@ -1946,6 +1950,9 @@
       "solar_forecast_correction": {
         "name": "Corregir la previsión solar con la producción medida"
       },
+      "solar_forecast_caution": {
+        "name": "Ser prudente con la previsión solar"
+      },
       "auto_forecast_type": {
         "name": "Elegir el tipo de previsión automáticamente"
       },
@@ -1968,6 +1975,15 @@
       },
       "month_fixed_cost": {
         "name": "Coste fijo de electricidad al mes"
+      },
+      "appliance_run_hours": {
+        "name": "Duración del electrodoméstico"
+      },
+      "appliance_energy": {
+        "name": "Energía del electrodoméstico por ciclo"
+      },
+      "appliance_within_hours": {
+        "name": "Electrodoméstico terminado en"
       },
       "price_hours_per_day": {
         "name": "Horas baratas y caras por día"
@@ -2302,6 +2318,14 @@
       "flexible_planned_energy": {
         "name": "Energía planificada de los arranques restantes"
       },
+      "appliance_advice": {
+        "name": "Empezar electrodoméstico ahora o esperar",
+        "state": {
+          "start_now": "Empezar ahora",
+          "wait": "Esperar",
+          "no_advice": "Sin consejo"
+        }
+      },
       "price_now": {
         "name": "Precio de la electricidad ahora"
       },
@@ -2480,6 +2504,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "La duración debe estar entre 0,25 y 24 horas."
+    },
+    "cheapest_start_energy": {
+      "message": "La energía del ciclo debe estar entre 0,1 y 50 kWh."
     },
     "cheapest_start_both_limits": {
       "message": "Indica terminar en o fin más tardío, no ambos."

@@ -16,6 +16,8 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    APPLIANCE_ADVICE_KEY,
+    APPLIANCE_ADVICE_STATES,
     AUTOMATION_TEST_STATUSES,
     DOMAIN,
     EXTRA_CONSUMPTION_SENSOR_KEY,
@@ -90,6 +92,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     entities.extend((BattMindWhatIfSensor(coordinator), BattMindWhatIfStatusSensor(coordinator), BattMindWhatIfProgressSensor(coordinator)))
     entities.append(BattMindAutomationTestSensor(coordinator))
     entities.extend(BattMindLiveSensor(coordinator, key) for key in LIVE_SENSOR_KEYS)
+    entities.append(BattMindApplianceAdviceSensor(coordinator))
     entities.append(BattMindGridLimitSensor(coordinator))
     async_add_entities(entities)
 
@@ -400,6 +403,29 @@ class BattMindLiveSensor(BattMindUpdatingEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         return self.coordinator.attributes.get(self._key)
+
+
+class BattMindApplianceAdviceSensor(BattMindLiveSensor):
+    """Start an appliance now or wait (engine/appliance_advice.py): start_now, wait or no_advice, with the figures as attributes. Like
+    the live values it is unavailable after its valid_until: a job that fails or comes late never leaves an old advice standing."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(APPLIANCE_ADVICE_STATES)
+
+    def __init__(self, coordinator: BattMindCoordinator) -> None:
+        super().__init__(coordinator, APPLIANCE_ADVICE_KEY)
+        self._attr_native_unit_of_measurement = self._attr_suggested_display_precision = None
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """A new entity_id from the registry is applied in place (Home Assistant 2026.11+), not by removing and
+        adding the entity again: the timer set up in async_added_to_hass is not keyed on self.entity_id."""
+        super().async_entity_id_changed(old_entity_id)
+
+    @property
+    def native_value(self) -> str | None:
+        value = self.coordinator.data.get(self._key)
+        return value if value in APPLIANCE_ADVICE_STATES else None
 
 
 class BattMindSensor(BattMindUpdatingEntity, SensorEntity):

@@ -7,6 +7,7 @@ import logging
 from ...const import WEATHER_CONDITION_DICT, price_decimals
 from ...prices.intervals import hourly_price_averages
 from ...utils.consumption_history import weekday_rows
+from ...utils.solar_caution import cautious_net
 from ...utils.solar_sources import CONFIRMED_SOLAR_SOURCES, solar_days
 from ...utils.helpers import (
     average,
@@ -97,6 +98,14 @@ class EnergyForecast:
         except (KeyError, TypeError, ZeroDivisionError):
             return 50.0
 
+    def solar_house_use(self, date: datetime.datetime) -> float:
+        """The house consumption (W) taken off the forecast production of an hour: the same consumption rows as the plan's forecast of
+        the hour (utils/consumption_history.py), never below 0 (a falling trend over few rows can reach it): never more surplus than
+        the sun gives."""
+        return max(self.get_forecast_value(
+            weekday_rows(self.learned_rows(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0])), date)
+        ), 0.0)
+
     def get_solar_kwh_forecast(self) -> dict:
         """{hour: (kWh surplus, sell price)} from the solar forecast integration minus the predicted consumption.
 
@@ -114,11 +123,7 @@ class EnergyForecast:
                     date = to_local_datetime(data["period_start"], self._snap.tz if self._snap else None)
                     if date not in sell_prices or date in forecast:  # the repeated hour of the autumn: the first row, like the weather
                         continue
-                    # the same consumption rows as the plan's forecast of the hour (utils/consumption_history.py); never
-                    # below 0 (a falling trend over few rows can reach it): never more surplus than the sun gives
-                    consumption = max(self.get_forecast_value(
-                        weekday_rows(self.learned_rows(self.power_values_db[date.hour].get("power_consumption_without_all_exclusion", [0.0])), date)
-                    ), 0.0)
+                    consumption = self.solar_house_use(date)
                     surplus_kwh = round(max(data["pv_estimate"] * factor * 1000.0 - consumption, 0.0) / 1000.0, 3)
                     forecast[date] = (surplus_kwh, self.sell_value(sell_prices[date]))
             except (KeyError, TypeError, AttributeError) as err:
@@ -157,16 +162,28 @@ class EnergyForecast:
         day, so the hours after it keep their place; the hours after the last known hour stay absent (readers count a
         missing hour as 0). "known_hours" is the number of hours that had a value: 24 for a complete day.
         "total_database" and "total_forecast" only hold the known values (they are only summed).
+
+        With the switch solar_forecast_caution on (engine/solar_caution.py) "total" is the cautious surplus the plan counts on and
+        "total_normal" (only there then) the one without the caution; every other list is without it, for the analysis. "house_left"
+        (only there then) is for the hours whose surplus the caution takes all of: the part (0..1) of the house's use that the
+        cautious sun does not cover, None for the other hours. Without it the plan would count the whole use from the battery or the
+        grid, as if there was no sun at all.
         """
         if not self.inverter_available():
+            if not self.solar_caution_on():
+                self.solar_caution_drop()  # the surplus can't be calculated now, but the switch is off: the kept one is without it
             return
         solcast = self.get_solar_kwh_forecast()
+        cautious = self.solar_caution_on()
+        solar_rows = self.solar_forecast_rows() if cautious else {}
         now = self.now()
         today = start_of_day(now)
         sell_decimals = price_decimals(self.config) - 1  # the predicted sell prices are rounded to 1 decimal in kroner
 
         for day in range(int(self.config["days_to_predict"]) + 1):
             prediction = {key: [] for key in ("total_database", "total_database_sell", "total_forecast", "total_forecast_sell", "total", "total_sell")}
+            if cautious:
+                prediction["total_normal"], prediction["house_left"] = [], []
             known_hours = 0
             for hour in range(24):
                 timestamp = today + datetime.timedelta(days=day, hours=hour)
@@ -174,6 +191,8 @@ class EnergyForecast:
                 factor = 1.0 - now.minute / 60.0 if day == 0 and hour == now.hour else 1.0
                 forecast = self.get_forecast(timestamp)
                 hour_kwh = []
+                hour_net = []  # with the caution, before the 0 of an hour without a surplus
+                house_kwh = self.solar_house_use(timestamp) / 1000.0 if cautious else 0.0
                 hour_sell = []
                 database_used = False
                 if forecast is not None:
@@ -186,11 +205,17 @@ class EnergyForecast:
                         weight = (0.5 if timestamp in solcast else 1.0) * factor
                         hour_kwh.append(round(kwh * weight, 1))
                         hour_sell.append(round(sell * weight, sell_decimals))
+                        if cautious:
+                            share = self.solar_caution_share(timestamp, solar_rows.get(timestamp))
+                            hour_net.append(cautious_net(kwh, house_kwh, share) * weight)
                 if timestamp in solcast:
                     kwh, sell = solcast[timestamp]
                     weight = (1.5 if database_used else 1.0) * factor
                     hour_kwh.append(round(kwh * weight, 1))
                     hour_sell.append(round(sell * weight, sell_decimals))
+                    if cautious:
+                        share = self.solar_caution_forecast_share(timestamp, solar_rows.get(timestamp))
+                        hour_net.append(cautious_net(kwh, house_kwh, share) * weight)
                     prediction["total_forecast"].append(round(kwh, 1))
                     prediction["total_forecast_sell"].append(round(sell, sell_decimals))
                 if hour_kwh:
@@ -198,7 +223,20 @@ class EnergyForecast:
                     padding = [0.0] * (hour - len(prediction["total"]))
                     prediction["total"].extend(padding)
                     prediction["total_sell"].extend(padding)
-                    prediction["total"].append(round(average(hour_kwh), 1))
+                    if cautious:
+                        prediction["total_normal"].extend(padding)
+                        prediction["house_left"].extend([None] * len(padding))
+                        normal = round(average(hour_kwh), 1)
+                        prediction["total_normal"].append(normal)
+                        # rounded like the normal one, so an hour without a deduction is the same; never more than that one
+                        total = max(0.0, min(normal, round(average([round(net, 1) for net in hour_net]), 1)))
+                        left = None
+                        if normal > 0.0 and total == 0.0:
+                            left = min(max(-average(hour_net) / (house_kwh * factor), 0.0), 1.0) if house_kwh > 0.0 else 0.0
+                        prediction["house_left"].append(left)
+                    else:
+                        total = round(average(hour_kwh), 1)
+                    prediction["total"].append(total)
                     prediction["total_sell"].append(round(average(hour_sell), sell_decimals))
                     known_hours += 1
             prediction["known_hours"] = known_hours

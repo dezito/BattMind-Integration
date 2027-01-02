@@ -495,8 +495,12 @@ def test_chart_span_follows_days_to_predict(days: int, span: str) -> None:
     assert len(spans) == 4 and set(spans) == {span}
 
 
+SOLAR_FORECAST = {"production_entity_id": "sensor.solar", "forecast_entity_id": "sensor.solcast_pv_forecast_forecast_today"}
+
+
 def test_every_setting_is_on_the_settings_view() -> None:
-    settings_view = yaml.safe_load(rendered("en"))["views"][1]
+    """With a solar forecast: without one the caution with it is left out (test_the_caution_with_the_solar_forecast_...)."""
+    settings_view = yaml.safe_load(render_dashboard(build_config({**OPTIONS, **SOLAR_FORECAST, "language": "en"}), "battmind"))["views"][1]
     entities = {node["entity"] for node in walk(settings_view) if isinstance(node.get("entity"), str)}
     for platform, keys in (("switch", SWITCH_SETTINGS), ("number", NUMBER_SETTINGS), ("select", SELECT_SETTINGS), ("text", TEXT_SETTINGS), ("time", TIME_SETTINGS)):
         for key in keys:
@@ -1119,7 +1123,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert list(groups) == ["Rules", "Plan settings", "Checks and help"]
     assert groups["Rules"] == ["Profit requirements (all rules)", "Charging: cheapest hours", "Charging: other rules", "Charging: full charge", "Charging: battery level target", "Charging: quiet hours", "Charging: choose an hour", "Discharging", "Selling", "Export stop", "Solar"]
     # (the storm warning follows Battery when one is chosen; the values for other consumers are last: they are not part of the plan)
-    assert groups["Plan settings"] == ["Control", "Extra consumption", "Holiday mode", "Forecasts", "Battery", "Power for other consumers", "Expected electricity bill this month"]
+    assert groups["Plan settings"] == ["Control", "Extra consumption", "Holiday mode", "Forecasts", "Battery", "Power for other consumers", "Start an appliance now or wait", "Expected electricity bill this month"]
     assert groups["Checks and help"][0] == "Test my automation" and groups["Checks and help"][-1] == "Problem or error?"
     view = yaml.safe_load(rendered("en"))["views"][1]
     shown = _entities_by_heading(view)
@@ -1133,6 +1137,7 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     assert shown["Power for other consumers"] == {
         "price_hours_per_day", "cheap_now", "expensive_now", "price_now", "surplus_battery_first", "flexible_surplus",
     }
+    assert shown["Start an appliance now or wait"] == {"appliance_advice", "appliance_run_hours", "appliance_energy", "appliance_within_hours"}
     assert shown["Expected electricity bill this month"] == {"month_fixed_cost"}
     bill = next(section for section in view["sections"] if section["cards"][0].get("heading") == "Expected electricity bill this month")
     figure = bill["cards"][-1]["content"]  # the estimate with its range, never as a bare number
@@ -1148,6 +1153,26 @@ def test_settings_view_is_in_groups_that_belong_together() -> None:
     # a topic is in exactly one group
     every = [heading for _, headings in _settings_groups() for heading in headings]
     assert len(every) == len(set(every))
+
+
+@pytest.mark.parametrize("prefix", ["battmind", "pool"])
+def test_the_caution_with_the_solar_forecast_is_only_there_with_a_forecast(prefix: str) -> None:
+    """Its switch, the card with the figures and its Read more text; the other solar settings are the same without a forecast."""
+    def solar(**options) -> list[dict]:
+        view = yaml.safe_load(render_dashboard(build_config({**OPTIONS, "language": "en", **options}), prefix))["views"][1]
+        return next(section["cards"] for section in view["sections"] if section["cards"][0].get("heading") == "Solar")
+
+    switch = f"switch.{prefix}_solar_forecast_caution"
+    _, help_card, entities, figures = solar(**SOLAR_FORECAST)
+    assert "**Be cautious with the solar forecast**" in help_card["content"] and "It can cost money" in help_card["content"]
+    assert [row["entity"] for row in entities["entities"]][-1] == switch
+    # (without solar charging there are no figures: no empty card)
+    assert figures["visibility"] == [{"condition": "state", "entity": entity, "state": "on"} for entity in (switch, f"switch.{prefix}_solar_charging")]
+    assert f"state_attr('sensor.{prefix}_powerwall_action', 'solar_caution')" in figures["content"]
+
+    _, help_card, entities = solar()
+    assert "cautious" not in help_card["content"] and "**Optimise solar charging**" in help_card["content"]
+    assert [row["entity"] for row in entities["entities"]] == [f"switch.{prefix}_solar_charging", f"switch.{prefix}_optimize_solar_charging"]
 
 
 @pytest.mark.parametrize("language", list(LANGUAGES))

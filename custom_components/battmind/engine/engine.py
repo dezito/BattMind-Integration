@@ -35,6 +35,7 @@ from ..const import (
     unsupported_switches,
 )
 from .analysis.analysis import Analysis
+from .appliance_advice import ApplianceAdvice
 from .automation_test import AutomationTest
 from .battery_hold import BatteryHold
 from .energy.energy import Energy
@@ -48,6 +49,7 @@ from .level_target import LevelTarget
 from .live_status import LiveStatus
 from .live_values import LiveValues
 from .reserve import ForecastReserve
+from .solar_caution import SolarCaution
 from .solar_correction import SolarCorrection
 from .storm_warning import StormWarning
 from .history.history import History
@@ -77,7 +79,7 @@ POWER_CACHE_SETTLED = datetime.timedelta(hours=2)
 POWER_CACHE_MAX_AGE = datetime.timedelta(hours=52)
 
 
-class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, LevelTarget, GridHours, StormWarning, ForecastReserve, SolarCorrection, LiveValues, LiveStatus, ExtraConsumption, HolidayMode, FrozenConsumption, ExportStop):
+class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Planning, Diagnostics, AutomationTest, BatteryHold, FullCharge, LevelTarget, GridHours, StormWarning, ForecastReserve, SolarCorrection, SolarCaution, LiveValues, LiveStatus, ExtraConsumption, HolidayMode, FrozenConsumption, ExportStop, ApplianceAdvice):
     """Holds the BattMind state and implements the algorithm."""
 
     def __init__(self, config: dict, prefix: str, texts: dict[str, str]) -> None:
@@ -115,6 +117,11 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.plan_run = None
         self.stored_value: dict | None = None
         self.stored_value_of_plan: dict | None = None  # the one published with the plan in use (kept while the value is not known)
+        # what a run of an appliance is asked about (engine/appliance_advice.py): the last plan, or why there is none to ask
+        self.appliance_plan = None
+        self.appliance_reason: str | None = "no_plan"
+        self.appliance_stopped: str | None = None  # the plan is not made again now (the calculation fails, no prices)
+        self.appliance_blocked: str | None = None  # the battery does something else than the plan now, or the house is not known yet
         self.overview_text = ""  # the overview as published, with the marker of the flexible loads (last_overview has none)
         self._month_bill_shown: tuple | None = None
         self.month_bill_retry = True  # the statistics for the bill are read again after the next hour (set by the coordinator)
@@ -165,6 +172,7 @@ class BattMindEngine(Planner, History, Energy, Analysis, Battery, Pricing, Plann
         self.reserve_state: dict | None = None  # the reserve of the last plan (engine/reserve.py), None without the switch
         self.reserve_published = False  # the attribute usage_reserve of the action sensor was set (it is cleared when the extra reserve ends)
         self.solar_correction_published = False  # the same for the attribute solar_correction
+        self.solar_caution_published = False  # the same for the attribute solar_caution
         self.level_target_plan: dict | None = None  # the battery level target of the last plan (engine/level_target.py), None without
         self.level_target_published = False  # the same for the attribute level_target
         self.grid_hours_plan: dict | None = None  # the quiet and chosen hours of the last plan (engine/grid_hours.py), None without

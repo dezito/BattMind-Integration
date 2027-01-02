@@ -45,7 +45,7 @@ from .const import (
     is_site_entry,
     upgrade_options,
 )
-from .llm_tools import MAX_RUN_HOURS, MAX_WITHIN_HOURS, cheapest_start_answer, cheapest_start_request
+from .llm_tools import MAX_RUN_HOURS, MAX_RUN_KWH, MAX_WITHIN_HOURS, MIN_RUN_KWH, async_cheapest_start_answer, cheapest_start_request
 from .management.backup import BACKUP_DIR, async_export, async_import
 from .management.blueprint_install import async_install_blueprints
 from .coordinator import BattMindCoordinator
@@ -364,6 +364,7 @@ CHEAPEST_START_SCHEMA = vol.Schema(
     {
         vol.Optional("config_entry_id"): cv.string,
         vol.Required("run_hours"): vol.All(vol.Coerce(float), vol.Range(min=0.25, max=MAX_RUN_HOURS)),
+        vol.Optional("energy_kwh"): vol.All(vol.Coerce(float), vol.Range(min=MIN_RUN_KWH, max=MAX_RUN_KWH)),
         vol.Optional("within_hours"): vol.All(vol.Coerce(float), vol.Range(min=0.25, max=MAX_WITHIN_HOURS)),
         vol.Optional("latest_finish"): cv.string,
     }
@@ -374,6 +375,7 @@ CHEAPEST_START_ERRORS = {
     "give_within_hours_or_latest_finish_not_both": "cheapest_start_both_limits",
     "invalid_within_hours": "cheapest_start_within_hours",
     "invalid_latest_finish": "cheapest_start_latest_finish",
+    "invalid_energy_kwh": "cheapest_start_energy",
 }
 CHOOSE_HOURS_SCHEMA = vol.Schema(
     {
@@ -618,7 +620,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         # read only: the cheapest run in the buy prices of the plan, the same answer as the AI tool battmind_cheapest_start
         now = dt_util.now().replace(microsecond=0)
         tz = dt_util.get_default_time_zone()
-        args = {key: call.data[key] for key in ("run_hours", "within_hours", "latest_finish") if call.data.get(key) is not None}
+        args = {key: call.data[key] for key in ("run_hours", "within_hours", "latest_finish", "energy_kwh") if call.data.get(key) is not None}
         request, error = cheapest_start_request(args, now, tz)
         if error is not None:
             raise ServiceValidationError(
@@ -627,7 +629,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         entries = [coordinator.entry for coordinator in _coordinators(hass, call)]
         if not entries:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="cheapest_start_no_battery")
-        return cheapest_start_answer(hass, entries, request, now, tz)
+        return await async_cheapest_start_answer(hass, entries, request, now, tz)
 
     async def _export_data(call: ServiceCall) -> ServiceResponse:
         files = {}

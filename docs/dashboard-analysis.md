@@ -59,6 +59,7 @@ example: *Today: the sun gives about 21.0 kWh of surplus between 09:00 and 16:00
 | Part | Where it comes from |
 |---|---|
 | The sun's surplus and its hours | the plan's forecast of the solar surplus per hour (what is left after the house), the hours with at least 0.1 kWh. For today only the hours that are left |
+| *To be cautious, the plan counts on about x kWh less …* | only with [Be cautious with the solar forecast](how-it-works.md#be-cautious-with-the-solar-forecast) on: the surplus of the forecast less the one the plan counts on, from 0.1 kWh. When the plan counts on none of it, the sentence of the day says so |
 | *The battery is full (x %) by …* | the first sun hour whose battery level in the plan, at the end of the hour, is at the maximum level of the solar settings. The level is the plan's, so grid charging counts too |
 | *The battery reaches about x % by …* | the plan's level at the end of the last sun hour, when the battery is not full |
 | *The battery is already full when the sun comes* | the plan's level at the end of the hour before the first sun hour is at the maximum: there is no room for any of the surplus |
@@ -100,7 +101,7 @@ All settings, in three groups under a heading of their own like the analysis, th
 |  | Charging: choose an hour | [the hours that are chosen, chosen hour, choice for the hour, and the buttons that use the choice and remove them all](rules/charging.md#-choose-an-hour) |
 |  | Discharging | [profit only, prioritise by energy cost, before the sun, max. age of kWh](rules/discharging.md) |
 |  | Selling | [maximise profit, sell excess kWh, buy to sell, use midnight battery level](rules/selling.md) |
-|  | Solar | [solar surplus charging, optimise solar charging](rules/solar.md) |
+|  | Solar | [solar surplus charging, optimise solar charging](rules/solar.md), and with a solar forecast [be cautious with the solar forecast](how-it-works.md#be-cautious-with-the-solar-forecast) with the surplus of the forecast and of the plan per day |
 | Plan settings | Control | [whole period optimisation](rules/optimizer.md) |
 |  | Extra consumption | [extra kW or %, from, until, reset, the status and a table of the hours with the normal and the new forecast and what the plan does, and the price difference to a plan for the normal consumption](how-it-works.md#extra-consumption-for-a-period) |
 |  | Forecasts | forecast type, [choose the forecast type automatically](#forecast-accuracy), [correct the price forecast](how-it-works.md#prices), [correct the solar forecast with measured production](how-it-works.md#solar-forecast) |
@@ -655,7 +656,9 @@ With too little data the card says so, and no figure is shown. The plan does not
 ### Solar forecast
 
 The solar surplus the plan expected for the next day (saved the evening before) against the measured
-surplus: **Plan** is the combined forecast, **History (weather)** the part from the stored solar history,
+surplus: **Plan** is the combined forecast, without the deduction of
+[Be cautious with the solar forecast](how-it-works.md#be-cautious-with-the-solar-forecast) when that switch is on (the page measures how good
+the forecast is, not how cautious the plan was), **History (weather)** the part from the stored solar history,
 **Forecast integration** the solar forecast integration you selected (Solcast, Forecast.Solar or Helios Forecast).
 **Bias** > 0: too much sun was expected.
 

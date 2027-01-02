@@ -275,6 +275,18 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
             # (solar_after_extra_consumption() below). Where the extra uses it up, the plan counts the hour's use from the battery or
             # the grid, and that use is the part of the extra the sun leaves, not the normal use too, which the sun still covers.
             # The surplus of the hour going on is for the part of it that is left, the forecast for a whole hour.
+            def plan_less(kind: str, hour: int, net: float) -> None:
+                """The hour's use the plan counts from the battery or the grid, where the sun covers a part of it. The house's whole use
+                stays for what needs the use without the sun (the storm warning, the line without the sun) and for the published
+                forecast."""
+                prediction = charging_plan[day]["hour_cost_prediction"][kind][hour]
+                prediction.update({"gross_kwh": prediction["kwh"], "gross_percentage": prediction["percentage"]})
+                prediction.update({
+                    "percentage": kwh_to_percentage(net),
+                    "kwh": net,
+                    "cost": None if prediction["price"] is None else prediction["price"] * net,
+                })
+
             solar_before = list(self.solar_prediction_db.get(day, {}).get("total", [])) if self.enabled("solar_charging") else []
             for hour, kwh in extra_by_hour.items():
                 if kwh <= 0.0:
@@ -285,16 +297,16 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
                 if surplus <= 0.0 or kwh * left < surplus:
                     continue  # no surplus (the whole use is planned already), or one left after the extra (the sun covers the house)
                 for kind in ("ema", "trend", "average"):
-                    prediction = charging_plan[day]["hour_cost_prediction"][kind][hour]
-                    net = max(extra_by_kind[hour][kind] - surplus / left, 0.0)
-                    # the house's whole use stays for what needs the use without the sun (the storm warning, the line without the
-                    # sun) and for the published forecast
-                    prediction.update({"gross_kwh": prediction["kwh"], "gross_percentage": prediction["percentage"]})
-                    prediction.update({
-                        "percentage": kwh_to_percentage(net),
-                        "kwh": net,
-                        "cost": None if prediction["price"] is None else prediction["price"] * net,
-                    })
+                    plan_less(kind, hour, max(extra_by_kind[hour][kind] - surplus / left, 0.0))
+            # the same where the caution with the solar forecast took the whole surplus (never an hour of the loop above, which has
+            # one): the cautious sun still covers a part of the normal use, and none of the extra (engine/solar_caution.py)
+            for hour, part in self.solar_house_left(day).items():
+                if hour not in extra_by_kind:
+                    continue  # an hour of today that is over
+                for kind in ("ema", "trend", "average"):
+                    prediction, extra = charging_plan[day]["hour_cost_prediction"][kind][hour], extra_by_kind[hour][kind]
+                    plan_less(kind, hour, (prediction["kwh"] - extra) * part + extra)
+                    prediction["sun_covers"] = 1.0 - part  # (an hour of 0 kWh is one the sun covers, not one without a forecast)
 
             for kind in ("ema", "trend", "average"):
                 dict_sorted = sorted(
@@ -417,6 +429,14 @@ class Planner(WhatIf, Overview, ChargingHours, ChargingFlow, FutureCharging):
         if correction is not None or self.solar_correction_published:  # an engine that never had the correction publishes nothing
             self.set_attr("powerwall_action", "solar_correction", correction)
         self.solar_correction_published = correction is not None
+        try:  # text and figures only: a failure never takes the plan away
+            caution = self.solar_caution_summary()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The caution with the solar forecast could not be shown")
+            caution = None
+        if caution is not None or self.solar_caution_published:  # an engine that never had the caution publishes nothing
+            self.set_attr("powerwall_action", "solar_caution", caution)
+        self.solar_caution_published = caution is not None
         level_target = self.level_target_summary()
         if level_target is not None or self.level_target_published:  # an engine that never had the target publishes nothing
             self.set_attr("powerwall_action", "level_target", level_target)

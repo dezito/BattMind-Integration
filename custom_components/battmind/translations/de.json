@@ -1494,6 +1494,9 @@
       "solar_forecast_correction": {
         "name": "Solprognose mit gemessener Produktion korrigieren"
       },
+      "solar_forecast_caution": {
+        "name": "Mit der Solarprognose vorsichtig sein"
+      },
       "auto_forecast_type": {
         "name": "Prognosetyp automatisch wählen"
       },
@@ -1516,6 +1519,15 @@
       },
       "month_fixed_cost": {
         "name": "Feste Stromkosten pro Monat"
+      },
+      "appliance_run_hours": {
+        "name": "Laufzeit des Geräts"
+      },
+      "appliance_energy": {
+        "name": "Energie des Geräts pro Lauf"
+      },
+      "appliance_within_hours": {
+        "name": "Gerät fertig innerhalb von"
       },
       "price_hours_per_day": {
         "name": "Günstige und teure Stunden pro Tag"
@@ -1850,6 +1862,14 @@
       "flexible_planned_energy": {
         "name": "Geplante Energie der verbleibenden Läufe"
       },
+      "appliance_advice": {
+        "name": "Gerät jetzt starten oder warten",
+        "state": {
+          "start_now": "Jetzt starten",
+          "wait": "Warten",
+          "no_advice": "Kein Rat"
+        }
+      },
       "price_now": {
         "name": "Strompreis jetzt"
       },
@@ -2028,6 +2048,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "Laufzeit muss zwischen 0,25 und 24 Stunden liegen."
+    },
+    "cheapest_start_energy": {
+      "message": "Die Energie pro Lauf muss zwischen 0,1 und 50 kWh liegen."
     },
     "cheapest_start_both_limits": {
       "message": "Entweder Fertig innerhalb oder Spätestes Ende angeben, nicht beides."
@@ -2331,6 +2354,10 @@
         "run_hours": {
           "name": "Laufzeit",
           "description": "Wie viele Stunden der Lauf dauert, z. B. 2,5 für eine Spülmaschine."
+        },
+        "energy_kwh": {
+          "name": "Energie pro Lauf",
+          "description": "Wie viele kWh der Lauf verbraucht. Damit enthält die Antwort auch, was der Lauf mit Solaranlage und Hausbatterie wirklich kostet (real_cost). Ohne sie zählt nur der Kaufpreis."
         },
         "within_hours": {
           "name": "Fertig innerhalb",

@@ -1568,6 +1568,10 @@
           "name": "Run for",
           "description": "How many hours the run lasts, e.g. 2.5 for a dishwasher."
         },
+        "energy_kwh": {
+          "name": "Energy of the run",
+          "description": "How many kWh the run uses. With it the answer also gives what the run really costs with the solar panels and the home battery (real_cost). Without it only the buy price counts."
+        },
         "within_hours": {
           "name": "Finish within",
           "description": "The run must finish within this many hours from now. Give this or latest finish, not both."
@@ -1796,6 +1800,9 @@
       "solar_forecast_correction": {
         "name": "Correct the solar forecast with measured production"
       },
+      "solar_forecast_caution": {
+        "name": "Be cautious with the solar forecast"
+      },
       "auto_forecast_type": {
         "name": "Choose the forecast type automatically"
       },
@@ -1818,6 +1825,15 @@
       },
       "month_fixed_cost": {
         "name": "Fixed electricity cost per month"
+      },
+      "appliance_run_hours": {
+        "name": "Appliance run time"
+      },
+      "appliance_energy": {
+        "name": "Appliance energy per run"
+      },
+      "appliance_within_hours": {
+        "name": "Appliance finished within"
       },
       "price_hours_per_day": {
         "name": "Cheap and expensive hours per day"
@@ -2152,6 +2168,14 @@
       "flexible_planned_energy": {
         "name": "Planned energy of the remaining runs"
       },
+      "appliance_advice": {
+        "name": "Start appliance now or wait",
+        "state": {
+          "start_now": "Start now",
+          "wait": "Wait",
+          "no_advice": "No advice"
+        }
+      },
       "price_now": {
         "name": "Price of power now"
       },
@@ -2330,6 +2354,9 @@
   "exceptions": {
     "cheapest_start_run_hours": {
       "message": "Run for must be between 0.25 and 24 hours."
+    },
+    "cheapest_start_energy": {
+      "message": "Energy of the run must be between 0.1 and 50 kWh."
     },
     "cheapest_start_both_limits": {
       "message": "Give either finish within or latest finish, not both."

@@ -913,6 +913,9 @@ Keep these invariants when touching any planner rule:
   or later (user decision: it may have been measured against hours read one early). The
   what-if replay and the score keep the forecast as it is; with the switch off the plan, the hash and the attributes are as before,
   and the attribute `solar_correction` is emptied once when it is turned off.
+- The plan can be cautious with the solar forecast (switch `solar_forecast_caution`, off by default, **user decision**; `engine/solar_caution.py`, `utils/solar_caution.py`). Off, the plan is exactly as without it. On, the deduction grows evenly to its full size 48 real hours ahead: Solcast's `pv_estimate10` per hour, else 40 % of the production. An unusable low estimate is never "no deduction", and the same thing is never deducted twice together with the solar correction.
+  - In `solar_prediction_db[day]`, `total` is what the plan counts on; whatever measures or judges the forecast reads `total_normal` when it is there, so the switch never feeds back into the learned factor.
+  - In an hour whose whole surplus the caution takes, `house_left` is the part of the house's use the sun does not cover, and `gross_kwh` the whole use. Never count the whole use there: it would make the deduction 100 %.
 
 - The charging power taper (`utils/taper.py`) is learned from the battery's own power and level (the same measurements as
   the efficiency, `measure_efficiency(details=)`) and only from hours that proved a grid charge (plan check `ok`, grid
@@ -970,6 +973,7 @@ Keep these invariants when touching any planner rule:
 - A limit on sales (`sale_off`, `sale_profit`) is only named when the plan made without that one limit charges that day to sell. `later` must be a charge the plan makes, `covered` needs a plan without any later grid charge, and with the rules in control `closed` needs a purchase the charge would certainly have spared, in an hour the rules may charge in for that day (`charging_window`). The main fuse is never a reason, because the plan does not count on it.
 - The value is the real-money difference to the plan the optimiser would make with 1 kWh less (2 % of a battery over 50 kWh), after discharging loss and wear; min. profits only steer. It must equal a fresh optimisation from that level, or be unknown (`MAX_NEW_TABLES` caps the work). It may be negative. A failed calculation or missing prices clear it on the sensor and in the overview.
 - The tables of every round are kept until the plan is explained: store the shared option objects in them, never a new tuple per level. The what-if replay skips all of it (`ReplayInputs.explain_plan`). A new field of `OptimizerHour` or `OptimizerConfig` is part of the key in `Solved.get()` by itself; add it to the random scenarios in `tests/test_plan_value.py`.
+- `appliance_advice` (`engine/appliance_advice.py`) only advises: it follows the finished plan with and without the run and never changes the plan or the control. Energy 0 (the default) is off (`not_set`): never guess an appliance's use. Battery energy is never free. Missing or stale data, a battery that does something else than the plan, learning, and energy the battery is kept for give `no_advice` with a reason or leave the start out, never a favourable default. `AppliancePlan` is a read-only snapshot also read from an executor thread: build it whole, assign it last, read it once. `cheapest_start` without `energy_kwh` must answer exactly as before.
 
 ### Refund (buy price)
 

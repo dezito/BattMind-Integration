@@ -69,9 +69,16 @@ class ForecastReserve:
                 prediction = data["hour_cost_prediction"][ctx.forecast_type].get(timestamp.hour)
                 kwh = prediction["kwh"] if prediction else None
             else:  # past the planned days (days_to_predict 1 late in the day): the same forecast of that hour of the day
+                prediction = None
                 kwh = self.consumption_forecast_kwh(timestamp, ctx.forecast_type, correction)
+                # the caution with the solar forecast took the surplus of the hour, but the sun still covers a part (as in the plan)
+                part = self.solar_house_left(days_between(ctx.current_hour, timestamp)).get(timestamp.hour)
+                if part is not None:
+                    normal = self.consumption_forecast_kwh(timestamp, ctx.forecast_type, correction, with_extra=False)
+                    prediction, kwh = {"sun_covers": 1.0 - part, "gross_kwh": kwh}, kwh - normal * (1.0 - part)
             # a forecast of 0 kWh is no forecast (the planner gives 0 to an hour it has no history for): the need is then at least this much
-            if kwh is None or kwh <= 0.0:
+            covered = prediction is not None and prediction.get("sun_covers") and prediction["gross_kwh"] > 0.0
+            if (kwh is None or kwh <= 0.0) and not covered:
                 complete = False
                 continue
             if self.sun_covers_the_house(ctx, timestamp):

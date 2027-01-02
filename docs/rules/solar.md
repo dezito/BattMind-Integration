@@ -62,6 +62,26 @@ battery catch up at 13:00 (where the surplus would only have earned 0.20).
 
 ---
 
+<a id="-be-cautious-with-the-solar-forecast"></a>
+
+## 🌥️ Be cautious with the solar forecast
+
+**Switch:** *Be cautious with the solar forecast* (off by default; only shown with a solar forecast integration)
+
+The plan counts on less sun than the forecast says: almost nothing less in the next hours, about half of the deduction tomorrow and
+all of it from two days ahead. With Solcast the full deduction goes down to its own low estimate, with the other forecasts it is 40 % of the
+production. Below the switch you see the surplus of the forecast and what the plan counts on, for example *Tomorrow: 18.0 kWh of solar
+surplus in the forecast, the plan counts on 13.0 kWh*.
+
+It makes the plan charge more from the grid and keep more in the battery before the sun. **It can cost money** when the sun comes
+anyway: then you have bought power you did not need, and more of the sun is sold, perhaps cheaply. The battery also seems to have more
+room, so with [Buy to sell](charging.md#-buy-to-sell) on, the plan can buy more only to sell it again. In return, the sun gives less than the plan
+counted on less often. In simulations with invented weather the switch cost a little and gave no saving that could be measured, not even
+when the forecast was too high. See [How BattMind plans](../how-it-works.md#be-cautious-with-the-solar-forecast) for the figures and for how it works
+together with the correction with measured production.
+
+---
+
 ## Fixed solar sell price
 
 **Setup:** *Solar panels → Fixed solar sell price*

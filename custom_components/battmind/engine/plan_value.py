@@ -511,12 +511,14 @@ class PlanValue:
     def value_not_known(self, reason: str) -> None:
         """No plan is made now (the calculation failed, or there are no prices): the value of the last one is not that of a kWh now, on
         the sensor and in the overview. Nothing without a plan before it."""
+        self.appliance_stopped = "no_prices" if reason == "no_prices" else "calculation_failed"  # engine/appliance_advice.py
         if self.stored_value is not None:
             self.stored_value = {"value": None, "cost": None, "reason": reason, "kwh": None}
             self._publish_stored_value()
 
     def value_known_again(self) -> None:
         """The plan is kept because nothing it is made of has changed: its value holds again."""
+        self.appliance_stopped = None
         if self.stored_value is not self.stored_value_of_plan:
             self.stored_value = self.stored_value_of_plan
             self._publish_stored_value()
@@ -538,6 +540,11 @@ class PlanValue:
         run, self.plan_run = self.plan_run, None
         controls = bool((self.optimizer_shadow or {}).get("controls"))
         level_known = self.get_battery_level_or_none() is not None
+        self.appliance_stopped = None
+        try:
+            self.appliance_plan_made(ctx, run, controls, level_known)  # before the tables are let go
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The plan could not be kept for the advice on an appliance")
         try:
             self.stored_value = self._stored_value(ctx, run, controls, level_known)
         except Exception:  # noqa: BLE001
