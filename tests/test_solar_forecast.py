@@ -1,13 +1,13 @@
 """Hourly solar forecast rows from the energy platform of Forecast.Solar and Helios Forecast (utils/solar_forecast.py).
 
 The module and this test are the same files in BattMind and Cable Juice Planner: change both together. The module is
-loaded from its file, so this file needs no integration name.
+found by its file, so this file needs no integration name.
 """
 from __future__ import annotations
 
 import asyncio
 import datetime
-import importlib.util
+import importlib
 import math
 from itertools import pairwise
 from pathlib import Path
@@ -24,10 +24,7 @@ from pytest_homeassistant.common import MockConfigEntry, MockModule, mock_integr
 
 def _load_module():
     [path] = sorted((Path(__file__).resolve().parents[1] / "custom_components").rglob("solar_forecast.py"))
-    spec = importlib.util.spec_from_file_location("solar_forecast_under_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return importlib.import_module(f"custom_components.{path.parts[-3]}.utils.solar_forecast")
 
 
 solar_forecast = _load_module()
@@ -462,6 +459,31 @@ async def test_every_plane_of_the_energy_dashboard_source_is_summed(hass: HomeAs
         rows, problem = await solar_forecast.async_solar_forecast_rows(hass, entity_id, CPH)
     assert problem is None and calls == [east.entry_id]
     assert by_hour(rows)[hour(SOON, 6)] == 0.1
+
+
+async def test_every_plane_is_summed_in_the_format_from_home_assistant_2027_1(hass: HomeAssistant) -> None:
+    east, entity_id = forecast_entry(hass, FORECAST_SOLAR, "energy_production_today")
+    west, _ = forecast_entry(hass, FORECAST_SOLAR, "energy_production_today_2")
+    forecast = {"wh_hours": {local(SOON, hour_): 100 for hour_ in range(6, 9)}}
+    calls = energy_platform(hass, FORECAST_SOLAR, {east.entry_id: forecast, west.entry_id: forecast})
+    hass.config.components.add("energy")
+    source = {"resource": "electricity", "type": "production", "config_entry_solar_forecast": [east.entry_id, west.entry_id]}
+    data = {"sources": [source], "devices": [], "fixed_costs": []}
+    with patch("homeassistant.components.energy.data.async_get_manager", return_value=SimpleNamespace(data=data)):
+        rows, problem = await solar_forecast.async_solar_forecast_rows(hass, entity_id, CPH)
+    assert problem is None and calls == [east.entry_id, west.entry_id]
+    assert by_hour(rows)[hour(SOON, 6)] == 0.2
+    # a source of an unknown type that has nothing to do with the forecast changes nothing
+    calls.clear()
+    data = {"sources": [{"resource": "electricity", "type": "new"}, source]}
+    with patch("homeassistant.components.energy.data.async_get_manager", return_value=SimpleNamespace(data=data)):
+        rows, problem = await solar_forecast.async_solar_forecast_rows(hass, entity_id, CPH)
+    assert problem is None and calls == [east.entry_id, west.entry_id]
+    # a format that is not known: the other planes are unknown, so no forecast
+    for data in ({"other": []}, {"sources": {"id": source}}, {"sources": ["text", source]}, {"sources": [{**source, "type": "new"}]}):
+        with patch("homeassistant.components.energy.data.async_get_manager", return_value=SimpleNamespace(data=data)):
+            rows, problem = await solar_forecast.async_solar_forecast_rows(hass, entity_id, CPH)
+        assert rows == [] and problem, data
 
 
 async def test_without_the_energy_dashboard_only_the_selected_entry(hass: HomeAssistant) -> None:

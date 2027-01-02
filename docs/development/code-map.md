@@ -79,6 +79,7 @@ custom_components/battmind/             The HA integration (HACS payload)
 │   └── notifier.py                      Push notifications to the chosen notify services: conditions, debounce, once, daily summary, the live notification (own store `.notices`)
 ├── frontend/                            The dashboard cards (`battmind-cards.js`): one JavaScript module, no build step; served and loaded by `management/frontend.py`
 ├── utils/                               Shared codecs, formatting, and calculations
+│   ├── energy_dashboard.py              The Energy dashboard's sources in the format before Home Assistant 2027.1, also from the newer one (byte-identical with Cable Juice Planner, test `tests/test_energy_dashboard.py` too)
 │   ├── solar_forecast.py                Forecast.Solar / Helios Forecast energy platform -> hourly solar rows (shared with Cable Juice Planner)
 │   ├── month_bill.py                    Pure: the bill of a day, the usual day (weights, weekends, spread) and the month (known + planned + estimated, range)
 │   ├── storm_gusts.py                   Pure: the storm of a forecast's wind gusts (units, hours, hysteresis, what counts when a forecast is lost; state in `analysis_db["storm_gusts"]`)
