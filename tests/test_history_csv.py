@@ -20,7 +20,7 @@ from custom_components.battmind.utils import history_csv
 from custom_components.battmind.utils.history_csv import DAY_COLUMNS, HOUR_COLUMNS, TEXT_KEY, parse_history, read_names, write_history
 
 from .test_charging_history_correct import entry
-from .test_engine import DAY, TEXTS, TZ, plan, snapshot, started_engine
+from .engine_helpers import DAY, TEXTS, TZ, plan, snapshot, started_engine
 
 ROOT = Path(__file__).parents[1]
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 30))

@@ -139,7 +139,7 @@ class BattMindSiteIslanded(BinarySensorEntity):
 
 
 class BattMindFlexibleRunNow(BattMindFlexibleEntity, BinarySensorEntity):
-    """On while the flexible load should run (coordinator/flexible.py): inside a run of the plan, which the runtime follows with
+    """On while the flexible load should run (coordinator/flexible/): inside a run of the plan, which the runtime follows with
     the clock. Off without a plan (no battery, no price provider, a failed calculation, invalid settings; `reason` says which),
     except for the min run lock of a block that runs (an automation that follows it turns the load off until the battery's
     first plan, never on by a guess), outside the runs and after the window. The user's automation switches the load; BattMind

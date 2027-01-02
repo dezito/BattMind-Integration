@@ -16,14 +16,14 @@ from homeassistant.helpers.template import Template
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.battmind.const import DOMAIN, LANGUAGES, build_config, default_options
-from custom_components.battmind.engine.analysis.helpers import SCORE_STANDBY_KW, SCORE_VERSION, day_score
+from custom_components.battmind.engine.analysis.score import SCORE_STANDBY_KW, SCORE_VERSION, day_score
 from custom_components.battmind.engine.analysis.self_use import carried_value, previous_state, replay_day
 from custom_components.battmind.management.dashboard_build import render_dashboard
 from custom_components.battmind.utils.codec import decode, encode
 from custom_components.battmind.utils.formatting import load_texts
 
 from .test_analysis import _buffers
-from .test_engine import DAY, TZ, snapshot, started_engine
+from .engine_helpers import DAY, TZ, snapshot, started_engine
 from .test_hindsight_score import _engine, _hours, _record_day
 
 ONE = lambda _: 1.0  # noqa: E731  (a battery without losses)

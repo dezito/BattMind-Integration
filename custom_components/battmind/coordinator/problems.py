@@ -2,7 +2,7 @@
 (management/problems.py). It only reads: no plan, repair or notification depends on it.
 
 The sources:
-- the repairs of this entry in the issue registry (health_checks.py, dependency_checks.py). One the user ignores is no problem: it is
+- the repairs of this entry in the issue registry (health_checks/, dependency_checks.py). One the user ignores is no problem: it is
   the user's own choice. Left out are the ones that are only a hint or about a choice of the user (NOT_PROBLEMS).
 - the conditions the engine and the coordinator report for the push notifications, whatever the user has chosen to be told.
 - the last calculation: it failed, or none has come through for so long that the action no longer counts (the blueprint's fail-safe).
@@ -70,7 +70,7 @@ class CoordinatorProblems:
 
     def _init_problems(self) -> None:
         self.problems = ProblemList()
-        self.health_watcher: Any = None  # management/health_checks.py, made in async_setup
+        self.health_watcher: Any = None  # management/health_checks/, made in async_setup
         self._problem_sources_failed: set[str] = set()  # logged once, until they work again
         self._start_failed_at: datetime.datetime | None = None
         self._plan_fails = False  # what this check found

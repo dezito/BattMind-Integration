@@ -17,14 +17,14 @@ from custom_components.battmind.engine.optimizer import (
     set_target_needs, step_hour,
 )
 from custom_components.battmind.engine.planner._helpers import _running_battery_price
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 from custom_components.battmind.utils.grid_hours import (
     CHARGE, FORCED, FREE, NO_CHARGE, QUIET, SKIPPED, clock_text, current_choices, following_hours, hour_decision, hour_start, may_charge,
     plan_choices, quiet_clock_hours, read_choices, write_choices,
 )
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _power_values_db
-from .test_planner_rules import realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _power_values_db
+from .planner_helpers import realistic_snapshot
 from .test_storm_plan import ENTITY, meteoalarm
 
 UTC = datetime.timezone.utc

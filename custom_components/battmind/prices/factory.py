@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from ..const import PRICE_PROVIDER_PRIORITY
-from .base import BasePriceProvider, CombinedPriceProvider
+from .base import BasePriceProvider
+from .combined import CombinedPriceProvider
 from .energidataservice import EnergiDataServicePriceProvider
 from .energypriceforecast import EnergyPriceForecastPriceProvider
 from .publishedprices import EpexSpotPriceProvider, GeSpotPriceProvider, NordpoolPriceProvider, OctopusPriceProvider

@@ -366,7 +366,7 @@ def test_the_level_forecast_leaves_out_the_part_a_measured_discharging_curve_hol
     ids=["used", "switch_off", "out", "measured_loss", "measured_loss_under_curves", "too_few"],
 )
 def test_the_plan_counts_on_the_standby_use_only_when_every_condition_holds(switch, watts, loss_in_use, curves, expected, reason, monkeypatch) -> None:
-    from .test_engine import snapshot, started_engine
+    from .engine_helpers import snapshot, started_engine
 
     now = datetime.datetime.combine(DAY, datetime.time(10, 30))
     engine = started_engine(now, 50.0)
@@ -386,7 +386,7 @@ def test_the_plan_counts_on_the_standby_use_only_when_every_condition_holds(swit
 def test_the_analysis_is_published_again_when_the_switch_changes_and_a_new_figure_plans_again() -> None:
     """The plan line of the analysis follows the switch (republish_forecast_if_changed()), and a new standby figure the plan
     counts on is a new plan input (plan_inputs_hash())."""
-    from .test_engine import snapshot, started_engine
+    from .engine_helpers import snapshot, started_engine
 
     now = datetime.datetime.combine(DAY, datetime.time(10, 30))
     engine = started_engine(now, 50.0)
@@ -406,7 +406,7 @@ def test_the_analysis_is_published_again_when_the_switch_changes_and_a_new_figur
 def test_the_shadow_plan_counts_the_standby_use_and_the_what_if_does_not(monkeypatch) -> None:
     from custom_components.battmind.engine import BattMindEngine
 
-    from .test_engine import plan, started_engine
+    from .engine_helpers import plan, started_engine
 
     seen: list[float] = []
     import custom_components.battmind.engine.planner.future.optimizer as future_optimizer
@@ -432,9 +432,9 @@ def test_the_what_if_replay_never_counts_the_standby_use_even_with_the_switch_an
     """The replay's own shadow plan asks standby_drain_kwh(): it is 0 there by design, not because its database is empty."""
     from custom_components.battmind.const import build_config
     from custom_components.battmind.engine import BattMindEngine
-    from custom_components.battmind.engine.planner.replay import ReplayInputs
+    from custom_components.battmind.engine.whatif.replay import ReplayInputs
 
-    from .test_engine import OPTIONS, TEXTS, snapshot
+    from .engine_helpers import OPTIONS, TEXTS, snapshot
 
     replay = type("ReplayEngine", (ReplayInputs, BattMindEngine), {})(build_config(OPTIONS), "test", TEXTS)
     replay.analysis_db["standby"] = {"sensors": None, "until": 0.0, "days": {str(DAY.toordinal() - day): [40.0, 40.0] for day in range(3)}}
@@ -446,7 +446,7 @@ def test_the_plan_summary_shows_the_standby_use_bought_only_with_a_drain(monkeyp
     """The overview's bill gets a row for the standby use bought from the grid when the plan counts on it, else none."""
     from custom_components.battmind.engine import BattMindEngine
 
-    from .test_planner_rules import planned
+    from .planner_helpers import planned
 
     label = "Til batterisystemets standbyforbrug"
     engine, _ = planned(0, 10.0, {})
@@ -501,7 +501,7 @@ async def test_the_analysis_says_whether_the_plan_counts_on_the_standby_use(hass
     from custom_components.battmind.management.dashboard_build import render_dashboard
 
     from .conftest import PREFIX
-    from .test_engine import OPTIONS
+    from .engine_helpers import OPTIONS
 
     texts = json.loads((Path(__file__).resolve().parents[1] / "custom_components/battmind/texts/da.json").read_text(encoding="utf-8"))["dashboard"]
     dashboard = yaml.safe_load(render_dashboard(build_config(OPTIONS), PREFIX, currency="DKK"))

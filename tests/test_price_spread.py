@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime
 
-from custom_components.battmind.prices.base import CombinedPriceProvider
+from custom_components.battmind.prices.combined import CombinedPriceProvider
 from custom_components.battmind.prices.spread import MIN_HOURS, is_near_buy, near_buy_hours
 
 DAY = datetime.date(2026, 10, 23)

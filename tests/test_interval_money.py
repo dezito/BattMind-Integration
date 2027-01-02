@@ -9,8 +9,8 @@ import pytest
 from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine
 
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, _power_values_db, snapshot
-from .test_planner_rules import OFF, realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, _power_values_db, snapshot
+from .planner_helpers import OFF, realistic_snapshot
 
 NIGHT = datetime.datetime.combine(DAY, datetime.time(0, 30))
 # an hour from 06:00: its first quarter is almost free, the hour costs 2.275 on average

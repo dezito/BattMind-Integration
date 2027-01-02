@@ -12,7 +12,7 @@ from custom_components.battmind.engine import BattMindEngine
 
 from .conftest import async_unload_and_join, set_source_states
 from .test_cjp_chargers import _settle, cjp_entry
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(10, 30))
 NOW_TS = NOW.replace(tzinfo=TZ).timestamp()

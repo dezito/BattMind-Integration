@@ -989,7 +989,7 @@ views:
             grid_options:
               columns: full
       # group: group_flexible (a full-width heading; removed with the group when no enabled flexible load uses this battery,
-      # see management/dashboard_build.py). Its section gets one card per flexible load (render_dashboard)
+      # see management/dashboard_build/). Its section gets one card per flexible load (render_dashboard)
       - type: grid
         column_span: 4
         cards:

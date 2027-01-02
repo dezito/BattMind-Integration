@@ -1,4 +1,4 @@
-"""battery_not_following: BattMind asks for a charge or a sale now, and the battery does not do it (management/health_checks.py).
+"""battery_not_following: BattMind asks for a charge or a sale now, and the battery does not do it (management/health_checks/).
 
 Pure. The plan check (engine/analysis/plan_check.py) judges whole hours over 14 days; this is the fast alarm of the action going on.
 Only the two actions that ask for a power of their own are judged: grid_charging and force_discharge. In the others the power follows

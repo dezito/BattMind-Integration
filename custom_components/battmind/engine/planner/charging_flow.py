@@ -26,7 +26,7 @@ class ChargingFlow:
         # standby_drain_in_plan counts on it: engine/battery.py standby_in_plan())
         standby_percentage = kwh_to_percentage(self.standby_drain_kwh())
         # a measured efficiency curve in use holds the standby use of the part of an hour that charges (discharges) with it
-        # (engine/optimizer.py standby_curve_share(), as step_hour())
+        # (engine/optimizer/ standby_curve_share(), as step_hour())
         skip_charge, skip_discharge = self.standby_curve_skips() if standby_percentage > 0.0 else (False, False)
         charge_curve = self.charging_efficiency_curve() if skip_charge else ()
         discharge_curve = self.discharging_efficiency_curve() if skip_discharge else ()
@@ -130,7 +130,7 @@ class ChargingFlow:
 
             # only the rest of the hour going on, like its consumption; nothing in the hour before it (a recalculation starts
             # there), nor in a grid charge hour, which buys it with the charge. The sun the battery does not take covers it
-            # first (as engine/optimizer.py step_hour(); without solar charging the plan knows no sun, nor does the optimiser)
+            # first (as engine/optimizer/ step_hour(); without solar charging the plan knows no sun, nor does the optimiser)
             standby_used = 0.0 if day == 0 and hour < now.hour else standby_percentage * (1.0 - now.minute / 60.0 if day == 0 and hour == now.hour else 1.0)
             if grid_added > 0.0:
                 standby_used = 0.0

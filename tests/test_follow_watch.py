@@ -1,5 +1,5 @@
 """battery_not_following: the battery does not do the grid charge or the sale going on now (management/follow_watch.py, the reading of
-coordinator/following.py and the repair of management/health_checks.py)."""
+coordinator/following.py and the repair of management/health_checks/)."""
 from __future__ import annotations
 
 import dataclasses
@@ -22,7 +22,7 @@ from custom_components.battmind.management.sign_check import UNSIGNED
 from custom_components.battmind.utils.formatting import load_texts
 
 from .conftest import BATTERY_FLOW, BATTERY_LEVEL, CONSUMPTION, MOCK_OPTIONS, PREFIX, PRODUCTION, async_unload_and_join, set_source_states
-from .test_health_checks import (  # noqa: F401  (config_dir, entry and _stop_watchers are fixtures)
+from .health_helpers import (  # noqa: F401  (config_dir, entry and _stop_watchers are fixtures)
     _WATCHERS,
     _da,
     _stop_watchers,
@@ -292,7 +292,7 @@ async def test_a_battery_power_from_long_ago_is_unknown(hass: HomeAssistant, sou
     assert reading is not None and reading.battery_w is None
 
 
-# --- the repair (management/health_checks.py) ------------------------------------------------------------------------------------
+# --- the repair (management/health_checks/) ------------------------------------------------------------------------------------
 
 
 class Bench:
@@ -341,7 +341,7 @@ async def bench(hass: HomeAssistant, entry: MockConfigEntry):  # noqa: F811
     set_source_states(hass)
     show_plan(hass, plan(30, 29))  # the battery has followed its actions these days
     made = Bench(hass, entry)
-    with patch("custom_components.battmind.management.health_checks._utcnow", side_effect=lambda: made.now):
+    with patch("custom_components.battmind.management.health_checks.common.dt_util", SimpleNamespace(utcnow=lambda: made.now)):
         yield made
 
 

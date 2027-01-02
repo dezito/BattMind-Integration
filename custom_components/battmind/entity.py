@@ -93,7 +93,7 @@ class BattMindEntity(Entity):
 
 
 class BattMindFlexibleEntity(Entity):
-    """An entity of a flexible load entry (coordinator/flexible.py): on the load's own device, named from the translations,
+    """An entity of a flexible load entry (coordinator/flexible/): on the load's own device, named from the translations,
     written only when what it shows changed."""
 
     _attr_has_entity_name = True

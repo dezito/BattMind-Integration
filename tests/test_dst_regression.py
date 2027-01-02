@@ -17,7 +17,7 @@ import pytest
 from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine
 
-from .test_engine import DAY, EXPENSIVE_HOURS, OPTIONS, TEXTS, TZ, _power_values_db, charge_hours, snapshot
+from .engine_helpers import DAY, EXPENSIVE_HOURS, OPTIONS, TEXTS, TZ, _power_values_db, charge_hours, snapshot
 
 UTC = datetime.timezone.utc
 SPRING_2026 = datetime.date(2026, 3, 29)

@@ -18,14 +18,14 @@ from custom_components.battmind.utils.level_guard import (
 )
 from custom_components.battmind.utils.power import WindowCalculator
 
-from .test_engine import DAY, TZ, snapshot, started_engine
+from .engine_helpers import DAY, TZ, snapshot, started_engine
 
 BASE = datetime.datetime.combine(DAY, datetime.time(10, 0), tzinfo=TZ)
 LIMITS = LevelLimits(size_kwh=10.0, power_kw=5.0)  # 0.5C: 60 points an hour with the margin
 ONE_C = LevelLimits(size_kwh=10.0, power_kw=10.0)  # 1C: 120 points an hour
 TWO_C = LevelLimits(size_kwh=10.0, power_kw=20.0)  # 2C: 240 points an hour
 ENTITY = "sensor.level"  # the Stub config
-BATTERY_ENTITY = "sensor.battery_level"  # the engine's configured level sensor (tests/test_engine.py)
+BATTERY_ENTITY = "sensor.battery_level"  # the engine's configured level sensor (tests/engine_helpers.py)
 
 
 def at(minutes: float) -> float:

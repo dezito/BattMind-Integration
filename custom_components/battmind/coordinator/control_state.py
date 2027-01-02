@@ -1,4 +1,4 @@
-"""In-memory state of the changing AI tools (llm_control.py): the pending previews, the rate limit, the lock and the change log.
+"""In-memory state of the changing AI tools (llm_control/): the pending previews, the rate limit, the lock and the change log.
 
 Kept in a module without the llm import: the coordinator uses it, and a missing AI library must never stop it. Nothing is kept over
 a reload: the state belongs to the coordinator of the entry, and the coordinator is made again when the entry is set up again.

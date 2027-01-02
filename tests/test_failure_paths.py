@@ -11,7 +11,7 @@ from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine
 from custom_components.battmind.engine.energy.energy import POWER_VALUE_KEYS
 
-from .test_engine import DAY, OPTIONS, TEXTS, _power_values_db, plan, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, TEXTS, _power_values_db, plan, snapshot, started_engine
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 30))
 HOUR_END = datetime.datetime.combine(DAY, datetime.time(12, 59))

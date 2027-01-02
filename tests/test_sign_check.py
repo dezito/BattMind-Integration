@@ -20,7 +20,7 @@ from custom_components.battmind.coordinator.site import BattMindSite
 from custom_components.battmind.utils.grid_limit import LimitState
 
 from .conftest import BATTERY_FLOW, BATTERY_LEVEL, MOCK_OPTIONS, PREFIX, set_source_states
-from .test_health_checks import CONFIGURED, _da, _stop_watchers, _WATCHERS, entry, hourly_check, issue, stored  # noqa: F401 - fixtures
+from .health_helpers import CONFIGURED, _da, _stop_watchers, _WATCHERS, entry, hourly_check, issue, stored  # noqa: F401 - fixtures
 
 END = 1_800_000_000.0
 CHARGE, REST, DISCHARGE = 1, 0, -1

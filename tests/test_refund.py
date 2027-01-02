@@ -9,13 +9,13 @@ import pytest
 
 from custom_components.battmind.const import build_config
 from custom_components.battmind.engine.analysis import recording
-from custom_components.battmind.engine.planner import what_if as what_if_module
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif import engine_part as what_if_module
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 from custom_components.battmind.management.dashboard_build import render_dashboard
 
 from .test_analysis import _buffers, _level
-from .test_engine import DAY, OPTIONS, snapshot, started_engine
-from .test_planner_rules import OFF, _what_if_data, charge_hours, planned, realistic_snapshot, sales
+from .engine_helpers import DAY, OPTIONS, charge_hours, snapshot, started_engine
+from .planner_helpers import OFF, _what_if_data, planned, realistic_snapshot, sales
 
 REFUND = 1.5
 FLAT = 2.0  # every hour costs the same, so only the refund can make buying pay; the sale price is FLAT - 0.9

@@ -19,8 +19,8 @@ from custom_components.battmind.utils.forecast_metrics import MIN_PAIRS, backtes
 from custom_components.battmind.utils.formatting import load_texts
 from custom_components.battmind.utils.helpers import average, calculate_ema, calculate_trend
 
-from .test_dashboard import _weekday_forecast, rendered, walk
-from .test_engine import DAY, snapshot, started_engine
+from .dashboard_helpers import _weekday_forecast, rendered, walk
+from .engine_helpers import DAY, snapshot, started_engine
 
 NOW = datetime.datetime.combine(DAY, datetime.time(10, 5))
 HOURS = range(24)

@@ -11,8 +11,8 @@ from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine
 from custom_components.battmind.utils.helpers import day_of_week
 
-from .test_engine import DAY, OPTIONS, TEXTS, _power_values_db, snapshot, started_engine
-from .test_planner_rules import OFF, realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, _power_values_db, snapshot, started_engine
+from .planner_helpers import OFF, realistic_snapshot
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 0))
 YESTERDAY_23 = datetime.datetime.combine(DAY - datetime.timedelta(days=1), datetime.time(23))
@@ -390,7 +390,7 @@ def test_a_rest_that_cannot_be_priced_leaves_the_price_of_the_history_never_a_re
 
 
 def test_a_what_if_replay_has_no_measurements_and_keeps_the_price_of_its_history(monkeypatch) -> None:
-    from custom_components.battmind.engine.planner.replay import ReplayInputs
+    from custom_components.battmind.engine.whatif.replay import ReplayInputs
 
     engine = _partly_covered(monkeypatch, {}, prices={NOW: 3.0}, engine_class=ReplayInputs)
     monkeypatch.setattr(engine, "get_grid_prices", lambda update_prices=False: {NOW: 3.0})

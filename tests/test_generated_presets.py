@@ -20,7 +20,7 @@ from custom_components.battmind.const import LANGUAGES, build_config
 from custom_components.battmind.management.dashboard_build import external_entities, render_dashboard
 from custom_components.battmind.utils.formatting import load_texts
 
-from .test_engine import OPTIONS
+from .engine_helpers import OPTIONS
 from .test_frontend_js import CARDS, FRONTEND, RUNTIME
 
 ROOT = Path(__file__).resolve().parents[1]

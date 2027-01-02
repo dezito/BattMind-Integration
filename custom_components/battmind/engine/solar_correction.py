@@ -19,7 +19,7 @@ from ..utils.solar_correction import (
     skip_reason,
     solar_factor,
 )
-from .analysis.helpers import SCORE_GAP_MIN_POINTS
+from .analysis.score import SCORE_GAP_MIN_POINTS
 from .analysis.plan_check import PLAN_CHECK_MIN_COVERAGE, hour_key
 
 _LOGGER = logging.getLogger(__name__)

@@ -39,7 +39,7 @@ from custom_components.battmind.engine.storm import (
     storm_plan,
 )
 
-from .test_engine import DAY
+from .engine_helpers import DAY
 
 TZ = ZoneInfo("Europe/Copenhagen")
 NOW = datetime.datetime.combine(DAY, datetime.time(10, 0))  # naive local, like the engine's clock

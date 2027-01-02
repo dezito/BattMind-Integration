@@ -1,6 +1,6 @@
 """Why the plan charges nothing from the grid on a day, and what a kWh in the battery is worth to it.
 
-Both are read off the plan that was just made and never change it. They use the optimiser's own tables (optimizer.py Rerun, Solved): the
+Both are read off the plan that was just made and never change it. They use the optimiser's own tables (optimizer/ Rerun, Solved): the
 tables hold what the rest of the plan costs from every battery level, so the plan from another level, or with a charge in an hour where
 it has none, is followed through them. New tables are only made where a rule that is off, the age of the energy or a chosen hour makes
 that plan go another way (MAX_NEW_TABLES), and once to see whether a limit on sales is what keeps a charge out. What can't be told for

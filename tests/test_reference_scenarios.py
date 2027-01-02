@@ -24,8 +24,8 @@ from custom_components.battmind.const import build_config
 from custom_components.battmind.engine import BattMindEngine, Snapshot
 from custom_components.battmind.utils.helpers import reset_time_to_hour
 
-from .test_engine import DAY, OPTIONS, SOLAR_SURPLUS, TEXTS, _power_values_db
-from .test_planner_rules import OFF, realistic_snapshot, sales
+from .engine_helpers import DAY, OPTIONS, SOLAR_SURPLUS, TEXTS, _power_values_db
+from .planner_helpers import OFF, realistic_snapshot, sales
 
 QUARTER = datetime.timedelta(minutes=15)
 # 15 minute prices that differ inside the hour: the average of every hour is the price of the hourly scenarios, so the

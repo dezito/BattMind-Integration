@@ -77,7 +77,7 @@ class CoordinatorExtraConsumption:
 
     @callback
     def async_apply_extra_consumption(self, values: dict[str, Any]) -> None:
-        """Set several fields of the period together (the changing AI tools, llm_control.py): every field that differs is set in
+        """Set several fields of the period together (the changing AI tools, llm_control/): every field that differs is set in
         this one callback, so the plan is made again once (the settings are debounced), and the entities hear about each field.
         Only the fields of the period are accepted; the values are not checked here (the caller validates them)."""
         unknown = [name for name in values if name not in EXTRA_CONSUMPTION_KEYS]

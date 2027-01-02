@@ -1,6 +1,6 @@
 """Diagnostics (Settings → Devices & services → BattMind → ⋮ → Download diagnostics).
 
-The same anonymised data as the debug export (management/debug_export.py), without the
+The same anonymised data as the debug export (management/debug_export/), without the
 databases: they can be large, and the debug export has them.
 """
 from __future__ import annotations

@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN
-from ..engine.planner.replay import WhatIfCancelled
+from ..engine.whatif.replay import WhatIfCancelled
 
 
 class DashboardJob:

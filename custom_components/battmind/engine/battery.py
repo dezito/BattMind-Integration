@@ -136,7 +136,7 @@ class Battery:
     def standby_curve_skips(self) -> tuple[bool, bool]:
         """(charging, discharging): the measured efficiency curve of that direction is in use. It is measured as energy against
         the level while the battery charges or discharges, so it already holds the standby use of those hours: the plan takes
-        no standby drain in the part of an hour that charges (discharges) with it (user decision, optimizer.py standby_curve_share())."""
+        no standby drain in the part of an hour that charges (discharges) with it (user decision, optimizer/ standby_curve_share())."""
         return self.learned_curve_in_use("charging"), self.learned_curve_in_use("discharging")
 
     def battery_size_used(self) -> tuple[float, str]:

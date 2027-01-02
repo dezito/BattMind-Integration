@@ -5,10 +5,12 @@ from __future__ import annotations
 import datetime
 import random
 from dataclasses import replace
+from importlib import import_module
 
 import pytest
 
 from custom_components.battmind.engine import optimizer as optimizer_module
+from custom_components.battmind.engine.optimizer import level_target as optimizer_level_target, solver as optimizer_solver
 from custom_components.battmind.engine.optimizer import (
     LEVEL_TARGET_RULE,
     OptimizerConfig,
@@ -464,8 +466,14 @@ def test_without_a_target_the_target_code_is_never_used(seed: int, monkeypatch: 
     def never(*_args, **_kwargs):
         raise AssertionError("only with a target")
 
-    for name in ("_optimize_targets", "target_shortfall", "level_at_target", "_charge_to"):
-        monkeypatch.setattr(optimizer_module, name, never)
+    optimizer_explain = import_module(f"{optimizer_module.__name__}.explain")  # the package's own explain is the function
+    for module, name in (
+        (optimizer_solver, "_optimize_targets"),
+        (optimizer_level_target, "target_shortfall"), (optimizer_solver, "target_shortfall"), (optimizer_explain, "target_shortfall"),
+        (optimizer_level_target, "level_at_target"),
+        (optimizer_level_target, "_charge_to"), (optimizer_solver, "_charge_to"),
+    ):
+        monkeypatch.setattr(module, name, never)
     assert optimize_with_rules([replace(hour) for hour in hours], 40.0, CFG, 0.5, _on) == expected
 
 
@@ -524,7 +532,7 @@ def _cheapest_of_all(hours, start: float, cfg: OptimizerConfig, end_value: float
         hour = hours[index]
         choices = list(options)
         if index <= target:
-            exact = optimizer_module._charge_to(part if index == target else hour, level, hours[target].target, cfg, cfg.max_charge)
+            exact = optimizer_level_target._charge_to(part if index == target else hour, level, hours[target].target, cfg, cfg.max_charge)
             if exact is not None:
                 choices.append(("grid_charging", exact))
         best = None

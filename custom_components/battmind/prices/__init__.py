@@ -11,7 +11,8 @@ in the worker. With several providers the first one (``PRICE_PROVIDER_PRIORITY``
 then Energi Data Service, then Energy Price Forecast) with a price for a timestamp wins; real prices always win over
 forecasts.
 """
-from .base import BasePriceProvider, CombinedPriceProvider, periods_in_hour, price_at
+from .base import BasePriceProvider, periods_in_hour, price_at
+from .combined import CombinedPriceProvider
 from .currency import detect_price_scale, price_currency_errors, price_sensor_errors
 from .energidataservice import EnergiDataServicePriceProvider
 from .energypriceforecast import EnergyPriceForecastPriceProvider

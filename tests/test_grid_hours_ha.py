@@ -16,7 +16,6 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from custom_components.battmind import CHOOSE_HOURS_SCHEMA
 from custom_components.battmind.const import DOMAIN
 from custom_components.battmind.coordinator import grid_hours as module
 from custom_components.battmind.management.backup import _collect_settings
@@ -24,6 +23,7 @@ from custom_components.battmind.management.dashboard_build import unsupported_en
 from custom_components.battmind.management.debug_export import snapshot_dict
 from custom_components.battmind.management.hour_choice_store import async_load_hour_choices, async_remove_hour_choices, store_key
 from custom_components.battmind.management.notifier import CATEGORIES
+from custom_components.battmind.services import CHOOSE_HOURS_SCHEMA
 from custom_components.battmind.utils.codec import decode
 from custom_components.battmind.utils.grid_hours import AUTOMATIC, CHARGE, HOUR, NO_CHARGE, UTC, clock_text
 
@@ -127,7 +127,7 @@ async def test_the_action_names_what_it_can_not_do(hass: HomeAssistant, loaded_e
     with pytest.raises(ServiceValidationError) as starting:
         await choose(hass, ahead(2).isoformat())
     assert starting.value.translation_key == "history_not_ready" and coordinator.grid_choices == {}
-    monkeypatch.setattr("custom_components.battmind._coordinators", lambda hass, call: [coordinator, coordinator])
+    monkeypatch.setattr("custom_components.battmind.services._coordinators", lambda hass, call: [coordinator, coordinator])
     with pytest.raises(ServiceValidationError) as several:
         await choose(hass, ahead(2).isoformat())
     assert several.value.translation_key == "choose_instance"

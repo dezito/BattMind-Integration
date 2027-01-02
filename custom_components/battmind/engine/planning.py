@@ -206,7 +206,7 @@ class Planning:
             title=f"{self.title} error",
             notification_id=f"{self.name}_charge_if_needed_restart_count_error",
         )
-        # for the AI tools (llm_tools.py): this calculation did not get through, whatever the plan said before
+        # for the AI tools (llm_tools/): this calculation did not get through, whatever the plan said before
         self.set_attr("powerwall_action", "calculation_ok", False)
         try:
             self.value_not_known("unknown")  # 💎 the value of a kWh now (plan_value.py) is not that of the last plan
@@ -241,7 +241,7 @@ class Planning:
         """Update the plan and decide what the battery should do right now."""
         t = self.t
         current_rules: dict = {}
-        reason_code = "not_planned"  # why the action is what it is (llm_tools.py reads it; codes, no text)
+        reason_code = "not_planned"  # why the action is what it is (llm_tools/ reads it; codes, no text)
         old_energy_hour = False  # the max. age rule's discharge hour: a battery hold does not keep old energy in the battery
         try:
             self.full_charge_check()  # before the plan: a full battery ends a due full charge
@@ -368,7 +368,7 @@ class Planning:
                 self.set_charging_rule(f"🧪{t('ui.automation_test.rule', action=t(f'ui.automation_test.action.{held}'))}")
             published = held or hold or action
             self.set_state("powerwall_action", published)
-            # the rules that made the action, as codes (llm_tools.py reads them; their texts are charging_type.<code>.description)
+            # the rules that made the action, as codes (llm_tools/ reads them; their texts are charging_type.<code>.description)
             # the test of the user's automation is not the plan: it carries none of the plan's rules
             self.set_attr("powerwall_action", "automation_test", held is not None)
             self.set_attr("powerwall_action", "reason_code", reason_code if held is None else "automation_test")

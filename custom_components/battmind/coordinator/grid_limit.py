@@ -1,7 +1,7 @@
-"""Event loop side of the main fuse protection of grid charging (the calculation is utils/grid_limit.py).
+"""Event loop side of the main fuse protection of grid charging (the calculation is utils/grid_limit/).
 
 The fuse, the margin, the voltage and the phase sensors are BattMind's site entry's (utils/site.py), shared by every
-battery entry. One calculation (GridPool, utils/grid_limit.py allocate) gives every battery its limit, so that together
+battery entry. One calculation (GridPool, utils/grid_limit/ allocate) gives every battery its limit, so that together
 they fit the fuse; each battery's GridChargeLimiter only asks for it (its sensors, its action, the timer) and publishes its
 own sensor ``grid_charge_limit`` (W) with what it was based on. Only light work on the event loop, no I/O. It never
 changes the action and never sends anything to the inverter: the automation reads the sensor (the blueprint's

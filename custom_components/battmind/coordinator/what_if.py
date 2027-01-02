@@ -27,8 +27,8 @@ from ..const import (
     unsupported_actions,
     unsupported_switches,
 )
-from ..engine.planner.replay import WhatIfCancelled
-from ..engine.planner.what_if_view import build_view
+from ..engine.whatif.replay import WhatIfCancelled
+from ..engine.whatif.view import build_view
 from ..management.what_if_request import WHAT_IF_SCHEMA, what_if_module_options, what_if_range_values, what_if_solar_options
 from ..management.what_if_storage import DashboardJob, WhatIfStorage
 

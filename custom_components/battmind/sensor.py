@@ -125,7 +125,7 @@ class BattMindGridLimitSensor(BattMindUpdatingEntity, SensorEntity):
 
 
 class BattMindFlexibleSensor(BattMindFlexibleEntity, SensorEntity):
-    """A value of a flexible load (coordinator/flexible.py): the next planned start (unknown without one), or the run time the
+    """A value of a flexible load (coordinator/flexible/): the next planned start (unknown without one), or the run time the
     load still needs in its window (hours less what it has run; unknown while the settings can't be planned)."""
 
     def __init__(self, load: BattMindFlexibleLoad, key: str) -> None:

@@ -1,4 +1,4 @@
-"""A flexible load that waits for room under the main fuse, at runtime (coordinator/flexible_fuse.py with coordinator/flexible.py):
+"""A flexible load that waits for room under the main fuse, at runtime (coordinator/flexible_fuse.py with coordinator/flexible/):
 its binary sensor follows the plan and the phase sensors, a pause is no stop and no new start, the batteries and Cable Juice
 Planner's cars give way first, and without the option or without a protected main fuse everything is as before."""
 from __future__ import annotations
@@ -18,7 +18,7 @@ from custom_components.battmind.coordinator.grid_limit import GRID_LIMIT_KEY, LO
 from custom_components.battmind.diagnostics import async_get_config_entry_diagnostics
 from custom_components.battmind.utils.cjp import cjp_cars_unknown
 
-from .test_flexible_runtime import (  # noqa: F401 (copenhagen: the runtime tests' own time zone and set-up)
+from .flexible_helpers import (  # noqa: F401 (copenhagen: the runtime tests' own time zone and set-up)
     DAY, _at, _battery, _battery_gone, _battery_loaded, _hourly, _load, _move, _provider, _run_now, _start, _stored, copenhagen,
 )
 

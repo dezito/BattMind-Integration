@@ -20,12 +20,12 @@ from custom_components.battmind.engine.optimizer import (
     optimize_per_day,
     optimize_with_rules,
 )
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 from custom_components.battmind.utils.codec import decode, encode
 
 from .conftest import BATTERY_LEVEL, PREFIX, async_unload_and_join, set_source_states
-from .test_engine import NO_SELLING, OPTIONS, TEXTS, TZ, _power_values_db, _price_history, snapshot, solar_engine, started_engine
-from .test_planner_rules import DAY as PLANNER_DAY, _what_if_data, planned, realistic_snapshot
+from .engine_helpers import NO_SELLING, OPTIONS, TEXTS, TZ, DAY as PLANNER_DAY, _power_values_db, _price_history, snapshot, solar_engine, started_engine
+from .planner_helpers import _what_if_data, planned, realistic_snapshot
 
 DAY = datetime.date(2026, 10, 22)
 CFG = OptimizerConfig(
@@ -70,7 +70,7 @@ def _all_on(_switch: str) -> bool:
 def test_no_requirement_gives_the_same_plan_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
     """Regression: without a requirement (number 0 / not due), or with a deadline before the first hour, the full charge
     layer never runs, so the plan is exactly the plan of today."""
-    from custom_components.battmind.engine import optimizer as optimizer_module
+    from custom_components.battmind.engine.optimizer import solver as optimizer_module
 
     def never(*args, **kwargs):
         raise AssertionError("the full charge layer ran without a requirement")
@@ -575,7 +575,7 @@ def test_98_9_rounds_to_99_on_the_grid_but_is_charged_to_full(with_rules: bool) 
 
 def test_a_plan_that_misses_full_in_the_forward_pass_is_the_plan_without_the_requirement(monkeypatch: pytest.MonkeyPatch) -> None:
     """When the forward pass doesn't reach full the layer's holds and charges are not kept: the plain plan is returned."""
-    from custom_components.battmind.engine import optimizer as optimizer_module
+    from custom_components.battmind.engine.optimizer import solver as optimizer_module
 
     original = optimizer_module._full_charge_layer
 

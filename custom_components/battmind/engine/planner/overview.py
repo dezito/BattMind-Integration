@@ -329,7 +329,7 @@ class Overview:
         t = self.t
         prefix = "ui.cheap_grid_charge_hours.plan_summary"
         without, with_battery, profit = summary["without"], summary["with"], summary["profit"]
-        # the bill with neither solar panels nor battery (engine/optimizer.py without_solar_and_battery()): a column of its own in
+        # the bill with neither solar panels nor battery (engine/optimizer/ without_solar_and_battery()): a column of its own in
         # front of the others, and what the sun saves on its own. Not without a figure (never a column of 0).
         bare = shadow.get("without_all") if isinstance(shadow.get("without_all"), dict) else None
 
@@ -383,7 +383,7 @@ class Overview:
         # either; and what both save against neither (the sun's saving and the battery's profit)
         solar_lines: list[str] = []
         # the head is the emoji of the history's column (a text would take the width of the table); ≈ marks a figure that is estimated
-        # from the hours that have a forecast use (engine/optimizer.py without_solar_and_battery())
+        # from the hours that have a forecast use (engine/optimizer/ without_solar_and_battery())
         approx = "≈" if estimate or (bare is not None and bare.get("estimated")) else ""
         without_all_head = f"{emoji_parse({'without_solar_battery': True})} | " if bare is not None else ""
         if bare is not None:

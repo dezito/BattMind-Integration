@@ -1,4 +1,4 @@
-"""Debug export for GitHub issues (management/debug_export.py) and its replay (tests/debug_replay.py)."""
+"""Debug export for GitHub issues (management/debug_export/) and its replay (tests/debug_replay.py)."""
 from __future__ import annotations
 
 import datetime

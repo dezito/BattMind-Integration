@@ -16,11 +16,11 @@ from custom_components.battmind.engine import BattMindEngine, JobResult
 from custom_components.battmind.management.action_store import ActionStore
 
 from .conftest import PREFIX, async_unload_and_join, set_source_states
-from .test_engine import OPTIONS, TEXTS, _power_values_db, snapshot
+from .engine_helpers import OPTIONS, TEXTS, _power_values_db, snapshot
 from .test_failure_paths import NOW, _calculate, _failing_engine
 
 ACTION_SENSOR = f"sensor.{PREFIX}_powerwall_action"
-STATISTICS = "custom_components.battmind.coordinator.data.CoordinatorData._async_refresh_statistics"
+STATISTICS = "custom_components.battmind.coordinator.statistics.CoordinatorStatistics._async_refresh_statistics"
 TEMPERATURE = {"battery_temperature_entity_id": "sensor.battery_temperature",
                "battery_temperature_min": 0, "battery_temperature_max": 50}
 

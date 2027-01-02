@@ -114,7 +114,7 @@ class CoordinatorLifecycle:
         return watcher
 
     async def _async_start_health_checks(self, dependency: DependencyWatcher) -> None:
-        """Health checks of the battery setup (management/health_checks.py). The sensors that the Strømligning and Solcast
+        """Health checks of the battery setup (management/health_checks/). The sensors that the Strømligning and Solcast
         repairs judge are left out of the missing-sensor check."""
         watcher = HealthWatcher(
             self.hass,
@@ -145,7 +145,7 @@ class CoordinatorLifecycle:
         )
 
     def battery_sign_doubted(self) -> bool:
-        """The battery power has the other sign than the setting, or none (management/health_checks.py): the main fuse must not use it."""
+        """The battery power has the other sign than the setting, or none (management/health_checks/): the main fuse must not use it."""
         return self.health_watcher is not None and self.health_watcher.battery_sign_doubted
 
     def _price_unit_problems(self) -> tuple[list[tuple[str, str]], bool] | None:

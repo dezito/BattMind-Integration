@@ -17,9 +17,9 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.battmind.const import SIGNAL_FLEXIBLE_OVERVIEW
 from custom_components.battmind.coordinator import BattMindCoordinator
-from custom_components.battmind.coordinator import flexible as flexible_module
+from custom_components.battmind.coordinator.flexible import BattMindFlexibleLoad, planning as flexible_planning
 from custom_components.battmind.engine import JobResult
-from custom_components.battmind.management import dashboard_build
+from custom_components.battmind.management.dashboard_build import setup as dashboard_setup
 from custom_components.battmind.management.debug_export import _exported_attributes
 from custom_components.battmind.utils.flexible_overview import (
     FLEXIBLE_OVERVIEW_MARKER,
@@ -30,10 +30,10 @@ from custom_components.battmind.utils.flexible_overview import (
 from custom_components.battmind.utils.formatting import load_texts
 
 from .test_flexible_planning_switch import CHEAP, DAY, _switch_now
-from .test_flexible_runtime import (  # noqa: F401 (copenhagen: the autouse time zone)
+from .flexible_helpers import (  # noqa: F401 (copenhagen: the autouse time zone)
     _at, _battery, _load, _provider, _quarters, _record_on, _run_now, _start, _store_data, _stored, _utc_iso, copenhagen,
 )
-from .test_planner_rules import planned
+from .planner_helpers import planned
 
 TODAY = datetime.date(2026, 12, 19)
 HELD_RUN = "binary_sensor.pool_run_now"
@@ -79,7 +79,7 @@ async def test_right_after_a_resume_the_row_is_neither_paused_nor_none_planned(h
     """While the calculation of the resume is held in the executor the row says it is being planned: not paused."""
     _battery(hass, _provider(_quarters(DAY, CHEAP)))
     await _start(hass, freezer, _at(DAY, 0, 30), hours=3)
-    real_plan = flexible_module.plan_flexible
+    real_plan = flexible_planning.plan_flexible
     held: dict[str, bool] = {"block": False}
     entered, release = threading.Event(), threading.Event()
 
@@ -90,7 +90,7 @@ async def test_right_after_a_resume_the_row_is_neither_paused_nor_none_planned(h
             release.wait(10)
         return real_plan(*args, **kwargs)
 
-    monkeypatch.setattr(flexible_module, "plan_flexible", plan)
+    monkeypatch.setattr(flexible_planning, "plan_flexible", plan)
     await _switch_now(hass, "turn_off")
     held["block"] = True
     await _switch_now(hass, "turn_on")
@@ -106,14 +106,14 @@ async def test_the_next_start_is_worked_out_once_per_write(hass: HomeAssistant, 
     _battery(hass, _provider(_quarters(DAY, CHEAP)))
     entry = await _start(hass, freezer, _at(DAY, 0, 30), hours=3)
     load = _load(entry)
-    original = flexible_module.BattMindFlexibleLoad.next_run
+    original = BattMindFlexibleLoad.next_run
     calls: list[datetime.datetime | None] = []
 
     def counting(self, now=None):
         calls.append(now)
         return original(self, now)
 
-    monkeypatch.setattr(flexible_module.BattMindFlexibleLoad, "next_run", counting)
+    monkeypatch.setattr(BattMindFlexibleLoad, "next_run", counting)
     async_dispatcher_send(hass, load.signal)
     await hass.async_block_till_done()
     assert len(calls) == 1
@@ -181,9 +181,9 @@ async def test_a_dashboard_that_cannot_be_written_does_not_stop_the_battery(hass
     async def broken(*args, **kwargs):
         raise ValueError("no room for the sections")
 
-    monkeypatch.setattr(dashboard_build, "_async_write_dashboard", broken)
+    monkeypatch.setattr(dashboard_setup, "_async_write_dashboard", broken)
     entry = Mock(entry_id="flex1")
-    await dashboard_build.async_setup_dashboard(hass, entry, {"language": "en"}, "pool")
+    await dashboard_setup.async_setup_dashboard(hass, entry, {"language": "en"}, "pool")
     assert "pool-dashboard" not in hass.data[LOVELACE_DATA].dashboards
     assert "Could not create the BattMind dashboard" in caplog.text
 

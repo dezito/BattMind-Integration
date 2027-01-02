@@ -19,11 +19,11 @@ from custom_components.battmind.engine.optimizer import (
 from custom_components.battmind.engine.plan_value import (
     PlanRun, PlanValue, optimal_no_charge_reason, path_from, plan_path, rules_no_charge_reason, stored_kwh_value,
 )
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 
-from .test_engine import DAY, TEXTS, TZ
+from .engine_helpers import DAY, TEXTS, TZ
 from .test_grid_hours import QUIET_ON, SPRING
-from .test_planner_rules import _plan_figures, planned, realistic_snapshot
+from .planner_helpers import _plan_figures, planned, realistic_snapshot
 
 START = datetime.datetime(2027, 1, 10)
 CFG = OptimizerConfig(battery_size=10.0, level_min=5.0, level_max=100.0, max_charge=5.0, max_discharge=5.0, efficiency=0.95, wear=0.1)

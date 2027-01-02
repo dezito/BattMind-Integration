@@ -10,7 +10,7 @@ import datetime
 
 import pytest
 
-from .test_engine import DAY, TZ, snapshot, started_engine
+from .engine_helpers import DAY, TZ, snapshot, started_engine
 
 NOW = datetime.datetime.combine(DAY, datetime.time(12, 5))
 

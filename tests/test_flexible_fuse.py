@@ -1,5 +1,5 @@
 """The flexible loads under the main fuse, the pure rules (utils/flexible_fuse.py) and the batteries' side of them
-(utils/grid_limit.py): when a due load may start, what a load just started keeps free, and who gives way in an overload."""
+(utils/grid_limit/): when a due load may start, what a load just started keeps free, and who gives way in an overload."""
 from __future__ import annotations
 
 import dataclasses

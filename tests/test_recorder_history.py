@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime
 from types import SimpleNamespace
 
-from custom_components.battmind.coordinator.data import CoordinatorData
+from custom_components.battmind.coordinator.statistics import CoordinatorStatistics
 
 
 def test_recorder_hourly_means_uses_time_weighted_values() -> None:
@@ -17,7 +17,7 @@ def test_recorder_hourly_means_uses_time_weighted_values() -> None:
         ]
     }
 
-    result = CoordinatorData._recorder_hourly_means(
+    result = CoordinatorStatistics._recorder_hourly_means(
         states, start, start + datetime.timedelta(hours=2)
     )
 
@@ -37,7 +37,7 @@ def test_recorder_hourly_means_rejects_unknown_periods() -> None:
         ]
     }
 
-    result = CoordinatorData._recorder_hourly_means(
+    result = CoordinatorStatistics._recorder_hourly_means(
         states, start, start + datetime.timedelta(hours=1)
     )
 
@@ -58,7 +58,7 @@ def test_what_if_prefers_statistics_and_fills_only_missing_hours() -> None:
         ]
     }
 
-    combined, statistical_timestamps = CoordinatorData._combine_what_if_statistics(
+    combined, statistical_timestamps = CoordinatorStatistics._combine_what_if_statistics(
         {"sensor.power"}, stats, recorder
     )
 
@@ -77,7 +77,7 @@ def test_the_end_of_hour_state_of_a_price_gives_way_to_the_average_the_recorder_
     stats = {"sensor.price": [{"start": start, "mean": None, "state": 3.0}, {"start": later, "mean": None, "state": 4.0}]}
     recorder = {"sensor.price": [(start.timestamp(), 2.5)]}
 
-    combined, statistical_timestamps = CoordinatorData._combine_what_if_statistics({"sensor.price"}, stats, recorder)
+    combined, statistical_timestamps = CoordinatorStatistics._combine_what_if_statistics({"sensor.price"}, stats, recorder)
 
     assert combined["sensor.price"] == [(start.timestamp(), 2.5), (later.timestamp(), 4.0)]
     assert statistical_timestamps == {"sensor.price": [later.timestamp()]}
@@ -109,7 +109,7 @@ async def test_the_analysis_backfill_prices_an_hour_the_same_way(monkeypatch) ->
     async def run_job(name, data):
         jobs[name] = data
 
-    coordinator = CoordinatorData()
+    coordinator = CoordinatorStatistics()
     coordinator.hass = SimpleNamespace(
         config=SimpleNamespace(components={"recorder"}), states=SimpleNamespace(get=lambda _id: None), async_add_executor_job=executor,
     )
@@ -142,7 +142,7 @@ def test_recorder_tariff_history_preserves_sorted_timestamped_attributes() -> No
         ]
     }
 
-    result = CoordinatorData._recorder_tariff_history(states)
+    result = CoordinatorStatistics._recorder_tariff_history(states)
 
     assert result["sensor.eds_sell"] == [
         (start.timestamp(), earlier_tariffs),
@@ -182,7 +182,7 @@ async def test_efficiency_backfill_reads_the_battery_history_a_day_at_a_time(mon
         async_run_job=run_job,
     )
 
-    await CoordinatorData._async_efficiency_backfill(coordinator)
+    await CoordinatorStatistics._async_efficiency_backfill(coordinator)
 
     assert len(calls) in (EFFICIENCY_BACKFILL_DAYS, EFFICIENCY_BACKFILL_DAYS + 1)
     assert [call[2] for call in calls[:2]] == [True, False]

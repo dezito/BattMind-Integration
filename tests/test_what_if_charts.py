@@ -1,11 +1,11 @@
-"""The chart configurations of the what-if view (engine/planner/what_if_charts.py)."""
+"""The chart configurations of the what-if view (engine/whatif/charts.py)."""
 from __future__ import annotations
 
 import json
 
 import pytest
 
-from custom_components.battmind.engine.planner.what_if_charts import (
+from custom_components.battmind.engine.whatif.charts import (
     BEST_COLOR,
     GRADIENT_HIGH,
     GRADIENT_LOW,

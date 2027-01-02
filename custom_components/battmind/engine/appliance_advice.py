@@ -1,7 +1,7 @@
 """Start now or wait: what a run of an appliance the user starts by hand (a washing machine, a dishwasher) really costs the house.
 
 The cost of a run is the plan followed with the extra use, less the same plan followed without it: the optimiser's own model of an hour
-(optimizer.py step_hour()), its own prices and the value it gives the energy left at the end. So the sun the run takes costs what it
+(optimizer/ step_hour()), its own prices and the value it gives the energy left at the end. So the sun the run takes costs what it
 would have been sold for or what it would have been worth in the battery, a kWh from the battery costs what it has to be replaced with
 or is not used for later (with losses and wear), and the rest is bought. Nothing is ever free because it comes from the battery.
 

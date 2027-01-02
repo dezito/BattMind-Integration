@@ -16,7 +16,7 @@ from custom_components.battmind.engine.energy.energy import derive_power_values
 from custom_components.battmind.utils.codec import decode, encode
 
 from .test_analysis import _buffers, _level
-from .test_engine import DAY, TZ, snapshot, started_engine
+from .engine_helpers import DAY, TZ, snapshot, started_engine
 
 LEVEL_MIN, LEVEL_MAX = 10.0, 100.0
 FULL_HOUR = 3600.0

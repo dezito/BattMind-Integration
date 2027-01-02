@@ -16,12 +16,12 @@ import custom_components.battmind as battmind_package
 from custom_components.battmind.const import build_config
 from custom_components.battmind.const.settings import SWITCH_SETTINGS
 from custom_components.battmind.engine import BattMindEngine
-from custom_components.battmind.engine.planner.replay import ReplayInputs
+from custom_components.battmind.engine.whatif.replay import ReplayInputs
 from custom_components.battmind.engine.reserve import RESERVE_HOURS, extra_reserve_percent, reserve_floor
 from custom_components.battmind.engine.storm import STORM_MAX_BUFFER, STORM_MIN_BUFFER
 
-from .test_engine import DAY, OPTIONS, TEXTS, _power_values_db
-from .test_planner_rules import realistic_snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, _power_values_db
+from .planner_helpers import realistic_snapshot
 
 SWITCH = "forecast_error_reserve"
 # only Maximise profit sells, so the sale hours are the ones the reserve limits; Most expensive periods is off because its daytime
@@ -259,7 +259,7 @@ def test_only_the_reserve_the_replay_and_the_score_read_the_users_number_directl
     """Every other reader of the reserve asks usage_reserve_level(): the plan sells to the level the battery stops at."""
     package = pathlib.Path(battmind_package.__file__).parent
     found = {path.relative_to(package).as_posix() for path in package.rglob("*.py") if 'number("usage_reserve")' in path.read_text(encoding="utf-8")}
-    assert found == {"engine/reserve.py", "engine/planner/replay.py", "engine/analysis/recording.py", "engine/analysis/reasons.py"}
+    assert found == {"engine/reserve.py", "engine/whatif/replay.py", "engine/analysis/recording.py", "engine/analysis/reasons.py"}
 
 
 def test_the_rules_plan_holds_back_sales_to_keep_the_reserve() -> None:

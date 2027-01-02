@@ -13,7 +13,7 @@ it was released for. Nothing here is above the main fuse, the charge limit, the 
 are held where they always were.
 
 With the switch off and no hour chosen grid_hours_status() is None, nothing here runs, and the plan is exactly the one without it. The
-what-if replay has neither (planner/replay.py).
+what-if replay has neither (whatif/replay.py).
 """
 from __future__ import annotations
 

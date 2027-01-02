@@ -19,7 +19,8 @@ import math
 
 from ...const import scaled
 from ...utils.efficiency import efficiency_at_power
-from .helpers import EMPTY_MARGIN, SCORE_MIN_POSSIBLE, SCORE_VERSION, _is_num, hindsight_costs, score_figures
+from .helpers import EMPTY_MARGIN, _is_num
+from .score import SCORE_MIN_POSSIBLE, SCORE_VERSION, hindsight_costs, score_figures
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -27,7 +27,7 @@ from custom_components.battmind.utils.formatting import load_texts
 
 from .test_flexible_dashboard import POWER, RUN_NOW, _content, _render
 from .test_flexible_overview import TODAY, _local, _row, _state, _translator
-from .test_flexible_runtime import DAY, _at, _battery, _hourly, _load, _move, _provider, _run_now, _start, copenhagen  # noqa: F401 (autouse)
+from .flexible_helpers import DAY, _at, _battery, _hourly, _load, _move, _provider, _run_now, _start, copenhagen  # noqa: F401 (autouse)
 
 NEXT = "sensor.pool_next_start"
 PLANNED_COST = "sensor.pool_planned_cost"

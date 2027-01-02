@@ -71,6 +71,6 @@ class Diagnostics:
         return output
 
     def debug_state(self) -> dict:
-        """The runtime state for the debug export (management/debug_export.py), encoded like the databases."""
+        """The runtime state for the debug export (management/debug_export/), encoded like the databases."""
         skip = {"config", "texts", "price_provider"}
         return {key: encode(value) for key, value in vars(self).items() if not key.startswith("_") and key not in skip}

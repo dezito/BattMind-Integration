@@ -1,4 +1,4 @@
-"""llm_tools.py: the AI lookup tools read the published results only, answer missing, stale and unmeasured data explicitly, and
+"""llm_tools/: the AI lookup tools read the published results only, answer missing, stale and unmeasured data explicitly, and
 are registered from the first step of a battery's setup until the last battery is removed."""
 from __future__ import annotations
 
@@ -535,7 +535,7 @@ async def test_a_lost_battery_sensor_is_not_reported_as_full(hass: HomeAssistant
 async def test_a_failing_tool_answers_neutrally_and_does_not_raise(hass: HomeAssistant, loaded_entry: MockConfigEntry,
                                                                   conversation_trace, caplog) -> None:
     api = await _context_api(hass)
-    with patch.object(llm_tools, "_status", side_effect=RuntimeError("secret internals")):
+    with patch.object(llm_tools.tools, "_status", side_effect=RuntimeError("secret internals")):
         result = await api.async_call_tool(llm.ToolInput(tool_name="battmind_status", tool_args={}))
     assert result.error is True
     assert result.data == {"available": False, "reason": "error"}

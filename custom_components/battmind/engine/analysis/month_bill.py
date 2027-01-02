@@ -17,7 +17,8 @@ from ...utils.helpers import reset_time_to_hour
 from ...utils.month_bill import OTHER_BATTERIES, USUAL_DAYS, USUAL_MIN_DAYS, clean_bill, day_bill, month_bill, number
 from ...utils.power import unique_entity_ids, unit_factor_to_w
 from ..energy.energy import derive_power_values
-from .helpers import BILL_BACKFILL_KEY, BILL_BACKFILL_VERSION, BILL_DAYS_KEY, SCORE_VERSION, _r
+from .helpers import BILL_BACKFILL_KEY, BILL_BACKFILL_VERSION, BILL_DAYS_KEY, _r
+from .score import SCORE_VERSION
 
 _LOGGER = logging.getLogger(__name__)
 

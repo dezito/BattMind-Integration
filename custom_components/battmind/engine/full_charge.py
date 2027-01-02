@@ -19,7 +19,7 @@ deadline can't slide for ever). The plan only gets the requirement when the batt
 deadline hour has a real price of the price integration (no forecast, no price history, not offline) and is inside
 days_to_predict.
 
-The what-if replay (planner/replay.py) has the full charge off: it never reads the live time of the last full charge.
+The what-if replay (whatif/replay.py) has the full charge off: it never reads the live time of the last full charge.
 """
 from __future__ import annotations
 

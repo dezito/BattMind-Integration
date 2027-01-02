@@ -1,4 +1,4 @@
-"""export_stop_not_working: the export stop is on, but the meter still sees the export (management/health_checks.py).
+"""export_stop_not_working: the export stop is on, but the meter still sees the export (management/health_checks/).
 
 The export stop is the user's automation (blueprints/export_stop.yaml) that stops the export while the binary sensor
 export_stop is on, and repeats the stop every few minutes. When the export measured by the user's own power sensor stays

@@ -23,7 +23,7 @@ from custom_components.battmind.utils.flexible_overview import (
 )
 from custom_components.battmind.utils.formatting import load_texts, translate
 
-from .test_flexible_runtime import FOLD_DAY, _battery, _provider, _quarters, _start, _utc  # noqa: F401 (helpers of the runtime tests)
+from .flexible_helpers import FOLD_DAY, _battery, _provider, _quarters, _start, _utc  # noqa: F401 (helpers of the runtime tests)
 
 ZONE = ZoneInfo("Europe/Copenhagen")
 TODAY = datetime.date(2026, 12, 19)

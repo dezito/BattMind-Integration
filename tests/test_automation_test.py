@@ -29,7 +29,7 @@ from custom_components.battmind.management.dashboard_build import render_dashboa
 from custom_components.battmind.utils.formatting import translate
 
 from .conftest import PREFIX
-from .test_engine import DAY, OPTIONS, TEXTS, TZ, snapshot, started_engine
+from .engine_helpers import DAY, OPTIONS, TEXTS, TZ, snapshot, started_engine
 
 LEVEL_MIN, LEVEL_MAX, MARGIN, DISCHARGE_LIMIT = 10.0, 100.0, 2.0, 5000.0
 TEXT_DIR = Path(__file__).parents[1] / "custom_components" / "battmind" / "texts"

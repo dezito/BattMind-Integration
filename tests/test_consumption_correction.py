@@ -14,7 +14,7 @@ from custom_components.battmind.engine.planner.planner import (
     consumption_correction_factor,
 )
 
-from .test_engine import DAY, OPTIONS, TEXTS, _measured_consumption, _weekday_history, snapshot
+from .engine_helpers import DAY, OPTIONS, TEXTS, _measured_consumption, _weekday_history, snapshot
 
 
 def test_the_limits_are_the_users_choice() -> None:

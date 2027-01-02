@@ -1,5 +1,5 @@
 """Does the sign of the battery power still fit the battery level? (the health checks battery_sign_wrong and
-battery_power_unsigned, health_checks.py)
+battery_power_unsigned, health_checks/)
 
 Pure. The config flow suggests the sign once (flow/detection.py); an inverter's firmware, another integration or a changed
 template can turn it round later. The same rule is used here, on the whole clock hours before now: in a clear hour the level moves

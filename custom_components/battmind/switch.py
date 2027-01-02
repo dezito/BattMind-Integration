@@ -48,7 +48,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
 
 class BattMindFlexiblePlanningSwitch(BattMindFlexibleEntity, SwitchEntity):
     """The planning of a flexible load: on (the default) plans its runs; off pauses it (status paused, no run). An automation
-    can switch it, e.g. on only while a condition holds. The state is kept in the load's store (coordinator/flexible.py)."""
+    can switch it, e.g. on only while a condition holds. The state is kept in the load's store (coordinator/flexible/)."""
 
     def __init__(self, load: BattMindFlexibleLoad) -> None:
         super().__init__(load, "switch", FLEXIBLE_PLANNING_KEY)
