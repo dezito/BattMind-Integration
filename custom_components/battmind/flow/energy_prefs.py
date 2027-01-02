@@ -1,7 +1,8 @@
 """Suggest the solar and battery power sensors and the battery size from the Energy dashboard of Home Assistant (nothing
 is saved here).
 
-The dashboard's sources are read through the energy manager API only; its storage file is never opened. A suggestion is
+The dashboard's sources are read through the energy manager API only; its storage file is never opened. The names of the
+types and keys here are those from before Home Assistant 2027.1 (utils/energy_dashboard.py translates). A suggestion is
 made only when the answer is unambiguous: exactly one source of the type, a power sensor that exists in Home Assistant
 and has a unit the integration reads as a power (the same rule as flow/detection.py), and - with ``skip_used`` - no
 other config entry of the same integration already uses that sensor for the same field. Anything else gives no
@@ -35,6 +36,7 @@ from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.util.unit_conversion import EnergyConverter
 
+from ..utils.energy_dashboard import energy_dashboard_sources
 from .detection import unit_factor_to_w
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,9 +63,9 @@ def _power_sensor(hass: HomeAssistant, entity_id: Any) -> bool:
 
 def _sources_of(data: Mapping[str, Any], kind: str) -> list[Mapping[str, Any]]:
     """The sources of one type; a source that is not a mapping is an unexpected shape and raises."""
-    sources = data.get("energy_sources") or []
+    sources = energy_dashboard_sources(data)
     if not isinstance(sources, list) or not all(isinstance(source, Mapping) for source in sources):
-        raise ValueError("unexpected energy_sources")
+        raise ValueError("unexpected sources")
     return [source for source in sources if source.get("type") == kind]
 
 

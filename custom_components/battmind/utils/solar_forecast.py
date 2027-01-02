@@ -52,6 +52,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
+from .energy_dashboard import energy_dashboard_sources
+
 _LOGGER = logging.getLogger(__name__)
 
 # integration (the platform of the selected sensor) -> what a key of its wh_hours means. Forecast.Solar changed with Home
@@ -237,13 +239,16 @@ async def _async_entry_ids(hass: HomeAssistant, domain: str, selected: str) -> t
             from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
 
             manager = await async_get_manager(hass)
-            sources = (manager.data or {}).get("energy_sources") or []
+            sources = energy_dashboard_sources(manager.data)
+            if not isinstance(sources, list) or not all(isinstance(source, Mapping) for source in sources):
+                raise ValueError("unexpected sources")
             for source in sources:
-                if not isinstance(source, Mapping) or source.get("type") != "solar":
-                    continue
                 ids = source.get("config_entry_solar_forecast")
-                if isinstance(ids, list) and selected in ids:
-                    listed += [entry_id for entry_id in ids if isinstance(entry_id, str) and entry_id not in listed]
+                if not isinstance(ids, list) or selected not in ids:
+                    continue
+                if source.get("type") != "solar":  # a format this does not know: which planes belong together is not known
+                    raise ValueError("the solar forecast is in a source of an unknown type")
+                listed += [entry_id for entry_id in ids if isinstance(entry_id, str) and entry_id not in listed]
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Could not read the solar forecasts of the Energy dashboard: %s", err)
             return [], "the Energy dashboard could not be read"

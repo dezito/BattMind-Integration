@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from homeassistant.components.energy import data as energy_data
 from homeassistant.components.energy.data import async_get_manager
 from homeassistant.core import HomeAssistant
 
@@ -19,6 +20,7 @@ from custom_components.battmind.flow.energy_prefs import (
     SOLAR_POWER,
     async_energy_suggestions,
 )
+from custom_components.battmind.utils.energy_dashboard import energy_dashboard_sources
 
 OPTION_KEYS = {
     SOLAR_POWER: "production_entity_id",
@@ -42,14 +44,17 @@ async def _suggest(hass: HomeAssistant, sources: Any, **kwargs: Any) -> dict[str
     return await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS, **kwargs)
 
 
-async def _save_like_the_dashboard(hass: HomeAssistant, monkeypatch, sources: list[dict[str, Any]]) -> dict[str, Any]:
-    """Save the sources through Home Assistant's energy manager, as the Energy dashboard does; returns what was stored."""
+async def _save_like_the_dashboard(hass: HomeAssistant, monkeypatch, sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Save the sources through Home Assistant's energy manager, as the Energy dashboard does; returns the stored sources."""
     hass.config.components.add("energy")
     manager = await async_get_manager(hass)
     # the storage write is delayed by Home Assistant; no timer is left running in the test
     monkeypatch.setattr(manager._store, "async_delay_save", lambda *args, **kwargs: None)
-    await manager.async_update({"energy_sources": sources})
-    return manager.data
+    if convert := getattr(energy_data, "source_from_legacy", None):  # Home Assistant 2027.1+
+        await manager.async_update({"sources": [convert(source) for source in sources]})
+    else:
+        await manager.async_update({"energy_sources": sources})
+    return energy_dashboard_sources(manager.data)
 
 
 def _sensors(hass: HomeAssistant, *entity_ids: str, unit: str = "W") -> None:
@@ -164,6 +169,29 @@ async def test_the_same_sensor_used_for_another_field_is_still_suggested(hass: H
     assert result == {SOLAR_POWER: SOLAR}
 
 
+async def test_the_format_from_home_assistant_2027_1(hass: HomeAssistant) -> None:
+    _sensors(hass, SOLAR, GENERATED)
+    hass.config.components.add("energy")
+    (await async_get_manager(hass)).data = {
+        "sources": [
+            {"resource": "electricity", "type": "production", "stat_energy_from": "sensor.solar_energy", "stat_rate": SOLAR},
+            {"resource": "electricity", "type": "storage", "rate_config": INVERTED, "stat_rate": GENERATED, "capacity": 13.5},
+        ],
+        "devices": [],
+        "fixed_costs": [],
+    }
+    result = await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS)
+    assert result == {SOLAR_POWER: SOLAR, BATTERY_POWER: GENERATED, BATTERY_CAPACITY: 13.5}
+
+
+async def test_the_rate_config_from_home_assistant_2027_1_is_read(hass: HomeAssistant) -> None:
+    _sensors(hass, BATTERY, GENERATED)
+    hass.config.components.add("energy")
+    battery = {"resource": "electricity", "type": "storage", "rate_config": {"stat_rate": BATTERY}, "stat_rate": GENERATED}
+    (await async_get_manager(hass)).data = {"sources": [battery], "devices": [], "fixed_costs": []}
+    assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {BATTERY_POWER: BATTERY}
+
+
 async def test_no_energy_dashboard_gives_nothing(hass: HomeAssistant) -> None:
     _sensors(hass, SOLAR, BATTERY)
     assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {}  # energy is not set up
@@ -243,7 +271,7 @@ async def test_an_error_while_reading_gives_nothing(hass: HomeAssistant, monkeyp
 async def test_manager_data_that_is_not_a_mapping_raises_and_gives_nothing(hass: HomeAssistant, caplog) -> None:
     hass.config.components.add("energy")
     manager = await async_get_manager(hass)
-    manager.data = ["not", "a", "mapping"]  # .get() raises AttributeError inside the suggestion code
+    manager.data = ["not", "a", "mapping"]  # energy_dashboard_sources() raises
     caplog.set_level(logging.DEBUG)
     assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {}
     assert "Could not read the Energy dashboard" in caplog.text
@@ -256,7 +284,7 @@ async def test_manager_data_that_is_not_a_mapping_raises_and_gives_nothing(hass:
 @pytest.mark.parametrize("power_config", [INVERTED, TWO_SENSORS], ids=["inverted", "two_sensors"])
 async def test_the_sensor_home_assistant_generates_is_suggested_when_it_exists(hass: HomeAssistant, monkeypatch, power_config) -> None:
     saved = await _save_like_the_dashboard(hass, monkeypatch, [_solar(), _battery(power_config=power_config)])
-    generated = saved["energy_sources"][1]["stat_rate"]
+    generated = saved[1]["stat_rate"]
     assert isinstance(generated, str) and generated.startswith("sensor.")  # Home Assistant generated a sensor id
     _sensors(hass, SOLAR, generated)
     assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {SOLAR_POWER: SOLAR, BATTERY_POWER: generated}
@@ -265,7 +293,7 @@ async def test_the_sensor_home_assistant_generates_is_suggested_when_it_exists(h
 @pytest.mark.parametrize("power_config", [INVERTED, TWO_SENSORS], ids=["inverted", "two_sensors"])
 async def test_the_generated_sensor_is_not_suggested_when_it_does_not_exist(hass: HomeAssistant, monkeypatch, power_config) -> None:
     saved = await _save_like_the_dashboard(hass, monkeypatch, [_solar(), _battery(power_config=power_config)])
-    generated = saved["energy_sources"][1]["stat_rate"]
+    generated = saved[1]["stat_rate"]
     assert generated not in (BAT_IN, BAT_OUT)
     _sensors(hass, SOLAR, BAT_IN, BAT_OUT)  # the input sensors exist, the generated one does not
     assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {SOLAR_POWER: SOLAR}
@@ -273,7 +301,7 @@ async def test_the_generated_sensor_is_not_suggested_when_it_does_not_exist(hass
 
 async def test_the_generated_sensor_must_have_a_power_unit(hass: HomeAssistant, monkeypatch) -> None:
     saved = await _save_like_the_dashboard(hass, monkeypatch, [_solar(), _battery(power_config=INVERTED)])
-    generated = saved["energy_sources"][1]["stat_rate"]
+    generated = saved[1]["stat_rate"]
     _sensors(hass, SOLAR)
     hass.states.async_set(generated, "1", {"unit_of_measurement": "kWh"})
     assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {SOLAR_POWER: SOLAR}
@@ -304,7 +332,7 @@ async def test_the_sensor_home_assistant_generates_for_the_directions_is_suggest
         "power_config": DIRECTIONS,
     }
     saved = await _save_like_the_dashboard(hass, monkeypatch, [_solar(), battery])
-    generated = saved["energy_sources"][1]["stat_rate"]
+    generated = saved[1]["stat_rate"]
     assert isinstance(generated, str) and generated.startswith("sensor.") and generated not in (BAT_IN, BAT_OUT)
     _sensors(hass, SOLAR, generated)
     assert await async_energy_suggestions(hass, DOMAIN, OPTION_KEYS) == {SOLAR_POWER: SOLAR, BATTERY_POWER: generated}
