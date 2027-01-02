@@ -111,6 +111,9 @@ Like CJP, the integration was built together with Claude, Anthropic's AI assista
 - The analysis shows the house's [base load](dashboard-analysis.md#base-load), what it uses all the time at night, and what that costs per day, month and year (an estimate).
 - [One sensor](faq-troubleshooting.md#one-sensor-for-everything-that-needs-attention) says when something needs your attention, with the reason and since when. The dashboard shows the same list.
 - The dashboard shows what the electricity is [expected to cost this month](dashboard-analysis.md#expected-electricity-bill-this-month), with a range and what it is made of.
+- Seven more languages: Dutch, Swedish, Norwegian (Bokmål), French, Finnish, Spanish and Italian, next to Danish, English, German, Polish and Ukrainian.
+- The what-if simulator shows the bill [with and without solar panels and battery](what-if-simulator.md#with-and-without-solar-and-battery), and what [more solar panels](what-if-simulator.md#more-solar-panels-in-steps) would have saved.
+- New prices are [used soon after they are published](how-it-works.md#the-loop): BattMind checks the prices when a price sensor changes, not only once an hour, and makes a new plan when they are different.
 
 ### v1.0.0 – v1.0.9 (23 October – 10 November 2026)
 
